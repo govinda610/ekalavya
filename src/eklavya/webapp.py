@@ -2007,6 +2007,12 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  .inbar{gap:6px;padding:10px}
  .inbar textarea{min-width:0;font-size:16px}   /* 16px stops iOS auto-zoom on focus */
  .inbar .send{flex:none;padding:0 14px}
+ /* mv — Settings Provider row: the <select> is a wide sibling of .si, so the horizontal
+    setrow shoved it off the right edge (clipped) and squeezed the label to a sliver. Stack
+    the row and let the select go full-width. Toggle rows stay horizontal (toggles are narrow).
+    Scoped to rows that contain a select so nothing else is touched. */
+ .setrow:has(select){flex-direction:column;align-items:stretch;gap:10px}
+ .setrow select{width:100%;font-size:16px;padding:12px 12px}   /* 16px stops iOS auto-zoom */
 }
 /* ============================================================================
    MOBILE CHAT-FIRST ARENA (phones only, ≤900px). Models the interaction of
