@@ -377,6 +377,11 @@ def init_db(path: Path | None = None) -> Path:
     target = path or config.paths().db
     conn = connect(target)
     try:
+        # A pre-spine DB has an `items` table without `item_key`, but schema.sql builds a unique
+        # index on items(item_key); running the script first would fail on the missing column. Add
+        # it here (guarded: a no-op on a fresh DB, where items doesn't exist yet and schema.sql
+        # creates the column itself) so the script, then _migrate, both apply cleanly.
+        _add_col(conn, "items", "item_key", "TEXT")
         conn.executescript(SCHEMA.read_text(encoding="utf-8"))
         _migrate(conn)
         conn.execute(
