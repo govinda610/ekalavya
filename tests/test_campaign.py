@@ -98,6 +98,16 @@ def test_campaign_prompt_covers_all_round_types_and_the_per_round_loop():
     assert "prep → rehearse → retro → feed-forward" in g    # the per-round lifecycle loop
 
 
+def test_campaign_prompt_has_logged_in_recon_handoff():
+    """Slice 4: gated intel (full JD, recruiter thread, Glassdoor) is reached by the learner's
+    own logged-in session, saved into the workspace, and read back — never by bypassing a login."""
+    g = prompts.CAMPAIGN
+    assert "behind a login" in g                       # names the gated-content gap
+    assert "never try to bypass any login or\n   captcha" in g or "bypass any login or" in g
+    assert "while they're logged in" in g              # the human-save/paste handoff
+    assert "read_file" in g                            # read back with the existing floor tool
+
+
 def test_config_route_exposes_campaign_kickoff():
     from starlette.testclient import TestClient
     cfg = TestClient(webapp.create_app()).get("/api/config").json()
