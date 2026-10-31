@@ -1050,7 +1050,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
  background:linear-gradient(90deg,transparent,var(--line-gold),transparent)}
 #prail .rmh-meta{flex:1;min-width:0}
 #prail .rmh-name{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-ember);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
 #prail .rmh-caret{color:var(--parch-dim);font-size:9px;flex:none}
 .acctmenu{position:absolute;left:12px;right:12px;bottom:72px;z-index:80;padding:13px 13px 12px;border-radius:11px;
  background:linear-gradient(160deg,rgba(30,24,18,.98),rgba(16,12,7,.98));border:1px solid var(--line-gold);box-shadow:0 18px 44px -12px rgba(0,0,0,.78)}
@@ -1496,7 +1496,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .lib-pgroup .lib-grid{margin-top:10px}
 .lib-phead{display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft)}
 .lib-phead .lp-name{font-family:var(--f-display);font-size:16px;letter-spacing:.01em;color:var(--parch)}
-.lib-phead .lp-n{font-family:var(--f-mono);font-size:10px;color:var(--gold-ember);border:1px solid var(--line-gold);border-radius:20px;padding:1px 8px}
+.lib-phead .lp-n{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);border:1px solid var(--line-gold);border-radius:20px;padding:1px 8px}
 .artcard{position:relative;padding:18px 20px;display:flex;flex-direction:column;gap:8px;cursor:pointer;
  border:1px solid rgba(231,182,75,.22);border-radius:var(--r-md);
  background:linear-gradient(168deg,rgba(46,38,30,.72) 0%,rgba(28,26,42,.7) 34%,rgba(13,14,28,.82) 100%);
@@ -1601,7 +1601,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .tmenu .tm-custom{width:100%;font-family:var(--f-body);font-size:12px;color:var(--parch-dim);background:none;border:1px dashed var(--line-soft);border-radius:6px;padding:7px;cursor:pointer;margin-bottom:6px}
 .tmenu .tm-custom:hover{color:var(--parch);border-color:var(--gold-deep)}
 .tmenu .tm-stop{width:100%;font-family:var(--f-mono);font-size:11px;color:var(--vermilion-glow);background:rgba(214,59,42,.1);border:1px solid rgba(214,59,42,.4);border-radius:6px;padding:7px;cursor:pointer}
-.sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-ember);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
+.sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-deep);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
 #penaltybtn.off{color:var(--vermilion-glow);border-color:rgba(214,59,42,.5)}
 #drawerscrim{position:fixed;inset:0;z-index:900;background:rgba(2,6,12,.62);opacity:0;pointer-events:none;transition:opacity .22s;backdrop-filter:blur(1.5px)}
 #drawerscrim.open{opacity:1;pointer-events:auto}
