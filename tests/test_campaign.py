@@ -108,6 +108,39 @@ def test_campaign_prompt_has_logged_in_recon_handoff():
     assert "read_file" in g                            # read back with the existing floor tool
 
 
+def test_campaign_prompt_offers_recon_tools_when_connected():
+    """Slice 4b: when a local Gmail/Calendar/Indeed MCP is wired in, the campaign agent uses
+    it for the same gated intel; absent, it falls back to the save-and-paste handoff."""
+    g = prompts.CAMPAIGN
+    assert "recon MCP tools are connected" in g
+    assert "Gmail, Calendar or Indeed" in g
+    assert "the save-and-paste handoff" in g           # the no-tool fallback stays the path
+
+
+def test_recon_mcp_servers_load_only_locally(tmp_path, monkeypatch):
+    """Slice 4b: recon MCP servers (learner OAuth creds in-process) load only when local,
+    from a gitignored JSON file; deployed or missing-file means none, while the core
+    Context7 docs server stays present regardless."""
+    from eklavya import config as _cfg
+    from eklavya import mcp_client
+
+    cfg = tmp_path / "mcp_recon.json"
+    cfg.write_text('{"gmail": {"transport": "stdio", "command": "true"}}')
+    monkeypatch.setenv("EKLAVYA_MCP_RECON", str(cfg))
+
+    monkeypatch.setattr(_cfg, "DEPLOYED", True)
+    assert "gmail" not in mcp_client._servers()        # never in a hosted deploy
+    assert "context7" in mcp_client._servers()
+
+    monkeypatch.setattr(_cfg, "DEPLOYED", False)
+    assert "gmail" in mcp_client._servers()            # local: recon server loads
+    assert "context7" in mcp_client._servers()
+
+    monkeypatch.setenv("EKLAVYA_MCP_RECON", str(tmp_path / "absent.json"))
+    assert "gmail" not in mcp_client._servers()        # no file -> graceful fallback
+    assert "context7" in mcp_client._servers()
+
+
 def test_config_route_exposes_campaign_kickoff():
     from starlette.testclient import TestClient
     cfg = TestClient(webapp.create_app()).get("/api/config").json()
