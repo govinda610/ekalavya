@@ -54,6 +54,40 @@ def _build_history_window_middleware():
 
     return _HistoryWindowMiddleware()
 
+
+def _build_tool_log_middleware():
+    """A middleware that logs each tool call into tutor_turns in REAL TIME — the queryable
+    "what teaching move did the tutor just make" trace. turn_kind is `tool:<name>`; the
+    concept/pillar/axis/subject are lifted from the tool args when present, so grade_* and
+    suggest_focus land on the right curriculum cell. record_attempt later stamps the attempt
+    outcome onto these rows, turning them into (move → result) pairs. Entirely fail-safe:
+    logging never alters the tool result and any error is swallowed, so a logging hiccup can
+    never break a lesson."""
+    from langchain.agents.middleware import AgentMiddleware
+
+    class _ToolLogMiddleware(AgentMiddleware):
+        def wrap_tool_call(self, request, handler):
+            try:
+                from . import tools
+
+                tc = getattr(request, "tool_call", None) or {}
+                name = tc.get("name") if isinstance(tc, dict) else None
+                args = (tc.get("args") if isinstance(tc, dict) else None) or {}
+                if name:
+                    tools.log_tutor_turn(
+                        f"tool:{name}",
+                        labeled_by="middleware",
+                        subject=args.get("subject"),
+                        pillar=args.get("pillar"),
+                        axis=args.get("axis"),
+                        concept=args.get("concept"),
+                    )
+            except Exception:
+                pass  # logging must never break a tool call
+            return handler(request)
+
+    return _ToolLogMiddleware()
+
 # deepagents adds a builtin `execute` shell tool to every agent. We deliberately
 # do NOT want the model to have it: all shell work goes through our own approval-
 # gated `run_bash` tool. Excluding it at the source (rather than only asking the
@@ -197,7 +231,8 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
         model=chat,
         tools=list(tools) + cached_mcp_tools(),  # + web search / docs, when warmed
         system_prompt=system_prompt,
-        middleware=[_build_history_window_middleware()],  # window the replayed history
+        middleware=[_build_history_window_middleware(),  # window the replayed history
+                    _build_tool_log_middleware()],        # real-time teaching-move trace
         backend=build_backend(),  # read-broad host + write-confined /workspace
         checkpointer=checkpointer,
         interrupt_on={"run_bash": {"allowed_decisions": ["approve", "reject"]}},  # human approval
