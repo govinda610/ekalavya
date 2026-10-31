@@ -1310,6 +1310,9 @@ button.submit{font-family:var(--f-title);letter-spacing:.02em;font-size:13px;bac
 border-radius:var(--r-sm);padding:8px 15px;font-weight:600;cursor:pointer;transition:.16s}
 button.submit:hover{background:rgba(231,182,75,.16)}
 button.ghost{background:rgba(6,9,20,.5);color:var(--parch-dim);border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:8px 13px;cursor:pointer;font-family:var(--f-title);font-size:13px;transition:.16s}
+/* inline button icon — small line-art SVG replacing an emoji glyph in a text button/label */
+.bico{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;flex:none}
+.cedit .bico{width:13px;height:13px;margin-right:0;vertical-align:-2px}
 button.ghost:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
 button.ghost.run{color:var(--peacock-bright);border-color:rgba(46,163,160,.4)}
 button.ghost.run:hover{color:var(--peacock-bright);border-color:var(--peacock)}
@@ -2065,7 +2068,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="tm-stop" onclick="stopTimer()">Stop timer</button>
     </div>
   </span>
-  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress">⏹ Wrap up</button>
+  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>Wrap up</button>
   </div>
   <div class="hud" id="hud"></div>
   <button class="hdr-more" aria-label="Session menu" onclick="toggleHdrMenu(event)">⋯</button>
@@ -2106,7 +2109,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="scrolllatest" id="scrolllatest" aria-label="Scroll to latest" onclick="scrollToLatest()" hidden>↓</button>
       <div class="resumebar hidden" id="resumebar">
         <input type="file" id="resumefile" accept="application/pdf,.pdf" hidden onchange="uploadResume()">
-        <button class="ghost" onclick="document.getElementById('resumefile').click()">📄 Upload résumé / LinkedIn PDF (optional)</button>
+        <button class="ghost" onclick="document.getElementById('resumefile').click()"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" stroke="currentColor" stroke-width="1.6"/><path d="M14 3v4h4" stroke="currentColor" stroke-width="1.6"/></svg>Upload résumé / LinkedIn PDF (optional)</button>
         <span class="resumehint" id="resumehint">grounds your setup in your real experience · export LinkedIn via “Save to PDF”</span>
       </div>
       <div class="inbar">
@@ -2123,11 +2126,11 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
           <option value="practice">Daily practice</option>
           <option value="mock">Mock interview</option>
           <option value="aiinterview">AI-enabled interview</option>
-          <option value="gauntlet">⚔ The Gauntlet</option>
-          <option value="blitz">⚡ Blitz</option>
-          <option value="boss">🐉 Boss fight</option>
+          <option value="gauntlet">The Gauntlet</option>
+          <option value="blitz">Rapid recall</option>
+          <option value="boss">Trial of mastery</option>
           <option value="takehome">Take-home</option>
-          <option value="campaign">⚑ Interview campaign</option>
+          <option value="campaign">Interview campaign</option>
           <option value="onboard">First-time setup</option>
         </select>
         <div class="seg" id="rightseg" role="tablist" aria-label="Right pane">
@@ -2146,7 +2149,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         </div>
       </div>
       <div id="assistpanel" class="hidden">
-        <div class="asshead">🤖 AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
+        <div class="asshead"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
         <div class="asslog" id="asslog"></div>
         <div class="assbar">
           <input id="assin" placeholder="ask the AI assistant for help…" autocomplete="off">
@@ -3484,8 +3487,8 @@ const _EKGLYPH={
 const MODES=[
  {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Gated drills tuned to your weakest spots.',                 c:'teal'},
  {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',          d:'Endless, escalating. It hunts your weaknesses and uses them against you. Die, learn, rematch.', c:'red'},
- {v:'blitz',      g:_EKGLYPH.blitz,      t:'Blitz',                 d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
- {v:'boss',       g:_EKGLYPH.boss,       t:'Boss fight',            d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
+ {v:'blitz',      g:_EKGLYPH.blitz,      t:'Rapid recall',          d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
+ {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',      d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
  {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',        d:'A realistic loop with an honest, specific scorecard.',       c:'peacock'},
  {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview',  d:'The 2026 format — graded on HOW you wield the AI, not just the answer.', c:'teal'},
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',             d:'A longer, build-something assignment on your own time.',      c:'forest'},
@@ -3616,8 +3619,10 @@ async function loadChats(){
       const ci=el('ci'), ct=el('ct'), cm=el('cm');
       ct.textContent=c.title||'(untitled)'; cm.textContent=(c.mode||'')+' · '+rel(c.updated_at);
       ci.appendChild(ct); ci.appendChild(cm);
-      const ed=document.createElement('button'); ed.className='cedit'; ed.textContent='✎'; ed.title='rename';
-      const del=document.createElement('button'); del.className='cedit cdel'; del.textContent='🗑'; del.title='delete';
+      const ed=document.createElement('button'); ed.className='cedit'; ed.title='rename';
+      ed.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M4 20l1-4L16 5l3 3L8 19z' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/><path d='M14 7l3 3' stroke='currentColor' stroke-width='1.5'/></svg>";
+      const del=document.createElement('button'); del.className='cedit cdel'; del.title='delete';
+      del.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/></svg>";
       it.appendChild(ci); it.appendChild(ed); it.appendChild(del);
       ci.onclick=()=>openChat(c.thread_id);
       ed.onclick=(e)=>{ e.stopPropagation(); renameChat(c.thread_id, c.title); };
