@@ -1022,6 +1022,13 @@ background:linear-gradient(90deg,transparent,var(--line-gold) 22%,var(--line-gol
 .logo{font-family:var(--f-display);font-weight:800;font-size:20px;letter-spacing:.12em;display:flex;align-items:center;gap:9px}
 .logo .bowmark{filter:drop-shadow(0 2px 8px rgba(231,182,75,.4))}
 .logo .g{color:transparent;background:linear-gradient(180deg,#fff6df,var(--gold-bright) 45%,var(--gold) 75%,var(--gold-deep));-webkit-background-clip:text;background-clip:text}
+/* Solid-colour fallback for every gradient-clipped heading on browsers that lack
+   background-clip:text — otherwise the text would render transparent/invisible. Modern
+   browsers support the clip, so this block never applies and the gradient look is unchanged. */
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){
+  .logo .g,.treehead .g,.cerbox .clvl,.loop .step .n{color:var(--gold-bright);background:none}
+  .dbig{color:var(--vermilion-glow);background:none}
+}
 .creed{font-family:var(--f-deva);color:var(--gold-bright);font-size:12px;letter-spacing:.02em;opacity:.85}
 .tab{font-family:var(--f-mono);letter-spacing:.1em;text-transform:uppercase;font-size:11px;color:var(--parch-dim);
 background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;cursor:pointer;transition:.16s}
@@ -1035,7 +1042,7 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
 .ed-back{display:none}
 .scrolllatest{display:none}   /* the scroll-to-latest FAB is a phones-only affordance */
 /* provider chip — compact pill, not raw wrapped debug text */
-.who{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;color:var(--parch-dim);text-transform:uppercase;
+.who{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--parch-dim);text-transform:uppercase;
  background:rgba(6,9,20,.5);border:1px solid var(--line-gold);border-radius:999px;padding:5px 11px;
  white-space:nowrap;flex:none;cursor:default}
 .who:empty{display:none}
@@ -1255,7 +1262,7 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-seclbl{font-family:var(--f-display);font-size:11px;letter-spacing:.28em;color:var(--gold);margin:16px 0 10px;opacity:.85}
 #chooser-ov .ekch-pillars{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:980px}
 #chooser-ov .ekch-chip{font-family:var(--f-body);font-size:12px;color:var(--parch-dim);padding:6px 13px;border-radius:var(--r-pill);cursor:pointer;position:relative;background:rgba(9,12,24,.66);border:1px solid var(--line-gold);display:flex;align-items:center;gap:7px;transition:.16s;box-shadow:0 4px 14px -6px rgba(0,0,0,.8)}
-#chooser-ov .ekch-chip .ekch-pct{font-family:var(--f-display);font-size:10.5px;color:var(--parch-mute)}
+#chooser-ov .ekch-chip .ekch-pct{font-family:var(--f-display);font-size:11px;color:var(--parch-mute)}
 #chooser-ov .ekch-chip .ekch-bar{position:absolute;left:6px;right:6px;bottom:2px;height:2px;border-radius:2px;background:rgba(79,214,192,.2)}
 #chooser-ov .ekch-chip .ekch-bar::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:var(--peacock-bright);border-radius:2px;box-shadow:0 0 6px var(--peacock-bright)}
 #chooser-ov .ekch-chip:hover{border-color:var(--gold);color:var(--parch);transform:translateY(-1px)}

@@ -164,7 +164,7 @@ h1.eka{
 .hero-meta{margin-top:30px;display:flex;gap:12px;flex-wrap:wrap;font-family:var(--f-mono);font-size:11px;letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--parch-dim)}
 .hero-meta span{border:1px solid var(--line-gold);padding:8px 15px;border-radius:2px;background:rgba(8,11,26,.5)}
 .hero-meta b{color:var(--gold)}
-.scrollcue{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-family:var(--f-mono);font-size:10px;letter-spacing:.3em;color:var(--parch-dim);text-transform:uppercase;z-index:4;animation:bob 2.6s ease-in-out infinite}
+.scrollcue{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);font-family:var(--f-mono);font-size:11px;letter-spacing:.3em;color:var(--parch-dim);text-transform:uppercase;z-index:4;animation:bob 2.6s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,7px)}}
 
 /* --- hero animation (the ONE orchestrated motion moment) ---
