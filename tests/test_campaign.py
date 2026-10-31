@@ -88,6 +88,16 @@ def test_campaign_prompt_drives_a_markdown_doc_and_feeds_forward():
     assert "write_file" in g and "edit_file" in g       # maintained with the floor file tools
 
 
+def test_campaign_prompt_covers_all_round_types_and_the_per_round_loop():
+    """Slice 2: the round types the mock mode doesn't rehearse are covered, and prep runs
+    as an explicit per-round loop rather than a single global pass."""
+    g = prompts.CAMPAIGN
+    assert "ROUND PLAYBOOKS" in g
+    for rtype in ("recruiter", "hiring_manager", "bar_raiser", "panel"):
+        assert rtype in g                                   # the rounds mock mode skips
+    assert "prep → rehearse → retro → feed-forward" in g    # the per-round lifecycle loop
+
+
 def test_config_route_exposes_campaign_kickoff():
     from starlette.testclient import TestClient
     cfg = TestClient(webapp.create_app()).get("/api/config").json()
