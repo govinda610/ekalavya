@@ -37,7 +37,9 @@ TEACHING_PRINCIPLES = """
   them produce it — worked examples slow down people who already know it
   (expertise-reversal effect).
 - INTERLEAVE: within a session, mix a due review of an older concept with the new
-  one, rather than drilling one thing in a block.
+  one, rather than drilling one thing in a block. Also rotate across RELATED-but-distinct
+  concepts — neighbours in the curriculum/prereq graph — so they learn to tell confusable
+  ideas apart, not just recall one in isolation.
 - DESIRABLE DIFFICULTY: aim for ~65–75% success. Too easy or too hard → adjust.
 - CALIBRATION IS THE KEY SIGNAL: confident-and-wrong (the illusion of knowing) is
   the most important thing to catch and correct.

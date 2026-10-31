@@ -383,6 +383,16 @@ def suggest_focus(minutes: int = 30) -> str:
                FROM ratings r JOIN pillars p ON p.id = r.pillar_id
                ORDER BY r.rating ASC LIMIT 5"""
         ).fetchall()
+        # Error patterns: concepts fumbled MORE THAN ONCE and still unresolved — a
+        # recurring gap to attack as a pattern, not a one-off (the misconceptions ledger
+        # is written by schedule_review and the graders).
+        recurring = conn.execute(
+            """SELECT concept, COUNT(*) AS n
+               FROM misconceptions
+               WHERE resolved IS NULL AND concept IS NOT NULL AND TRIM(concept) <> ''
+               GROUP BY concept HAVING n >= 2
+               ORDER BY n DESC, MAX(identified) DESC LIMIT 5"""
+        ).fetchall()
     finally:
         conn.close()
     n_items = max(1, min(6, minutes // 10))
@@ -392,6 +402,9 @@ def suggest_focus(minutes: int = 30) -> str:
         lines += [f"  - {r['pillar']} / {r['axis']} ({level_of(r['rating'])})" for r in weak]
     else:
         lines.append("No ratings yet — run onboarding first, or start with a fundamentals drill.")
+    if recurring:
+        lines.append("Recurring gaps (fumbled repeatedly, still unresolved — fix the pattern):")
+        lines += [f"  - {r['concept']} (×{r['n']})" for r in recurring]
     due = due_now()
     if due:
         lines.append("Reviews due (spaced repetition): " + ", ".join(due[:8]))
