@@ -191,6 +191,32 @@ def mock(
 
 
 @app.command()
+def campaign(
+    minutes: int = typer.Option(60, help="how long you have this sitting"),
+    provider: str = typer.Option(None, help="glm or minimax (default: glm)"),
+) -> None:
+    """An interview campaign — prep a real role end to end: research, plan every round, drill the gaps."""
+    from . import progress, prompts
+    from .agent import build_agent
+    from .chat import chat_loop
+    from .tools import SESSION_TOOLS
+
+    init_db()
+    p = _configured_provider(provider)
+
+    banner.render(console)
+    console.print(f"\n[dim]strategist: {p.label} · {p.default_model} · {minutes} min[/]\n")
+    agent = build_agent(prompts.CAMPAIGN, SESSION_TOOLS, provider=p.key)
+    progress.start_session(minutes, mode="campaign")
+    try:
+        chat_loop(agent,
+                  kickoff="Start an interview campaign — help me plan and prep for a role end to end.",
+                  console=console, mode="campaign")
+    finally:
+        progress.end_session()
+
+
+@app.command()
 def practice(
     minutes: int = typer.Option(30, help="how long you have today"),
     provider: str = typer.Option(None, help="glm or minimax (default: glm)"),
@@ -393,6 +419,7 @@ def _mode_agent(mode: str):
         "mock": (prompts.MOCK, SESSION_TOOLS),
         "aiinterview": (prompts.AI_INTERVIEW, AIINTERVIEW_TOOLS),
         "takehome": (prompts.TAKEHOME, SESSION_TOOLS),
+        "campaign": (prompts.CAMPAIGN, SESSION_TOOLS),
         "onboard": (prompts.ONBOARDING, ONBOARDING_TOOLS),
     }
     return table.get(mode, (prompts.SESSION, SESSION_TOOLS))

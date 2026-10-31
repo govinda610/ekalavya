@@ -20,7 +20,8 @@ _log = logging.getLogger("eklavya")
 _PROMPTS = {"practice": prompts.SESSION, "mock": prompts.MOCK,
             "aiinterview": prompts.AI_INTERVIEW, "gauntlet": prompts.GAUNTLET,
             "blitz": prompts.BLITZ, "boss": prompts.BOSS,
-            "takehome": prompts.TAKEHOME, "onboard": prompts.ONBOARDING}
+            "takehome": prompts.TAKEHOME, "campaign": prompts.CAMPAIGN,
+            "onboard": prompts.ONBOARDING}
 _KICKOFF = {
     "practice": "Start today's practice session. I have 30 minutes.",
     "mock": "Start a mock interview. I have 45 minutes.",
@@ -29,15 +30,18 @@ _KICKOFF = {
     "blitz": "Start a Blitz round. Fire fast recall questions at me.",
     "boss": "I'm ready for a boss fight — pick the pillar and let's go.",
     "takehome": "Give me a take-home assignment. I have 90 minutes.",
+    "campaign": "Start an interview campaign — help me plan and prep for a role end to end.",
     "onboard": "Begin my first-time onboarding — I'm brand new here.",
 }
 _SESSION_MIN = {"practice": 30, "mock": 45, "aiinterview": 45, "takehome": 90,
-                "gauntlet": 20, "blitz": 7, "boss": 30}
-_SESSION_MODES = ("practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz", "boss")
+                "gauntlet": 20, "blitz": 7, "boss": 30, "campaign": 60}
+_SESSION_MODES = ("practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz",
+                  "boss", "campaign")
 _MODE_LABEL = {"practice": "Practice session", "mock": "Mock interview",
                "aiinterview": "AI-enabled interview", "gauntlet": "The Gauntlet",
                "blitz": "Blitz", "boss": "Boss fight",
-               "takehome": "Take-home", "onboard": "Onboarding"}
+               "takehome": "Take-home", "campaign": "Interview campaign",
+               "onboard": "Onboarding"}
 
 
 def _pending_approval(agent, config) -> dict | None:
@@ -2097,6 +2101,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
           <option value="blitz">⚡ Blitz</option>
           <option value="boss">🐉 Boss fight</option>
           <option value="takehome">Take-home</option>
+          <option value="campaign">⚑ Interview campaign</option>
           <option value="onboard">First-time setup</option>
         </select>
         <div class="seg" id="rightseg" role="tablist" aria-label="Right pane">
@@ -3443,6 +3448,8 @@ const _EKGLYPH={
  aiinterview:_ekG('<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M11 7l-5 9M13 7l5 9M7 18h10"/>'),
  // document / scroll — take-home
  takehome:_ekG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><line x1="10" y1="12" x2="15" y2="12"/><line x1="10" y1="16" x2="15" y2="16"/>'),
+ // war banner on a staff — the interview campaign
+ campaign:_ekG('<line x1="6" y1="3" x2="6" y2="21"/><path d="M6 4h11l-2.5 3L17 10H6z"/>'),
  // aim/target — Ekalavya picks
  pick:_ekG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/>'),
 };
@@ -3454,6 +3461,7 @@ const MODES=[
  {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',        d:'A realistic loop with an honest, specific scorecard.',       c:'peacock'},
  {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview',  d:'The 2026 format — graded on HOW you wield the AI, not just the answer.', c:'teal'},
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',             d:'A longer, build-something assignment on your own time.',      c:'forest'},
+ {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',    d:'Prep a real role end to end — research, plan every round, and turn each stumble into a scheduled drill.', c:'gold'},
 ];
 function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m) document.getElementById('modelabel').textContent=m.t; }
 function openModes(){

@@ -1,0 +1,94 @@
+"""Interview Campaign mode.
+
+The campaign itself is a single living markdown file the agent maintains with the floor
+file tools (read_file / write_file / edit_file), so there are deliberately NO campaign
+tables or CRUD tools to test. The one additive capability is `schedule_review`: turning a
+weakness surfaced in a retro (with no graded drill) into both a misconceptions-ledger row
+AND a scheduled FSRS card, so it resurfaces in daily practice. These tests cover that tool
+and the uniform mode wiring (mirroring test_gauntlet_mode).
+"""
+
+import os
+import tempfile
+from pathlib import Path
+
+_TMP = tempfile.mkdtemp(prefix="eklavya-campaign-")
+os.environ["EKLAVYA_HOME"] = _TMP
+os.environ["EKLAVYA_PROFILE"] = str(Path(_TMP) / "profile.md")
+
+import pytest  # noqa: E402
+
+from eklavya import prompts, tools, webapp  # noqa: E402
+from eklavya.db import connect, init_db  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def fresh_db():
+    from eklavya import config as _cfg
+    db = _cfg.DB_PATH
+    if db.exists():
+        db.unlink()
+    init_db()
+    yield
+
+
+# --- the one additive capability: schedule_review -------------------------
+
+def test_schedule_review_logs_ledger_and_schedules_card():
+    """Both halves of the loop: a misconceptions-ledger row AND an FSRS card with a due date."""
+    out = tools.schedule_review("Cypher query planning", note="fumbled in Outreach round 1")
+    assert "Cypher query planning" in out
+
+    conn = connect()
+    try:
+        ledger = conn.execute("SELECT concept, wrong_model FROM misconceptions").fetchall()
+        cards = conn.execute("SELECT ref, due FROM cards WHERE ref = ?",
+                             ("Cypher query planning",)).fetchall()
+    finally:
+        conn.close()
+
+    assert len(ledger) == 1
+    assert ledger[0]["concept"] == "Cypher query planning"
+    assert ledger[0]["wrong_model"] == "fumbled in Outreach round 1"
+    assert len(cards) == 1 and cards[0]["due"]   # a review card now exists, with a due date
+
+
+def test_schedule_review_ignores_empty_concept():
+    out = tools.schedule_review("   ")
+    assert "ignored" in out
+    conn = connect()
+    try:
+        n = conn.execute("SELECT COUNT(*) AS c FROM misconceptions").fetchone()["c"]
+    finally:
+        conn.close()
+    assert n == 0
+
+
+def test_schedule_review_is_a_shared_agent_tool():
+    """It's general — available in every mode, not bound to the campaign."""
+    assert tools.schedule_review in tools.AGENT_TOOLS
+
+
+# --- uniform mode wiring (mirrors test_gauntlet_mode) ---------------------
+
+def test_campaign_registered_in_every_mode_map():
+    assert webapp._PROMPTS["campaign"] is prompts.CAMPAIGN
+    assert "campaign" in webapp._KICKOFF
+    assert "campaign" in webapp._MODE_LABEL
+    assert "campaign" in webapp._SESSION_MODES          # opens a session + gets the clock
+    assert webapp._SESSION_MIN["campaign"] == 60
+    assert 'value="campaign"' in webapp._INDEX          # selectable in the SPA
+
+
+def test_campaign_prompt_drives_a_markdown_doc_and_feeds_forward():
+    g = prompts.CAMPAIGN
+    assert "INTERVIEW CAMPAIGN" in g
+    assert "/workspace/campaigns/" in g                 # the single source of truth (a file)
+    assert "schedule_review" in g                       # the weakness → FSRS feed-forward
+    assert "write_file" in g and "edit_file" in g       # maintained with the floor file tools
+
+
+def test_config_route_exposes_campaign_kickoff():
+    from starlette.testclient import TestClient
+    cfg = TestClient(webapp.create_app()).get("/api/config").json()
+    assert "campaign" in cfg["kickoff"]
