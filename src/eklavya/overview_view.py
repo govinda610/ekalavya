@@ -798,7 +798,7 @@ _OVCSS = """
 .ov-jright .card{flex:1}
 .ov-ach{grid-area:ach}
 .ov-chron{grid-area:chron;max-height:340px;overflow:auto}
-@media(max-width:820px){.ov-jgrid{grid-template-columns:1fr;grid-template-areas:"tl" "jr" "ach" "chron"}.ov-timeline,.ov-chron{max-height:none}}
+@media(max-width:820px){.ov-jgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"tl" "jr" "ach" "chron"}.ov-timeline,.ov-chron{max-height:none}}
 
 /* empty-state pill shared across the effectiveness + subject cards */
 .ov-empty{display:flex;align-items:center;gap:14px;min-height:52px;padding:12px 16px;
