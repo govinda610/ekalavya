@@ -852,8 +852,8 @@ _OVCSS = """
 .bmeta{min-width:0;display:flex;flex-direction:column;gap:1px}
 .bmeta b{font-family:var(--f-title);font-size:13.5px;color:var(--parch);line-height:1.15}
 .badge.earned .bmeta b{color:var(--gold-bright)}
-.bdesc{font-family:var(--f-mono);font-size:10.5px;color:var(--parch-dim);line-height:1.3}
-.btag{font-family:var(--f-mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
+.bdesc{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);line-height:1.3}
+.btag{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
 .bempty{font-family:var(--f-mono);font-size:12px;padding:14px 0}
 /* a gentle sheen crossing the epic earned coins — pure flourish, motion-gated */
 .badge.earned.tier-epic .bemblem::before{content:"";position:absolute;inset:0;border-radius:50%;

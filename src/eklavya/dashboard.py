@@ -550,21 +550,21 @@ h2 .ic{width:16px;height:16px}
 /* skill map */
 table{width:100%;border-collapse:separate;border-spacing:5px}
 .heat th.ax{color:var(--parch-mute);font-family:var(--f-mono);font-weight:400;text-align:center;
-  font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
+  font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
 .heat th.pillar{text-align:left;color:var(--parch);white-space:nowrap;font-size:13px;font-weight:400;
   font-family:var(--f-title);padding-right:8px}
 .cell{text-align:center;border:1px solid var(--line-soft);border-radius:7px;padding:9px 6px;font-size:10px;
   font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.03em;transition:transform .1s}
 .cell:hover{transform:translateY(-1px)}
 .cell.empty{border-style:dashed;border-color:var(--line-soft)}.cell.empty::after{content:"·";color:var(--parch-mute)}
-.legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:10px;color:var(--parch-dim);
+.legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);
   letter-spacing:.06em;text-transform:uppercase;flex-wrap:wrap}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .legend .legend-int i.grad{width:32px;border-radius:3px;background:linear-gradient(90deg,rgba(231,182,75,.16),var(--gold))}
 
 /* axis bars */
 .bars{display:flex;flex-direction:column;gap:13px;margin-top:4px}
-.barlabel{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);text-transform:uppercase;
+.barlabel{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);text-transform:uppercase;
   letter-spacing:.05em;margin-bottom:4px}
 .bartrack{height:12px;border-radius:999px;background:rgba(6,9,20,.7);border:1px solid var(--line-soft);overflow:hidden}
 .bar{height:100%;border-radius:999px;transition:width .5s}

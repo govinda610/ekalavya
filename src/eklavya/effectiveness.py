@@ -666,7 +666,7 @@ _EFCSS = """
   display:flex;flex-direction:column;gap:2px;min-width:0}
 .dico{color:var(--gold-bright)}.dico .ic{color:var(--gold-bright)}
 .dval{font-family:var(--f-display);font-size:20px;font-weight:700;color:var(--parch);font-variant-numeric:tabular-nums}
-.dlabel{font-family:var(--f-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--parch-mute)}
+.dlabel{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--parch-mute)}
 @media(max-width:560px){.drow{grid-template-columns:repeat(2,1fr)}.card{max-width:100%;min-width:0}}
 """
 
