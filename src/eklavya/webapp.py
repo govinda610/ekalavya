@@ -793,6 +793,16 @@ def create_app():
             raise HTTPException(status_code=404)
         return {"ok": True}
 
+    # --- interview campaigns (file-backed, read-only) ----------------------
+    # A campaign is a living markdown file the agent maintains in workspace/campaigns/;
+    # this just lists them so the launcher can offer a "resume" picker. No CRUD — the
+    # agent owns the files via the floor file tools.
+    @app.get("/api/campaigns")
+    def campaigns_list() -> list:
+        from . import campaigns
+
+        return campaigns.list_campaigns()
+
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
     # non-admins, so the surface's existence isn't disclosed). Visible in the SPA only to the
@@ -1186,6 +1196,49 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .modetile.teal .mt-g,.modetile.peacock .mt-g{color:var(--peacock-bright)}
 .modetile.forest .mt-g{color:var(--forest-lit)}
 @media(max-width:600px){.modes-grid{grid-template-columns:1fr}}
+/* ===== Interview-campaign launcher — a focused modal (Operate lens: familiar form
+   controls, status, empty states), themed to the mythic palette. Namespaced .camp-. ===== */
+.camp-card{width:100%;max-width:560px;max-height:88vh;overflow:auto;background:var(--card-surface);
+  border:var(--card-edge);border-radius:var(--r-lg);box-shadow:var(--card-lift),0 40px 90px -30px rgba(0,0,0,.8);padding:26px 26px 22px}
+.camp-head{display:flex;align-items:center;gap:12px;margin:0 0 4px}
+.camp-head .camp-g{flex:none;color:var(--gold-bright);width:30px;height:30px}
+.camp-head .camp-g .ekg{width:30px;height:30px}
+.camp-kicker{font-family:var(--f-mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase;color:var(--gold-deep)}
+.camp-h2{font-family:var(--f-display);font-weight:800;font-size:22px;color:var(--parch);margin:1px 0 0;letter-spacing:.01em}
+.camp-sub{font-family:var(--f-body);font-style:italic;color:var(--parch-dim);font-size:13.5px;margin:8px 0 0;line-height:1.5}
+.camp-seclbl{font-family:var(--f-mono);font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--gold);margin:20px 0 11px;display:flex;align-items:center;gap:9px}
+.camp-seclbl::after{content:"";flex:1;height:1px;background:var(--line-gold)}
+.camp-field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.camp-field label{font-family:var(--f-mono);font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--parch-dim)}
+.camp-field input,.camp-field textarea{background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:var(--r-sm);
+  color:var(--parch);font-family:var(--f-body);font-size:14px;padding:10px 12px;outline:none;transition:.15s;width:100%;box-sizing:border-box}
+.camp-field textarea{resize:vertical;min-height:70px;line-height:1.5}
+.camp-field input::placeholder,.camp-field textarea::placeholder{color:var(--parch-mute)}
+.camp-field input:focus,.camp-field textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(231,182,75,.2)}
+.camp-go{margin-top:4px;width:100%;min-height:44px;font-family:var(--f-title);font-size:14px;letter-spacing:.04em;cursor:pointer;
+  color:var(--ink);border:1px solid var(--gold);border-radius:var(--r-sm);background:linear-gradient(180deg,var(--gold-bright),var(--gold));
+  box-shadow:0 8px 22px -10px rgba(231,182,75,.7);transition:.15s;display:flex;align-items:center;justify-content:center;gap:8px}
+.camp-go:hover:not(:disabled){transform:translateY(-1px);box-shadow:0 12px 28px -10px rgba(231,182,75,.8)}
+.camp-go:focus-visible{outline:none;box-shadow:0 0 0 3px rgba(231,182,75,.35)}
+.camp-go:disabled{opacity:.45;cursor:not-allowed;box-shadow:none}
+.camp-list{display:flex;flex-direction:column;gap:9px}
+.camp-row{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:12px 14px;cursor:pointer;min-height:44px;
+  background:var(--panel-inner);border:1px solid var(--line-soft);border-radius:var(--r-md);color:var(--parch);transition:.15s;box-shadow:var(--panel-inner-lift)}
+.camp-row:hover{border-color:var(--gold);transform:translateY(-1px)}
+.camp-row:focus-visible{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(231,182,75,.4)}
+.camp-row .camp-rg{flex:none;color:var(--gold-deep);width:20px;height:20px}
+.camp-row .camp-rg .ekg{width:20px;height:20px}
+.camp-rbody{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+.camp-rt{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.camp-rm{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--parch-mute)}
+.camp-pill{flex:none;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:var(--r-pill);
+  border:1px solid currentColor;background:rgba(6,9,20,.5)}
+.camp-pill.active{color:var(--peacock-bright)}
+.camp-pill.won{color:var(--gold-bright)}
+.camp-pill.lost{color:var(--vermilion-glow)}
+.camp-pill.withdrawn{color:var(--parch-mute)}
+.camp-empty{font-family:var(--f-body);font-size:13px;color:var(--parch-dim);line-height:1.55;padding:14px 16px;text-align:center;
+  border:1px dashed var(--line-gold);border-radius:var(--r-md);background:rgba(6,9,20,.35)}
 /* ===== P4 post-login chooser — "Constellation of the Archer". All namespaced ekch- and
    scoped to #chooser-ov so it never collides with the rest of the app. Animations auto-quiet
    under body.reduce-motion (global rule above). Devanagari uses the vendored --f-deva. ===== */
@@ -2212,6 +2265,38 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <button onclick="pickChooserMode('practice')">◑ Ekalavya picks my weakest spot</button>
       </div>
     </div>
+  </div>
+</div>
+<!-- Interview-campaign launcher — intercepts the campaign mode pick to set up a new
+     campaign (company/role/HR intake → seeds the agent) or resume a living one. -->
+<div id="camp-ov" class="modes-ov" onclick="if(event.target===this)closeCampaignLauncher()">
+  <div class="camp-card" role="dialog" aria-modal="true" aria-labelledby="camp-title">
+    <div class="camp-head">
+      <span class="camp-g" id="campGlyph" aria-hidden="true"></span>
+      <div>
+        <div class="camp-kicker">Interview campaign</div>
+        <h2 class="camp-h2" id="camp-title">Mount a campaign</h2>
+      </div>
+    </div>
+    <p class="camp-sub">A campaign runs a real role end to end — research, every round planned, each stumble turned into a scheduled drill.</p>
+
+    <div class="camp-seclbl">Begin a new one</div>
+    <div class="camp-field">
+      <label for="campCompany">Company</label>
+      <input id="campCompany" autocomplete="off" placeholder="e.g. Outreach" oninput="syncCampGo()" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('campRole').focus();}">
+    </div>
+    <div class="camp-field">
+      <label for="campRole">Role</label>
+      <input id="campRole" autocomplete="off" placeholder="e.g. Senior AI Engineer (Knowledge Graph)" oninput="syncCampGo()" onkeydown="if(event.key==='Enter'){event.preventDefault();if(!document.getElementById('campGo').disabled)startNewCampaign();}">
+    </div>
+    <div class="camp-field">
+      <label for="campHr">What HR has told you so far <span style="text-transform:none;letter-spacing:0;color:var(--parch-mute)">(optional)</span></label>
+      <textarea id="campHr" placeholder="The loop, round names, interviewers, dates, the JD — paste anything you already know."></textarea>
+    </div>
+    <button class="camp-go" id="campGo" disabled onclick="startNewCampaign()">Begin the campaign</button>
+
+    <div class="camp-seclbl">Resume a campaign</div>
+    <div class="camp-list" id="campList"></div>
   </div>
 </div>
 <nav id="mnav" aria-label="Sections">
@@ -3331,6 +3416,9 @@ async function runCode(){
 // nothing is open does Esc cancel a stream (and never while editing a past turn).
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape') return;
+  const camp=document.getElementById('camp-ov');
+  // the campaign launcher opens on top of everything — dismiss it first and swallow the key.
+  if(camp && camp.classList.contains('on')){ e.preventDefault(); e.stopPropagation(); closeCampaignLauncher(); return; }
   const chooser=document.getElementById('chooser-ov');
   // the post-login chooser takes precedence when open — dismiss it and swallow the key so it
   // never also aborts an in-flight reply. Only when it's closed do the other handlers run.
@@ -3472,7 +3560,9 @@ function openModes(){
   document.getElementById('modes').classList.add('on');
 }
 function closeModes(){ document.getElementById('modes').classList.remove('on'); }
-function pickMode(v){ document.getElementById('mode').value=v; closeModes(); newSession(); }
+function pickMode(v){
+  if(v==='campaign'){ closeModes(); openCampaignLauncher(); return; }
+  document.getElementById('mode').value=v; closeModes(); newSession(); }
 // P4 post-login chooser — "Constellation of the Archer" (top-level themed overlay, shown on the
 // Forest landing for an already-onboarded returning user; first-run users go to onboarding, not here).
 function _ekEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -3527,10 +3617,79 @@ function pickChooserMode(v){
   // showView('practice') (which auto-kickoffs) AND newSession(true) double-fired the first message —
   // the second wiped the first's log + collided on the `streaming` guard, so nothing showed until
   // the learner typed something manually.
+  // Campaign is a long-lived, multi-session project — route it through its own launcher
+  // (set up a new one, or resume a living one) instead of the generic single-shot kickoff.
+  if(v==='campaign'){ closeChooser(); openCampaignLauncher(); return; }
   closeChooser(); document.getElementById('mode').value=v; newSession(false); showView('practice');
 }
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
+
+// --- interview-campaign launcher ---
+// A campaign spans many sessions around one real role, so it gets a dedicated launcher
+// rather than the generic kickoff: a NEW form (company/role/HR intake → seeds the agent's
+// first message) and a RESUME picker over the living campaign files in workspace/campaigns/.
+function openCampaignLauncher(){
+  document.getElementById('campGlyph').innerHTML=_EKGLYPH.campaign;
+  document.getElementById('campCompany').value='';
+  document.getElementById('campRole').value='';
+  document.getElementById('campHr').value='';
+  syncCampGo(); loadCampaigns();
+  document.getElementById('camp-ov').classList.add('on');
+  setTimeout(function(){ var c=document.getElementById('campCompany'); if(c) c.focus(); }, 60);
+}
+function closeCampaignLauncher(){ document.getElementById('camp-ov').classList.remove('on'); }
+function syncCampGo(){
+  var company=document.getElementById('campCompany').value.trim();
+  var role=document.getElementById('campRole').value.trim();
+  document.getElementById('campGo').disabled=!(company&&role);
+}
+function loadCampaigns(){
+  var box=document.getElementById('campList');
+  box.innerHTML='<div class="camp-empty">Loading…</div>';
+  fetch('/api/campaigns').then(function(r){return r.json();}).then(function(list){
+    box.innerHTML='';
+    if(!list.length){ box.innerHTML='<div class="camp-empty">No campaigns in flight yet. Begin one above — it will live on here to resume any time.</div>'; return; }
+    list.forEach(function(c){
+      var row=document.createElement('button'); row.className='camp-row'; row.type='button';
+      var g=document.createElement('span'); g.className='camp-rg'; g.setAttribute('aria-hidden','true'); g.innerHTML=_EKGLYPH.campaign;
+      var body=document.createElement('div'); body.className='camp-rbody';
+      var t=document.createElement('div'); t.className='camp-rt';
+      t.textContent=(c.role||'Campaign')+(c.company?(' · '+c.company):'');
+      var m=document.createElement('div'); m.className='camp-rm'; m.textContent='updated '+rel(c.updated);
+      body.appendChild(t); body.appendChild(m);
+      var st=(c.status||'active').toLowerCase();
+      var pill=document.createElement('span'); pill.className='camp-pill '+st; pill.textContent=st;
+      row.appendChild(g); row.appendChild(body); row.appendChild(pill);
+      row.addEventListener('click', function(){ resumeCampaign(c.file, c.role, c.company); });
+      box.appendChild(row);
+    });
+  }).catch(function(){ box.innerHTML='<div class="camp-empty">Could not load campaigns.</div>'; });
+}
+function startNewCampaign(){
+  var company=document.getElementById('campCompany').value.trim();
+  var role=document.getElementById('campRole').value.trim();
+  var hr=document.getElementById('campHr').value.trim();
+  if(!company||!role) return;
+  var msg="Start an interview campaign for the "+role+" role at "+company+".";
+  if(hr) msg+="\n\nHere is what HR / the recruiter has told me so far:\n\n"+hr;
+  msg+="\n\nSet up the campaign file for this role, then tell me the plan and what you need from me first.";
+  closeCampaignLauncher();
+  document.getElementById('mode').value='campaign';
+  newSession(false);          // fresh thread + empty log, no generic kickoff
+  stream(msg);                // our intake IS the first turn (sets streaming before showView)
+  showView('practice');       // maybeAutoKickoff sees the in-flight stream and stays out of the way
+}
+function resumeCampaign(file, role, company){
+  var msg="Let's resume my interview campaign";
+  if(role&&company) msg+=" for the "+role+" role at "+company;
+  msg+=". Read /workspace/campaigns/"+file+" and pick up where we left off — remind me where the campaign stands and what's next.";
+  closeCampaignLauncher();
+  document.getElementById('mode').value='campaign';
+  newSession(false);
+  stream(msg);
+  showView('practice');
+}
 
 // --- chats drawer (persistent history) ---
 function rel(s){ return (s||'').replace('T',' ').slice(0,16); }
