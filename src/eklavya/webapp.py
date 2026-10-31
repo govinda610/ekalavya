@@ -794,6 +794,16 @@ def create_app():
             raise HTTPException(status_code=404)
         return {"ok": True}
 
+    # --- interview campaigns (file-backed, read-only) ----------------------
+    # A campaign is a living markdown file the agent maintains in workspace/campaigns/;
+    # this just lists them so the launcher can offer a "resume" picker. No CRUD — the
+    # agent owns the files via the floor file tools.
+    @app.get("/api/campaigns")
+    def campaigns_list() -> list:
+        from . import campaigns
+
+        return campaigns.list_campaigns()
+
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
     # non-admins, so the surface's existence isn't disclosed). Visible in the SPA only to the
@@ -1013,6 +1023,13 @@ background:linear-gradient(90deg,transparent,var(--line-gold) 22%,var(--line-gol
 .logo{font-family:var(--f-display);font-weight:800;font-size:20px;letter-spacing:.12em;display:flex;align-items:center;gap:9px}
 .logo .bowmark{filter:drop-shadow(0 2px 8px rgba(231,182,75,.4))}
 .logo .g{color:transparent;background:linear-gradient(180deg,#fff6df,var(--gold-bright) 45%,var(--gold) 75%,var(--gold-deep));-webkit-background-clip:text;background-clip:text}
+/* Solid-colour fallback for every gradient-clipped heading on browsers that lack
+   background-clip:text — otherwise the text would render transparent/invisible. Modern
+   browsers support the clip, so this block never applies and the gradient look is unchanged. */
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){
+  .logo .g,.treehead .g,.cerbox .clvl,.loop .step .n{color:var(--gold-bright);background:none}
+  .dbig{color:var(--vermilion-glow);background:none}
+}
 .creed{font-family:var(--f-deva);color:var(--gold-bright);font-size:12px;letter-spacing:.02em;opacity:.85}
 .tab{font-family:var(--f-mono);letter-spacing:.1em;text-transform:uppercase;font-size:11px;color:var(--parch-dim);
 background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;cursor:pointer;transition:.16s}
@@ -1026,7 +1043,7 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
 .ed-back{display:none}
 .scrolllatest{display:none}   /* the scroll-to-latest FAB is a phones-only affordance */
 /* provider chip — compact pill, not raw wrapped debug text */
-.who{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;color:var(--parch-dim);text-transform:uppercase;
+.who{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--parch-dim);text-transform:uppercase;
  background:rgba(6,9,20,.5);border:1px solid var(--line-gold);border-radius:999px;padding:5px 11px;
  white-space:nowrap;flex:none;cursor:default}
 .who:empty{display:none}
@@ -1055,7 +1072,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
  background:linear-gradient(90deg,transparent,var(--line-gold),transparent)}
 #prail .rmh-meta{flex:1;min-width:0}
 #prail .rmh-name{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-ember);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
 #prail .rmh-caret{color:var(--parch-dim);font-size:9px;flex:none}
 .acctmenu{position:absolute;left:12px;right:12px;bottom:72px;z-index:80;padding:13px 13px 12px;border-radius:11px;
  background:linear-gradient(160deg,rgba(30,24,18,.98),rgba(16,12,7,.98));border:1px solid var(--line-gold);box-shadow:0 18px 44px -12px rgba(0,0,0,.78)}
@@ -1246,7 +1263,7 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-seclbl{font-family:var(--f-display);font-size:11px;letter-spacing:.28em;color:var(--gold);margin:16px 0 10px;opacity:.85}
 #chooser-ov .ekch-pillars{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:980px}
 #chooser-ov .ekch-chip{font-family:var(--f-body);font-size:12px;color:var(--parch-dim);padding:6px 13px;border-radius:var(--r-pill);cursor:pointer;position:relative;background:rgba(9,12,24,.66);border:1px solid var(--line-gold);display:flex;align-items:center;gap:7px;transition:.16s;box-shadow:0 4px 14px -6px rgba(0,0,0,.8)}
-#chooser-ov .ekch-chip .ekch-pct{font-family:var(--f-display);font-size:10.5px;color:var(--parch-mute)}
+#chooser-ov .ekch-chip .ekch-pct{font-family:var(--f-display);font-size:11px;color:var(--parch-mute)}
 #chooser-ov .ekch-chip .ekch-bar{position:absolute;left:6px;right:6px;bottom:2px;height:2px;border-radius:2px;background:rgba(79,214,192,.2)}
 #chooser-ov .ekch-chip .ekch-bar::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:var(--peacock-bright);border-radius:2px;box-shadow:0 0 6px var(--peacock-bright)}
 #chooser-ov .ekch-chip:hover{border-color:var(--gold);color:var(--parch);transform:translateY(-1px)}
@@ -1271,6 +1288,22 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-seal{width:44px;height:44px;border-radius:50%;flex:0 0 auto;background:radial-gradient(circle at 38% 34%,#d85a44,#a83521 60%,#7d2314);box-shadow:0 6px 16px -4px rgba(0,0,0,.7),inset 0 2px 4px rgba(255,255,255,.3),inset 0 -4px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;color:#f7d98a;font-size:20px;border:2px solid rgba(125,35,20,.6);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 #chooser-ov .ekch-skip button{font-family:var(--f-title);font-size:15px;color:var(--gold-bright);background:rgba(9,12,24,.6);border:1px solid var(--line-gold);border-radius:var(--r-pill);padding:11px 30px;cursor:pointer;letter-spacing:.03em;transition:.2s;box-shadow:0 6px 20px -8px rgba(0,0,0,.8)}
 #chooser-ov .ekch-skip button:hover{background:rgba(231,182,75,.14)}
+/* Resume-a-campaign strip — read-only list of living campaigns, themed to the chooser's dark glass. */
+#chooser-ov .ekch-camplist{display:flex;flex-direction:column;gap:9px;width:100%;max-width:560px;margin:0 auto}
+#chooser-ov .ekch-camp{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:11px 14px;cursor:pointer;min-height:44px;background:rgba(9,12,24,.66);border:1px solid var(--line-gold);border-radius:var(--r-md);color:var(--parch);transition:.16s;box-shadow:0 4px 14px -6px rgba(0,0,0,.8)}
+#chooser-ov .ekch-camp:hover{border-color:var(--gold);transform:translateY(-1px)}
+#chooser-ov .ekch-camp:focus-visible{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(231,182,75,.4)}
+#chooser-ov .ekch-camp .ekch-cg{flex:none;color:var(--gold-deep);width:20px;height:20px}
+#chooser-ov .ekch-camp .ekch-cg .ekg{width:20px;height:20px}
+#chooser-ov .ekch-cbody{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+#chooser-ov .ekch-ct{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chooser-ov .ekch-cm{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--parch-mute)}
+#chooser-ov .ekch-cpill{flex:none;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:var(--r-pill);border:1px solid currentColor;background:rgba(6,9,20,.5)}
+#chooser-ov .ekch-cpill.active{color:var(--peacock-bright)}
+#chooser-ov .ekch-cpill.won{color:var(--gold-bright)}
+#chooser-ov .ekch-cpill.lost{color:var(--vermilion-glow)}
+#chooser-ov .ekch-cpill.withdrawn{color:var(--parch-mute)}
+#chooser-ov .ekch-cempty{font-family:var(--f-body);font-style:italic;font-size:13px;color:var(--parch-dim);line-height:1.55;padding:12px 16px;text-align:center;border:1px dashed var(--line-gold);border-radius:var(--r-md);background:rgba(6,9,20,.35);max-width:560px;margin:0 auto}
 /* NO filter/will-change on the chooser's bg layers: filter(blur/drop-shadow)+will-change on large
    animated layers made Chrome's compositor flash those layers BLACK (top god-ray row + bottom ember
    row). Glow now comes from gradients/opacity only; the sole motion is transform-only rotation
@@ -1285,6 +1318,9 @@ button.submit{font-family:var(--f-title);letter-spacing:.02em;font-size:13px;bac
 border-radius:var(--r-sm);padding:8px 15px;font-weight:600;cursor:pointer;transition:.16s}
 button.submit:hover{background:rgba(231,182,75,.16)}
 button.ghost{background:rgba(6,9,20,.5);color:var(--parch-dim);border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:8px 13px;cursor:pointer;font-family:var(--f-title);font-size:13px;transition:.16s}
+/* inline button icon — small line-art SVG replacing an emoji glyph in a text button/label */
+.bico{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;flex:none}
+.cedit .bico{width:13px;height:13px;margin-right:0;vertical-align:-2px}
 button.ghost:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
 button.ghost.run{color:var(--peacock-bright);border-color:rgba(46,163,160,.4)}
 button.ghost.run:hover{color:var(--peacock-bright);border-color:var(--peacock)}
@@ -1501,7 +1537,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .lib-pgroup .lib-grid{margin-top:10px}
 .lib-phead{display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft)}
 .lib-phead .lp-name{font-family:var(--f-display);font-size:16px;letter-spacing:.01em;color:var(--parch)}
-.lib-phead .lp-n{font-family:var(--f-mono);font-size:10px;color:var(--gold-ember);border:1px solid var(--line-gold);border-radius:20px;padding:1px 8px}
+.lib-phead .lp-n{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);border:1px solid var(--line-gold);border-radius:20px;padding:1px 8px}
 .artcard{position:relative;padding:18px 20px;display:flex;flex-direction:column;gap:8px;cursor:pointer;
  border:1px solid rgba(231,182,75,.22);border-radius:var(--r-md);
  background:linear-gradient(168deg,rgba(46,38,30,.72) 0%,rgba(28,26,42,.7) 34%,rgba(13,14,28,.82) 100%);
@@ -1606,7 +1642,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .tmenu .tm-custom{width:100%;font-family:var(--f-body);font-size:12px;color:var(--parch-dim);background:none;border:1px dashed var(--line-soft);border-radius:6px;padding:7px;cursor:pointer;margin-bottom:6px}
 .tmenu .tm-custom:hover{color:var(--parch);border-color:var(--gold-deep)}
 .tmenu .tm-stop{width:100%;font-family:var(--f-mono);font-size:11px;color:var(--vermilion-glow);background:rgba(214,59,42,.1);border:1px solid rgba(214,59,42,.4);border-radius:6px;padding:7px;cursor:pointer}
-.sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-ember);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
+.sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-deep);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
 #penaltybtn.off{color:var(--vermilion-glow);border-color:rgba(214,59,42,.5)}
 #drawerscrim{position:fixed;inset:0;z-index:900;background:rgba(2,6,12,.62);opacity:0;pointer-events:none;transition:opacity .22s;backdrop-filter:blur(1.5px)}
 #drawerscrim.open{opacity:1;pointer-events:auto}
@@ -2040,7 +2076,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="tm-stop" onclick="stopTimer()">Stop timer</button>
     </div>
   </span>
-  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress">⏹ Wrap up</button>
+  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>Wrap up</button>
   </div>
   <div class="hud" id="hud"></div>
   <button class="hdr-more" aria-label="Session menu" onclick="toggleHdrMenu(event)">⋯</button>
@@ -2081,7 +2117,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="scrolllatest" id="scrolllatest" aria-label="Scroll to latest" onclick="scrollToLatest()" hidden>↓</button>
       <div class="resumebar hidden" id="resumebar">
         <input type="file" id="resumefile" accept="application/pdf,.pdf" hidden onchange="uploadResume()">
-        <button class="ghost" onclick="document.getElementById('resumefile').click()">📄 Upload résumé / LinkedIn PDF (optional)</button>
+        <button class="ghost" onclick="document.getElementById('resumefile').click()"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" stroke="currentColor" stroke-width="1.6"/><path d="M14 3v4h4" stroke="currentColor" stroke-width="1.6"/></svg>Upload résumé / LinkedIn PDF (optional)</button>
         <span class="resumehint" id="resumehint">grounds your setup in your real experience · export LinkedIn via “Save to PDF”</span>
       </div>
       <div class="inbar">
@@ -2098,11 +2134,11 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
           <option value="practice">Daily practice</option>
           <option value="mock">Mock interview</option>
           <option value="aiinterview">AI-enabled interview</option>
-          <option value="gauntlet">⚔ The Gauntlet</option>
-          <option value="blitz">⚡ Blitz</option>
-          <option value="boss">🐉 Boss fight</option>
+          <option value="gauntlet">The Gauntlet</option>
+          <option value="blitz">Rapid recall</option>
+          <option value="boss">Trial of mastery</option>
           <option value="takehome">Take-home</option>
-          <option value="campaign">⚑ Interview campaign</option>
+          <option value="campaign">Interview campaign</option>
           <option value="onboard">First-time setup</option>
         </select>
         <div class="seg" id="rightseg" role="tablist" aria-label="Right pane">
@@ -2121,7 +2157,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         </div>
       </div>
       <div id="assistpanel" class="hidden">
-        <div class="asshead">🤖 AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
+        <div class="asshead"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
         <div class="asslog" id="asslog"></div>
         <div class="assbar">
           <input id="assin" placeholder="ask the AI assistant for help…" autocomplete="off">
@@ -2208,6 +2244,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <div class="ekch-pillars" id="chooserGroves"></div>
       <div class="ekch-seclbl">◈&nbsp;&nbsp;CHOOSE A MODE</div>
       <div class="ekch-constel" id="chooserModesGrid"></div>
+      <div class="ekch-seclbl">◆&nbsp;&nbsp;RESUME A CAMPAIGN</div>
+      <div class="ekch-camplist" id="chooserCampList"></div>
       <div class="ekch-skip">
         <div class="ekch-seal ekch-dev">ए</div>
         <button onclick="pickChooserMode('practice')">◑ Ekalavya picks my weakest spot</button>
@@ -2655,7 +2693,7 @@ function vizShell(bodyHtml){
    +"button:hover{background:rgba(231,182,75,.24)}a{color:#7fd7c4}"
    +"</style></head><body>"+bodyHtml
    +"<script>window.addEventListener('load',function(){try{renderMathInElement(document.body,"
-   +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}catch(e){}});<\/script>"
+   +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});}catch(e){}});<\/script>"
    +"</body></html>";
 }
 function renderArtifact(a){
@@ -3032,7 +3070,7 @@ function typesetMath(el){
   if(!el || !window.renderMathInElement) return;
   try{ renderMathInElement(el, {delimiters:[
     {left:'$$',right:'$$',display:true}, {left:'\\[',right:'\\]',display:true},
-    {left:'\\(',right:'\\)',display:false}, {left:'$',right:'$',display:false}
+    {left:'\\(',right:'\\)',display:false}
   ], throwOnError:false, ignoredTags:['script','noscript','style','textarea','pre','code']}); }catch(e){}
 }
 // Sanitize + parse markdown, degrading gracefully if a vendored lib failed to load
@@ -3457,8 +3495,8 @@ const _EKGLYPH={
 const MODES=[
  {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Gated drills tuned to your weakest spots.',                 c:'teal'},
  {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',          d:'Endless, escalating. It hunts your weaknesses and uses them against you. Die, learn, rematch.', c:'red'},
- {v:'blitz',      g:_EKGLYPH.blitz,      t:'Blitz',                 d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
- {v:'boss',       g:_EKGLYPH.boss,       t:'Boss fight',            d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
+ {v:'blitz',      g:_EKGLYPH.blitz,      t:'Rapid recall',          d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
+ {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',      d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
  {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',        d:'A realistic loop with an honest, specific scorecard.',       c:'peacock'},
  {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview',  d:'The 2026 format — graded on HOW you wield the AI, not just the answer.', c:'teal'},
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',             d:'A longer, build-something assignment on your own time.',      c:'forest'},
@@ -3473,7 +3511,8 @@ function openModes(){
   document.getElementById('modes').classList.add('on');
 }
 function closeModes(){ document.getElementById('modes').classList.remove('on'); }
-function pickMode(v){ document.getElementById('mode').value=v; closeModes(); newSession(); }
+function pickMode(v){
+  document.getElementById('mode').value=v; closeModes(); newSession(); }
 // P4 post-login chooser — "Constellation of the Archer" (top-level themed overlay, shown on the
 // Forest landing for an already-onboarded returning user; first-run users go to onboarding, not here).
 function _ekEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -3495,6 +3534,7 @@ function showChooser(){
         '<span class="ekch-td">The master finds your weakest spot.</span></button>';
   }
   ov.classList.add('on');
+  loadChooserCampaigns();  // populate the "resume a campaign" strip (read-only, best-effort)
   // Hide <main> entirely while the chooser is open. The chooser is an opaque, position:fixed
   // overlay that fully covers <main>, so this is invisible — but it STOPS the animated Forest
   // scene (SMIL fireflies/god-rays/mist) from repainting behind the overlay, which was churning
@@ -3528,10 +3568,51 @@ function pickChooserMode(v){
   // showView('practice') (which auto-kickoffs) AND newSession(true) double-fired the first message —
   // the second wiped the first's log + collided on the `streaming` guard, so nothing showed until
   // the learner typed something manually.
+  // Campaign is a long-lived project, but STARTING one stays a conversational intake turn — the
+  // agent asks for the role/company/loop itself — so the Campaign tile fires the same generic
+  // kickoff as any other mode. Resuming a living campaign is handled by the strip below the grid.
   closeChooser(); document.getElementById('mode').value=v; newSession(false); showView('practice');
 }
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
+
+// --- resume-a-campaign strip (post-login chooser) ---
+// A campaign spans many sessions around one real role. STARTING one stays a conversational intake
+// turn (the Campaign tile fires the generic kickoff and the agent asks for the role/company/loop),
+// so there is no setup form here. This strip only RESUMES a living campaign by re-opening a
+// campaign-mode session over its file in workspace/campaigns/ — read-only, best-effort.
+function loadChooserCampaigns(){
+  var box=document.getElementById('chooserCampList'); if(!box) return;
+  box.innerHTML='<div class="ekch-cempty">Reading the war-room…</div>';
+  fetch('/api/campaigns').then(function(r){return r.json();}).then(function(list){
+    box.innerHTML='';
+    if(!list.length){ box.innerHTML='<div class="ekch-cempty">No campaigns yet. Choose <b>Interview campaign</b> above and Ekalavya will set one up with you — it lives on here to resume any time.</div>'; return; }
+    list.forEach(function(c){
+      var row=document.createElement('button'); row.className='ekch-camp'; row.type='button';
+      var g=document.createElement('span'); g.className='ekch-cg'; g.setAttribute('aria-hidden','true'); g.innerHTML=_EKGLYPH.campaign;
+      var body=document.createElement('div'); body.className='ekch-cbody';
+      var t=document.createElement('div'); t.className='ekch-ct';
+      t.textContent=(c.role||'Campaign')+(c.company?(' · '+c.company):'');
+      var m=document.createElement('div'); m.className='ekch-cm'; m.textContent='updated '+rel(c.updated);
+      body.appendChild(t); body.appendChild(m);
+      var st=(c.status||'active').toLowerCase();
+      var pill=document.createElement('span'); pill.className='ekch-cpill '+st; pill.textContent=st;
+      row.appendChild(g); row.appendChild(body); row.appendChild(pill);
+      row.addEventListener('click', function(){ resumeCampaign(c.file, c.role, c.company); });
+      box.appendChild(row);
+    });
+  }).catch(function(){ box.innerHTML='<div class="ekch-cempty">Could not load campaigns.</div>'; });
+}
+function resumeCampaign(file, role, company){
+  var msg="Let's resume my interview campaign";
+  if(role&&company) msg+=" for the "+role+" role at "+company;
+  msg+=". Read /workspace/campaigns/"+file+" and pick up where we left off — remind me where the campaign stands and what's next.";
+  closeChooser();
+  document.getElementById('mode').value='campaign';
+  newSession(false);
+  stream(msg);
+  showView('practice');
+}
 
 // --- chats drawer (persistent history) ---
 function rel(s){ return (s||'').replace('T',' ').slice(0,16); }
@@ -3546,8 +3627,10 @@ async function loadChats(){
       const ci=el('ci'), ct=el('ct'), cm=el('cm');
       ct.textContent=c.title||'(untitled)'; cm.textContent=(c.mode||'')+' · '+rel(c.updated_at);
       ci.appendChild(ct); ci.appendChild(cm);
-      const ed=document.createElement('button'); ed.className='cedit'; ed.textContent='✎'; ed.title='rename';
-      const del=document.createElement('button'); del.className='cedit cdel'; del.textContent='🗑'; del.title='delete';
+      const ed=document.createElement('button'); ed.className='cedit'; ed.title='rename';
+      ed.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M4 20l1-4L16 5l3 3L8 19z' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/><path d='M14 7l3 3' stroke='currentColor' stroke-width='1.5'/></svg>";
+      const del=document.createElement('button'); del.className='cedit cdel'; del.title='delete';
+      del.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/></svg>";
       it.appendChild(ci); it.appendChild(ed); it.appendChild(del);
       ci.onclick=()=>openChat(c.thread_id);
       ed.onclick=(e)=>{ e.stopPropagation(); renameChat(c.thread_id, c.title); };
@@ -4295,6 +4378,11 @@ _HEAD = (
 
 _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — the archer who taught himself</title>
+<meta name="description" content="Ekalavya is a self-directed coaching guru for technical interview prep: gated drills tuned to your weakest spots, honest scorecards, and a mastery forest that grows as you do.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Ekalavya — the archer who taught himself">
+<meta property="og:description" content="A self-directed coaching guru for technical interview prep — gated drills, honest scorecards, and a mastery forest that grows as you do.">
+<meta property="og:type" content="website">
 """ + _HEAD + r"""
 <style>body{padding:0;min-height:100vh}
 /* the landing sits ON the hero itself — the animated Option E scene fills the hero band,
@@ -4370,6 +4458,11 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 # design-system classes (.wrap, .eyebrow, h2.sec, .sec-sub, .frame, .divider, .dotrule, footer).
 _ABOUT = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — About the method</title>
+<meta name="description" content="What Ekalavya is, the self-taught-archer story it is named for, and how its practice loop turns every stumble into a scheduled drill.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Ekalavya — About the method">
+<meta property="og:description" content="The self-taught-archer story behind Ekalavya, and how its practice loop turns every stumble into a scheduled drill.">
+<meta property="og:type" content="website">
 """ + _HEAD + r"""
 <style>body{padding:0}
 /* a slim About hero: the gold wordmark on the uniform indigo ground (no scene — this is a read page) */
