@@ -184,6 +184,12 @@ CREATE TABLE IF NOT EXISTS goal_reviews (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- `thread_id` binds the sitting to the LangGraph chat thread it happened on, so a
+-- closed session's conversation can be found and read back for session-close extraction.
+-- `carryover_note` is the 1-3 sentence brief the extractor distils for the learner's NEXT
+-- session (report.py folds it into the private per-turn context). `extracted_at` marks that
+-- the session has already been handed to the extractor (idempotent — extracted at most once).
+-- All three additive; NULL on legacy rows (see session_extract.py).
 CREATE TABLE IF NOT EXISTS sessions (
     id            INTEGER PRIMARY KEY,
     planned_min   INTEGER,
@@ -194,7 +200,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     mode          TEXT,          -- guided | yolo | auto
     started_at    TEXT NOT NULL DEFAULT (datetime('now')),
     ended_at      TEXT,
-    last_active   TEXT           -- bumped each turn; lets us reuse an open sitting / measure elapsed
+    last_active   TEXT,          -- bumped each turn; lets us reuse an open sitting / measure elapsed
+    thread_id     TEXT,          -- the chat thread this sitting happened on (for session-close extraction)
+    carryover_note TEXT,         -- 1-3 sentence brief for the NEXT session (distilled at close)
+    extracted_at  TEXT           -- when session-close extraction ran (NULL = not yet)
 );
 
 -- Repos the learner has explicitly allow-listed for scanning.

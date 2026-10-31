@@ -84,6 +84,9 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
         from .chatstore import touch_chat
 
         touch_chat(thread_id, mode=mode)
+        from . import progress
+
+        progress.note_thread(thread_id)  # bind this thread to the open sitting (for extraction)
 
     if replay:  # resuming — show the prior turns, don't re-run the kickoff
         for m in replay:

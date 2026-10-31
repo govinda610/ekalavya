@@ -189,6 +189,14 @@ def _migrate(conn: sqlite3.Connection) -> None:
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_session ON tutor_turns(session_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_concept ON tutor_turns(concept)")
+    # Session-close extraction (see session_extract.py + schema.sql): bind each sitting to its
+    # chat thread (so its transcript is findable), store the distilled carryover brief for the
+    # next session, and mark when extraction ran (so it happens at most once). Additive + guarded;
+    # `init_db` also runs these from schema.sql, so this keeps _migrate self-contained for
+    # databases made by an earlier version. NULL on legacy rows.
+    _add_col(conn, "sessions", "thread_id", "TEXT")
+    _add_col(conn, "sessions", "carryover_note", "TEXT")
+    _add_col(conn, "sessions", "extracted_at", "TEXT")
     # === Unified Subject Framework (docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md) ===
     # Additive + guarded + reversible: create the registry tables, add `subject`/answer_type/
     # score columns (backfilling legacy rows to 'coding'), and rebuild `ratings` (UNIQUE change +
