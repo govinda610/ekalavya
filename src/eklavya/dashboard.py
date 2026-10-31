@@ -614,6 +614,9 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 @media(max-width:560px){
   .b-map,.card:has(.heat){overflow-x:auto}
   .heat{min-width:340px}
+  /* pin the pillar column while the wide map scrolls sideways, so the skill name stays visible.
+     The box-shadow fills the 5px border-spacing gap so scrolled cells don't peek through the seam. */
+  .heat th.pillar{position:sticky;left:0;z-index:2;background:#141221;box-shadow:5px 0 0 #141221}
   .xptext{font-size:10px}
   .charmid{min-width:0;width:100%}
   .hero{padding:18px}

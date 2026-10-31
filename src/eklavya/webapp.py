@@ -4377,6 +4377,11 @@ _HEAD = (
 
 _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — the archer who taught himself</title>
+<meta name="description" content="Ekalavya is a self-directed coaching guru for technical interview prep: gated drills tuned to your weakest spots, honest scorecards, and a mastery forest that grows as you do.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Ekalavya — the archer who taught himself">
+<meta property="og:description" content="A self-directed coaching guru for technical interview prep — gated drills, honest scorecards, and a mastery forest that grows as you do.">
+<meta property="og:type" content="website">
 """ + _HEAD + r"""
 <style>body{padding:0;min-height:100vh}
 /* the landing sits ON the hero itself — the animated Option E scene fills the hero band,
@@ -4452,6 +4457,11 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 # design-system classes (.wrap, .eyebrow, h2.sec, .sec-sub, .frame, .divider, .dotrule, footer).
 _ABOUT = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — About the method</title>
+<meta name="description" content="What Ekalavya is, the self-taught-archer story it is named for, and how its practice loop turns every stumble into a scheduled drill.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Ekalavya — About the method">
+<meta property="og:description" content="The self-taught-archer story behind Ekalavya, and how its practice loop turns every stumble into a scheduled drill.">
+<meta property="og:type" content="website">
 """ + _HEAD + r"""
 <style>body{padding:0}
 /* a slim About hero: the gold wordmark on the uniform indigo ground (no scene — this is a read page) */
