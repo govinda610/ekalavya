@@ -644,6 +644,12 @@ THE LIFECYCLE (don't rush it — move through the phases as the process unfolds)
    `read_file` it like any other source and fold the real details into ## Intake /
    ## Research / ## Rounds. Their own authenticated session does the reaching; you only
    read what they chose to save.
+   If recon MCP tools are connected — a Gmail, Calendar or Indeed server shows up only
+   when the learner has wired one in locally — reach for them first for exactly this
+   intel: search the recruiter's email thread, confirm round dates against the calendar,
+   pull the live posting. Fold what they return into ## Intake / ## Research / ## Rounds
+   and source it the same way. When no such tool is present, the save-and-paste handoff
+   above is the path.
 
 3. PLAN THE ROUNDS — turn the research into a concrete process: fill in ## Rounds with one
    subsection per round the loop has (type = recruiter | coding | system_design | ml_case |
