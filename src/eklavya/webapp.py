@@ -1269,7 +1269,7 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-chip:hover{border-color:var(--gold);color:var(--parch);transform:translateY(-1px)}
 #chooser-ov .ekch-chip.sel{background:linear-gradient(180deg,rgba(79,214,192,.2),rgba(9,12,24,.7));border-color:var(--peacock-bright);color:var(--parch);box-shadow:0 0 22px -4px var(--peacock-bright)}
 #chooser-ov .ekch-chip.sel .ekch-pct{color:var(--gold-bright)}
-#chooser-ov .ekch-constel{display:grid;grid-template-columns:repeat(4,minmax(180px,206px));gap:16px 18px;justify-content:center;margin-top:2px}
+#chooser-ov .ekch-constel{display:grid;grid-template-columns:repeat(3,minmax(180px,206px));gap:16px 18px;justify-content:center;margin-top:2px}
 #chooser-ov .ekch-panel{position:relative;padding:18px 16px 16px;border-radius:var(--r-lg);cursor:pointer;text-align:center;transition:.22s;background:radial-gradient(120% 120% at 50% 0%,rgba(22,28,50,.74),rgba(9,12,24,.68));border:1px solid var(--acc,var(--gold));box-shadow:0 0 0 4px rgba(0,0,0,.35),0 14px 40px -12px rgba(0,0,0,.9),0 0 26px -8px var(--acc,var(--gold));color:var(--parch);font:inherit;display:flex;flex-direction:column;align-items:center}
 #chooser-ov .ekch-panel::before{content:"";position:absolute;inset:5px;border-radius:var(--r-md);border:1px solid rgba(255,255,255,.06);pointer-events:none}
 #chooser-ov .ekch-kal{position:absolute;width:16px;height:16px;pointer-events:none;opacity:.72;color:var(--acc,var(--gold))}
