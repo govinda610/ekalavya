@@ -468,7 +468,7 @@ h2 .ic{width:16px;height:16px}
 .rank-medallion .rank-ring .arc{transition:stroke-dashoffset 1.2s cubic-bezier(.22,.7,.25,1)}
 .rank-medallion .rmlabel{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
 .rank-medallion .rmnum{font-family:var(--f-display);font-size:30px;font-weight:800;line-height:1;color:var(--gold-bright);text-shadow:0 2px 8px rgba(231,182,75,.4)}
-.rank-medallion .rmtag{font-family:var(--f-mono);font-size:9px;letter-spacing:.2em;color:var(--parch-mute);margin-top:1px}
+.rank-medallion .rmtag{font-family:var(--f-mono);font-size:11px;letter-spacing:.2em;color:var(--parch-mute);margin-top:1px}
 .charmid{min-width:260px}
 .rank{font-family:var(--f-title);font-size:22px;font-weight:600;letter-spacing:.06em;color:var(--gold-bright)}
 .prog-line{font-family:var(--f-mono);font-size:13px;color:var(--parch-dim);margin:8px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}

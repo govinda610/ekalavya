@@ -721,7 +721,7 @@ _OVCSS = """
 .ov-cred.rising{border-top-color:var(--forest-lit)}
 .ov-cred.falling{border-top-color:var(--vermilion-glow)}
 .ov-cred.flat{border-top-color:var(--peacock-bright)}
-.ovc-k{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
+.ovc-k{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
 .ovc-v{font-family:var(--f-display);font-size:26px;font-weight:800;line-height:1;color:var(--gold-bright);
   font-variant-numeric:tabular-nums;text-transform:capitalize}
 .ov-cred.rising .ovc-v{color:var(--forest-lit)}
