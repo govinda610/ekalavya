@@ -2739,7 +2739,7 @@ function vizShell(bodyHtml){
    +"button:hover{background:rgba(231,182,75,.24)}a{color:#7fd7c4}"
    +"</style></head><body>"+bodyHtml
    +"<script>window.addEventListener('load',function(){try{renderMathInElement(document.body,"
-   +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}catch(e){}});<\/script>"
+   +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});}catch(e){}});<\/script>"
    +"</body></html>";
 }
 function renderArtifact(a){
@@ -3116,7 +3116,7 @@ function typesetMath(el){
   if(!el || !window.renderMathInElement) return;
   try{ renderMathInElement(el, {delimiters:[
     {left:'$$',right:'$$',display:true}, {left:'\\[',right:'\\]',display:true},
-    {left:'\\(',right:'\\)',display:false}, {left:'$',right:'$',display:false}
+    {left:'\\(',right:'\\)',display:false}
   ], throwOnError:false, ignoredTags:['script','noscript','style','textarea','pre','code']}); }catch(e){}
 }
 // Sanitize + parse markdown, degrading gracefully if a vendored lib failed to load
