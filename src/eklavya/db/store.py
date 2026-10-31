@@ -170,6 +170,25 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "id INTEGER PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, value TEXT, "
         "occurred_at TEXT, note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))"
     )
+    # Cross-learner learning spine (see schema.sql): a STABLE item_key on items (so the same
+    # drill maps to the same key within a DB and across learners for shared bank items), and a
+    # tutor_turns table capturing which teaching move preceded a correct attempt. Additive +
+    # guarded; `init_db` also runs these from schema.sql, so this is the belt-and-braces guard
+    # that keeps _migrate self-contained for databases made by an earlier version.
+    _add_col(conn, "items", "item_key", "TEXT")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_items_key ON items(item_key) WHERE item_key IS NOT NULL"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS tutor_turns ("
+        "id INTEGER PRIMARY KEY, session_id INTEGER REFERENCES sessions(id), thread_id TEXT, "
+        "turn_kind TEXT NOT NULL, labeled_by TEXT NOT NULL DEFAULT 'middleware', "
+        "subject TEXT, pillar TEXT, axis TEXT, concept TEXT, item_key TEXT, "
+        "attempt_id INTEGER REFERENCES attempts(id), led_to_correct INTEGER, "
+        "detail TEXT, model TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_session ON tutor_turns(session_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_concept ON tutor_turns(concept)")
     # === Unified Subject Framework (docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md) ===
     # Additive + guarded + reversible: create the registry tables, add `subject`/answer_type/
     # score columns (backfilling legacy rows to 'coding'), and rebuild `ratings` (UNIQUE change +
