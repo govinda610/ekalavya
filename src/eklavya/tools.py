@@ -383,6 +383,16 @@ def suggest_focus(minutes: int = 30) -> str:
                FROM ratings r JOIN pillars p ON p.id = r.pillar_id
                ORDER BY r.rating ASC LIMIT 5"""
         ).fetchall()
+        # Error patterns: concepts fumbled MORE THAN ONCE and still unresolved — a
+        # recurring gap to attack as a pattern, not a one-off (the misconceptions ledger
+        # is written by schedule_review and the graders).
+        recurring = conn.execute(
+            """SELECT concept, COUNT(*) AS n
+               FROM misconceptions
+               WHERE resolved IS NULL AND concept IS NOT NULL AND TRIM(concept) <> ''
+               GROUP BY concept HAVING n >= 2
+               ORDER BY n DESC, MAX(identified) DESC LIMIT 5"""
+        ).fetchall()
     finally:
         conn.close()
     n_items = max(1, min(6, minutes // 10))
@@ -392,6 +402,9 @@ def suggest_focus(minutes: int = 30) -> str:
         lines += [f"  - {r['pillar']} / {r['axis']} ({level_of(r['rating'])})" for r in weak]
     else:
         lines.append("No ratings yet — run onboarding first, or start with a fundamentals drill.")
+    if recurring:
+        lines.append("Recurring gaps (fumbled repeatedly, still unresolved — fix the pattern):")
+        lines += [f"  - {r['concept']} (×{r['n']})" for r in recurring]
     due = due_now()
     if due:
         lines.append("Reviews due (spaced repetition): " + ", ".join(due[:8]))
@@ -1019,6 +1032,31 @@ def record_assessment(outcomes: list, context: str = "", subject: str = DEFAULT_
             f"({res['n_correct']}/{res['n_items']} correct on the frozen benchmark)")
 
 
+def schedule_review(concept: str, note: str = "") -> str:
+    """Flag a concept the learner is weak on and schedule it for spaced review — even
+    when there was NO graded drill (e.g. a fumble surfaced in an interview retro or a
+    self-reflection). It records the gap in the misconceptions ledger AND schedules/boosts
+    an FSRS review card for `concept`, so it resurfaces in daily practice (`suggest_focus`
+    already pulls due cards). For graded work, use `grade_and_record` / `grade_rubric`
+    instead — those already schedule from the score. `note` is what exposed the gap."""
+    from . import scheduling
+
+    concept = (concept or "").strip()
+    if not concept:
+        return "schedule_review: empty concept ignored"
+    conn = connect()
+    try:
+        conn.execute(
+            "INSERT INTO misconceptions(concept, wrong_model, identified) VALUES(?, ?, ?)",
+            (concept, (note or "").strip() or None, _now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    due = scheduling.schedule(concept, correct=False)
+    return f"flagged '{concept}' and scheduled a review card (due {due[:10]})"
+
+
 from .assist import record_bug_verdict, review_ai_usage  # noqa: E402
 from .github import read_github  # noqa: E402
 from .resume import read_resume  # noqa: E402
@@ -1054,7 +1092,7 @@ from .resume import read_resume  # noqa: E402
 # grade_and_record_subject / grade_rubric) are the ONLY agent-facing write path to ratings.
 AGENT_TOOLS = [
     grade_and_record, grade_and_record_subject, grade_rubric, web_search, read_github,
-    read_resume, get_questions, add_question, save_baseline, suggest_focus,
+    read_resume, get_questions, add_question, save_baseline, suggest_focus, schedule_review,
     review_ai_usage, record_bug_verdict, run_bash,
     remember_preference, recall_preferences,
 ]
