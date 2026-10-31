@@ -475,6 +475,7 @@ def create_app():
             except Exception:
                 pass
             progress.ensure_session(_SESSION_MIN.get(mode, 30), mode)  # open/reuse this sitting
+            progress.note_thread(thread)  # bind this chat thread to the sitting (for extraction)
         # Temporal awareness: prepend a fresh, private clock/recap line each turn (elapsed,
         # gap since last visit, last-time topics, due reviews, today's date). Also gives the
         # otherwise-dateless onboarding agent today's date. Shared with CLI/TUI for parity.
