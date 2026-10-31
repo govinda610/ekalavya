@@ -721,7 +721,7 @@ _OVCSS = """
 .ov-cred.rising{border-top-color:var(--forest-lit)}
 .ov-cred.falling{border-top-color:var(--vermilion-glow)}
 .ov-cred.flat{border-top-color:var(--peacock-bright)}
-.ovc-k{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
+.ovc-k{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
 .ovc-v{font-family:var(--f-display);font-size:26px;font-weight:800;line-height:1;color:var(--gold-bright);
   font-variant-numeric:tabular-nums;text-transform:capitalize}
 .ov-cred.rising .ovc-v{color:var(--forest-lit)}
@@ -798,7 +798,7 @@ _OVCSS = """
 .ov-jright .card{flex:1}
 .ov-ach{grid-area:ach}
 .ov-chron{grid-area:chron;max-height:340px;overflow:auto}
-@media(max-width:820px){.ov-jgrid{grid-template-columns:1fr;grid-template-areas:"tl" "jr" "ach" "chron"}.ov-timeline,.ov-chron{max-height:none}}
+@media(max-width:820px){.ov-jgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"tl" "jr" "ach" "chron"}.ov-timeline,.ov-chron{max-height:none}}
 
 /* empty-state pill shared across the effectiveness + subject cards */
 .ov-empty{display:flex;align-items:center;gap:14px;min-height:52px;padding:12px 16px;
@@ -852,8 +852,8 @@ _OVCSS = """
 .bmeta{min-width:0;display:flex;flex-direction:column;gap:1px}
 .bmeta b{font-family:var(--f-title);font-size:13.5px;color:var(--parch);line-height:1.15}
 .badge.earned .bmeta b{color:var(--gold-bright)}
-.bdesc{font-family:var(--f-mono);font-size:10.5px;color:var(--parch-dim);line-height:1.3}
-.btag{font-family:var(--f-mono);font-size:9.5px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
+.bdesc{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);line-height:1.3}
+.btag{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
 .bempty{font-family:var(--f-mono);font-size:12px;padding:14px 0}
 /* a gentle sheen crossing the epic earned coins — pure flourish, motion-gated */
 .badge.earned.tier-epic .bemblem::before{content:"";position:absolute;inset:0;border-radius:50%;

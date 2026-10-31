@@ -468,7 +468,7 @@ h2 .ic{width:16px;height:16px}
 .rank-medallion .rank-ring .arc{transition:stroke-dashoffset 1.2s cubic-bezier(.22,.7,.25,1)}
 .rank-medallion .rmlabel{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
 .rank-medallion .rmnum{font-family:var(--f-display);font-size:30px;font-weight:800;line-height:1;color:var(--gold-bright);text-shadow:0 2px 8px rgba(231,182,75,.4)}
-.rank-medallion .rmtag{font-family:var(--f-mono);font-size:9px;letter-spacing:.2em;color:var(--parch-mute);margin-top:1px}
+.rank-medallion .rmtag{font-family:var(--f-mono);font-size:11px;letter-spacing:.2em;color:var(--parch-mute);margin-top:1px}
 .charmid{min-width:260px}
 .rank{font-family:var(--f-title);font-size:22px;font-weight:600;letter-spacing:.06em;color:var(--gold-bright)}
 .prog-line{font-family:var(--f-mono);font-size:13px;color:var(--parch-dim);margin:8px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -550,21 +550,21 @@ h2 .ic{width:16px;height:16px}
 /* skill map */
 table{width:100%;border-collapse:separate;border-spacing:5px}
 .heat th.ax{color:var(--parch-mute);font-family:var(--f-mono);font-weight:400;text-align:center;
-  font-size:10px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
+  font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
 .heat th.pillar{text-align:left;color:var(--parch);white-space:nowrap;font-size:13px;font-weight:400;
   font-family:var(--f-title);padding-right:8px}
 .cell{text-align:center;border:1px solid var(--line-soft);border-radius:7px;padding:9px 6px;font-size:10px;
   font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.03em;transition:transform .1s}
 .cell:hover{transform:translateY(-1px)}
 .cell.empty{border-style:dashed;border-color:var(--line-soft)}.cell.empty::after{content:"·";color:var(--parch-mute)}
-.legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:10px;color:var(--parch-dim);
+.legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);
   letter-spacing:.06em;text-transform:uppercase;flex-wrap:wrap}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .legend .legend-int i.grad{width:32px;border-radius:3px;background:linear-gradient(90deg,rgba(231,182,75,.16),var(--gold))}
 
 /* axis bars */
 .bars{display:flex;flex-direction:column;gap:13px;margin-top:4px}
-.barlabel{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);text-transform:uppercase;
+.barlabel{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);text-transform:uppercase;
   letter-spacing:.05em;margin-bottom:4px}
 .bartrack{height:12px;border-radius:999px;background:rgba(6,9,20,.7);border:1px solid var(--line-soft);overflow:hidden}
 .bar{height:100%;border-radius:999px;transition:width .5s}
@@ -614,6 +614,9 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 @media(max-width:560px){
   .b-map,.card:has(.heat){overflow-x:auto}
   .heat{min-width:340px}
+  /* pin the pillar column while the wide map scrolls sideways, so the skill name stays visible.
+     The box-shadow fills the 5px border-spacing gap so scrolled cells don't peek through the seam. */
+  .heat th.pillar{position:sticky;left:0;z-index:2;background:#141221;box-shadow:5px 0 0 #141221}
   .xptext{font-size:10px}
   .charmid{min-width:0;width:100%}
   .hero{padding:18px}
