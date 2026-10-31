@@ -10,6 +10,7 @@ from the signature, and we can unit-test them directly without any LLM.
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -498,6 +499,69 @@ def run_bash(command: str, explanation: str) -> str:
 PASS_THRESHOLD = 0.5
 
 
+def item_key(subject: str, pillar: str, axis: str, concept: str,
+             grader: str, content: str) -> str:
+    """A STABLE content hash identifying a drill. Deterministic across databases, so the
+    SAME drill content yields the SAME key in every learner's DB — the join that lets us
+    pool shared bank/benchmark items across learners (and dedupe repeats within a DB).
+    `content` is the grader-side invariant (hidden tests, the objective key, or the
+    prompt+rubric) — the part that stays constant even when prose wording varies."""
+    raw = "\x1f".join([
+        (subject or "").strip().lower(), (pillar or "").strip().lower(),
+        (axis or "").strip().lower(), (concept or "").strip().lower(),
+        (grader or "").strip().lower(), (content or "").strip(),
+    ])
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:20]
+
+
+def _get_or_create_item(conn, subject: str, pillar: str, axis: str, concept: str,
+                        grader: str, content: str, difficulty: int | None = None) -> int | None:
+    """Return the local items.id for a drill, creating the row on first sight. Keyed by the
+    stable content hash so repeats dedupe. Never raises into the grading path — on any error
+    it returns None (the attempt simply records item_id=NULL, exactly as before)."""
+    try:
+        key = item_key(subject, pillar, axis, concept, grader, content)
+        row = conn.execute("SELECT id FROM items WHERE item_key = ?", (key,)).fetchone()
+        if row:
+            return row["id"]
+        pid = conn.execute("SELECT id FROM pillars WHERE name = ?", (pillar.strip(),)).fetchone()
+        pid = pid["id"] if pid else None
+        cur = conn.execute(
+            "INSERT INTO items(pillar_id, axis, difficulty, prompt, grader, source, item_key) "
+            "VALUES(?, ?, ?, ?, ?, 'generated', ?)",
+            (pid, axis, difficulty, (concept or "")[:500], grader, key),
+        )
+        return cur.lastrowid
+    except Exception:
+        return None
+
+
+def log_tutor_turn(turn_kind: str, *, labeled_by: str = "middleware", subject: str | None = None,
+                   pillar: str | None = None, axis: str | None = None, concept: str | None = None,
+                   item_key: str | None = None, thread_id: str | None = None,
+                   detail: str | None = None, model: str | None = None) -> None:
+    """Record one teaching move into tutor_turns, linked to the current session. Fail-safe:
+    any error is swallowed so logging can NEVER break a tool call or a lesson. `attempt_id`/
+    `led_to_correct` stay NULL here — record_attempt fills them when the learner next attempts
+    this concept, closing the (intervention → outcome) pair."""
+    from . import progress
+
+    try:
+        conn = connect()
+        try:
+            conn.execute(
+                "INSERT INTO tutor_turns(session_id, thread_id, turn_kind, labeled_by, subject, "
+                "pillar, axis, concept, item_key, detail, model) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (progress.current_session(conn), thread_id, turn_kind, labeled_by, subject,
+                 pillar, axis, concept, item_key, detail, model),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+
 def record_attempt(
     pillar: str,
     axis: str,
@@ -509,9 +573,17 @@ def record_attempt(
     subject: str = DEFAULT_SUBJECT,
     score: float | None = None,
     answer_type: str = "code",
+    item_grader: str | None = None,
+    item_content: str | None = None,
 ) -> str:
     """Record one graded attempt: updates the rating, schedules the review, logs
     it, awards XP, and extends the streak. Call this after each drill is judged.
+
+    item_grader/item_content: when the caller knows the drill's grader kind and its
+    grader-side invariant (hidden tests / objective key / prompt+rubric), the attempt is
+    linked to a stable items row (get-or-create by content hash) instead of item_id=NULL.
+    This is what makes attempts poolable by drill across sessions and learners. Omitting
+    them keeps the legacy behaviour (item_id=NULL).
 
     subject: registry key (coding/maths/stats/ml/cs_theory); defaults to coding.
     axis: a CORE axis or a subject extension (legacy coding names remapped losslessly).
@@ -563,13 +635,30 @@ def record_attempt(
             "INSERT INTO rating_history(pillar, axis, subject, old_rating, new_rating) VALUES(?, ?, ?, ?, ?)",
             (pillar.strip(), axis, subject, current, new_rating),
         )
-        conn.execute(
+        item_id = None
+        if item_grader is not None:
+            item_id = _get_or_create_item(conn, subject, pillar.strip(), axis, concept,
+                                          item_grader, item_content or "")
+        sid = progress.current_session(conn)
+        cur = conn.execute(
             """INSERT INTO attempts(item_id, session_id, confidence, correct, seconds, ai_off,
                                     detail, subject, answer_type, score)
-               VALUES(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (progress.current_session(conn), int(confidence), int(correct_bool),
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (item_id, sid, int(confidence), int(correct_bool),
              float(seconds), int(bool(ai_off)), concept, subject, answer_type, frac),
         )
+        # Close the (teaching move → outcome) pairs: link this session's still-unlinked
+        # tutor turns for this concept to the attempt they led to. Scoped by session + concept
+        # so we don't attribute an unrelated concept's turns. Fail-safe if tutor_turns is absent.
+        try:
+            conn.execute(
+                "UPDATE tutor_turns SET attempt_id = ?, led_to_correct = ? "
+                "WHERE attempt_id IS NULL AND session_id IS ? "
+                "AND (concept = ? OR concept IS NULL)",
+                (cur.lastrowid, int(correct_bool), sid, concept),
+            )
+        except Exception:
+            pass
         conn.commit()
     finally:
         conn.close()
@@ -624,7 +713,8 @@ def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str
     r = run_tests(code, tests)
     verdict = "PASS ✓" if r.ok else "FAIL ✗"
     summary = record_attempt(pillar, axis, concept, confidence, bool(r.ok), seconds,
-                             ai_off=ai_off, subject=subject)
+                             ai_off=ai_off, subject=subject,
+                             item_grader="hidden_tests", item_content=tests)
     out = f"{verdict} (verified in sandbox, {r.seconds:.2f}s; tests validated against reference)\n"
     if r.stdout.strip():
         out += f"stdout:\n{r.stdout.strip()}\n"
@@ -678,7 +768,7 @@ def grade_and_record_subject(
     verdict = "PASS ✓" if res.score >= PASS_THRESHOLD else "FAIL ✗"
     summary = record_attempt(pillar, axis, concept, confidence, res.score >= PASS_THRESHOLD,
                              seconds, ai_off=ai_off, subject=subject, score=res.score,
-                             answer_type=atype)
+                             answer_type=atype, item_grader=atype, item_content=key)
     return _clip(f"{verdict} ({atype} grader, deterministic: {res.detail})\n\n{summary}")
 
 
@@ -754,7 +844,8 @@ def grade_rubric(
         w = sum(p[0] for p in parts) or 1.0
         frac = sum(p[0] * p[1] for p in parts) / w
         record_attempt(pillar, ax, concept, confidence, frac >= PASS_THRESHOLD, seconds,
-                       ai_off=True, subject=subject, score=frac, answer_type=answer_type)
+                       ai_off=True, subject=subject, score=frac, answer_type=answer_type,
+                       item_grader="rubric", item_content=prompt)
         recorded.append(f"{ax} {frac:.2f}")
 
     verdict = "PASS ✓" if res["score"] >= PASS_THRESHOLD else "PARTIAL"
