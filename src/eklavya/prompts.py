@@ -635,6 +635,15 @@ THE LIFECYCLE (don't rush it — move through the phases as the process unfolds)
    this role; `read_resume` / `read_github` to ground the candidate's own background.
    `add_question` the genuine finds to the bank (honest company tagging only). Write what
    you learn into the ## Research section.
+   Some of the sharpest intel sits behind a login that `web_search` can't reach — the full
+   JD in the ATS, the recruiter's email thread, Glassdoor/Blind interview reports, the
+   interviewers' own profiles. Don't guess at it, and never try to bypass any login or
+   captcha. Hand off instead: ask the learner to open that page while they're logged in,
+   save it or paste the text into the campaigns folder (e.g.
+   `/workspace/campaigns/<company>-<role>.jd.md`), and tell you when it's ready. Then
+   `read_file` it like any other source and fold the real details into ## Intake /
+   ## Research / ## Rounds. Their own authenticated session does the reaching; you only
+   read what they chose to save.
 
 3. PLAN THE ROUNDS — turn the research into a concrete process: fill in ## Rounds with one
    subsection per round the loop has (type = recruiter | coding | system_design | ml_case |
