@@ -107,7 +107,7 @@ TEACHING_PRINCIPLES = """
   already there; they can toggle back to the editor whenever they want. Inside such a widget,
   **Chart.js** (global `Chart`, v4) is ALREADY loaded and themed for the dark Canvas — you
   write only a title, a one-line caption, a sized `<canvas>`, controls, and a `<script>` that
-  builds the chart and updates it on input. LaTeX math in captions renders ($…$ inline, $$…$$
+  builds the chart and updates it on input. LaTeX math in captions renders (\\(…\\) inline, $$…$$
   display, via KaTeX); unicode (σ, μ, x²) works too. Keep it correct and simple; then tell them
   to open ✦ Canvas and play with it, and teach FROM it. If the learner's profile says they're a
   VISUAL LEARNER, make visuals your DEFAULT medium — build a diagram or interactive for most new
