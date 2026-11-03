@@ -1074,6 +1074,16 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 #prail .rmh-name{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
 #prail .rmh-caret{color:var(--parch-dim);font-size:9px;flex:none}
+/* top-left "new session" — the AI-app convention (Claude/ChatGPT new-chat), pinned to the
+   head of the rail so starting fresh is always one click top-left, not buried in the drawer. */
+#prail .rail-new{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:2px 0 12px;
+ padding:11px 12px;border-radius:9px;cursor:pointer;font-family:var(--f-title);font-size:14px;letter-spacing:.02em;
+ color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold-deep));
+ border:1px solid var(--gold-bright);box-shadow:0 6px 18px -8px rgba(231,182,75,.7),inset 0 1px 0 rgba(255,255,255,.3);
+ transition:transform .14s,box-shadow .14s,filter .14s}
+#prail .rail-new:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 10px 24px -8px rgba(231,182,75,.85),inset 0 1px 0 rgba(255,255,255,.35)}
+#prail .rail-new:active{transform:translateY(0)}
+#prail .rail-new svg{flex:none}
 .acctmenu{position:absolute;left:12px;right:12px;bottom:72px;z-index:80;padding:13px 13px 12px;border-radius:11px;
  background:linear-gradient(160deg,rgba(30,24,18,.98),rgba(16,12,7,.98));border:1px solid var(--line-gold);box-shadow:0 18px 44px -12px rgba(0,0,0,.78)}
 .acctmenu[hidden]{display:none}
@@ -1580,9 +1590,21 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  background:rgba(6,9,20,.5);border:1px solid var(--line-soft);padding:6px 12px;border-radius:5px;cursor:pointer;transition:.16s}
 .ttab:hover{color:var(--gold-bright)} .ttab.on{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.08)}
 .ttab:disabled{opacity:.4;cursor:default}
+/* map-style toggle: Pilgrim Trail (pseudo-3D, default) vs Flat map (2D constellation).
+   Floats on the map canvas top-right (clear of the flat-map minimap, which sits top-left). */
+.mapmode{position:absolute;top:12px;right:12px;z-index:6;display:flex;gap:4px;
+ background:rgba(6,9,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ border:1px solid var(--line-soft);border-radius:8px;padding:3px;box-shadow:0 6px 18px -8px rgba(0,0,0,.6)}
+.mapmode .mm{font-family:var(--f-mono);letter-spacing:.04em;font-size:11px;color:var(--parch-dim);
+ background:none;border:0;padding:6px 11px;border-radius:5px;cursor:pointer;transition:.16s;white-space:nowrap}
+.mapmode .mm:hover{color:var(--gold-bright)}
+.mapmode .mm.on{color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold-deep));box-shadow:0 2px 8px -3px rgba(231,182,75,.6)}
 /* the map is edge-to-edge; the SVG covers the pane (slice) so it always fills, no letterbox */
 .mapframe{flex:1;min-height:0;overflow:hidden;display:flex;background:#141026;position:relative}
 .mapframe svg{display:block;width:100%;height:100%;flex:1;min-height:0}
+.forestroad{position:absolute;inset:0;width:100%;height:100%}
+.road-empty{margin:auto;max-width:420px;padding:40px;text-align:center;font-family:var(--f-mono);
+ font-size:13px;line-height:1.6;color:var(--parch-dim)}
 .grove{transition:filter .2s}
 .grove:not(.locked){cursor:pointer}
 .grove:not(.locked):hover{filter:brightness(1.15) drop-shadow(0 0 14px rgba(231,182,75,.45))}
@@ -2084,6 +2106,10 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 </header>
 <main>
   <nav id="prail" aria-label="Sections">
+    <button class="rail-new" onclick="newSession()" title="Begin a fresh session — a new chat with the guru">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span>New session</span>
+    </button>
     <div class="rail-group">Practice</div>
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg> Arena</div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg> Forest Map</div>
@@ -2185,13 +2211,20 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     <div class="treehead">
       <span class="ttitle"><span class="g">The Forest of Mastery</span></span>
       <span class="tsub" id="treesub">groves on a winding path · a tap enters a grove</span>
-      <span class="grow"></span>
       <div class="treetabs">
         <button class="ttab on" id="tabForest" onclick="showForest()">◆ Forest-map overview</button>
         <button class="ttab" id="tabTrack" onclick="showGrove()" disabled>→ Single track</button>
       </div>
+      <span class="grow"></span>
     </div>
-    <div class="mapframe"><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple."></svg></div>
+    <div class="mapframe">
+      <!-- map-style toggle floats on the canvas (top-right), like a map/satellite switch —
+           always one place, never fights the header or the flat-map minimap overlay. -->
+      <div class="mapmode" id="mapmode" role="group" aria-label="Map style">
+        <button class="mm on" id="mmTrail" onclick="setMapMode('trail')" title="Walk the winding pilgrim trail to the temple">⛰ Pilgrim Trail</button>
+        <button class="mm" id="mmFlat" onclick="setMapMode('flat')" title="The flat constellation overview map">✦ Flat map</button>
+      </div>
+      <div id="forestroad" class="forestroad"></div><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple." style="display:none"></svg></div>
   </div>
   <div id="library"></div>
   <div id="settings"></div>
@@ -2316,7 +2349,15 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 <script src="/static/katex/katex.min.js"></script>
 <script src="/static/katex/contrib/auto-render.min.js"></script>
 <script src="/static/monaco/vs/loader.js"></script>
+<!-- Forest map engines. forest2d_proto.js is a SUPERSET of forest2d.js that also exposes the
+     _art/_backdrop billboard library the pseudo-3D Pilgrim Trail needs. Load proto first and
+     snapshot those two internals, then let the canonical forest2d.js own the flat-map API on
+     window.Forest2D (unchanged behaviour), and re-attach the art so the trail renderer finds it. -->
+<script src="/static/forest2d_proto.js"></script>
+<script>window.__roadArt={_art:window.Forest2D._art,_backdrop:window.Forest2D._backdrop};</script>
 <script src="/static/forest2d.js"></script>
+<script>Object.assign(window.Forest2D,window.__roadArt);</script>
+<script src="/static/forest_road.js"></script>
 <script>
 // mermaid is vendored locally; if it somehow failed to load, degrade gracefully rather
 // than throwing at boot (diagrams simply render as their raw code blocks).
@@ -2368,7 +2409,7 @@ function showView(v){
   if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); maybeAutoKickoff(); }
   if(v==='prog') document.getElementById('progframe').src='/progress';   // reload → latest metrics
   if(v==='profile') document.getElementById('pframe').src='/profile';  // reload → latest profile/goals
-  if(v==='tree') showForest();
+  if(v==='tree') showMap();
   if(v==='library') loadLibrary();
   if(v==='settings') loadSettings();
   if(v==='leaderboard') loadLeaderboard();
@@ -2853,11 +2894,55 @@ function _freshlyMastered(groves){
   try{ localStorage.setItem('forestMastered', JSON.stringify(now)); }catch(e){}
   return fresh;
 }
+// Map style: 'trail' = the pseudo-3D Pilgrim Trail (ForestRoad, default), 'flat' = the painterly
+// 2D constellation map (Forest2D). showMap() is the tree-view entry point; it honours the current
+// mode so a return visit re-opens the same style.
+let _mapMode='trail', _roadMounted=false;
+function showMap(){ setMapMode(_mapMode); }
+function setMapMode(m){
+  _mapMode=m;
+  const mt=document.getElementById('mmTrail'), mf=document.getElementById('mmFlat');
+  if(mt) mt.classList.toggle('on', m==='trail');
+  if(mf) mf.classList.toggle('on', m==='flat');
+  const road=document.getElementById('forestroad'), svg=document.getElementById('forestsvg'),
+        tabs=document.querySelector('#tree .treetabs'), sub=document.getElementById('treesub');
+  if(m==='trail'){
+    if(svg) svg.style.display='none';
+    if(road) road.style.display='';
+    if(tabs) tabs.style.display='none';   // overview/single-track are flat-map concepts
+    if(sub) sub.textContent='the pilgrim trail to the temple · scroll up to walk forward';
+    mountRoad();
+  } else {
+    if(road){ road.style.display='none'; if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false; }
+    if(svg) svg.style.display='';
+    if(tabs) tabs.style.display='';
+    showForest();
+  }
+}
+// Fetch the live forest, map each grove to the trail's {name,pct,state}, and mount/update the Road.
+async function mountRoad(){
+  const el=document.getElementById('forestroad');
+  if(!el || !window.ForestRoad) return;
+  let groves=[], td=0, ta=0;
+  try{
+    const f=await fetch('/api/forest').then(r=>r.json());
+    (f.groves||[]).forEach(g=>{ td+=g.done||0; ta+=g.total||0;
+      groves.push({ name:g.pillar, pct: g.total? Math.round(100*g.done/g.total):0, done:g.done||0, total:g.total||0,
+        state: g.status==='blossoming'?'done':(g.status==='active'?'active':'locked') }); });
+  }catch(e){}
+  if(!groves.length){   // no curriculum yet — don't show the renderer's sample trail as if it were theirs
+    if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false;
+    el.innerHTML='<div class="road-empty">No forest yet — finish onboarding and Ekalavya will plant your trail to the temple.</div>';
+    return;
+  }
+  const data={groves:groves, progressPct: ta? Math.round(100*td/ta):0};
+  if(_roadMounted){ ForestRoad.update(data); } else { el.innerHTML=''; ForestRoad.mount(el, data); _roadMounted=true; }
+}
 async function showForest(){
   const svg=document.getElementById('forestsvg');
   document.getElementById('tabForest').classList.add('on');
   document.getElementById('tabTrack').classList.remove('on');
-  document.getElementById('treesub').textContent='a winding path from the entrance to the temple · tap a grove to enter';
+  document.getElementById('treesub').textContent='tap a grove to enter';
   const c=await Forest2D.showOverview(svg,{reduced:_reducedMotion(),onGrove:(p)=>showGrove(p)});
   _curFocus = c ? c.active : null;
   document.getElementById('tabTrack').disabled=!_curFocus;
