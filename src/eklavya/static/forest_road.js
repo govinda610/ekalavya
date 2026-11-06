@@ -135,8 +135,9 @@
     const CAM_STOP = Z_TEMPLE - 165;
     const CAM_H = 60, REF_D = 320, ROAD_HW = 13, LANE = 66;
     const CURVE_AMP = 50, CURVE_FRQ = 0.0052, TEMPLE_SCALE = 2.5, FAUNA_S = 0.7;
+    const TREE_MUL = 0.66;   // trees stay in the background; checkpoints are the stars
     const FAR_TREE = 1500, FAR_FLORA = 1050, FAR_CRIT = 1300, LOD_FULL = 560;
-    const SCALE_CAP = { grove: 1.3, crit: 1.15, enemy: 2.6, relic: 1.5, diya: 1.4, flora: 1.3, edge: 1.3, pond: 1.8, tree: 2.4 };
+    const SCALE_CAP = { grove: 1.75, crit: 1.15, enemy: 2.6, relic: 1.5, diya: 1.4, flora: 1.3, edge: 1.3, pond: 1.8, tree: 1.5 };
     function pathX(z) {
       const conv = Math.max(0, Math.min(1, (Z_TEMPLE - z) / (Z_TEMPLE * 0.55)));
       return CURVE_AMP * Math.sin(z * CURVE_FRQ) * conv;
@@ -202,6 +203,10 @@
     }
     function groveDraw(gr, i) {
       return function (art) {
+        // checkpoint halo: a warm glow behind the node so groves out-shine the trees around them
+        // (brightest on the active grove, faint on locked ones)
+        E('circle', { cx: 0, cy: -34, r: gr.state === 'active' ? 120 : 84, fill: 'url(#spiritGold)',
+                      opacity: gr.state === 'active' ? '0.85' : gr.state === 'done' ? '0.6' : '0.32' }, art);
         A.groveNode(art, artGrove(gr, i, GR, ACTIVE), { x: 0, y: 0, scale: 1.0 }, { ordinal: i + 1, reduced: RM, isNext: gr.state === 'active' });
       };
     }
@@ -216,7 +221,7 @@
     const TKINDS = ['banyan', 'round', 'willow', 'peepal', 'round', 'banyan', 'spire'];
     let tseed = 0;
     function makeTree(x, z, sway, scMul) {
-      const seed = tseed++, sc = (1.0 + (seed % 9) / 9 * 1.05) * (scMul || 1);
+      const seed = tseed++, sc = (1.0 + (seed % 9) / 9 * 1.05) * TREE_MUL * (scMul || 1);
       const tone = Math.max(0.15, Math.min(0.85, 0.82 - z / Z_TEMPLE * 0.55));
       const r = A.rng('tr' + seed + '_' + Math.round(x));
       const g = billboard('tree', x, z, 0, 26 * sc, function (art) {
