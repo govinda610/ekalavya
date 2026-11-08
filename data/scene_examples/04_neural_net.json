@@ -1,0 +1,9 @@
+{
+ "template": "neural_net_flow",
+ "title": "A tiny network",
+ "layers": [
+  3,
+  4,
+  2
+ ]
+}

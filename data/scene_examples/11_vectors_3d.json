@@ -1,0 +1,53 @@
+{
+ "kind": "3d",
+ "title": "Vectors in 3D",
+ "objects": [
+  {
+   "id": "v",
+   "type": "arrows3d",
+   "vectors": [
+    [
+     2,
+     2,
+     1
+    ],
+    [
+     -1,
+     2,
+     2
+    ]
+   ],
+   "labels": [
+    "u",
+    "w"
+   ],
+   "color": "gold"
+  },
+  {
+   "id": "pts",
+   "type": "points3d",
+   "points": [
+    [
+     1,
+     1,
+     1
+    ],
+    [
+     2,
+     0,
+     1
+    ]
+   ],
+   "color": "teal",
+   "labels": [
+    "P",
+    "Q"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "caption": "Two vectors from the origin. Drag to look from another side."
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+{
+ "template": "function_explorer",
+ "title": "Amplitude and frequency",
+ "expr": "a*sin(b*x)",
+ "note": "a stretches the wave up and down; b squeezes it sideways."
+}
