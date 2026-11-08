@@ -1,0 +1,62 @@
+{
+ "kind": "3d",
+ "width": 340,
+ "height": 240,
+ "duration": 0,
+ "label": "A rotating cube and a sphere",
+ "params": {
+  "s": {
+   "min": 1,
+   "max": 3,
+   "value": 2,
+   "label": "cube size"
+  }
+ },
+ "camera": {
+  "z": 8,
+  "f": 400
+ },
+ "objects": [
+  {
+   "id": "cube",
+   "kind": "mesh3d",
+   "x3": -1.5,
+   "y3": 0,
+   "z3": 0,
+   "w": 2,
+   "h": 2,
+   "bg": "#58c4dd",
+   "z": 1,
+   "bind": [
+    {
+     "param": "s",
+     "prop": "w",
+     "scale": 0.5
+    }
+   ]
+  },
+  {
+   "id": "ball",
+   "kind": "mesh3d",
+   "x3": 1.5,
+   "y3": 0,
+   "z3": -1,
+   "w": 1.5,
+   "h": 1.5,
+   "bg": "#ff6b6b",
+   "z": 1
+  },
+  {
+   "id": "cap",
+   "kind": "text",
+   "text": "Drag to orbit",
+   "x": 70,
+   "y": 4,
+   "w": 200,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  }
+ ]
+}
