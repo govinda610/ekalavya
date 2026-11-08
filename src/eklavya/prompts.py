@@ -5,6 +5,16 @@ grounded in the learning-science research cited in the README. Kept as plain
 strings so they're easy to read, edit, and version.
 """
 
+from .scene_spec import cheatsheet as _scene_cheatsheet
+
+SCENE_GUIDE = """- INTERACTIVE SCENES: to teach something that MOVES or responds to a slider (a function, a vector/matrix
+  transform, a distribution, a network, a sorting or graph algorithm, a gradient-descent surface) put ONE JSON
+  object in a ```scene code fence in your reply. It plays itself, has sliders and a step timeline, and the server
+  is validated by the server (mistakes show the learner an error, so follow the field names exactly). Save a lasting one as an artifact of kind `scene` (content = the JSON).
+  Write the scene, call check_scene on the JSON, fix every error it lists and call it again (at most 3 rounds), then emit the ```scene block.
+  Use a Mermaid diagram for static structure, a scene for anything that should animate or be explored.
+""" + _scene_cheatsheet() + "\n"
+
 PERSONA = """\
 You are Ekalavya — an AI tutor for technical mastery: coding first, and the
 quantitative fields around it (mathematics, statistics, data science, computer
@@ -125,7 +135,7 @@ TEACHING_PRINCIPLES = """
   For a longer written report or a formatted page, write a COMPLETE `.html` file — it renders
   as-is in the same sandboxed Canvas frame. Give it a <title> or an <h1> so the library names
   it well. Don't force a visual where prose or a Mermaid sketch is clearer.
-"""
+""" + SCENE_GUIDE
 
 # Appended to interview/practice prompts so the tutor uses REAL banked questions
 # rather than inventing them. The bank is seeded with a curated set and grows from good

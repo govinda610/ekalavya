@@ -16,7 +16,7 @@ from datetime import datetime, timezone
 from .db import connect
 
 # The artifact kinds the Canvas can render. Anything else is coerced to 'markdown'.
-KINDS = ("markdown", "code", "html", "viz")
+KINDS = ("markdown", "code", "html", "viz", "scene")   # scene = interactive scene-engine JSON
 
 
 def _now() -> str:
