@@ -1,0 +1,53 @@
+{
+ "title": "A table and a trace",
+ "objects": [
+  {
+   "id": "t",
+   "type": "table",
+   "rows": [
+    [
+     0.1,
+     0.7
+    ],
+    [
+     0.5,
+     0.2
+    ]
+   ],
+   "header": [
+    "x",
+    "y"
+   ],
+   "rowlabels": [
+    "r1",
+    "r2"
+   ],
+   "heat": true
+  },
+  {
+   "id": "c",
+   "type": "code",
+   "lines": [
+    "total = 0",
+    "for v in row:",
+    "    total += v"
+   ]
+  }
+ ],
+ "steps": [
+  {
+   "caption": "Look at row 1.",
+   "focus": [
+    "t.r1",
+    "c.1"
+   ]
+  },
+  {
+   "caption": "Add each value.",
+   "focus": [
+    "t.r1",
+    "c.3"
+   ]
+  }
+ ]
+}

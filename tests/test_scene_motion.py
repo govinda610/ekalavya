@@ -1,0 +1,94 @@
+"""Static-scene detector: every example must visibly change between seek(0), mid and end."""
+
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = 4691
+ARGS = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist"]
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    env = {**os.environ, "EKLAVYA_HOME": str(tmp_path_factory.mktemp("home"))}
+    proc = subprocess.Popen([sys.executable, "-m", "eklavya", "serve", "--no-open", "--port", str(PORT)],
+                            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://localhost:{PORT}"
+    for _ in range(40):
+        try:
+            urllib.request.urlopen(base + "/api/scenes/examples", timeout=1)
+            break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        proc.terminate()
+        pytest.skip("server did not start")
+    yield base
+    proc.terminate()
+
+
+def test_every_example_moves(server):
+    names = sorted(json.load(urllib.request.urlopen(server + "/api/scenes/examples")))
+    static = []
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        for name in names:
+            page = browser.new_page(viewport={"width": 900, "height": 700})
+            page.goto(f"{server}/static/scenes/preview.html?still#{name}")
+            page.wait_for_function("window.player", timeout=15000)
+            dur = page.evaluate("window.player.duration")
+            hashes = set()
+            for frac in (0, 0.5, 1):
+                page.evaluate(f"window.player.seek({dur}*{frac})")
+                page.wait_for_timeout(400)
+                hashes.add(hashlib.md5(page.screenshot()).hexdigest())
+            if len(hashes) < 2:
+                static.append(name)
+            page.close()
+        browser.close()
+    assert not static, f"scenes that never change: {static}"
+
+
+def test_3d_labels_follow_shapes_and_pan_is_off(server):
+    """Dragging a 3D scene (left, right or shift) must never leave the axis labels behind."""
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.goto(f"{server}/static/scenes/preview.html?still#11_vectors_3d")
+        page.wait_for_function("window.player", timeout=15000)
+        page.wait_for_timeout(2500)
+        box = page.locator("canvas").first.bounding_box()
+        cx, cy = box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+        label_x = "[...document.querySelectorAll('.ek-3dlabel')].map(e => Math.round(e.getBoundingClientRect().x))"
+        before = page.evaluate(label_x)
+        page.mouse.move(cx, cy)
+        page.mouse.down()
+        page.mouse.move(cx + 120, cy + 30, steps=8)
+        page.mouse.up()
+        page.wait_for_timeout(600)
+        rotated = page.evaluate(label_x)
+        assert rotated != before, "labels did not follow a rotation"
+        page.mouse.move(cx, cy)
+        page.mouse.down(button="right")
+        page.mouse.move(cx + 200, cy + 120, steps=8)
+        page.mouse.up(button="right")
+        page.wait_for_timeout(600)
+        after_pan = page.evaluate(label_x)
+        assert max(abs(a - b) for a, b in zip(rotated, after_pan)) < 15, "right-drag panned the scene"
+        browser.close()

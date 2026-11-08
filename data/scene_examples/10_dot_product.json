@@ -1,0 +1,62 @@
+{
+ "title": "Dot product as projection",
+ "params": {
+  "ax": [
+   -3,
+   3,
+   2
+  ],
+  "ay": [
+   -3,
+   3,
+   1
+  ]
+ },
+ "view": [
+  -4,
+  4,
+  -3,
+  3
+ ],
+ "objects": [
+  {
+   "id": "b",
+   "type": "vector",
+   "to": [
+    3,
+    0
+   ],
+   "color": "blue",
+   "label": "b"
+  },
+  {
+   "id": "a",
+   "type": "vector",
+   "to": [
+    "ax",
+    "ay"
+   ],
+   "color": "gold",
+   "label": "a"
+  },
+  {
+   "id": "proj",
+   "type": "line",
+   "from": [
+    "ax",
+    "ay"
+   ],
+   "to": [
+    "ax",
+    0
+   ],
+   "dashed": true,
+   "color": "gray"
+  },
+  {
+   "id": "eq",
+   "type": "equation",
+   "tex": "a \\cdot b = 3 \\cdot {{ax}}"
+  }
+ ]
+}

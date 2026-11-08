@@ -1,0 +1,64 @@
+{
+ "title": "Insertion step by step",
+ "objects": [
+  {
+   "id": "arr",
+   "type": "bars",
+   "frames": [
+    [
+     4,
+     3,
+     2
+    ],
+    [
+     3,
+     4,
+     2
+    ],
+    [
+     3,
+     2,
+     4
+    ],
+    [
+     2,
+     3,
+     4
+    ]
+   ],
+   "labels": [
+    "a[0]",
+    "a[1]",
+    "a[2]"
+   ],
+   "ylabel": "value"
+  },
+  {
+   "id": "note",
+   "type": "text",
+   "text": "Each frame is one swap."
+  }
+ ],
+ "steps": [
+  {
+   "caption": "Start: 4, 3, 2 is in descending order, the reverse of what we want (ascending).",
+   "frame": 0
+  },
+  {
+   "caption": "Swap the first pair: 4 and 3 trade places.",
+   "frame": 1,
+   "focus": [
+    "arr.1",
+    "arr.2"
+   ]
+  },
+  {
+   "caption": "Swap again: 4 moves to the end.",
+   "frame": 2
+  },
+  {
+   "caption": "One more swap and the array is ascending.",
+   "frame": 3
+  }
+ ]
+}
