@@ -1148,6 +1148,29 @@ def schedule_review(concept: str, note: str = "") -> str:
     return f"flagged '{concept}' and scheduled a review card (due {due[:10]})"
 
 
+def check_scene(spec_json: str) -> str:
+    """Check a scene spec BEFORE showing it. Pass the JSON you plan to put in a ```scene fence.
+    Returns JSON {ok, errors, warnings, repair_hints, normalised_spec}. If ok is false, fix every
+    error using the hints and call again (at most 3 rounds); only then emit the ```scene block.
+    Warnings are advice and do not block."""
+    import json
+    from .scene_spec import validate_scene
+    from .scene_verify_semantic import semantic_findings
+
+    spec, warnings, errors = validate_scene(spec_json)
+    hints: list[str] = []
+    if spec is not None:
+        for f in semantic_findings(spec):
+            if f.severity == "fail":
+                errors.append(f.message)
+                hints.append(f.hint)
+            else:
+                warnings.append(f.message)
+    ok = not errors
+    return json.dumps({"ok": ok, "errors": errors[:6], "warnings": warnings[:4], "repair_hints": hints[:6],
+                       "normalised_spec": spec if ok else None}, separators=(",", ":"))
+
+
 from .assist import record_bug_verdict, review_ai_usage  # noqa: E402
 from .github import read_github  # noqa: E402
 from .resume import read_resume  # noqa: E402
@@ -1167,6 +1190,8 @@ from .resume import read_resume  # noqa: E402
 #     shallow-clone (read-only, capped) or read public API metadata to infer their stack.
 #   • read_resume — pull the learner's uploaded résumé / LinkedIn PDF text (extracted, capped,
 #     untrusted) so onboarding grounds the background + competency map in real experience.
+#   • check_scene — run the scene normaliser + semantic rules on a draft spec so a weak model can
+#     repair it before the learner sees an error (needs the server-side validator; bash can't).
 #   • get_questions / add_question — draw REAL interview questions from the curated bank
 #     (filtered to the learner's target role/company/weak topic) instead of inventing them,
 #     and grow the bank from good web_search finds (honest company tagging only).
@@ -1185,7 +1210,7 @@ AGENT_TOOLS = [
     grade_and_record, grade_and_record_subject, grade_rubric, web_search, read_github,
     read_resume, get_questions, add_question, save_baseline, suggest_focus, schedule_review,
     review_ai_usage, record_bug_verdict, run_bash,
-    remember_preference, recall_preferences,
+    remember_preference, recall_preferences, check_scene,
 ]
 
 # Same tools in every mode; the prompt decides how to use them.

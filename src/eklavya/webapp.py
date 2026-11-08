@@ -739,6 +739,47 @@ def create_app():
             a["chat"] = (titles.get(tid) if tid else None) or None
         return rows
 
+    @app.post("/api/scenes/normalise")
+    async def scenes_normalise(request: Request):
+        """Validate/repair a scene spec; the engine renders only what comes back from here."""
+        from . import scene_spec
+
+        spec, warnings, errors = scene_spec.validate_scene(await request.body())
+        return {"errors": errors} if errors else {"spec": spec, "warnings": warnings}
+
+    @app.get("/api/scenes/examples")
+    def scenes_examples() -> dict:
+        examples = Path(__file__).resolve().parents[2] / "data" / "scene_examples"
+        return {p.stem: json.loads(p.read_text()) for p in sorted(examples.glob("*.json"))}
+
+    # Scene -> video. POST starts a background export (one at a time), GET polls progress, then downloads the file.
+    @app.post("/api/scenes/export")
+    async def scenes_export(request: Request, fps: int = 30, height: int = 720, format: str = "mp4"):
+        from . import scene_export
+
+        try:
+            return {"job": scene_export.start_job(await request.body(), fps=fps, height=height, fmt=format)}
+        except scene_export.ExportError as e:
+            return JSONResponse({"error": str(e)}, status_code=429 if str(e).startswith("busy") else 400)
+
+    @app.get("/api/scenes/export/{job_id}")
+    def scenes_export_status(job_id: str):
+        from . import scene_export
+
+        status = scene_export.job_status(job_id)
+        return status or JSONResponse({"error": "unknown export"}, status_code=404)
+
+    @app.get("/api/scenes/export/{job_id}/file")
+    def scenes_export_file(job_id: str):
+        from fastapi.responses import FileResponse
+        from . import scene_export
+
+        found = scene_export.job_file(job_id)
+        if not found:
+            return JSONResponse({"error": "export not ready"}, status_code=404)
+        path, name = found
+        return FileResponse(path, filename=name, media_type="video/mp4" if name.endswith(".mp4") else "video/webm")
+
     @app.get("/api/artifacts")
     def artifacts_list(kind: str = "", q: str = "") -> list:
         from . import artifact_import, artifacts
@@ -2338,6 +2379,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 
 <!-- marked / dompurify / highlight.js are vendored locally (like Chart.js/three/KaTeX) so the
      editor + markdown keep working offline / behind a firewall. -->
+<script type="module" src="/static/scenes/engine.js"></script>
+<script type="module" src="/static/scenes/export.js"></script>
 <script src="/static/marked.min.js"></script>
 <script src="/static/purify.min.js"></script>
 <script src="/static/highlight.min.js"></script>
@@ -2616,8 +2659,8 @@ function lbLeave(){
 }
 /* ===== Artifacts Library — the Scriptorium (template F) ===== */
 let _libFilter='', _libQuery='', _libGroup='pillar';  // group by 'pillar' or 'chat'
-const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□'};
-const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html'};
+const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□',scene:'◉'};
+const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html',scene:'scene'};
 function libCard(a, feat){
   const glyph=KIND_GLYPH[a.kind]||'◆', klabel=KIND_LABEL[a.kind]||a.kind;
   const preview=(a.content||'').replace(/[#*`>_]/g,'').replace(/<[^>]+>/g,' ').trim().slice(0,160);
@@ -2631,8 +2674,8 @@ function libCard(a, feat){
 function loadLibrary(){
   const url='/api/artifacts?'+(_libFilter?'kind='+encodeURIComponent(_libFilter)+'&':'')+(_libQuery?'q='+encodeURIComponent(_libQuery):'');
   fetch(url).then(r=>r.json()).then(list=>{
-    const filters=['','markdown','code','viz','html'];
-    const flabels={'':'All',markdown:'Lessons',code:'Code',viz:'Visuals',html:'HTML'};
+    const filters=['','markdown','code','viz','html','scene'];
+    const flabels={'':'All',markdown:'Lessons',code:'Code',viz:'Visuals',html:'HTML',scene:'Scenes'};
     const pills=filters.map(f=>"<span class='lib-pill"+(f===_libFilter?' on':'')+"' role='button' tabindex='0' aria-current='"+(f===_libFilter?'true':'false')+"' onclick=\"setLibFilter('"+f+"')\">"+flabels[f]+"</span>").join('');
     let body;
     if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>The Scriptorium is quiet — the guru hasn't written anything here yet. Ask for a lesson and it'll appear here."+
@@ -2742,6 +2785,11 @@ function renderArtifact(a){
   if(!a){ body.innerHTML="<div class='canvas-empty'>—</div>"; return; }
   if(a.kind==='code'){
     body.innerHTML="<div class='art-code' data-selectable='1'>"+esc(a.content)+"</div>";
+  } else if(a.kind==='scene'){
+    // interactive scene-engine JSON: the server normalises it, the engine plays it
+    body.innerHTML=''; const host=document.createElement('div'); host.className='ek-scene-host'; body.appendChild(host);
+    const run=()=>window.EkScene.mountRaw(host, a.content||'');
+    if(window.EkScene) run(); else window.addEventListener('ekscene:loaded',run,{once:true});
   } else if(a.kind==='viz' || a.kind==='html'){
     // Render in a LOCKED sandbox iframe: scripts run (Chart.js sliders, an HTML page's own JS)
     // but 'allow-scripts' WITHOUT 'allow-same-origin' means an opaque origin, so the content's
@@ -2760,6 +2808,7 @@ function renderArtifact(a){
     body.innerHTML="<div class='art-md' data-selectable='1'>"+safeMd(a.content||'')+"</div>";
     body.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(e){}});
     typesetMath(body);  // render LaTeX in a saved lesson
+    hydrateScenes(body);
   }
   body.appendChild(document.getElementById('selpop'));  // keep the popover inside the scroll box
 }
@@ -3168,13 +3217,19 @@ function safeMd(text){
   try{ return DOMPurify.sanitize(marked.parse(text)); }
   catch(e){ return '<pre class="md-fallback">'+esc(text||'')+'</pre>'; }
 }
+// ```scene fenced JSON blocks become live interactive scenes (engine loads as a module, so wait for it).
+function hydrateScenes(root){
+  if(!root.querySelector('code.language-scene')) return;
+  if(window.EkScene) window.EkScene.hydrate(root);
+  else window.addEventListener('ekscene:loaded',()=>window.EkScene.hydrate(root),{once:true});
+}
 function renderMd(text){
   const html = safeMd(text);  // never trust model output in the DOM; degrades to escaped text
   const tmp=document.createElement('div'); tmp.innerHTML=html;
   tmp.querySelectorAll('pre code').forEach(c=>{
     if(c.className.includes('mermaid')||c.className.includes('language-mermaid')){
       const d=el('mermaid'); d.textContent=c.textContent; c.closest('pre').replaceWith(d);
-    } else { try{hljs.highlightElement(c);}catch(e){} }
+    } else if(!c.className.includes('language-scene')){ try{hljs.highlightElement(c);}catch(e){} }
   });
   typesetMath(tmp);  // render any LaTeX before returning the HTML
   return tmp.innerHTML;
@@ -3205,6 +3260,7 @@ function finalizeMsg(ui){
   ui.reply.classList.remove('typing');
   ui.reply.innerHTML=renderMd(ui.buf||'');  // renderMd already highlights code blocks
   try{ mermaid.run({nodes:ui.reply.querySelectorAll('.mermaid')}); }catch(e){}
+  hydrateScenes(ui.reply);
   if(ui.steps>0){ ui.sum.textContent=ui.steps+' step'+(ui.steps>1?'s':'')+' · tap to view'; }
   else { ui.trace.style.display='none'; }
   attachFeedback(ui);
@@ -3738,6 +3794,7 @@ async function openChat(id){
       if(m.role==='you'){ const turn={text:m.text, you:b.closest('.msg'), ai:null}; turns.push(turn); attachEdit(turn); }
       else if(turns.length && !turns[turns.length-1].ai){ turns[turns.length-1].ai=b.closest('.msg'); }
       try{ await mermaid.run({nodes:b.querySelectorAll('.mermaid')}); }catch(e){}
+      hydrateScenes(b);
     }
     renderTurnCtl();
     document.getElementById('asslog').innerHTML=''; closeDrawer(); scroll(); refreshHud();
