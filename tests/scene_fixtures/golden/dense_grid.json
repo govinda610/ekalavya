@@ -1,0 +1,118 @@
+{
+ "kind": "2d",
+ "width": 552,
+ "height": 178,
+ "duration": 4,
+ "label": "Six labelled cells in a grid",
+ "groups": {
+  "top": {
+   "layout": "row"
+  },
+  "bot": {
+   "layout": "row"
+  }
+ },
+ "objects": [
+  {
+   "id": "c1",
+   "kind": "text",
+   "text": "Cell one",
+   "x": 16,
+   "y": 16,
+   "w": 150,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "top",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "c2",
+   "kind": "text",
+   "text": "Cell two",
+   "x": 201,
+   "y": 16,
+   "w": 150,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "top",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "c3",
+   "kind": "text",
+   "text": "Cell three",
+   "x": 386,
+   "y": 16,
+   "w": 150,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "top",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "c4",
+   "kind": "text",
+   "text": "Cell four",
+   "x": 16,
+   "y": 136,
+   "w": 150,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "bot",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "c5",
+   "kind": "text",
+   "text": "Cell five",
+   "x": 201,
+   "y": 136,
+   "w": 150,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "bot",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "c6",
+   "kind": "text",
+   "text": "Cell six",
+   "x": 386,
+   "y": 136,
+   "w": 150,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "bot",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "pulse",
+   "kind": "dot",
+   "x": 8,
+   "y": 8,
+   "w": 10,
+   "h": 10,
+   "z": 0,
+   "bg": "#2a5a8c",
+   "track": {
+    "opacity": [
+     [
+      0,
+      0.3
+     ],
+     [
+      4,
+      1
+     ]
+    ]
+   },
+   "decor": true
+  }
+ ]
+}

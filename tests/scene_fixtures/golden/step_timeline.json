@@ -1,0 +1,62 @@
+{
+ "kind": "2d",
+ "width": 292,
+ "height": 238,
+ "duration": 6,
+ "label": "Three-step pipeline",
+ "steps": [
+  {
+   "t": 0,
+   "narration": "Step one: the input arrives."
+  },
+  {
+   "t": 2,
+   "narration": "Step two: it is transformed."
+  },
+  {
+   "t": 4,
+   "narration": "Step three: the output leaves."
+  }
+ ],
+ "objects": [
+  {
+   "id": "s1",
+   "kind": "text",
+   "text": "1 Input arrives",
+   "x": 16,
+   "y": 16,
+   "w": 260,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "showFrom": 0,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "s2",
+   "kind": "text",
+   "text": "2 Transform",
+   "x": 16,
+   "y": 106,
+   "w": 260,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "showFrom": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "s3",
+   "kind": "text",
+   "text": "3 Output leaves",
+   "x": 16,
+   "y": 196,
+   "w": 260,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "showFrom": 4,
+   "bg": "#2a3a50"
+  }
+ ]
+}
