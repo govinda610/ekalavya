@@ -86,15 +86,16 @@ or
 {{"verdict": "issues", "issues": [{{"claim": "<the exact wrong statement>", "correction": "<the correct fact in one sentence>"}}]}}"""
 
 
-# Library/framework names we'll ground against real docs. Kept to well-known
-# third-party names so we never waste a resolve call on a local module or stdlib.
-_KNOWN_LIBS = {
-    "numpy", "pandas", "polars", "torch", "pytorch", "tensorflow", "keras", "jax",
-    "sklearn", "scikit-learn", "transformers", "langchain", "langgraph", "llama-index",
-    "fastapi", "flask", "django", "pydantic", "requests", "httpx", "sqlalchemy",
-    "matplotlib", "seaborn", "plotly", "scipy", "statsmodels", "networkx",
-    "react", "next.js", "nextjs", "vue", "svelte", "tailwind", "typescript",
-    "express", "prisma", "spring", "rails",
+# Libraries we'll ground against live docs (Context7). Deliberately NOT every known
+# library — only the fast-moving / recent / high-churn ones where the model's own memory
+# is least reliable and most likely stale (new APIs, breaking major versions). For long-
+# stable, extremely well-known libraries (numpy, pandas, requests, flask, django, react,
+# matplotlib, scipy, …) the judge is already reliable from its own knowledge, so we skip
+# the MCP round-trip there to keep the hot path fast. Tune this set as libraries mature.
+_GROUND_LIBS = {
+    "langchain", "langgraph", "llama-index", "pydantic", "fastapi", "httpx",
+    "polars", "jax", "transformers", "sqlalchemy", "next.js", "nextjs",
+    "svelte", "prisma", "tailwind", "torch", "pytorch",
 }
 
 
@@ -142,13 +143,15 @@ def _judge_provider_key():
 
 def candidate_library(reply: str) -> str | None:
     """A groundable library name mentioned in the reply, or None. Prefers explicit
-    imports, then a known-library mention. Only returns well-known third-party names."""
+    imports, then a mention. Only returns fast-moving/newer libraries (see _GROUND_LIBS)
+    where live docs actually beat the model's memory — stable, well-known libraries are
+    intentionally skipped so we don't pay a doc round-trip the judge doesn't need."""
     for name in re.findall(r"(?:^|\n)\s*(?:import|from)\s+([A-Za-z_][\w.]*)", reply):
         base = name.split(".")[0].lower()
-        if base in _KNOWN_LIBS:
+        if base in _GROUND_LIBS:
             return base
     low = reply.lower()
-    for lib in _KNOWN_LIBS:
+    for lib in _GROUND_LIBS:
         if re.search(rf"(?<![\w.]){re.escape(lib)}(?![\w])", low):
             return lib
     return None

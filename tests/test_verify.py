@@ -113,9 +113,15 @@ def test_selfcheck_threads_learner_profile_so_it_isnt_flagged(monkeypatch):
     assert "Senior Data Scientist at Gartner" in fake.seen_prompt  # profile fed to the judge
 
 
-def test_candidate_library_targets_known_libs_only():
-    assert verify.candidate_library("import pandas as pd\npd.read_csv('x')") == "pandas"
+def test_candidate_library_targets_fastmoving_libs_only():
+    # fast-moving / newer libraries, where live docs beat the model's memory, ARE grounded
+    assert verify.candidate_library("from langgraph.graph import StateGraph") == "langgraph"
     assert verify.candidate_library("We'll use FastAPI for the endpoint.") == "fastapi"
+    # stable, extremely well-known libraries are intentionally NOT grounded (the judge
+    # is already reliable from its own knowledge — we skip the doc round-trip)
+    assert verify.candidate_library("import pandas as pd\npd.read_csv('x')") is None
+    assert verify.candidate_library("import numpy as np") is None
+    assert verify.candidate_library("a react component") is None
     # local/stdlib modules are never grounded
     assert verify.candidate_library("import os\nimport my_helpers") is None
     assert verify.candidate_library("just a plain sentence") is None
@@ -128,14 +134,14 @@ def test_first_library_id_extraction():
 
 
 def test_ground_docs_uses_context7_tools(monkeypatch):
-    resolve = _FakeTool("resolve-library-id", "Best match: /pandas-dev/pandas")
-    docs = _FakeTool("get-library-docs", "read_csv(filepath) -> DataFrame. Reads a CSV file.")
+    resolve = _FakeTool("resolve-library-id", "Best match: /langchain-ai/langgraph")
+    docs = _FakeTool("get-library-docs", "StateGraph(state_schema) -> builds a graph.")
     monkeypatch.setattr("eklavya.mcp_client.cached_mcp_tools", lambda: [resolve, docs])
-    out = verify.ground_docs("import pandas as pd  # loading data")
-    assert "read_csv" in out
+    out = verify.ground_docs("from langgraph.graph import StateGraph  # building the agent")
+    assert "StateGraph" in out
 
 
 def test_ground_docs_empty_when_tools_not_warmed(monkeypatch):
     monkeypatch.setattr("eklavya.mcp_client.cached_mcp_tools", lambda: [])
-    assert verify.ground_docs("import pandas as pd") == ""
+    assert verify.ground_docs("from langgraph.graph import StateGraph") == ""
     assert verify.ground_docs("no library here at all") == ""
