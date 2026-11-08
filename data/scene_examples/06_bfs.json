@@ -1,0 +1,13 @@
+{
+ "template": "graph_traversal",
+ "title": "Breadth-first search",
+ "edges": [
+  "A-B",
+  "A-C",
+  "B-D",
+  "C-D",
+  "C-E"
+ ],
+ "start": "A",
+ "algo": "bfs"
+}

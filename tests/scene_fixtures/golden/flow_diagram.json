@@ -1,0 +1,118 @@
+{
+ "kind": "2d",
+ "width": 552,
+ "height": 202,
+ "duration": 4,
+ "label": "Data flows from input to output",
+ "objects": [
+  {
+   "id": "title",
+   "kind": "text",
+   "text": "Data flow",
+   "x": 176,
+   "y": 16,
+   "w": 200,
+   "h": 36,
+   "fontSize": 28,
+   "z": 2
+  },
+  {
+   "id": "A",
+   "kind": "box",
+   "x": 16,
+   "y": 106,
+   "w": 140,
+   "h": 80,
+   "bg": "#2a5a8c",
+   "z": 1,
+   "opaque": true,
+   "contains": [
+    "tA"
+   ]
+  },
+  {
+   "id": "tA",
+   "kind": "text",
+   "text": "Input",
+   "x": 36,
+   "y": 134,
+   "w": 110,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "Bx",
+   "kind": "box",
+   "x": 396,
+   "y": 106,
+   "w": 140,
+   "h": 80,
+   "bg": "#2a5a8c",
+   "z": 1,
+   "opaque": true,
+   "contains": [
+    "tB"
+   ]
+  },
+  {
+   "id": "tB",
+   "kind": "text",
+   "text": "Output",
+   "x": 416,
+   "y": 134,
+   "w": 110,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "wire",
+   "kind": "line",
+   "x": 156,
+   "y": 144,
+   "w": 240,
+   "h": 4,
+   "bg": "#9aa4b2",
+   "z": 1
+  },
+  {
+   "id": "lw",
+   "kind": "text",
+   "text": "wire",
+   "x": 241,
+   "y": 104,
+   "w": 80,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "labels": "wire",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "pulse",
+   "kind": "dot",
+   "x": 8,
+   "y": 8,
+   "w": 10,
+   "h": 10,
+   "z": 0,
+   "bg": "#2a5a8c",
+   "track": {
+    "opacity": [
+     [
+      0,
+      0.3
+     ],
+     [
+      4,
+      1
+     ]
+    ]
+   },
+   "decor": true
+  }
+ ]
+}

@@ -1,0 +1,34 @@
+{
+ "title": "Revenue by region",
+ "objects": [
+  {
+   "type": "bars",
+   "id": "rev",
+   "values": [
+    12,
+    48,
+    7,
+    30,
+    9
+   ],
+   "labels": [
+    "North",
+    "South",
+    "Other",
+    "East",
+    "West"
+   ],
+   "unit": "M",
+   "ylabel": "revenue",
+   "place": "stage"
+  }
+ ],
+ "steps": [
+  {
+   "caption": "South leads.",
+   "focus": [
+    "rev.2"
+   ]
+  }
+ ]
+}

@@ -695,13 +695,41 @@ def preferences_block() -> str:
     return "[Learner preferences — " + items + "]"
 
 
-def with_session_context(text: str) -> str:
-    """Prepend the fresh private session-context briefing (and any saved learner preferences)
-    to a user turn (no-op on error).
+# Cap the carryover brief injected each turn (context budget); it already rides on every turn
+# like the preferences block, so it must stay bounded.
+_MAX_CARRYOVER_LEN = 600
 
-    Shared by every surface (web/CLI/TUI) so temporal awareness AND durable preferences are
-    uniform — the same `[session context — …]` line the web injects, plus a compact
-    `[Learner preferences — …]` block, also reach CLI and TUI turns.
+
+def carryover_note() -> str:
+    """The private carryover brief distilled from the learner's PREVIOUS session (session-close
+    extraction, see session_extract.py). Empty string when none — so it adds nothing to the turn.
+
+    Collapsed to one line and clipped so it can't bloat the per-turn context. Rides on every turn
+    (like the preferences block) for simplicity; it's bounded, so the cost stays small."""
+    conn = connect()
+    try:
+        row = conn.execute(
+            "SELECT carryover_note FROM sessions "
+            "WHERE carryover_note IS NOT NULL AND carryover_note != '' "
+            "ORDER BY id DESC LIMIT 1"
+        ).fetchone()
+    finally:
+        conn.close()
+    note = " ".join(((row["carryover_note"] if row else "") or "").split())
+    if not note:
+        return ""
+    if len(note) > _MAX_CARRYOVER_LEN:
+        note = note[:_MAX_CARRYOVER_LEN].rstrip() + "…"
+    return "[carryover — " + note + "]"
+
+
+def with_session_context(text: str) -> str:
+    """Prepend the fresh private session-context briefing (any saved learner preferences, and the
+    previous session's carryover brief) to a user turn (no-op on error).
+
+    Shared by every surface (web/CLI/TUI) so temporal awareness, durable preferences AND the
+    carryover from last session are uniform — the same `[session context — …]` line the web
+    injects, plus `[Learner preferences — …]` and `[carryover — …]` blocks, also reach CLI/TUI.
     """
     try:
         line = session_context_line()
@@ -711,7 +739,15 @@ def with_session_context(text: str) -> str:
         prefs = preferences_block()
     except Exception:
         prefs = ""
-    head = f"{line}\n{prefs}" if prefs else line
+    try:
+        carry = carryover_note()
+    except Exception:
+        carry = ""
+    head = line
+    if prefs:
+        head = f"{head}\n{prefs}"
+    if carry:
+        head = f"{head}\n{carry}"
     return f"{head}\n\n{text}" if (text and text.strip()) else head
 
 

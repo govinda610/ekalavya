@@ -1,0 +1,72 @@
+{
+ "kind": "2d",
+ "width": 292,
+ "height": 114,
+ "duration": 4,
+ "label": "Light theme example",
+ "theme": {
+  "bg": "#ffffff",
+  "fg": "#111111"
+ },
+ "objects": [
+  {
+   "id": "t",
+   "kind": "text",
+   "text": "Readable on white",
+   "x": 16,
+   "y": 16,
+   "w": 260,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#dbe4ee"
+  },
+  {
+   "id": "u",
+   "kind": "text",
+   "text": "Second line of text",
+   "x": 16,
+   "y": 44,
+   "w": 260,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#dbe4ee"
+  },
+  {
+   "id": "v",
+   "kind": "text",
+   "text": "Third line here",
+   "x": 16,
+   "y": 72,
+   "w": 260,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#dbe4ee"
+  },
+  {
+   "id": "pulse",
+   "kind": "dot",
+   "x": 8,
+   "y": 8,
+   "w": 10,
+   "h": 10,
+   "z": 0,
+   "bg": "#2a5a8c",
+   "track": {
+    "opacity": [
+     [
+      0,
+      0.3
+     ],
+     [
+      4,
+      1
+     ]
+    ]
+   },
+   "decor": true
+  }
+ ]
+}

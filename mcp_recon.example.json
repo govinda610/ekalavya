@@ -1,0 +1,23 @@
+{
+  "_comment": "Campaign recon MCP servers — LOCAL ONLY. Copy to `mcp_recon.json` (gitignored) in your Eklavya home dir, or point EKLAVYA_MCP_RECON at it. Each key is a server name; each value is a langchain-mcp-adapters server spec (stdio: command/args/env; http: transport+url+headers). These carry YOUR OAuth creds, so they load only when EKLAVYA_DEPLOYED is off. Delete this _comment key in the real file, and keep only the servers you actually run. The entries below are illustrative placeholders — swap in the MCP server implementations and credentials you use.",
+  "gmail": {
+    "transport": "stdio",
+    "command": "npx",
+    "args": ["-y", "<your-gmail-mcp-server-package>"],
+    "env": {
+      "GMAIL_OAUTH_CREDENTIALS": "/Users/you/.eklavya/gmail_oauth.json"
+    }
+  },
+  "gcalendar": {
+    "transport": "stdio",
+    "command": "npx",
+    "args": ["-y", "<your-calendar-mcp-server-package>"],
+    "env": {
+      "GCAL_OAUTH_CREDENTIALS": "/Users/you/.eklavya/gcal_oauth.json"
+    }
+  },
+  "indeed": {
+    "transport": "streamable_http",
+    "url": "http://127.0.0.1:8750/mcp"
+  }
+}

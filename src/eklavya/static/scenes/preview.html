@@ -1,0 +1,19 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scene preview</title>
+<style>body{margin:0;padding:16px;background:#070a16;font-family:sans-serif}</style>
+<div id="mount"></div>
+<script type="module">
+// /static/scenes/preview.html#<example-name> mounts one example from data/scene_examples.
+import './engine.js';
+const name = location.hash.slice(1);
+const examples = await (await fetch('/api/scenes/examples')).json();
+const mount = document.getElementById('mount');
+if (!examples[name]) {
+  mount.innerHTML = Object.keys(examples).map((n) => `<p><a style="color:#e7b64b" href="#${n}" onclick="setTimeout(()=>location.reload())">${n}</a></p>`).join('');
+} else {
+  const answer = await (await fetch('/api/scenes/normalise', { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(examples[name]) })).json();
+  window.player = window.EkScene.mount(mount, answer.spec, { autoplay: !location.search.includes('still') });
+}
+</script>

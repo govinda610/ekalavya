@@ -1,6 +1,8 @@
 # Secrets — never commit
 .env
 *.key
+# Campaign recon MCP config — carries the learner's own OAuth creds; local-only
+mcp_recon.json
 
 # Python
 __pycache__/

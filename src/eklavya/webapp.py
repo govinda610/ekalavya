@@ -20,7 +20,8 @@ _log = logging.getLogger("eklavya")
 _PROMPTS = {"practice": prompts.SESSION, "mock": prompts.MOCK,
             "aiinterview": prompts.AI_INTERVIEW, "gauntlet": prompts.GAUNTLET,
             "blitz": prompts.BLITZ, "boss": prompts.BOSS,
-            "takehome": prompts.TAKEHOME, "onboard": prompts.ONBOARDING}
+            "takehome": prompts.TAKEHOME, "campaign": prompts.CAMPAIGN,
+            "onboard": prompts.ONBOARDING}
 _KICKOFF = {
     "practice": "Start today's practice session. I have 30 minutes.",
     "mock": "Start a mock interview. I have 45 minutes.",
@@ -29,15 +30,18 @@ _KICKOFF = {
     "blitz": "Start a Blitz round. Fire fast recall questions at me.",
     "boss": "I'm ready for a boss fight — pick the pillar and let's go.",
     "takehome": "Give me a take-home assignment. I have 90 minutes.",
+    "campaign": "Start an interview campaign — help me plan and prep for a role end to end.",
     "onboard": "Begin my first-time onboarding — I'm brand new here.",
 }
 _SESSION_MIN = {"practice": 30, "mock": 45, "aiinterview": 45, "takehome": 90,
-                "gauntlet": 20, "blitz": 7, "boss": 30}
-_SESSION_MODES = ("practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz", "boss")
+                "gauntlet": 20, "blitz": 7, "boss": 30, "campaign": 60}
+_SESSION_MODES = ("practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz",
+                  "boss", "campaign")
 _MODE_LABEL = {"practice": "Practice session", "mock": "Mock interview",
                "aiinterview": "AI-enabled interview", "gauntlet": "The Gauntlet",
                "blitz": "Blitz", "boss": "Boss fight",
-               "takehome": "Take-home", "onboard": "Onboarding"}
+               "takehome": "Take-home", "campaign": "Interview campaign",
+               "onboard": "Onboarding"}
 
 
 def _pending_approval(agent, config) -> dict | None:
@@ -486,6 +490,7 @@ def create_app():
             except Exception:
                 pass
             progress.ensure_session(_SESSION_MIN.get(mode, 30), mode)  # open/reuse this sitting
+            progress.note_thread(thread)  # bind this chat thread to the sitting (for extraction)
         # Temporal awareness: prepend a fresh, private clock/recap line each turn (elapsed,
         # gap since last visit, last-time topics, due reviews, today's date). Also gives the
         # otherwise-dateless onboarding agent today's date. Shared with CLI/TUI for parity.
@@ -768,6 +773,47 @@ def create_app():
             a["chat"] = (titles.get(tid) if tid else None) or None
         return rows
 
+    @app.post("/api/scenes/normalise")
+    async def scenes_normalise(request: Request):
+        """Validate/repair a scene spec; the engine renders only what comes back from here."""
+        from . import scene_spec
+
+        spec, warnings, errors = scene_spec.validate_scene(await request.body())
+        return {"errors": errors} if errors else {"spec": spec, "warnings": warnings}
+
+    @app.get("/api/scenes/examples")
+    def scenes_examples() -> dict:
+        examples = Path(__file__).resolve().parents[2] / "data" / "scene_examples"
+        return {p.stem: json.loads(p.read_text()) for p in sorted(examples.glob("*.json"))}
+
+    # Scene -> video. POST starts a background export (one at a time), GET polls progress, then downloads the file.
+    @app.post("/api/scenes/export")
+    async def scenes_export(request: Request, fps: int = 30, height: int = 720, format: str = "mp4"):
+        from . import scene_export
+
+        try:
+            return {"job": scene_export.start_job(await request.body(), fps=fps, height=height, fmt=format)}
+        except scene_export.ExportError as e:
+            return JSONResponse({"error": str(e)}, status_code=429 if str(e).startswith("busy") else 400)
+
+    @app.get("/api/scenes/export/{job_id}")
+    def scenes_export_status(job_id: str):
+        from . import scene_export
+
+        status = scene_export.job_status(job_id)
+        return status or JSONResponse({"error": "unknown export"}, status_code=404)
+
+    @app.get("/api/scenes/export/{job_id}/file")
+    def scenes_export_file(job_id: str):
+        from fastapi.responses import FileResponse
+        from . import scene_export
+
+        found = scene_export.job_file(job_id)
+        if not found:
+            return JSONResponse({"error": "export not ready"}, status_code=404)
+        path, name = found
+        return FileResponse(path, filename=name, media_type="video/mp4" if name.endswith(".mp4") else "video/webm")
+
     @app.get("/api/artifacts")
     def artifacts_list(kind: str = "", q: str = "") -> list:
         from . import artifact_import, artifacts
@@ -822,6 +868,16 @@ def create_app():
         if not artifacts.delete(artifact_id):
             raise HTTPException(status_code=404)
         return {"ok": True}
+
+    # --- interview campaigns (file-backed, read-only) ----------------------
+    # A campaign is a living markdown file the agent maintains in workspace/campaigns/;
+    # this just lists them so the launcher can offer a "resume" picker. No CRUD — the
+    # agent owns the files via the floor file tools.
+    @app.get("/api/campaigns")
+    def campaigns_list() -> list:
+        from . import campaigns
+
+        return campaigns.list_campaigns()
 
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
@@ -1051,6 +1107,13 @@ background:linear-gradient(90deg,transparent,var(--line-gold) 22%,var(--line-gol
 .logo{font-family:var(--f-display);font-weight:800;font-size:20px;letter-spacing:.12em;display:flex;align-items:center;gap:9px}
 .logo .bowmark{filter:drop-shadow(0 2px 8px rgba(231,182,75,.4))}
 .logo .g{color:transparent;background:linear-gradient(180deg,#fff6df,var(--gold-bright) 45%,var(--gold) 75%,var(--gold-deep));-webkit-background-clip:text;background-clip:text}
+/* Solid-colour fallback for every gradient-clipped heading on browsers that lack
+   background-clip:text — otherwise the text would render transparent/invisible. Modern
+   browsers support the clip, so this block never applies and the gradient look is unchanged. */
+@supports not ((-webkit-background-clip:text) or (background-clip:text)){
+  .logo .g,.treehead .g,.cerbox .clvl,.loop .step .n{color:var(--gold-bright);background:none}
+  .dbig{color:var(--vermilion-glow);background:none}
+}
 .creed{font-family:var(--f-deva);color:var(--gold-bright);font-size:12px;letter-spacing:.02em;opacity:.85}
 .tab{font-family:var(--f-mono);letter-spacing:.1em;text-transform:uppercase;font-size:11px;color:var(--parch-dim);
 background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;cursor:pointer;transition:.16s}
@@ -1064,7 +1127,7 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
 .ed-back{display:none}
 .scrolllatest{display:none}   /* the scroll-to-latest FAB is a phones-only affordance */
 /* provider chip — compact pill, not raw wrapped debug text */
-.who{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;color:var(--parch-dim);text-transform:uppercase;
+.who{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--parch-dim);text-transform:uppercase;
  background:rgba(6,9,20,.5);border:1px solid var(--line-gold);border-radius:999px;padding:5px 11px;
  white-space:nowrap;flex:none;cursor:default}
 .who:empty{display:none}
@@ -1093,8 +1156,18 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
  background:linear-gradient(90deg,transparent,var(--line-gold),transparent)}
 #prail .rmh-meta{flex:1;min-width:0}
 #prail .rmh-name{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-ember);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
 #prail .rmh-caret{color:var(--parch-dim);font-size:9px;flex:none}
+/* top-left "new session" — the AI-app convention (Claude/ChatGPT new-chat), pinned to the
+   head of the rail so starting fresh is always one click top-left, not buried in the drawer. */
+#prail .rail-new{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin:2px 0 12px;
+ padding:11px 12px;border-radius:9px;cursor:pointer;font-family:var(--f-title);font-size:14px;letter-spacing:.02em;
+ color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold-deep));
+ border:1px solid var(--gold-bright);box-shadow:0 6px 18px -8px rgba(231,182,75,.7),inset 0 1px 0 rgba(255,255,255,.3);
+ transition:transform .14s,box-shadow .14s,filter .14s}
+#prail .rail-new:hover{filter:brightness(1.07);transform:translateY(-1px);box-shadow:0 10px 24px -8px rgba(231,182,75,.85),inset 0 1px 0 rgba(255,255,255,.35)}
+#prail .rail-new:active{transform:translateY(0)}
+#prail .rail-new svg{flex:none}
 .acctmenu{position:absolute;left:12px;right:12px;bottom:72px;z-index:80;padding:13px 13px 12px;border-radius:11px;
  background:linear-gradient(160deg,rgba(30,24,18,.98),rgba(16,12,7,.98));border:1px solid var(--line-gold);box-shadow:0 18px 44px -12px rgba(0,0,0,.78)}
 .acctmenu[hidden]{display:none}
@@ -1284,13 +1357,13 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-seclbl{font-family:var(--f-display);font-size:11px;letter-spacing:.28em;color:var(--gold);margin:16px 0 10px;opacity:.85}
 #chooser-ov .ekch-pillars{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:980px}
 #chooser-ov .ekch-chip{font-family:var(--f-body);font-size:12px;color:var(--parch-dim);padding:6px 13px;border-radius:var(--r-pill);cursor:pointer;position:relative;background:rgba(9,12,24,.66);border:1px solid var(--line-gold);display:flex;align-items:center;gap:7px;transition:.16s;box-shadow:0 4px 14px -6px rgba(0,0,0,.8)}
-#chooser-ov .ekch-chip .ekch-pct{font-family:var(--f-display);font-size:10.5px;color:var(--parch-mute)}
+#chooser-ov .ekch-chip .ekch-pct{font-family:var(--f-display);font-size:11px;color:var(--parch-mute)}
 #chooser-ov .ekch-chip .ekch-bar{position:absolute;left:6px;right:6px;bottom:2px;height:2px;border-radius:2px;background:rgba(79,214,192,.2)}
 #chooser-ov .ekch-chip .ekch-bar::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:var(--peacock-bright);border-radius:2px;box-shadow:0 0 6px var(--peacock-bright)}
 #chooser-ov .ekch-chip:hover{border-color:var(--gold);color:var(--parch);transform:translateY(-1px)}
 #chooser-ov .ekch-chip.sel{background:linear-gradient(180deg,rgba(79,214,192,.2),rgba(9,12,24,.7));border-color:var(--peacock-bright);color:var(--parch);box-shadow:0 0 22px -4px var(--peacock-bright)}
 #chooser-ov .ekch-chip.sel .ekch-pct{color:var(--gold-bright)}
-#chooser-ov .ekch-constel{display:grid;grid-template-columns:repeat(4,minmax(180px,206px));gap:16px 18px;justify-content:center;margin-top:2px}
+#chooser-ov .ekch-constel{display:grid;grid-template-columns:repeat(3,minmax(180px,206px));gap:16px 18px;justify-content:center;margin-top:2px}
 #chooser-ov .ekch-panel{position:relative;padding:18px 16px 16px;border-radius:var(--r-lg);cursor:pointer;text-align:center;transition:.22s;background:radial-gradient(120% 120% at 50% 0%,rgba(22,28,50,.74),rgba(9,12,24,.68));border:1px solid var(--acc,var(--gold));box-shadow:0 0 0 4px rgba(0,0,0,.35),0 14px 40px -12px rgba(0,0,0,.9),0 0 26px -8px var(--acc,var(--gold));color:var(--parch);font:inherit;display:flex;flex-direction:column;align-items:center}
 #chooser-ov .ekch-panel::before{content:"";position:absolute;inset:5px;border-radius:var(--r-md);border:1px solid rgba(255,255,255,.06);pointer-events:none}
 #chooser-ov .ekch-kal{position:absolute;width:16px;height:16px;pointer-events:none;opacity:.72;color:var(--acc,var(--gold))}
@@ -1309,6 +1382,22 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-seal{width:44px;height:44px;border-radius:50%;flex:0 0 auto;background:radial-gradient(circle at 38% 34%,#d85a44,#a83521 60%,#7d2314);box-shadow:0 6px 16px -4px rgba(0,0,0,.7),inset 0 2px 4px rgba(255,255,255,.3),inset 0 -4px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;color:#f7d98a;font-size:20px;border:2px solid rgba(125,35,20,.6);text-shadow:0 1px 2px rgba(0,0,0,.5)}
 #chooser-ov .ekch-skip button{font-family:var(--f-title);font-size:15px;color:var(--gold-bright);background:rgba(9,12,24,.6);border:1px solid var(--line-gold);border-radius:var(--r-pill);padding:11px 30px;cursor:pointer;letter-spacing:.03em;transition:.2s;box-shadow:0 6px 20px -8px rgba(0,0,0,.8)}
 #chooser-ov .ekch-skip button:hover{background:rgba(231,182,75,.14)}
+/* Resume-a-campaign strip — read-only list of living campaigns, themed to the chooser's dark glass. */
+#chooser-ov .ekch-camplist{display:flex;flex-direction:column;gap:9px;width:100%;max-width:560px;margin:0 auto}
+#chooser-ov .ekch-camp{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:11px 14px;cursor:pointer;min-height:44px;background:rgba(9,12,24,.66);border:1px solid var(--line-gold);border-radius:var(--r-md);color:var(--parch);transition:.16s;box-shadow:0 4px 14px -6px rgba(0,0,0,.8)}
+#chooser-ov .ekch-camp:hover{border-color:var(--gold);transform:translateY(-1px)}
+#chooser-ov .ekch-camp:focus-visible{outline:none;border-color:var(--gold);box-shadow:0 0 0 2px rgba(231,182,75,.4)}
+#chooser-ov .ekch-camp .ekch-cg{flex:none;color:var(--gold-deep);width:20px;height:20px}
+#chooser-ov .ekch-camp .ekch-cg .ekg{width:20px;height:20px}
+#chooser-ov .ekch-cbody{display:flex;flex-direction:column;gap:3px;min-width:0;flex:1}
+#chooser-ov .ekch-ct{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#chooser-ov .ekch-cm{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--parch-mute)}
+#chooser-ov .ekch-cpill{flex:none;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:var(--r-pill);border:1px solid currentColor;background:rgba(6,9,20,.5)}
+#chooser-ov .ekch-cpill.active{color:var(--peacock-bright)}
+#chooser-ov .ekch-cpill.won{color:var(--gold-bright)}
+#chooser-ov .ekch-cpill.lost{color:var(--vermilion-glow)}
+#chooser-ov .ekch-cpill.withdrawn{color:var(--parch-mute)}
+#chooser-ov .ekch-cempty{font-family:var(--f-body);font-style:italic;font-size:13px;color:var(--parch-dim);line-height:1.55;padding:12px 16px;text-align:center;border:1px dashed var(--line-gold);border-radius:var(--r-md);background:rgba(6,9,20,.35);max-width:560px;margin:0 auto}
 /* NO filter/will-change on the chooser's bg layers: filter(blur/drop-shadow)+will-change on large
    animated layers made Chrome's compositor flash those layers BLACK (top god-ray row + bottom ember
    row). Glow now comes from gradients/opacity only; the sole motion is transform-only rotation
@@ -1323,6 +1412,9 @@ button.submit{font-family:var(--f-title);letter-spacing:.02em;font-size:13px;bac
 border-radius:var(--r-sm);padding:8px 15px;font-weight:600;cursor:pointer;transition:.16s}
 button.submit:hover{background:rgba(231,182,75,.16)}
 button.ghost{background:rgba(6,9,20,.5);color:var(--parch-dim);border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:8px 13px;cursor:pointer;font-family:var(--f-title);font-size:13px;transition:.16s}
+/* inline button icon — small line-art SVG replacing an emoji glyph in a text button/label */
+.bico{display:inline-block;width:14px;height:14px;vertical-align:-2px;margin-right:6px;flex:none}
+.cedit .bico{width:13px;height:13px;margin-right:0;vertical-align:-2px}
 button.ghost:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
 button.ghost.run{color:var(--peacock-bright);border-color:rgba(46,163,160,.4)}
 button.ghost.run:hover{color:var(--peacock-bright);border-color:var(--peacock)}
@@ -1539,7 +1631,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .lib-pgroup .lib-grid{margin-top:10px}
 .lib-phead{display:flex;align-items:center;gap:10px;padding-bottom:6px;border-bottom:1px solid var(--line-soft)}
 .lib-phead .lp-name{font-family:var(--f-display);font-size:16px;letter-spacing:.01em;color:var(--parch)}
-.lib-phead .lp-n{font-family:var(--f-mono);font-size:10px;color:var(--gold-ember);border:1px solid var(--line-gold);border-radius:20px;padding:1px 8px}
+.lib-phead .lp-n{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);border:1px solid var(--line-gold);border-radius:20px;padding:1px 8px}
 .artcard{position:relative;padding:18px 20px;display:flex;flex-direction:column;gap:8px;cursor:pointer;
  border:1px solid rgba(231,182,75,.22);border-radius:var(--r-md);
  background:linear-gradient(168deg,rgba(46,38,30,.72) 0%,rgba(28,26,42,.7) 34%,rgba(13,14,28,.82) 100%);
@@ -1582,9 +1674,21 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  background:rgba(6,9,20,.5);border:1px solid var(--line-soft);padding:6px 12px;border-radius:5px;cursor:pointer;transition:.16s}
 .ttab:hover{color:var(--gold-bright)} .ttab.on{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.08)}
 .ttab:disabled{opacity:.4;cursor:default}
+/* map-style toggle: Pilgrim Trail (pseudo-3D, default) vs Flat map (2D constellation).
+   Floats on the map canvas top-right (clear of the flat-map minimap, which sits top-left). */
+.mapmode{position:absolute;top:12px;right:12px;z-index:6;display:flex;gap:4px;
+ background:rgba(6,9,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ border:1px solid var(--line-soft);border-radius:8px;padding:3px;box-shadow:0 6px 18px -8px rgba(0,0,0,.6)}
+.mapmode .mm{font-family:var(--f-mono);letter-spacing:.04em;font-size:11px;color:var(--parch-dim);
+ background:none;border:0;padding:6px 11px;border-radius:5px;cursor:pointer;transition:.16s;white-space:nowrap}
+.mapmode .mm:hover{color:var(--gold-bright)}
+.mapmode .mm.on{color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold-deep));box-shadow:0 2px 8px -3px rgba(231,182,75,.6)}
 /* the map is edge-to-edge; the SVG covers the pane (slice) so it always fills, no letterbox */
 .mapframe{flex:1;min-height:0;overflow:hidden;display:flex;background:#141026;position:relative}
 .mapframe svg{display:block;width:100%;height:100%;flex:1;min-height:0}
+.forestroad{position:absolute;inset:0;width:100%;height:100%}
+.road-empty{margin:auto;max-width:420px;padding:40px;text-align:center;font-family:var(--f-mono);
+ font-size:13px;line-height:1.6;color:var(--parch-dim)}
 .grove{transition:filter .2s}
 .grove:not(.locked){cursor:pointer}
 .grove:not(.locked):hover{filter:brightness(1.15) drop-shadow(0 0 14px rgba(231,182,75,.45))}
@@ -1644,7 +1748,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .tmenu .tm-custom{width:100%;font-family:var(--f-body);font-size:12px;color:var(--parch-dim);background:none;border:1px dashed var(--line-soft);border-radius:6px;padding:7px;cursor:pointer;margin-bottom:6px}
 .tmenu .tm-custom:hover{color:var(--parch);border-color:var(--gold-deep)}
 .tmenu .tm-stop{width:100%;font-family:var(--f-mono);font-size:11px;color:var(--vermilion-glow);background:rgba(214,59,42,.1);border:1px solid rgba(214,59,42,.4);border-radius:6px;padding:7px;cursor:pointer}
-.sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-ember);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
+.sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-deep);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
 #penaltybtn.off{color:var(--vermilion-glow);border-color:rgba(214,59,42,.5)}
 #drawerscrim{position:fixed;inset:0;z-index:900;background:rgba(2,6,12,.62);opacity:0;pointer-events:none;transition:opacity .22s;backdrop-filter:blur(1.5px)}
 #drawerscrim.open{opacity:1;pointer-events:auto}
@@ -2078,7 +2182,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="tm-stop" onclick="stopTimer()">Stop timer</button>
     </div>
   </span>
-  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress">⏹ Wrap up</button>
+  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>Wrap up</button>
   </div>
   <div class="hud" id="hud"></div>
   <button class="hdr-more" aria-label="Session menu" onclick="toggleHdrMenu(event)">⋯</button>
@@ -2086,6 +2190,10 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 </header>
 <main>
   <nav id="prail" aria-label="Sections">
+    <button class="rail-new" onclick="newSession()" title="Begin a fresh session — a new chat with the guru">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+      <span>New session</span>
+    </button>
     <div class="rail-group">Practice</div>
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg> Arena</div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg> Forest Map</div>
@@ -2119,7 +2227,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <button class="scrolllatest" id="scrolllatest" aria-label="Scroll to latest" onclick="scrollToLatest()" hidden>↓</button>
       <div class="resumebar hidden" id="resumebar">
         <input type="file" id="resumefile" accept="application/pdf,.pdf" hidden onchange="uploadResume()">
-        <button class="ghost" onclick="document.getElementById('resumefile').click()">📄 Upload résumé / LinkedIn PDF (optional)</button>
+        <button class="ghost" onclick="document.getElementById('resumefile').click()"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" stroke="currentColor" stroke-width="1.6"/><path d="M14 3v4h4" stroke="currentColor" stroke-width="1.6"/></svg>Upload résumé / LinkedIn PDF (optional)</button>
         <span class="resumehint" id="resumehint">grounds your setup in your real experience · export LinkedIn via “Save to PDF”</span>
       </div>
       <div class="inbar">
@@ -2136,10 +2244,11 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
           <option value="practice">Daily practice</option>
           <option value="mock">Mock interview</option>
           <option value="aiinterview">AI-enabled interview</option>
-          <option value="gauntlet">⚔ The Gauntlet</option>
-          <option value="blitz">⚡ Blitz</option>
-          <option value="boss">🐉 Boss fight</option>
+          <option value="gauntlet">The Gauntlet</option>
+          <option value="blitz">Rapid recall</option>
+          <option value="boss">Trial of mastery</option>
           <option value="takehome">Take-home</option>
+          <option value="campaign">Interview campaign</option>
           <option value="onboard">First-time setup</option>
         </select>
         <div class="seg" id="rightseg" role="tablist" aria-label="Right pane">
@@ -2158,7 +2267,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         </div>
       </div>
       <div id="assistpanel" class="hidden">
-        <div class="asshead">🤖 AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
+        <div class="asshead"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
         <div class="asslog" id="asslog"></div>
         <div class="assbar">
           <input id="assin" placeholder="ask the AI assistant for help…" autocomplete="off">
@@ -2186,13 +2295,20 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     <div class="treehead">
       <span class="ttitle"><span class="g">The Forest of Mastery</span></span>
       <span class="tsub" id="treesub">groves on a winding path · a tap enters a grove</span>
-      <span class="grow"></span>
       <div class="treetabs">
         <button class="ttab on" id="tabForest" onclick="showForest()">◆ Forest-map overview</button>
         <button class="ttab" id="tabTrack" onclick="showGrove()" disabled>→ Single track</button>
       </div>
+      <span class="grow"></span>
     </div>
-    <div class="mapframe"><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple."></svg></div>
+    <div class="mapframe">
+      <!-- map-style toggle floats on the canvas (top-right), like a map/satellite switch —
+           always one place, never fights the header or the flat-map minimap overlay. -->
+      <div class="mapmode" id="mapmode" role="group" aria-label="Map style">
+        <button class="mm on" id="mmTrail" onclick="setMapMode('trail')" title="Walk the winding pilgrim trail to the temple">⛰ Pilgrim Trail</button>
+        <button class="mm" id="mmFlat" onclick="setMapMode('flat')" title="The flat constellation overview map">✦ Flat map</button>
+      </div>
+      <div id="forestroad" class="forestroad"></div><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple." style="display:none"></svg></div>
   </div>
   <div id="library"></div>
   <div id="settings"></div>
@@ -2245,6 +2361,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <div class="ekch-pillars" id="chooserGroves"></div>
       <div class="ekch-seclbl">◈&nbsp;&nbsp;CHOOSE A MODE</div>
       <div class="ekch-constel" id="chooserModesGrid"></div>
+      <div class="ekch-seclbl">◆&nbsp;&nbsp;RESUME A CAMPAIGN</div>
+      <div class="ekch-camplist" id="chooserCampList"></div>
       <div class="ekch-skip">
         <div class="ekch-seal ekch-dev">ए</div>
         <button onclick="pickChooserMode('practice')">◑ Ekalavya picks my weakest spot</button>
@@ -2304,6 +2422,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 
 <!-- marked / dompurify / highlight.js are vendored locally (like Chart.js/three/KaTeX) so the
      editor + markdown keep working offline / behind a firewall. -->
+<script type="module" src="/static/scenes/engine.js"></script>
+<script type="module" src="/static/scenes/export.js"></script>
 <script src="/static/marked.min.js"></script>
 <script src="/static/purify.min.js"></script>
 <script src="/static/highlight.min.js"></script>
@@ -2315,7 +2435,15 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 <script src="/static/katex/katex.min.js"></script>
 <script src="/static/katex/contrib/auto-render.min.js"></script>
 <script src="/static/monaco/vs/loader.js"></script>
+<!-- Forest map engines. forest2d_proto.js is a SUPERSET of forest2d.js that also exposes the
+     _art/_backdrop billboard library the pseudo-3D Pilgrim Trail needs. Load proto first and
+     snapshot those two internals, then let the canonical forest2d.js own the flat-map API on
+     window.Forest2D (unchanged behaviour), and re-attach the art so the trail renderer finds it. -->
+<script src="/static/forest2d_proto.js"></script>
+<script>window.__roadArt={_art:window.Forest2D._art,_backdrop:window.Forest2D._backdrop};</script>
 <script src="/static/forest2d.js"></script>
+<script>Object.assign(window.Forest2D,window.__roadArt);</script>
+<script src="/static/forest_road.js"></script>
 <script>
 // mermaid is vendored locally; if it somehow failed to load, degrade gracefully rather
 // than throwing at boot (diagrams simply render as their raw code blocks).
@@ -2367,7 +2495,7 @@ function showView(v){
   if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); maybeAutoKickoff(); }
   if(v==='prog') document.getElementById('progframe').src='/progress';   // reload → latest metrics
   if(v==='profile') document.getElementById('pframe').src='/profile';  // reload → latest profile/goals
-  if(v==='tree') showForest();
+  if(v==='tree') showMap();
   if(v==='library') loadLibrary();
   if(v==='settings') loadSettings();
   if(v==='leaderboard') loadLeaderboard();
@@ -2574,8 +2702,8 @@ function lbLeave(){
 }
 /* ===== Artifacts Library — the Scriptorium (template F) ===== */
 let _libFilter='', _libQuery='', _libGroup='pillar';  // group by 'pillar' or 'chat'
-const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□'};
-const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html'};
+const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□',scene:'◉'};
+const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html',scene:'scene'};
 function libCard(a, feat){
   const glyph=KIND_GLYPH[a.kind]||'◆', klabel=KIND_LABEL[a.kind]||a.kind;
   const preview=(a.content||'').replace(/[#*`>_]/g,'').replace(/<[^>]+>/g,' ').trim().slice(0,160);
@@ -2589,8 +2717,8 @@ function libCard(a, feat){
 function loadLibrary(){
   const url='/api/artifacts?'+(_libFilter?'kind='+encodeURIComponent(_libFilter)+'&':'')+(_libQuery?'q='+encodeURIComponent(_libQuery):'');
   fetch(url).then(r=>r.json()).then(list=>{
-    const filters=['','markdown','code','viz','html'];
-    const flabels={'':'All',markdown:'Lessons',code:'Code',viz:'Visuals',html:'HTML'};
+    const filters=['','markdown','code','viz','html','scene'];
+    const flabels={'':'All',markdown:'Lessons',code:'Code',viz:'Visuals',html:'HTML',scene:'Scenes'};
     const pills=filters.map(f=>"<span class='lib-pill"+(f===_libFilter?' on':'')+"' role='button' tabindex='0' aria-current='"+(f===_libFilter?'true':'false')+"' onclick=\"setLibFilter('"+f+"')\">"+flabels[f]+"</span>").join('');
     let body;
     if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>The Scriptorium is quiet — the guru hasn't written anything here yet. Ask for a lesson and it'll appear here."+
@@ -2692,7 +2820,7 @@ function vizShell(bodyHtml){
    +"button:hover{background:rgba(231,182,75,.24)}a{color:#7fd7c4}"
    +"</style></head><body>"+bodyHtml
    +"<script>window.addEventListener('load',function(){try{renderMathInElement(document.body,"
-   +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}catch(e){}});<\/script>"
+   +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});}catch(e){}});<\/script>"
    +"</body></html>";
 }
 function renderArtifact(a){
@@ -2700,6 +2828,11 @@ function renderArtifact(a){
   if(!a){ body.innerHTML="<div class='canvas-empty'>—</div>"; return; }
   if(a.kind==='code'){
     body.innerHTML="<div class='art-code' data-selectable='1'>"+esc(a.content)+"</div>";
+  } else if(a.kind==='scene'){
+    // interactive scene-engine JSON: the server normalises it, the engine plays it
+    body.innerHTML=''; const host=document.createElement('div'); host.className='ek-scene-host'; body.appendChild(host);
+    const run=()=>window.EkScene.mountRaw(host, a.content||'');
+    if(window.EkScene) run(); else window.addEventListener('ekscene:loaded',run,{once:true});
   } else if(a.kind==='viz' || a.kind==='html'){
     // Render in a LOCKED sandbox iframe: scripts run (Chart.js sliders, an HTML page's own JS)
     // but 'allow-scripts' WITHOUT 'allow-same-origin' means an opaque origin, so the content's
@@ -2718,6 +2851,7 @@ function renderArtifact(a){
     body.innerHTML="<div class='art-md' data-selectable='1'>"+safeMd(a.content||'')+"</div>";
     body.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(e){}});
     typesetMath(body);  // render LaTeX in a saved lesson
+    hydrateScenes(body);
   }
   body.appendChild(document.getElementById('selpop'));  // keep the popover inside the scroll box
 }
@@ -2852,11 +2986,55 @@ function _freshlyMastered(groves){
   try{ localStorage.setItem('forestMastered', JSON.stringify(now)); }catch(e){}
   return fresh;
 }
+// Map style: 'trail' = the pseudo-3D Pilgrim Trail (ForestRoad, default), 'flat' = the painterly
+// 2D constellation map (Forest2D). showMap() is the tree-view entry point; it honours the current
+// mode so a return visit re-opens the same style.
+let _mapMode='trail', _roadMounted=false;
+function showMap(){ setMapMode(_mapMode); }
+function setMapMode(m){
+  _mapMode=m;
+  const mt=document.getElementById('mmTrail'), mf=document.getElementById('mmFlat');
+  if(mt) mt.classList.toggle('on', m==='trail');
+  if(mf) mf.classList.toggle('on', m==='flat');
+  const road=document.getElementById('forestroad'), svg=document.getElementById('forestsvg'),
+        tabs=document.querySelector('#tree .treetabs'), sub=document.getElementById('treesub');
+  if(m==='trail'){
+    if(svg) svg.style.display='none';
+    if(road) road.style.display='';
+    if(tabs) tabs.style.display='none';   // overview/single-track are flat-map concepts
+    if(sub) sub.textContent='the pilgrim trail to the temple · scroll up to walk forward';
+    mountRoad();
+  } else {
+    if(road){ road.style.display='none'; if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false; }
+    if(svg) svg.style.display='';
+    if(tabs) tabs.style.display='';
+    showForest();
+  }
+}
+// Fetch the live forest, map each grove to the trail's {name,pct,state}, and mount/update the Road.
+async function mountRoad(){
+  const el=document.getElementById('forestroad');
+  if(!el || !window.ForestRoad) return;
+  let groves=[], td=0, ta=0;
+  try{
+    const f=await fetch('/api/forest').then(r=>r.json());
+    (f.groves||[]).forEach(g=>{ td+=g.done||0; ta+=g.total||0;
+      groves.push({ name:g.pillar, pct: g.total? Math.round(100*g.done/g.total):0, done:g.done||0, total:g.total||0,
+        state: g.status==='blossoming'?'done':(g.status==='active'?'active':'locked') }); });
+  }catch(e){}
+  if(!groves.length){   // no curriculum yet — don't show the renderer's sample trail as if it were theirs
+    if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false;
+    el.innerHTML='<div class="road-empty">No forest yet — finish onboarding and Ekalavya will plant your trail to the temple.</div>';
+    return;
+  }
+  const data={groves:groves, progressPct: ta? Math.round(100*td/ta):0};
+  if(_roadMounted){ ForestRoad.update(data); } else { el.innerHTML=''; ForestRoad.mount(el, data); _roadMounted=true; }
+}
 async function showForest(){
   const svg=document.getElementById('forestsvg');
   document.getElementById('tabForest').classList.add('on');
   document.getElementById('tabTrack').classList.remove('on');
-  document.getElementById('treesub').textContent='a winding path from the entrance to the temple · tap a grove to enter';
+  document.getElementById('treesub').textContent='tap a grove to enter';
   const c=await Forest2D.showOverview(svg,{reduced:_reducedMotion(),onGrove:(p)=>showGrove(p)});
   _curFocus = c ? c.active : null;
   document.getElementById('tabTrack').disabled=!_curFocus;
@@ -3069,7 +3247,7 @@ function typesetMath(el){
   if(!el || !window.renderMathInElement) return;
   try{ renderMathInElement(el, {delimiters:[
     {left:'$$',right:'$$',display:true}, {left:'\\[',right:'\\]',display:true},
-    {left:'\\(',right:'\\)',display:false}, {left:'$',right:'$',display:false}
+    {left:'\\(',right:'\\)',display:false}
   ], throwOnError:false, ignoredTags:['script','noscript','style','textarea','pre','code']}); }catch(e){}
 }
 // Sanitize + parse markdown, degrading gracefully if a vendored lib failed to load
@@ -3082,13 +3260,19 @@ function safeMd(text){
   try{ return DOMPurify.sanitize(marked.parse(text)); }
   catch(e){ return '<pre class="md-fallback">'+esc(text||'')+'</pre>'; }
 }
+// ```scene fenced JSON blocks become live interactive scenes (engine loads as a module, so wait for it).
+function hydrateScenes(root){
+  if(!root.querySelector('code.language-scene')) return;
+  if(window.EkScene) window.EkScene.hydrate(root);
+  else window.addEventListener('ekscene:loaded',()=>window.EkScene.hydrate(root),{once:true});
+}
 function renderMd(text){
   const html = safeMd(text);  // never trust model output in the DOM; degrades to escaped text
   const tmp=document.createElement('div'); tmp.innerHTML=html;
   tmp.querySelectorAll('pre code').forEach(c=>{
     if(c.className.includes('mermaid')||c.className.includes('language-mermaid')){
       const d=el('mermaid'); d.textContent=c.textContent; c.closest('pre').replaceWith(d);
-    } else { try{hljs.highlightElement(c);}catch(e){} }
+    } else if(!c.className.includes('language-scene')){ try{hljs.highlightElement(c);}catch(e){} }
   });
   typesetMath(tmp);  // render any LaTeX before returning the HTML
   return tmp.innerHTML;
@@ -3119,6 +3303,7 @@ function finalizeMsg(ui){
   ui.reply.classList.remove('typing');
   ui.reply.innerHTML=renderMd(ui.buf||'');  // renderMd already highlights code blocks
   try{ mermaid.run({nodes:ui.reply.querySelectorAll('.mermaid')}); }catch(e){}
+  hydrateScenes(ui.reply);
   if(ui.steps>0){ ui.sum.textContent=ui.steps+' step'+(ui.steps>1?'s':'')+' · tap to view'; }
   else { ui.trace.style.display='none'; }
   attachFeedback(ui);
@@ -3501,17 +3686,20 @@ const _EKGLYPH={
  aiinterview:_ekG('<circle cx="12" cy="5" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M11 7l-5 9M13 7l5 9M7 18h10"/>'),
  // document / scroll — take-home
  takehome:_ekG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><line x1="10" y1="12" x2="15" y2="12"/><line x1="10" y1="16" x2="15" y2="16"/>'),
+ // war banner on a staff — the interview campaign
+ campaign:_ekG('<line x1="6" y1="3" x2="6" y2="21"/><path d="M6 4h11l-2.5 3L17 10H6z"/>'),
  // aim/target — Ekalavya picks
  pick:_ekG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/>'),
 };
 const MODES=[
  {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Gated drills tuned to your weakest spots.',                 c:'teal'},
  {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',          d:'Endless, escalating. It hunts your weaknesses and uses them against you. Die, learn, rematch.', c:'red'},
- {v:'blitz',      g:_EKGLYPH.blitz,      t:'Blitz',                 d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
- {v:'boss',       g:_EKGLYPH.boss,       t:'Boss fight',            d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
+ {v:'blitz',      g:_EKGLYPH.blitz,      t:'Rapid recall',          d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
+ {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',      d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
  {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',        d:'A realistic loop with an honest, specific scorecard.',       c:'peacock'},
  {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview',  d:'The 2026 format — graded on HOW you wield the AI, not just the answer.', c:'teal'},
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',             d:'A longer, build-something assignment on your own time.',      c:'forest'},
+ {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',    d:'Prep a real role end to end — research, plan every round, and turn each stumble into a scheduled drill.', c:'gold'},
 ];
 function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m) document.getElementById('modelabel').textContent=m.t; }
 function openModes(){
@@ -3522,7 +3710,8 @@ function openModes(){
   document.getElementById('modes').classList.add('on');
 }
 function closeModes(){ document.getElementById('modes').classList.remove('on'); }
-function pickMode(v){ document.getElementById('mode').value=v; closeModes(); newSession(); }
+function pickMode(v){
+  document.getElementById('mode').value=v; closeModes(); newSession(); }
 // P4 post-login chooser — "Constellation of the Archer" (top-level themed overlay, shown on the
 // Forest landing for an already-onboarded returning user; first-run users go to onboarding, not here).
 function _ekEsc(s){ return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
@@ -3544,6 +3733,7 @@ function showChooser(){
         '<span class="ekch-td">The master finds your weakest spot.</span></button>';
   }
   ov.classList.add('on');
+  loadChooserCampaigns();  // populate the "resume a campaign" strip (read-only, best-effort)
   // Hide <main> entirely while the chooser is open. The chooser is an opaque, position:fixed
   // overlay that fully covers <main>, so this is invisible — but it STOPS the animated Forest
   // scene (SMIL fireflies/god-rays/mist) from repainting behind the overlay, which was churning
@@ -3577,10 +3767,51 @@ function pickChooserMode(v){
   // showView('practice') (which auto-kickoffs) AND newSession(true) double-fired the first message —
   // the second wiped the first's log + collided on the `streaming` guard, so nothing showed until
   // the learner typed something manually.
+  // Campaign is a long-lived project, but STARTING one stays a conversational intake turn — the
+  // agent asks for the role/company/loop itself — so the Campaign tile fires the same generic
+  // kickoff as any other mode. Resuming a living campaign is handled by the strip below the grid.
   closeChooser(); document.getElementById('mode').value=v; newSession(false); showView('practice');
 }
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
+
+// --- resume-a-campaign strip (post-login chooser) ---
+// A campaign spans many sessions around one real role. STARTING one stays a conversational intake
+// turn (the Campaign tile fires the generic kickoff and the agent asks for the role/company/loop),
+// so there is no setup form here. This strip only RESUMES a living campaign by re-opening a
+// campaign-mode session over its file in workspace/campaigns/ — read-only, best-effort.
+function loadChooserCampaigns(){
+  var box=document.getElementById('chooserCampList'); if(!box) return;
+  box.innerHTML='<div class="ekch-cempty">Reading the war-room…</div>';
+  fetch('/api/campaigns').then(function(r){return r.json();}).then(function(list){
+    box.innerHTML='';
+    if(!list.length){ box.innerHTML='<div class="ekch-cempty">No campaigns yet. Choose <b>Interview campaign</b> above and Ekalavya will set one up with you — it lives on here to resume any time.</div>'; return; }
+    list.forEach(function(c){
+      var row=document.createElement('button'); row.className='ekch-camp'; row.type='button';
+      var g=document.createElement('span'); g.className='ekch-cg'; g.setAttribute('aria-hidden','true'); g.innerHTML=_EKGLYPH.campaign;
+      var body=document.createElement('div'); body.className='ekch-cbody';
+      var t=document.createElement('div'); t.className='ekch-ct';
+      t.textContent=(c.role||'Campaign')+(c.company?(' · '+c.company):'');
+      var m=document.createElement('div'); m.className='ekch-cm'; m.textContent='updated '+rel(c.updated);
+      body.appendChild(t); body.appendChild(m);
+      var st=(c.status||'active').toLowerCase();
+      var pill=document.createElement('span'); pill.className='ekch-cpill '+st; pill.textContent=st;
+      row.appendChild(g); row.appendChild(body); row.appendChild(pill);
+      row.addEventListener('click', function(){ resumeCampaign(c.file, c.role, c.company); });
+      box.appendChild(row);
+    });
+  }).catch(function(){ box.innerHTML='<div class="ekch-cempty">Could not load campaigns.</div>'; });
+}
+function resumeCampaign(file, role, company){
+  var msg="Let's resume my interview campaign";
+  if(role&&company) msg+=" for the "+role+" role at "+company;
+  msg+=". Read /workspace/campaigns/"+file+" and pick up where we left off — remind me where the campaign stands and what's next.";
+  closeChooser();
+  document.getElementById('mode').value='campaign';
+  newSession(false);
+  stream(msg);
+  showView('practice');
+}
 
 // --- chats drawer (persistent history) ---
 function rel(s){ return (s||'').replace('T',' ').slice(0,16); }
@@ -3595,8 +3826,10 @@ async function loadChats(){
       const ci=el('ci'), ct=el('ct'), cm=el('cm');
       ct.textContent=c.title||'(untitled)'; cm.textContent=(c.mode||'')+' · '+rel(c.updated_at);
       ci.appendChild(ct); ci.appendChild(cm);
-      const ed=document.createElement('button'); ed.className='cedit'; ed.textContent='✎'; ed.title='rename';
-      const del=document.createElement('button'); del.className='cedit cdel'; del.textContent='🗑'; del.title='delete';
+      const ed=document.createElement('button'); ed.className='cedit'; ed.title='rename';
+      ed.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M4 20l1-4L16 5l3 3L8 19z' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/><path d='M14 7l3 3' stroke='currentColor' stroke-width='1.5'/></svg>";
+      const del=document.createElement('button'); del.className='cedit cdel'; del.title='delete';
+      del.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M5 7h14M10 7V5h4v2M7 7l1 13h8l1-13' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/></svg>";
       it.appendChild(ci); it.appendChild(ed); it.appendChild(del);
       ci.onclick=()=>openChat(c.thread_id);
       ed.onclick=(e)=>{ e.stopPropagation(); renameChat(c.thread_id, c.title); };
@@ -3619,6 +3852,7 @@ async function openChat(id){
       if(m.role==='you'){ const turn={text:m.text, you:b.closest('.msg'), ai:null}; turns.push(turn); attachEdit(turn); }
       else if(turns.length && !turns[turns.length-1].ai){ turns[turns.length-1].ai=b.closest('.msg'); }
       try{ await mermaid.run({nodes:b.querySelectorAll('.mermaid')}); }catch(e){}
+      hydrateScenes(b);
     }
     renderTurnCtl();
     document.getElementById('asslog').innerHTML=''; closeDrawer(); scroll(); refreshHud();
@@ -4344,6 +4578,11 @@ _HEAD = (
 
 _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — the archer who taught himself</title>
+<meta name="description" content="Ekalavya is a self-directed coaching guru for technical interview prep: gated drills tuned to your weakest spots, honest scorecards, and a mastery forest that grows as you do.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Ekalavya — the archer who taught himself">
+<meta property="og:description" content="A self-directed coaching guru for technical interview prep — gated drills, honest scorecards, and a mastery forest that grows as you do.">
+<meta property="og:type" content="website">
 """ + _HEAD + r"""
 <style>body{padding:0;min-height:100vh}
 /* the landing sits ON the hero itself — the animated Option E scene fills the hero band,
@@ -4419,6 +4658,11 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 # design-system classes (.wrap, .eyebrow, h2.sec, .sec-sub, .frame, .divider, .dotrule, footer).
 _ABOUT = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — About the method</title>
+<meta name="description" content="What Ekalavya is, the self-taught-archer story it is named for, and how its practice loop turns every stumble into a scheduled drill.">
+<meta name="robots" content="index,follow">
+<meta property="og:title" content="Ekalavya — About the method">
+<meta property="og:description" content="The self-taught-archer story behind Ekalavya, and how its practice loop turns every stumble into a scheduled drill.">
+<meta property="og:type" content="website">
 """ + _HEAD + r"""
 <style>body{padding:0}
 /* a slim About hero: the gold wordmark on the uniform indigo ground (no scene — this is a read page) */

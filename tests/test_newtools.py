@@ -55,3 +55,32 @@ def test_run_bash_can_query_the_db():
 
 def test_run_bash_refuses_destructive():
     assert "Refused" in tools.run_bash("rm -rf ~/", "totally not malicious")
+
+
+def test_check_scene_accepts_a_template_and_returns_the_normalised_spec():
+    import json
+    out = json.loads(tools.check_scene('{"template":"function_explorer","title":"Parabola"}'))
+    assert out["ok"] and out["errors"] == [] and out["normalised_spec"]["objects"]
+    assert tools.check_scene in tools.AGENT_TOOLS
+
+
+def test_check_scene_reports_bad_json_and_semantic_failures_with_hints():
+    import json
+    bad = json.loads(tools.check_scene('{"title": "x", "objects": ['))
+    assert not bad["ok"] and "not valid JSON" in bad["errors"][0] and bad["normalised_spec"] is None
+    typo = json.dumps({"title": "Wave", "params": {"amp": [0, 3, 1]},
+                       "objects": [{"type": "plot", "expr": "amp*sin(freq*x)"}]})
+    out = json.loads(tools.check_scene(typo))
+    assert not out["ok"] and any("freq" in e for e in out["errors"])
+
+
+def test_check_scene_turns_semantic_failures_into_errors_and_hints(monkeypatch):
+    import json
+    from eklavya import scene_verify_semantic as sem
+    from eklavya.scene_verify_checks import Finding
+    monkeypatch.setattr(sem, "semantic_findings", lambda spec: [
+        Finding("semantic", "x", "fail", "bars 'b' are not sorted", "sort largest first"),
+        Finding("semantic", "y", "warn", "no unit", "set unit")])
+    out = json.loads(tools.check_scene('{"template":"function_explorer"}'))
+    assert not out["ok"] and out["errors"] == ["bars 'b' are not sorted"]
+    assert out["repair_hints"] == ["sort largest first"] and "no unit" in out["warnings"]

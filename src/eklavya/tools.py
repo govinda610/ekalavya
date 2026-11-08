@@ -10,6 +10,7 @@ from the signature, and we can unit-test them directly without any LLM.
 
 from __future__ import annotations
 
+import hashlib
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -383,6 +384,16 @@ def suggest_focus(minutes: int = 30) -> str:
                FROM ratings r JOIN pillars p ON p.id = r.pillar_id
                ORDER BY r.rating ASC LIMIT 5"""
         ).fetchall()
+        # Error patterns: concepts fumbled MORE THAN ONCE and still unresolved — a
+        # recurring gap to attack as a pattern, not a one-off (the misconceptions ledger
+        # is written by schedule_review and the graders).
+        recurring = conn.execute(
+            """SELECT concept, COUNT(*) AS n
+               FROM misconceptions
+               WHERE resolved IS NULL AND concept IS NOT NULL AND TRIM(concept) <> ''
+               GROUP BY concept HAVING n >= 2
+               ORDER BY n DESC, MAX(identified) DESC LIMIT 5"""
+        ).fetchall()
     finally:
         conn.close()
     n_items = max(1, min(6, minutes // 10))
@@ -392,6 +403,9 @@ def suggest_focus(minutes: int = 30) -> str:
         lines += [f"  - {r['pillar']} / {r['axis']} ({level_of(r['rating'])})" for r in weak]
     else:
         lines.append("No ratings yet — run onboarding first, or start with a fundamentals drill.")
+    if recurring:
+        lines.append("Recurring gaps (fumbled repeatedly, still unresolved — fix the pattern):")
+        lines += [f"  - {r['concept']} (×{r['n']})" for r in recurring]
     due = due_now()
     if due:
         lines.append("Reviews due (spaced repetition): " + ", ".join(due[:8]))
@@ -485,6 +499,69 @@ def run_bash(command: str, explanation: str) -> str:
 PASS_THRESHOLD = 0.5
 
 
+def item_key(subject: str, pillar: str, axis: str, concept: str,
+             grader: str, content: str) -> str:
+    """A STABLE content hash identifying a drill. Deterministic across databases, so the
+    SAME drill content yields the SAME key in every learner's DB — the join that lets us
+    pool shared bank/benchmark items across learners (and dedupe repeats within a DB).
+    `content` is the grader-side invariant (hidden tests, the objective key, or the
+    prompt+rubric) — the part that stays constant even when prose wording varies."""
+    raw = "\x1f".join([
+        (subject or "").strip().lower(), (pillar or "").strip().lower(),
+        (axis or "").strip().lower(), (concept or "").strip().lower(),
+        (grader or "").strip().lower(), (content or "").strip(),
+    ])
+    return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:20]
+
+
+def _get_or_create_item(conn, subject: str, pillar: str, axis: str, concept: str,
+                        grader: str, content: str, difficulty: int | None = None) -> int | None:
+    """Return the local items.id for a drill, creating the row on first sight. Keyed by the
+    stable content hash so repeats dedupe. Never raises into the grading path — on any error
+    it returns None (the attempt simply records item_id=NULL, exactly as before)."""
+    try:
+        key = item_key(subject, pillar, axis, concept, grader, content)
+        row = conn.execute("SELECT id FROM items WHERE item_key = ?", (key,)).fetchone()
+        if row:
+            return row["id"]
+        pid = conn.execute("SELECT id FROM pillars WHERE name = ?", (pillar.strip(),)).fetchone()
+        pid = pid["id"] if pid else None
+        cur = conn.execute(
+            "INSERT INTO items(pillar_id, axis, difficulty, prompt, grader, source, item_key) "
+            "VALUES(?, ?, ?, ?, ?, 'generated', ?)",
+            (pid, axis, difficulty, (concept or "")[:500], grader, key),
+        )
+        return cur.lastrowid
+    except Exception:
+        return None
+
+
+def log_tutor_turn(turn_kind: str, *, labeled_by: str = "middleware", subject: str | None = None,
+                   pillar: str | None = None, axis: str | None = None, concept: str | None = None,
+                   item_key: str | None = None, thread_id: str | None = None,
+                   detail: str | None = None, model: str | None = None) -> None:
+    """Record one teaching move into tutor_turns, linked to the current session. Fail-safe:
+    any error is swallowed so logging can NEVER break a tool call or a lesson. `attempt_id`/
+    `led_to_correct` stay NULL here — record_attempt fills them when the learner next attempts
+    this concept, closing the (intervention → outcome) pair."""
+    from . import progress
+
+    try:
+        conn = connect()
+        try:
+            conn.execute(
+                "INSERT INTO tutor_turns(session_id, thread_id, turn_kind, labeled_by, subject, "
+                "pillar, axis, concept, item_key, detail, model) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (progress.current_session(conn), thread_id, turn_kind, labeled_by, subject,
+                 pillar, axis, concept, item_key, detail, model),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+
 def record_attempt(
     pillar: str,
     axis: str,
@@ -496,9 +573,17 @@ def record_attempt(
     subject: str = DEFAULT_SUBJECT,
     score: float | None = None,
     answer_type: str = "code",
+    item_grader: str | None = None,
+    item_content: str | None = None,
 ) -> str:
     """Record one graded attempt: updates the rating, schedules the review, logs
     it, awards XP, and extends the streak. Call this after each drill is judged.
+
+    item_grader/item_content: when the caller knows the drill's grader kind and its
+    grader-side invariant (hidden tests / objective key / prompt+rubric), the attempt is
+    linked to a stable items row (get-or-create by content hash) instead of item_id=NULL.
+    This is what makes attempts poolable by drill across sessions and learners. Omitting
+    them keeps the legacy behaviour (item_id=NULL).
 
     subject: registry key (coding/maths/stats/ml/cs_theory); defaults to coding.
     axis: a CORE axis or a subject extension (legacy coding names remapped losslessly).
@@ -550,13 +635,30 @@ def record_attempt(
             "INSERT INTO rating_history(pillar, axis, subject, old_rating, new_rating) VALUES(?, ?, ?, ?, ?)",
             (pillar.strip(), axis, subject, current, new_rating),
         )
-        conn.execute(
+        item_id = None
+        if item_grader is not None:
+            item_id = _get_or_create_item(conn, subject, pillar.strip(), axis, concept,
+                                          item_grader, item_content or "")
+        sid = progress.current_session(conn)
+        cur = conn.execute(
             """INSERT INTO attempts(item_id, session_id, confidence, correct, seconds, ai_off,
                                     detail, subject, answer_type, score)
-               VALUES(NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
-            (progress.current_session(conn), int(confidence), int(correct_bool),
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (item_id, sid, int(confidence), int(correct_bool),
              float(seconds), int(bool(ai_off)), concept, subject, answer_type, frac),
         )
+        # Close the (teaching move → outcome) pairs: link this session's still-unlinked
+        # tutor turns for this concept to the attempt they led to. Scoped by session + concept
+        # so we don't attribute an unrelated concept's turns. Fail-safe if tutor_turns is absent.
+        try:
+            conn.execute(
+                "UPDATE tutor_turns SET attempt_id = ?, led_to_correct = ? "
+                "WHERE attempt_id IS NULL AND session_id IS ? "
+                "AND (concept = ? OR concept IS NULL)",
+                (cur.lastrowid, int(correct_bool), sid, concept),
+            )
+        except Exception:
+            pass
         conn.commit()
     finally:
         conn.close()
@@ -611,7 +713,8 @@ def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str
     r = run_tests(code, tests)
     verdict = "PASS ✓" if r.ok else "FAIL ✗"
     summary = record_attempt(pillar, axis, concept, confidence, bool(r.ok), seconds,
-                             ai_off=ai_off, subject=subject)
+                             ai_off=ai_off, subject=subject,
+                             item_grader="hidden_tests", item_content=tests)
     out = f"{verdict} (verified in sandbox, {r.seconds:.2f}s; tests validated against reference)\n"
     if r.stdout.strip():
         out += f"stdout:\n{r.stdout.strip()}\n"
@@ -665,7 +768,7 @@ def grade_and_record_subject(
     verdict = "PASS ✓" if res.score >= PASS_THRESHOLD else "FAIL ✗"
     summary = record_attempt(pillar, axis, concept, confidence, res.score >= PASS_THRESHOLD,
                              seconds, ai_off=ai_off, subject=subject, score=res.score,
-                             answer_type=atype)
+                             answer_type=atype, item_grader=atype, item_content=key)
     return _clip(f"{verdict} ({atype} grader, deterministic: {res.detail})\n\n{summary}")
 
 
@@ -741,7 +844,8 @@ def grade_rubric(
         w = sum(p[0] for p in parts) or 1.0
         frac = sum(p[0] * p[1] for p in parts) / w
         record_attempt(pillar, ax, concept, confidence, frac >= PASS_THRESHOLD, seconds,
-                       ai_off=True, subject=subject, score=frac, answer_type=answer_type)
+                       ai_off=True, subject=subject, score=frac, answer_type=answer_type,
+                       item_grader="rubric", item_content=prompt)
         recorded.append(f"{ax} {frac:.2f}")
 
     verdict = "PASS ✓" if res["score"] >= PASS_THRESHOLD else "PARTIAL"
@@ -1019,6 +1123,54 @@ def record_assessment(outcomes: list, context: str = "", subject: str = DEFAULT_
             f"({res['n_correct']}/{res['n_items']} correct on the frozen benchmark)")
 
 
+def schedule_review(concept: str, note: str = "") -> str:
+    """Flag a concept the learner is weak on and schedule it for spaced review — even
+    when there was NO graded drill (e.g. a fumble surfaced in an interview retro or a
+    self-reflection). It records the gap in the misconceptions ledger AND schedules/boosts
+    an FSRS review card for `concept`, so it resurfaces in daily practice (`suggest_focus`
+    already pulls due cards). For graded work, use `grade_and_record` / `grade_rubric`
+    instead — those already schedule from the score. `note` is what exposed the gap."""
+    from . import scheduling
+
+    concept = (concept or "").strip()
+    if not concept:
+        return "schedule_review: empty concept ignored"
+    conn = connect()
+    try:
+        conn.execute(
+            "INSERT INTO misconceptions(concept, wrong_model, identified) VALUES(?, ?, ?)",
+            (concept, (note or "").strip() or None, _now()),
+        )
+        conn.commit()
+    finally:
+        conn.close()
+    due = scheduling.schedule(concept, correct=False)
+    return f"flagged '{concept}' and scheduled a review card (due {due[:10]})"
+
+
+def check_scene(spec_json: str) -> str:
+    """Check a scene spec BEFORE showing it. Pass the JSON you plan to put in a ```scene fence.
+    Returns JSON {ok, errors, warnings, repair_hints, normalised_spec}. If ok is false, fix every
+    error using the hints and call again (at most 3 rounds); only then emit the ```scene block.
+    Warnings are advice and do not block."""
+    import json
+    from .scene_spec import validate_scene
+    from .scene_verify_semantic import semantic_findings
+
+    spec, warnings, errors = validate_scene(spec_json)
+    hints: list[str] = []
+    if spec is not None:
+        for f in semantic_findings(spec):
+            if f.severity == "fail":
+                errors.append(f.message)
+                hints.append(f.hint)
+            else:
+                warnings.append(f.message)
+    ok = not errors
+    return json.dumps({"ok": ok, "errors": errors[:6], "warnings": warnings[:4], "repair_hints": hints[:6],
+                       "normalised_spec": spec if ok else None}, separators=(",", ":"))
+
+
 from .assist import record_bug_verdict, review_ai_usage  # noqa: E402
 from .github import read_github  # noqa: E402
 from .resume import read_resume  # noqa: E402
@@ -1038,6 +1190,8 @@ from .resume import read_resume  # noqa: E402
 #     shallow-clone (read-only, capped) or read public API metadata to infer their stack.
 #   • read_resume — pull the learner's uploaded résumé / LinkedIn PDF text (extracted, capped,
 #     untrusted) so onboarding grounds the background + competency map in real experience.
+#   • check_scene — run the scene normaliser + semantic rules on a draft spec so a weak model can
+#     repair it before the learner sees an error (needs the server-side validator; bash can't).
 #   • get_questions / add_question — draw REAL interview questions from the curated bank
 #     (filtered to the learner's target role/company/weak topic) instead of inventing them,
 #     and grow the bank from good web_search finds (honest company tagging only).
@@ -1054,9 +1208,9 @@ from .resume import read_resume  # noqa: E402
 # grade_and_record_subject / grade_rubric) are the ONLY agent-facing write path to ratings.
 AGENT_TOOLS = [
     grade_and_record, grade_and_record_subject, grade_rubric, web_search, read_github,
-    read_resume, get_questions, add_question, save_baseline, suggest_focus,
+    read_resume, get_questions, add_question, save_baseline, suggest_focus, schedule_review,
     review_ai_usage, record_bug_verdict, run_bash,
-    remember_preference, recall_preferences,
+    remember_preference, recall_preferences, check_scene,
 ]
 
 # Same tools in every mode; the prompt decides how to use them.

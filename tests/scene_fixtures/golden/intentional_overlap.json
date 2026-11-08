@@ -1,0 +1,70 @@
+{
+ "kind": "2d",
+ "width": 592,
+ "height": 272,
+ "duration": 4,
+ "label": "A dot with an annotation and a container",
+ "objects": [
+  {
+   "id": "panel",
+   "kind": "box",
+   "x": 16,
+   "y": 16,
+   "w": 560,
+   "h": 240,
+   "bg": "#2a3a50",
+   "z": 0,
+   "opaque": true,
+   "contains": [
+    "note",
+    "pt"
+   ]
+  },
+  {
+   "id": "pt",
+   "kind": "dot",
+   "x": 276,
+   "y": 126,
+   "w": 40,
+   "h": 40,
+   "bg": "#ff6b6b",
+   "z": 2
+  },
+  {
+   "id": "note",
+   "kind": "text",
+   "text": "target",
+   "x": 266,
+   "y": 131,
+   "w": 100,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "annotates": "pt",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "pulse",
+   "kind": "dot",
+   "x": 8,
+   "y": 8,
+   "w": 10,
+   "h": 10,
+   "z": 0,
+   "bg": "#2a5a8c",
+   "track": {
+    "opacity": [
+     [
+      0,
+      0.3
+     ],
+     [
+      4,
+      1
+     ]
+    ]
+   },
+   "decor": true
+  }
+ ]
+}

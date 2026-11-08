@@ -9,7 +9,9 @@ it returns whatever loaded (or an empty list) rather than breaking the agent.
 
 from __future__ import annotations
 
+import json
 import os
+from pathlib import Path
 
 _cached: list | None = None
 
@@ -23,7 +25,30 @@ def _servers() -> dict:
     context7_key = os.environ.get("CONTEXT7_API_KEY")
     if context7_key:
         context7["headers"] = {"CONTEXT7_API_KEY": context7_key}
-    return {"context7": context7}
+    servers = {"context7": context7}
+    servers.update(_recon_servers())
+    return servers
+
+
+def _recon_servers() -> dict:
+    """Interview-campaign recon MCP servers (e.g. a Gmail, Calendar or Indeed server) —
+    loaded ONLY when running locally. They carry the learner's own OAuth credentials in
+    process, so they must never load in a shared/hosted deployment (EKLAVYA_DEPLOYED on).
+    Config is a gitignored JSON file mapping a server name to a langchain-mcp-adapters
+    server spec; point at it with EKLAVYA_MCP_RECON, otherwise it defaults to
+    `mcp_recon.json` in the Eklavya home dir. A missing or malformed file means no recon
+    tools, and the campaign agent falls back to its save-and-paste handoff."""
+    from . import config
+
+    if config.DEPLOYED:
+        return {}
+    override = os.environ.get("EKLAVYA_MCP_RECON")
+    path = Path(override) if override else (config.paths().home / "mcp_recon.json")
+    try:
+        data = json.loads(path.read_text())
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
 
 
 async def _fetch() -> list:

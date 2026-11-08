@@ -9,6 +9,7 @@ from __future__ import annotations
 import importlib.util
 import platform
 import sys
+from pathlib import Path
 
 import typer
 from rich.console import Console
@@ -31,7 +32,7 @@ console = Console()
 # ``serve`` (the web app binds each request's own account via the auth middleware — a CLI
 # pre-bind would be wrong, and would wrongly refuse to start on an ambiguous multi-account
 # machine).
-_NO_BIND = {"login", "logout", "whoami", "adduser", "listusers", "approve", "migrate",
+_NO_BIND = {"scene-verify", "login", "logout", "whoami", "adduser", "listusers", "approve", "migrate",
             "version", "serve"}
 
 
@@ -186,6 +187,32 @@ def mock(
     try:
         chat_loop(agent, kickoff=f"Start a mock interview. I have {minutes} minutes.",
                   console=console, mode="mock")
+    finally:
+        progress.end_session()
+
+
+@app.command()
+def campaign(
+    minutes: int = typer.Option(60, help="how long you have this sitting"),
+    provider: str = typer.Option(None, help="glm or minimax (default: glm)"),
+) -> None:
+    """An interview campaign — prep a real role end to end: research, plan every round, drill the gaps."""
+    from . import progress, prompts
+    from .agent import build_agent
+    from .chat import chat_loop
+    from .tools import SESSION_TOOLS
+
+    init_db()
+    p = _configured_provider(provider)
+
+    banner.render(console)
+    console.print(f"\n[dim]strategist: {p.label} · {p.default_model} · {minutes} min[/]\n")
+    agent = build_agent(prompts.CAMPAIGN, SESSION_TOOLS, provider=p.key)
+    progress.start_session(minutes, mode="campaign")
+    try:
+        chat_loop(agent,
+                  kickoff="Start an interview campaign — help me plan and prep for a role end to end.",
+                  console=console, mode="campaign")
     finally:
         progress.end_session()
 
@@ -393,6 +420,7 @@ def _mode_agent(mode: str):
         "mock": (prompts.MOCK, SESSION_TOOLS),
         "aiinterview": (prompts.AI_INTERVIEW, AIINTERVIEW_TOOLS),
         "takehome": (prompts.TAKEHOME, SESSION_TOOLS),
+        "campaign": (prompts.CAMPAIGN, SESSION_TOOLS),
         "onboard": (prompts.ONBOARDING, ONBOARDING_TOOLS),
     }
     return table.get(mode, (prompts.SESSION, SESSION_TOOLS))
@@ -873,6 +901,40 @@ def doctor() -> None:
         console.print(f"{ok} learner profile found (shared with Teacher Mode): {prof}")
     else:
         console.print(f"{warn} no learner profile yet (created at onboarding): {prof}")
+
+
+@app.command("scene-verify")
+def scene_verify(
+    spec: Path = typer.Argument(..., help="scene spec JSON file"),
+    out: Path = typer.Option(None, "--out", help="directory for report.json, repair_hints.txt and filmstrip PNGs"),
+    engine: Path = typer.Option(None, "--engine", help="scene engine script (default: static/scenes)"),
+    only: str = typer.Option(None, "--only", help="comma-separated browser stages: load,geometry,timeline,fuzz,a11y,perf"),
+    as_json: bool = typer.Option(False, "--json", help="print the full JSON report"),
+    store: Path = typer.Option(None, "--store", help="SQLite approval store to record the result in"),
+) -> None:
+    """Verify a generated interactive scene (exit 1 when it fails)."""
+    from .scene_verify import cli_main
+    raise typer.Exit(cli_main(spec, out, engine, only.split(",") if only else None, as_json, store))
+
+
+@app.command("scene-export")
+def scene_export(
+    spec: Path = typer.Argument(..., help="scene spec JSON file"),
+    out: Path = typer.Option(..., "-o", "--out", help="output file (.mp4 or .webm)"),
+    fps: int = typer.Option(30, help="frames per second (10-60)"),
+    height: int = typer.Option(720, help="720 or 1080"),
+) -> None:
+    """Export a scene as a video (needs Chrome and ffmpeg)."""
+    from .scene_export import ExportError, export_spec
+    try:
+        report = export_spec(spec.read_text(), out, fps=fps, height=height, fmt=out.suffix.lstrip(".").lower() or "mp4",
+                             on_progress=lambda done, total: print(f"\rframe {done}/{total}", end="", flush=True))
+    except ExportError as e:
+        print()
+        console.print(f"[red]export failed:[/red] {e}")
+        raise typer.Exit(1)
+    print()
+    console.print(f"[green]✓[/green] {out}: {report['codec']} {report['width']}x{report['height']}, {report['frames']} frames, {report['seconds']:.1f}s, {report['megabytes']} MB")
 
 
 def main() -> None:

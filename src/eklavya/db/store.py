@@ -170,6 +170,33 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "id INTEGER PRIMARY KEY, kind TEXT NOT NULL, label TEXT NOT NULL, value TEXT, "
         "occurred_at TEXT, note TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))"
     )
+    # Cross-learner learning spine (see schema.sql): a STABLE item_key on items (so the same
+    # drill maps to the same key within a DB and across learners for shared bank items), and a
+    # tutor_turns table capturing which teaching move preceded a correct attempt. Additive +
+    # guarded; `init_db` also runs these from schema.sql, so this is the belt-and-braces guard
+    # that keeps _migrate self-contained for databases made by an earlier version.
+    _add_col(conn, "items", "item_key", "TEXT")
+    conn.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_items_key ON items(item_key) WHERE item_key IS NOT NULL"
+    )
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS tutor_turns ("
+        "id INTEGER PRIMARY KEY, session_id INTEGER REFERENCES sessions(id), thread_id TEXT, "
+        "turn_kind TEXT NOT NULL, labeled_by TEXT NOT NULL DEFAULT 'middleware', "
+        "subject TEXT, pillar TEXT, axis TEXT, concept TEXT, item_key TEXT, "
+        "attempt_id INTEGER REFERENCES attempts(id), led_to_correct INTEGER, "
+        "detail TEXT, model TEXT, created_at TEXT NOT NULL DEFAULT (datetime('now')))"
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_session ON tutor_turns(session_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_concept ON tutor_turns(concept)")
+    # Session-close extraction (see session_extract.py + schema.sql): bind each sitting to its
+    # chat thread (so its transcript is findable), store the distilled carryover brief for the
+    # next session, and mark when extraction ran (so it happens at most once). Additive + guarded;
+    # `init_db` also runs these from schema.sql, so this keeps _migrate self-contained for
+    # databases made by an earlier version. NULL on legacy rows.
+    _add_col(conn, "sessions", "thread_id", "TEXT")
+    _add_col(conn, "sessions", "carryover_note", "TEXT")
+    _add_col(conn, "sessions", "extracted_at", "TEXT")
     # === Unified Subject Framework (docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md) ===
     # Additive + guarded + reversible: create the registry tables, add `subject`/answer_type/
     # score columns (backfilling legacy rows to 'coding'), and rebuild `ratings` (UNIQUE change +
@@ -350,6 +377,11 @@ def init_db(path: Path | None = None) -> Path:
     target = path or config.paths().db
     conn = connect(target)
     try:
+        # A pre-spine DB has an `items` table without `item_key`, but schema.sql builds a unique
+        # index on items(item_key); running the script first would fail on the missing column. Add
+        # it here (guarded: a no-op on a fresh DB, where items doesn't exist yet and schema.sql
+        # creates the column itself) so the script, then _migrate, both apply cleanly.
+        _add_col(conn, "items", "item_key", "TEXT")
         conn.executescript(SCHEMA.read_text(encoding="utf-8"))
         _migrate(conn)
         conn.execute(
