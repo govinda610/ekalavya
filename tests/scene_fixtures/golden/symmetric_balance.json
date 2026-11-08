@@ -1,0 +1,89 @@
+{
+ "kind": "2d",
+ "width": 472,
+ "height": 192,
+ "duration": 4,
+ "label": "A balanced diagram",
+ "symmetric": true,
+ "objects": [
+  {
+   "id": "L",
+   "kind": "box",
+   "x": 16,
+   "y": 96,
+   "w": 120,
+   "h": 80,
+   "bg": "#2a5a8c",
+   "z": 1
+  },
+  {
+   "id": "R",
+   "kind": "box",
+   "x": 336,
+   "y": 96,
+   "w": 120,
+   "h": 80,
+   "bg": "#2a5a8c",
+   "z": 1
+  },
+  {
+   "id": "mid",
+   "kind": "text",
+   "text": "Balance",
+   "x": 136,
+   "y": 16,
+   "w": 200,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "ll",
+   "kind": "text",
+   "text": "Left",
+   "x": 36,
+   "y": 126,
+   "w": 80,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "rr",
+   "kind": "text",
+   "text": "Right",
+   "x": 356,
+   "y": 126,
+   "w": 80,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "pulse",
+   "kind": "dot",
+   "x": 231.0,
+   "y": 8,
+   "w": 10,
+   "h": 10,
+   "z": 0,
+   "bg": "#2a5a8c",
+   "track": {
+    "opacity": [
+     [
+      0,
+      0.3
+     ],
+     [
+      4,
+      1
+     ]
+    ]
+   },
+   "decor": true
+  }
+ ]
+}

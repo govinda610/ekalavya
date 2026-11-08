@@ -1,0 +1,50 @@
+{
+ "kind": "2d",
+ "width": 372,
+ "height": 168,
+ "duration": 4,
+ "label": "A label slides in from the left",
+ "objects": [
+  {
+   "id": "slide",
+   "kind": "text",
+   "text": "Sliding in",
+   "x": 16,
+   "y": 126,
+   "w": 200,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "offscreenOk": true,
+   "track": {
+    "x": [
+     [
+      0,
+      -344
+     ],
+     [
+      2,
+      16
+     ],
+     [
+      4,
+      16
+     ]
+    ]
+   },
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "title",
+   "kind": "text",
+   "text": "Entrance",
+   "x": 116,
+   "y": 16,
+   "w": 240,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  }
+ ]
+}

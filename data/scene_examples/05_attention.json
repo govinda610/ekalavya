@@ -1,0 +1,10 @@
+{
+ "template": "attention_heatmap",
+ "title": "Self-attention weights",
+ "tokens": [
+  "The",
+  "cat",
+  "sat",
+  "down"
+ ]
+}

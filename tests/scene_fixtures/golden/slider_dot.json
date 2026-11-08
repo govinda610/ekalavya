@@ -1,0 +1,79 @@
+{
+ "kind": "2d",
+ "width": 472,
+ "height": 288,
+ "duration": 0,
+ "label": "A dot slides along a curve as the slider moves",
+ "params": {
+  "a": {
+   "min": 1,
+   "max": 5,
+   "value": 2,
+   "label": "position"
+  }
+ },
+ "objects": [
+  {
+   "id": "title",
+   "kind": "text",
+   "text": "Slide the dot",
+   "x": 116,
+   "y": 16,
+   "w": 240,
+   "h": 36,
+   "fontSize": 28,
+   "z": 2
+  },
+  {
+   "id": "curve",
+   "kind": "line",
+   "expr": "a*sin(x)",
+   "x": 16,
+   "y": 186,
+   "w": 440,
+   "h": 4,
+   "bg": "#9aa4b2",
+   "z": 1
+  },
+  {
+   "id": "dot",
+   "kind": "dot",
+   "x": 66,
+   "y": 176,
+   "w": 24,
+   "h": 24,
+   "bg": "#ffd166",
+   "z": 2,
+   "bind": [
+    {
+     "param": "a",
+     "prop": "x",
+     "scale": 50
+    }
+   ]
+  },
+  {
+   "id": "hint",
+   "kind": "text",
+   "text": "Drag the slider",
+   "x": 116,
+   "y": 246,
+   "w": 240,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  }
+ ],
+ "checks": [
+  {
+   "object": "curve",
+   "at": {
+    "x": 1.5707963267948966,
+    "a": 2
+   },
+   "equals": 2.0,
+   "tol": 1e-06
+  }
+ ]
+}

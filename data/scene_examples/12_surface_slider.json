@@ -1,0 +1,24 @@
+{
+ "kind": "3d",
+ "title": "A ripple surface",
+ "params": {
+  "a": [
+   0,
+   2,
+   1
+  ]
+ },
+ "objects": [
+  {
+   "id": "s",
+   "type": "surface3d",
+   "expr": "a*sin(x)*cos(y)",
+   "color": "violet"
+  },
+  {
+   "id": "eq",
+   "type": "equation",
+   "tex": "z = {{a}} \\sin x \\cos y"
+  }
+ ]
+}

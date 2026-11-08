@@ -263,12 +263,46 @@ def start_session(minutes: int, mode: str = "guided") -> int:
         maybe_autorefresh()
     except Exception:
         pass  # a refresh hiccup must never stop a session from starting
+
+    # Lazily extract the PREVIOUS (now-closed) session's teaching moves + a carryover note
+    # (see session_extract.maybe_extract). Background, throttled, offline-safe, never-raising —
+    # it can't delay or block this session from starting.
+    try:
+        from .session_extract import maybe_extract
+
+        maybe_extract()
+    except Exception:
+        pass  # an extraction hiccup must never stop a session from starting
     return sid
 
 
 def current_session(conn) -> int | None:
     val = _get(conn, "current_session")
     return int(val) if val else None
+
+
+def note_thread(thread_id: str | None) -> None:
+    """Bind the chat thread the learner is using to the CURRENT open sitting, so the session's
+    conversation can be found (by thread_id) for session-close extraction.
+
+    Last-writer-wins within a session; a no-op when there's no thread or no open sitting. Called
+    from every surface that knows its thread (web /api/stream, the CLI chat loop) so the link is
+    uniform. Fail-safe — a binding hiccup must never affect a turn."""
+    if not thread_id:
+        return
+    from .db import connect
+
+    try:
+        conn = connect()
+        try:
+            sid = current_session(conn)
+            if sid:
+                conn.execute("UPDATE sessions SET thread_id=? WHERE id=?", (thread_id, sid))
+                conn.commit()
+        finally:
+            conn.close()
+    except Exception:
+        pass
 
 
 def end_session() -> None:

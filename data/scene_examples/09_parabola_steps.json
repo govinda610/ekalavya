@@ -1,0 +1,81 @@
+{
+ "title": "Completing the square",
+ "params": {
+  "h": [
+   -3,
+   3,
+   0
+  ],
+  "k": [
+   -3,
+   3,
+   0
+  ]
+ },
+ "view": [
+  -6,
+  6,
+  -4,
+  8
+ ],
+ "objects": [
+  {
+   "id": "base",
+   "type": "plot",
+   "expr": "x^2",
+   "color": "gray",
+   "dashed": true,
+   "label": "x^2"
+  },
+  {
+   "id": "moved",
+   "type": "plot",
+   "expr": "(x-h)^2+k",
+   "color": "gold",
+   "label": "shifted"
+  },
+  {
+   "id": "vertex",
+   "type": "point",
+   "at": [
+    "h",
+    "k"
+   ],
+   "color": "teal",
+   "label": "vertex"
+  },
+  {
+   "id": "eq",
+   "type": "equation",
+   "tex": "y = (x - h)^2 + k"
+  }
+ ],
+ "steps": [
+  {
+   "caption": "Start from the plain parabola y = x squared.",
+   "show": [
+    "base"
+   ]
+  },
+  {
+   "caption": "Subtracting h inside the bracket slides it sideways.",
+   "show": [
+    "moved",
+    "eq"
+   ],
+   "set": {
+    "h": 2
+   },
+   "dur": 2
+  },
+  {
+   "caption": "Adding k lifts the whole curve. The vertex follows (h, k).",
+   "show": [
+    "vertex"
+   ],
+   "set": {
+    "k": -2
+   }
+  }
+ ]
+}

@@ -1,0 +1,88 @@
+{
+ "kind": "2d",
+ "width": 512,
+ "height": 148,
+ "duration": 4,
+ "label": "Three equally spaced items",
+ "groups": {
+  "g1": {
+   "layout": "row"
+  }
+ },
+ "objects": [
+  {
+   "id": "r1",
+   "kind": "text",
+   "text": "Alpha",
+   "x": 16,
+   "y": 106,
+   "w": 140,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "g1",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "r2",
+   "kind": "text",
+   "text": "Beta",
+   "x": 186,
+   "y": 106,
+   "w": 140,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "g1",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "r3",
+   "kind": "text",
+   "text": "Gamma",
+   "x": 356,
+   "y": 106,
+   "w": 140,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "group": "g1",
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "cap",
+   "kind": "text",
+   "text": "Evenly spaced",
+   "x": 136,
+   "y": 16,
+   "w": 240,
+   "h": 26,
+   "fontSize": 20,
+   "z": 2,
+   "bg": "#2a3a50"
+  },
+  {
+   "id": "pulse",
+   "kind": "dot",
+   "x": 8,
+   "y": 8,
+   "w": 10,
+   "h": 10,
+   "z": 0,
+   "bg": "#2a5a8c",
+   "track": {
+    "opacity": [
+     [
+      0,
+      0.3
+     ],
+     [
+      4,
+      1
+     ]
+    ]
+   },
+   "decor": true
+  }
+ ]
+}

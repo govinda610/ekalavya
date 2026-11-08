@@ -64,3 +64,35 @@ def test_pillar_order_backfill_failure_serves_degraded(monkeypatch):
     monkeypatch.setattr(store, "_migrate_pillar_order", boom)
     init_db()  # must not raise
     assert schema_version() == store.SCHEMA_VERSION
+
+
+def test_pre_spine_items_table_upgrades_without_crash():
+    """A DB whose `items` table predates the learning spine (no item_key) must upgrade.
+
+    schema.sql builds a UNIQUE index on items(item_key); run before the column exists it
+    throws `no such column: item_key`. init_db must add the column first, upgrade cleanly,
+    and preserve the legacy row.
+    """
+    import sqlite3
+
+    from eklavya import config
+
+    db = config.paths().db
+    db.parent.mkdir(parents=True, exist_ok=True)
+    raw = sqlite3.connect(db)
+    try:
+        raw.execute("CREATE TABLE items(id INTEGER PRIMARY KEY, prompt TEXT)")  # pre-spine shape
+        raw.execute("INSERT INTO items(prompt) VALUES('legacy drill')")
+        raw.commit()
+    finally:
+        raw.close()
+
+    init_db()  # must not raise on the pre-spine items table
+
+    conn = connect()
+    try:
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(items)")}
+        assert "item_key" in cols
+        assert conn.execute("SELECT prompt FROM items").fetchone()["prompt"] == "legacy drill"
+    finally:
+        conn.close()

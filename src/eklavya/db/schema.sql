@@ -73,6 +73,11 @@ CREATE TABLE IF NOT EXISTS cards (
 CREATE UNIQUE INDEX IF NOT EXISTS idx_cards_ref ON cards(ref);
 
 -- Drill/lesson definitions (from static bank, generated, or the learner's repos).
+-- `item_key` is a STABLE content hash of the item's defining content (subject|pillar|
+-- axis|concept|grader|grader-content). It is identical in every learner's DB for the
+-- same drill, so shared bank/benchmark items align across learners (cross-learner
+-- calibration) while per-learner generated drills still dedupe within a DB. Legacy rows
+-- predating this column carry NULL (unrecoverable — populated going forward only).
 CREATE TABLE IF NOT EXISTS items (
     id          INTEGER PRIMARY KEY,
     pillar_id   INTEGER REFERENCES pillars(id),
@@ -81,8 +86,10 @@ CREATE TABLE IF NOT EXISTS items (
     prompt      TEXT,
     grader      TEXT,            -- hidden_tests | output_match | rubric | teachback
     source      TEXT,            -- bank | generated | repo
+    item_key    TEXT,            -- stable content hash; same drill → same key across DBs
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+CREATE UNIQUE INDEX IF NOT EXISTS idx_items_key ON items(item_key) WHERE item_key IS NOT NULL;
 
 -- Every attempt — the raw signal, including timing and honesty.
 CREATE TABLE IF NOT EXISTS attempts (
@@ -101,6 +108,37 @@ CREATE TABLE IF NOT EXISTS attempts (
     score       REAL,            -- partial-credit fraction ∈ [0,1]; correct = score ≥ τ
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
+
+-- Every tutor "turn" — a teaching move, captured so we can later learn WHICH move
+-- preceded the learner actually getting it. Two sources write here:
+--   labeled_by='middleware'      → logged in REAL TIME by the agent's tool-call hook
+--                                  (turn_kind='tool:<name>'); reliable, zero model cost.
+--   labeled_by='session_extract' → derived at SESSION CLOSE by a cheap model reading the
+--                                  transcript (turn_kind=explain|hint|worked_example|
+--                                  socratic|...); captures the prose moves tools can't see.
+-- `attempt_id` + `led_to_correct` are filled when the learner next attempts the concept,
+-- turning each turn into a (intervention → outcome) pair. The raw transcript still lives in
+-- the LangGraph checkpointer (by thread_id); this table is the queryable, poolable signal.
+-- Per-user DB; the structured rows are what we pool across learners later.
+CREATE TABLE IF NOT EXISTS tutor_turns (
+    id             INTEGER PRIMARY KEY,
+    session_id     INTEGER REFERENCES sessions(id),
+    thread_id      TEXT,
+    turn_kind      TEXT NOT NULL,            -- tool:<name> | explain | hint | worked_example | socratic | ...
+    labeled_by     TEXT NOT NULL DEFAULT 'middleware',  -- middleware (real-time) | session_extract
+    subject        TEXT,
+    pillar         TEXT,
+    axis           TEXT,
+    concept        TEXT,
+    item_key       TEXT,                     -- stable item key when the turn targets a known drill
+    attempt_id     INTEGER REFERENCES attempts(id),  -- the attempt this turn led to (NULL until linked)
+    led_to_correct INTEGER,                  -- outcome of that attempt (NULL until linked)
+    detail         TEXT,                     -- small JSON: tool args summary / extraction note
+    model          TEXT,
+    created_at     TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_tutor_turns_session ON tutor_turns(session_id);
+CREATE INDEX IF NOT EXISTS idx_tutor_turns_concept ON tutor_turns(concept);
 
 -- What the learner has actually learned, and the evidence for it.
 CREATE TABLE IF NOT EXISTS concepts (
@@ -146,6 +184,12 @@ CREATE TABLE IF NOT EXISTS goal_reviews (
     created_at  TEXT NOT NULL DEFAULT (datetime('now'))
 );
 
+-- `thread_id` binds the sitting to the LangGraph chat thread it happened on, so a
+-- closed session's conversation can be found and read back for session-close extraction.
+-- `carryover_note` is the 1-3 sentence brief the extractor distils for the learner's NEXT
+-- session (report.py folds it into the private per-turn context). `extracted_at` marks that
+-- the session has already been handed to the extractor (idempotent — extracted at most once).
+-- All three additive; NULL on legacy rows (see session_extract.py).
 CREATE TABLE IF NOT EXISTS sessions (
     id            INTEGER PRIMARY KEY,
     planned_min   INTEGER,
@@ -156,7 +200,10 @@ CREATE TABLE IF NOT EXISTS sessions (
     mode          TEXT,          -- guided | yolo | auto
     started_at    TEXT NOT NULL DEFAULT (datetime('now')),
     ended_at      TEXT,
-    last_active   TEXT           -- bumped each turn; lets us reuse an open sitting / measure elapsed
+    last_active   TEXT,          -- bumped each turn; lets us reuse an open sitting / measure elapsed
+    thread_id     TEXT,          -- the chat thread this sitting happened on (for session-close extraction)
+    carryover_note TEXT,         -- 1-3 sentence brief for the NEXT session (distilled at close)
+    extracted_at  TEXT           -- when session-close extraction ran (NULL = not yet)
 );
 
 -- Repos the learner has explicitly allow-listed for scanning.
