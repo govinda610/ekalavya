@@ -352,6 +352,11 @@ def create_app():
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
         return {**updated, "active_provider": active}
 
+    # thread -> (reply, judge_context): a finished turn's reply awaiting its OUT-OF-BAND
+    # self-check. Filled at the end of a turn, popped by POST /api/selfcheck. Keeps the
+    # second judge model off the turn's critical path so the composer frees immediately.
+    _selfcheck_pending: dict = {}
+
     def _events(agent, config, thread, inputs):
         """One agent run (a new turn OR a resume): route tool activity to the trace,
         stream the reply, and pause for run_bash approval (auto-approving safe read-only ones)."""
@@ -359,7 +364,7 @@ def create_app():
 
         from .agent import is_safe_bash
         from .config import set_current_thread  # (the `config` param shadows the module here)
-        from .verify import selfcheck
+        from .verify import enabled as _verify_on, worth_checking
 
         set_current_thread(thread)  # so an artifact file written this turn links to this chat
 
@@ -369,6 +374,7 @@ def create_app():
             user_context = ""
         buf = []
         run_outputs = []  # actual sandbox/run tool results this turn → context for the judge
+        judged_this_turn = False  # did grade_rubric (a DIFFERENT-model judge) already review this turn?
         _RUN_TOOLS = {"run_bash", "grade_and_record"}  # tools whose output is real execution
         # Loop the run so a run_bash that pauses for approval can be AUTO-APPROVED when it's a
         # safe, read-only command (whitelist) — resume in place and keep streaming — while any
@@ -382,6 +388,8 @@ def create_app():
                     if getattr(chunk, "type", None) == "tool":
                         name = getattr(chunk, "name", "") or ""
                         content = str(chunk.content)
+                        if name == "grade_rubric":  # a separate judge model already reviewed this turn
+                            judged_this_turn = True
                         if name in _RUN_TOOLS:  # capture what the code actually printed/returned
                             run_outputs.append(f"[{name}] {content[:1000]}")
                         yield json.dumps({"result": {"name": name,
@@ -420,9 +428,16 @@ def create_app():
                              "trust this over the tutor's claims):\n"
                              + "\n".join(run_outputs)
                              + f"\n\nLEARNER MESSAGE / SITUATION:\n{user_context}")
-        note = selfcheck("".join(buf), context=judge_context)  # context-aware second-model review
-        if note:
-            yield json.dumps({"t": note}) + "\n"
+        # Self-check runs OUT OF BAND (see POST /api/selfcheck) so it never blocks the turn:
+        # stash the reply + judge context keyed by thread and finish immediately; the client
+        # fetches the note a moment later and appends it. Skipped when grade_rubric already ran
+        # (that turn was already reviewed by a separate judge model) or when the reply isn't
+        # substantive enough to be worth a judge call.
+        reply_text = "".join(buf)
+        if not judged_this_turn and _verify_on() and worth_checking(reply_text):
+            _selfcheck_pending[thread] = (reply_text, judge_context)
+            if len(_selfcheck_pending) > 256:  # bound memory if a client never fetches the note
+                _selfcheck_pending.pop(next(iter(_selfcheck_pending)), None)
         # Auto-import any artifact FILE the tutor wrote this turn (workspace/artifacts/…) into
         # the Scriptorium — no save tool, the file itself is the save. `pingCanvas` on the
         # client then surfaces the newest one on the Canvas (reusing the existing hook).
@@ -486,6 +501,25 @@ def create_app():
         inputs = {"messages": [{"role": "user", "content": text}]}
         return StreamingResponse(_events(agent_for(mode), config, thread, inputs),
                                  media_type="application/x-ndjson")
+
+    @app.post("/api/selfcheck")
+    async def selfcheck_note(request: Request):
+        """Out-of-band self-check: run the second-model review for the turn just finished on
+        this thread and return its note (or null). Lets the turn complete without waiting on a
+        second judge model — the client calls this after the reply and appends any note."""
+        from starlette.concurrency import run_in_threadpool
+
+        from .verify import selfcheck
+
+        body = await request.json()
+        thread = body.get("thread") or ""
+        _require_owner(thread)  # a thread you don't own → 404 (no-op single-user)
+        pending = _selfcheck_pending.pop(thread, None)
+        if not pending:
+            return {"note": None}
+        reply, ctx = pending
+        note = await run_in_threadpool(selfcheck, reply, ctx)
+        return {"note": note}
 
     @app.post("/api/run")
     async def run_code(request: Request):
@@ -991,7 +1025,16 @@ _INDEX = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 /* aliases so the arena markup's colour intents map onto the semantic ramp */
 --bg:var(--void);--panel:rgba(35,29,24,.5);--panel2:rgba(6,9,20,.5);--line:var(--line-soft);
 --ink2:var(--parch);--dim:var(--parch-dim);--acc:var(--gold);--cyan:var(--peacock-bright);
---violet:var(--gold-bright);--amber:var(--gold-bright);--mono:var(--f-mono)}
+--violet:var(--gold-bright);--amber:var(--gold-bright);--mono:var(--f-mono);
+/* surface tokens — kept identical to dashboard.py `_CSS` (its :root). The iframe
+   pages share that _CSS; _INDEX has its own :root, so without these the mode modal,
+   leaderboard and admin cards render with no fill/border/shadow. */
+--card-surface:linear-gradient(168deg,rgba(46,38,30,.72) 0%,rgba(28,26,42,.7) 34%,rgba(13,14,28,.82) 100%);
+--card-edge:1px solid rgba(231,182,75,.22);
+--card-lift:inset 0 1px 0 rgba(247,217,138,.16), inset 0 20px 42px -34px rgba(247,217,138,.14), 0 22px 46px -28px rgba(0,0,0,.7), 0 3px 12px -6px rgba(0,0,0,.5);
+--panel-inner:linear-gradient(165deg,rgba(38,32,26,.42),rgba(10,13,26,.5));
+--panel-inner-lift:inset 0 1px 0 rgba(231,182,75,.07), 0 4px 12px -8px rgba(0,0,0,.5);
+--hero-aura:radial-gradient(120% 90% at 80% -10%, rgba(231,182,75,.11), transparent 62%)}
 *{box-sizing:border-box}html,body{height:100%}
 body{margin:0;font-family:var(--f-body);color:var(--parch);-webkit-font-smoothing:antialiased;
 background-color:var(--indigo-night);
@@ -3081,6 +3124,21 @@ function finalizeMsg(ui){
   attachFeedback(ui);
   scroll();
 }
+// Out-of-band self-check: the turn is already finished (composer free); a moment later we
+// fetch the second-model review and, if it flagged anything, append the note to this reply.
+// Mirrors the server's worth_checking gate so we don't fire a needless request every turn.
+function maybeSelfcheck(ui){
+  const reply = ui.buf||'';
+  if(!(reply.indexOf('```')>=0 || reply.length>=240)) return;
+  const t = thread;                                          // this turn's thread (append to its bubble)
+  fetch('/api/selfcheck',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({thread:t})})
+    .then(r=>r.json()).then(d=>{
+      if(!d || !d.note) return;
+      ui.buf += d.note;                                      // keep the bubble's buffer consistent
+      ui.reply.innerHTML = renderMd(ui.buf);                 // re-render with the note appended (feedback row sits on ui.m, survives)
+      scroll();
+    }).catch(()=>{});                                        // fail-open: no note, never disturb the turn
+}
 function attachFeedback(ui){
   if(ui.m.querySelector('.fbrow')) return;                 // one prompt per reply
   const row=el('fbrow');
@@ -3181,7 +3239,7 @@ async function stream(text, code){
   }
   if(!ui.buf.trim() && ui.steps===0){                       // the turn produced nothing (e.g. no provider key)
     ui.m.remove(); showWelcome('Nothing came back — check that a provider key is set, then hit ↻ New.');
-  } else { ui.m.style.display=''; finalizeMsg(ui); }
+  } else { ui.m.style.display=''; finalizeMsg(ui); maybeSelfcheck(ui); }
   refreshHud();
   pingCanvas();  // if the guru saved a new artifact this turn, surface it in the Canvas
   if(queued){ const q=queued; queued=null;                     // a message typed mid-stream

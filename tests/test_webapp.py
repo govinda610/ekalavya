@@ -231,7 +231,8 @@ def test_selfcheck_receives_sandbox_run_output(monkeypatch):
         def stream(self, inputs, config=None, stream_mode=None):
             yield _Chunk(type="tool", name="grade_and_record",
                          content="FAIL: expected 6 but the learner's code printed 5"), {}
-            yield _Chunk(content="Your code correctly prints 6 — great job."), {}
+            # a substantive reply (has a code fence) so it's worth a self-check
+            yield _Chunk(content="Your code correctly prints 6 — great job.\n```python\nprint(6)\n```"), {}
         def get_state(self, config):
             return _State()
 
@@ -247,11 +248,13 @@ def test_selfcheck_receives_sandbox_run_output(monkeypatch):
     monkeypatch.setattr(verify, "selfcheck", _fake_selfcheck)
 
     c = TestClient(create_app())
-    # drain the stream so _events runs to completion (and calls selfcheck)
+    # drain the stream so _events runs to completion (and stashes the reply for self-check)
     with c.stream("POST", "/api/stream",
                   json={"mode": "practice", "thread": "sc-test", "text": "does this print 6?"}) as r:
         for _ in r.iter_lines():
             pass
+    # self-check now runs OUT OF BAND — the client fetches it after the turn; that triggers selfcheck
+    assert c.post("/api/selfcheck", json={"thread": "sc-test"}).json()["note"] is None
 
     assert "ACTUAL CODE EXECUTION OUTPUT" in captured["context"]
     assert "printed 5" in captured["context"]              # the real sandbox result reached the judge
