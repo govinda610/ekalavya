@@ -1,5 +1,6 @@
 {
- "title": "A table and a trace",
+ "title": "Tracing a loop over a table row",
+ "params": {},
  "objects": [
   {
    "id": "t",
@@ -7,16 +8,19 @@
    "rows": [
     [
      0.1,
-     0.7
+     0.7,
+     0.2
     ],
     [
      0.5,
-     0.2
+     0.2,
+     0.3
     ]
    ],
    "header": [
     "x",
-    "y"
+    "y",
+    "z"
    ],
    "rowlabels": [
     "r1",
@@ -28,25 +32,88 @@
    "id": "c",
    "type": "code",
    "lines": [
-    "total = 0",
-    "for v in row:",
-    "    total += v"
+    "total = 0              # running sum starts empty",
+    "for v in row:          # visit each value in the row",
+    "    total += v         # add it to the running sum"
    ]
+  },
+  {
+   "id": "s0",
+   "type": "text",
+   "text": "total = 0",
+   "size": "l",
+   "color": "gold"
+  },
+  {
+   "id": "s1",
+   "type": "text",
+   "text": "total = 0 + 0.1 = 0.1",
+   "size": "l",
+   "color": "gold"
+  },
+  {
+   "id": "s2",
+   "type": "text",
+   "text": "total = 0.1 + 0.7 = 0.8",
+   "size": "l",
+   "color": "gold"
+  },
+  {
+   "id": "s3",
+   "type": "text",
+   "text": "total = 0.8 + 0.2 = 1.0",
+   "size": "l",
+   "color": "gold"
   }
  ],
  "steps": [
   {
-   "caption": "Look at row 1.",
+   "caption": "We will sum row r1 of the table. The code keeps a running total, shown below the table, that starts at 0.",
    "focus": [
     "t.r1",
     "c.1"
+   ],
+   "show": [
+    "s0"
    ]
   },
   {
-   "caption": "Add each value.",
+   "caption": "First pass of the loop: v is the first value, 0.1. Add it to the total.",
    "focus": [
     "t.r1",
     "c.3"
+   ],
+   "show": [
+    "s1"
+   ],
+   "hide": [
+    "s0"
+   ]
+  },
+  {
+   "caption": "Second pass: v = 0.7. The total becomes 0.8.",
+   "focus": [
+    "t.r1",
+    "c.3"
+   ],
+   "show": [
+    "s2"
+   ],
+   "hide": [
+    "s1"
+   ]
+  },
+  {
+   "caption": "Third pass: v = 0.2. The loop ends with total = 1.0, the sum of the row.",
+   "focus": [
+    "t.r1",
+    "c.3"
+   ],
+   "show": [
+    "s3"
+   ],
+   "hide": [
+    "s2"
    ]
   }
  ]

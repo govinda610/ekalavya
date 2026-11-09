@@ -6,7 +6,7 @@ const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20h14v-2H5
 
 function addButton(player) {
   const transport = player.container.querySelector('.ek-transport');
-  if (!transport || transport.querySelector('[data-act=export]') || !player.duration && !Object.keys(player.spec.params).length) return;
+  if (!transport || transport.querySelector('[data-act=export]') || !player.spec.steps.length) return;   // nothing timed, nothing to film
   const button = document.createElement('button');
   button.type = 'button';
   button.className = 'ek-btn';
@@ -19,6 +19,7 @@ function addButton(player) {
 }
 
 async function exportVideo(spec, button) {
+  if (!window.confirm('Exporting renders every frame on this machine, so it can take from under a minute to several minutes depending on your computer\'s specs (and the scene length). Keep this tab open. Continue?')) return;
   const idle = button.innerHTML;
   button.disabled = true;
   try {

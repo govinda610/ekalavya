@@ -112,6 +112,7 @@ class Player {
     this.scrub = c.querySelector('.ek-scrub');
     this.timeEl = c.querySelector('.ek-time');
     this.resetView = c.querySelector('[data-act=resetview]');
+    this.transport = c.querySelector('.ek-transport');
     this.hintEl = c.querySelector('.ek-hint');
     for (const ev of ['pointerdown', 'keydown', 'input']) c.addEventListener(ev, () => this.dismissHint(), { once: false });
     if (!this.duration) {   // nothing to play: only the sliders (and the 3D reset) are interactive
@@ -131,11 +132,20 @@ class Player {
     for (const [name, p] of Object.entries(spec.params)) {
       const row = document.createElement('label');
       row.className = 'ek-slider';
-      row.innerHTML = `<span class="ek-sname">${esc(p.label)}</span><input type="range" min="${p.min}" max="${p.max}" step="${p.step}" value="${p.value}" aria-label="${esc(p.label)}"><output class="ek-sval"></output>`;
-      const input = row.querySelector('input');
+      row.innerHTML = `<span class="ek-sname">${esc(p.label)}</span><input type="range" min="${p.min}" max="${p.max}" step="any" value="${p.value}" aria-label="${esc(p.label)}"><input type="number" class="ek-sval" min="${p.min}" max="${p.max}" step="any" inputmode="decimal" aria-label="${esc(p.label)} value">`;
+      const input = row.querySelector('input[type=range]');
+      const out = row.querySelector('.ek-sval');
       input.addEventListener('input', () => this.tweenParam(name, +input.value));
+      const commit = () => {   // a typed value is clamped to the slider's range, then glides like a drag
+        const typed = parseFloat(out.value);
+        const to = Number.isFinite(typed) ? Math.min(p.max, Math.max(p.min, typed)) : (this.state?.params[name] ?? p.value);
+        if (Number.isFinite(typed)) { this.pause(); this.tweenParam(name, to); }
+        out.value = String(+to.toFixed(2));
+      };
+      out.addEventListener('change', commit);
+      out.addEventListener('keydown', (e) => { if (e.key === 'Enter') { commit(); out.blur(); } e.stopPropagation(); });
       sliders.append(row);
-      this.sliderEls[name] = { input, out: row.querySelector('output') };
+      this.sliderEls[name] = { input, out };
     }
   }
 
@@ -344,9 +354,11 @@ class Player {
     for (const [name, el] of Object.entries(this.sliderEls)) {
       const v = s.params[name];
       if (document.activeElement !== el.input) el.input.value = v;
-      el.out.textContent = String(+v.toFixed(2));
+      if (document.activeElement !== el.out) el.out.value = String(+v.toFixed(2));
     }
     if (this.resetView) this.resetView.hidden = !(this.view.userCamera);
+    // slider-only scenes have nothing timed to scrub, so the whole bar goes (it returns for the 3D reset button)
+    if (this.transport) this.transport.hidden = !this.spec.steps.length && !this.view.userCamera;
     this.syncTransport();
   }
   syncTransport() {

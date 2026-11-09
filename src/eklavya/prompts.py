@@ -13,6 +13,10 @@ SCENE_GUIDE = """- INTERACTIVE SCENES: to teach something that MOVES or responds
   is validated by the server (mistakes show the learner an error, so follow the field names exactly). Save a lasting one as an artifact of kind `scene` (content = the JSON).
   Write the scene, call check_scene on the JSON, fix every error it lists and call it again (at most 3 rounds), then emit the ```scene block.
   Use a Mermaid diagram for static structure, a scene for anything that should animate or be explored.
+  CAPTIONS TEACH: each step caption is the teacher's voice, 1-2 plain sentences saying what changed, WHY it matters and
+  what to watch for (e.g. "the dashed line is the projection: as a turns toward b it grows"). Never just name the step.
+  For stepping algorithms, show running state as a text object per step (shown this step, hide the previous) such as
+  "Visited: A, B, C" so it accumulates, and comment the code lines.
 """ + _scene_cheatsheet() + "\n"
 
 PERSONA = """\
