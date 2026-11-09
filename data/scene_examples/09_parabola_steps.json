@@ -52,13 +52,13 @@
  ],
  "steps": [
   {
-   "caption": "Start from the plain parabola y = x squared.",
+   "caption": "Start from the plain parabola y = x\u00b2. Its lowest point (the vertex) sits at the origin (0, 0).",
    "show": [
     "base"
    ]
   },
   {
-   "caption": "Subtracting h inside the bracket slides it sideways.",
+   "caption": "Replace x with (x \u2212 h). Subtracting h inside the bracket slides the curve sideways: here h = 2 moves it 2 to the right. The sign feels backwards, but the curve must reach the old minimum at x = h.",
    "show": [
     "moved",
     "eq"
@@ -66,16 +66,24 @@
    "set": {
     "h": 2
    },
-   "dur": 2
+   "dur": 3
   },
   {
-   "caption": "Adding k lifts the whole curve. The vertex follows (h, k).",
-   "show": [
-    "vertex"
-   ],
+   "caption": "Adding k outside the bracket lifts or lowers the whole curve. k = \u22122 drops it 2 down. Nothing is stretched, only moved.",
    "set": {
     "k": -2
-   }
+   },
+   "dur": 3
+  },
+  {
+   "caption": "The vertex marker is now at (h, k) = (2, \u22122). Reading h and k off the formula tells you the vertex instantly. That is the point of completing the square.",
+   "show": [
+    "vertex"
+   ]
+  },
+  {
+   "caption": "Try the h and k sliders and watch the vertex follow.",
+   "dur": 2
   }
  ]
 }

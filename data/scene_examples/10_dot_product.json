@@ -57,6 +57,60 @@
    "id": "eq",
    "type": "equation",
    "tex": "a \\cdot b = 3 \\cdot {{ax}}"
+  },
+  {
+   "id": "note",
+   "type": "text",
+   "text": "a \u00b7 b = |a| |b| cos(\u03b8): how much of a points along b, times the length of b.",
+   "size": "m"
+  }
+ ],
+ "steps": [
+  {
+   "caption": "Fixed vector b (blue) lies along the x axis. Watch what happens to the dot product a \u00b7 b as vector a (gold) moves.",
+   "show": [
+    "b",
+    "a",
+    "eq"
+   ]
+  },
+  {
+   "caption": "The dashed line drops a straight down onto b: that foot point is the projection. Its length along b is how much of a points the same way as b.",
+   "show": [
+    "proj"
+   ],
+   "set": {
+    "ax": 2,
+    "ay": 1
+   },
+   "dur": 3
+  },
+  {
+   "caption": "Push a to the right: the projection grows, so the dot product grows. Here a \u00b7 b = 3 \u00d7 ax.",
+   "set": {
+    "ax": 3,
+    "ay": 1
+   },
+   "dur": 3
+  },
+  {
+   "caption": "Swing a up so it is perpendicular to b (ax = 0): the projection vanishes and a \u00b7 b = 0. Perpendicular means no shared direction.",
+   "set": {
+    "ax": 0,
+    "ay": 2.5
+   },
+   "dur": 3
+  },
+  {
+   "caption": "Point a against b (negative ax): the dot product turns negative. Try the sliders yourself.",
+   "show": [
+    "note"
+   ],
+   "set": {
+    "ax": -2,
+    "ay": 1
+   },
+   "dur": 3
   }
  ]
 }

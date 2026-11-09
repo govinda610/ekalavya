@@ -92,3 +92,32 @@ def test_3d_labels_follow_shapes_and_pan_is_off(server):
         after_pan = page.evaluate(label_x)
         assert max(abs(a - b) for a, b in zip(rotated, after_pan)) < 15, "right-drag panned the scene"
         browser.close()
+
+
+def test_slider_box_clamps_and_slider_only_scene_hides_transport(server):
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        page = browser.new_page(viewport={"width": 1000, "height": 760})
+        page.goto(f"{server}/static/scenes/preview.html?still#12_surface_slider")
+        page.wait_for_function("window.player", timeout=15000)
+        page.wait_for_timeout(1500)
+        assert page.locator(".ek-transport").first.is_hidden(), "slider-only scene should hide the transport bar"
+        box = page.locator(".ek-sval").first
+        box.fill("999")
+        box.press("Enter")
+        page.wait_for_timeout(700)
+        top = float(page.locator(".ek-slider input[type=range]").first.get_attribute("max"))
+        assert float(box.input_value()) == top, "typed value should clamp to the slider max"
+        page = browser.new_page(viewport={"width": 1000, "height": 760})
+        page.goto(f"{server}/static/scenes/preview.html?still#06_bfs")
+        page.wait_for_function("window.player", timeout=15000)
+        assert page.locator(".ek-transport").first.is_visible(), "stepped scene keeps its transport"
+        page.evaluate("window.player.seek(window.player.duration)")
+        page.wait_for_timeout(500)
+        shown = page.evaluate("document.querySelector('.ek-body').innerText")
+        for node in "ABCDE":
+            assert node in shown.split("Visited:")[-1], f"visited list missing {node}: {shown!r}"
+        browser.close()

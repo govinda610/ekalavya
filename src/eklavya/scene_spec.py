@@ -933,15 +933,21 @@ def _t_graph_traversal(r: dict) -> dict:
         frontier = frontier + nxt if algo == "bfs" else frontier + nxt[::-1]
         order.append((node, [n for n in dict.fromkeys(frontier) if n not in seen]))
     word = "queue" if algo == "bfs" else "stack"
-    steps = [{"caption": f"{algo.upper()} from {start}. Visit nodes in order; the {word} holds what is waiting.",
-              "focus": [f"g.{start}"]}]
+    pick = "the node that has waited longest (front of the queue)" if algo == "bfs" else "the most recently added node (top of the stack)"
+    # one small text object per step, each hiding the one before: the visited list shows and grows as the traversal runs
+    objects = [{"id": "g", "type": "graph", "edges": edges, "layout": r.get("layout", "circle")}]
+    steps = [{"caption": f"{algo.upper()} from {start}. Each step takes {pick}, marks it visited, and adds its unvisited neighbours to the {word}.",
+              "focus": [f"g.{start}"], "show": ["vis0"]}]
+    objects.append({"id": "vis0", "type": "text", "text": f"Visited: {start}", "size": "l", "color": "gold"})
     visited = [start]
-    for node, waiting in order[1:]:
+    for k, (node, waiting) in enumerate(order[1:], start=1):
         visited.append(node)
-        steps.append({"caption": f"Visit {node}. {word.capitalize()}: {', '.join(waiting) or 'empty'}",
-                      "focus": [f"g.{v}" for v in visited]})
-    return {"objects": [{"id": "g", "type": "graph", "edges": edges, "layout": r.get("layout", "circle")}],
-            "steps": steps[:MAX_STEPS]}
+        objects.append({"id": f"vis{k}", "type": "text", "text": f"Visited: {', '.join(visited)}   |   {word.capitalize()}: {', '.join(waiting) or 'empty'}",
+                        "size": "l", "color": "gold"})
+        steps.append({"caption": f"Visit {node}. Newly waiting neighbours join the {word}; nodes already visited are never added again.",
+                      "focus": [f"g.{v}" for v in visited], "show": [f"vis{k}"], "hide": [f"vis{k - 1}"]})
+    steps[0]["caption"] += f" {word.capitalize()} now: {', '.join(order[0][1]) or 'empty'}."
+    return {"objects": objects, "steps": steps[:MAX_STEPS]}
 
 
 def _t_array_algorithm(r: dict) -> dict:
@@ -965,23 +971,66 @@ def _t_array_algorithm(r: dict) -> dict:
             if found:
                 break
             lo, hi = (mid + 1, hi) if arr[mid] < target else (lo, mid - 1)
-    else:
-        code = ["for i in range(n):", "    for j in range(n - 1 - i):", "        if a[j] > a[j + 1]:",
-                "            a[j], a[j + 1] = a[j + 1], a[j]"]
+    elif algo.startswith("insert"):
+        code = ["for i in range(1, len(a)):", "    key = a[i]          # next card to place",
+                "    j = i - 1", "    while j >= 0 and a[j] > key:", "        a[j + 1] = a[j]   # shift the bigger one right",
+                "        j -= 1", "    a[j + 1] = key      # drop the card into the gap"]
         a = list(arr)
-        steps.append({"caption": "Bubble sort: compare neighbours and swap if out of order.", "focus": ["code.1"]})
+        steps.append({"caption": "Insertion sort: the left part is always sorted. Take the next value (the key) and slide it left into place, like sorting playing cards in your hand.", "focus": ["code.1"]})
+        for i in range(1, len(a)):
+            key, j = a[i], i - 1
+            steps.append({"caption": f"Key = {_fmt(key)} (position {i + 1}). Everything left of it is already sorted.",
+                          "focus": [f"arr.{i + 1}", "code.2"], "frame": len(frames) - 1})
+            while j >= 0 and a[j] > key:
+                a[j + 1] = a[j]
+                a[j] = key
+                frames.append(list(a))
+                steps.append({"caption": f"{_fmt(a[j + 1])} is bigger than the key {_fmt(key)}, so it shifts one place right.",
+                              "focus": [f"arr.{j + 1}", f"arr.{j + 2}", "code.5"], "frame": len(frames) - 1})
+                j -= 1
+            steps.append({"caption": f"{_fmt(key)} settles at position {j + 2}: the sorted part now has {i + 1} values.",
+                          "focus": [f"arr.{j + 2}", "code.7"], "frame": len(frames) - 1})
+    elif algo.startswith("merge"):
+        code = ["def merge_sort(a):", "    if len(a) <= 1: return a        # one value is already sorted",
+                "    mid = len(a) // 2", "    left = merge_sort(a[:mid])      # sort each half",
+                "    right = merge_sort(a[mid:])", "    return merge(left, right)       # zip two sorted lists into one"]
+        steps.append({"caption": "Merge sort: split in half, sort each half, then merge the two sorted halves. Bars below show the array as the merges finish.", "focus": ["code.1"]})
+        a = list(arr)
+
+        def msort(lo, hi):
+            if hi - lo <= 1:
+                return
+            mid = (lo + hi) // 2
+            msort(lo, mid)
+            msort(mid, hi)
+            merged = sorted(a[lo:hi])   # the merge step's result; each halves are already sorted
+            a[lo:hi] = merged
+            frames.append(list(a))
+            if len(steps) < MAX_STEPS - 1:
+                steps.append({"caption": f"Merge positions {lo + 1} to {hi}: two sorted halves zip into one sorted run of {hi - lo}.",
+                              "focus": [f"arr.{k + 1}" for k in range(lo, hi)] + ["code.6"], "frame": len(frames) - 1})
+        msort(0, len(a))
+        steps.append({"caption": "Sorted. Halving gives about log n levels and each level does n work, so O(n log n).", "frame": len(frames) - 1})
+    else:
+        code = ["for i in range(n):                # each pass floats the largest value to the end",
+                "    for j in range(n - 1 - i):   # the last i values are already in place",
+                "        if a[j] > a[j + 1]:      # neighbours out of order?",
+                "            a[j], a[j + 1] = a[j + 1], a[j]   # swap them"]
+        a = list(arr)
+        steps.append({"caption": "Bubble sort: repeatedly compare neighbours and swap if out of order. After each pass the biggest unsorted value has bubbled to the end.", "focus": ["code.1"]})
         for i in range(len(a)):
             for j in range(len(a) - 1 - i):
                 swap = a[j] > a[j + 1]
+                left, right = a[j], a[j + 1]
                 if swap:
                     a[j], a[j + 1] = a[j + 1], a[j]
                     frames.append(list(a))
                 if len(steps) < MAX_STEPS - 1:
-                    steps.append({"caption": f"Compare positions {j + 1} and {j + 2}"
-                                             + (": out of order, swap." if swap else ": already in order."),
+                    steps.append({"caption": f"Compare {_fmt(left)} and {_fmt(right)}"
+                                             + (f": {_fmt(left)} is bigger, so swap them." if swap else f": already in order, leave them."),
                                   "focus": [f"arr.{j + 1}", f"arr.{j + 2}", "code.4" if swap else "code.3"],
                                   "frame": len(frames) - 1})
-        steps.append({"caption": "Sorted.", "frame": len(frames) - 1})
+        steps.append({"caption": "Sorted. Two nested loops give O(n squared) comparisons.", "frame": len(frames) - 1})
     return {"objects": [{"id": "arr", "type": "bars", "frames": frames, "labels": [f"a[{i}]" for i in range(len(arr))]},
                         {"id": "code", "type": "code", "lines": code}],
             "steps": steps[:MAX_STEPS]}
@@ -998,9 +1047,9 @@ def _t_loss_landscape_3d(r: dict) -> dict:
                 {"id": "eq", "type": "equation", "tex": r"\theta \leftarrow \theta - \eta \nabla L(\theta),\ \eta = {{lr}}"},
             ],
             "steps": [
-                {"caption": "The loss as a landscape over two weights. Drag to orbit.", "show": ["loss"]},
-                {"caption": "Gradient descent starts at a point and steps downhill.", "show": ["path", "eq"]},
-                {"caption": "Follow the steps. A large learning rate overshoots; a small one crawls.", "set": {"iter": 40}, "dur": 6},
+                {"caption": "Height is the loss for each pair of weights. Training means finding the lowest point (the valley). Drag to orbit and look at the shape.", "show": ["loss"]},
+                {"caption": "Gradient descent starts at a random point and repeatedly steps in the steepest downhill direction. The update rule is shown: new weights = old weights minus the learning rate times the gradient.", "show": ["path", "eq"]},
+                {"caption": "Watch the path. A large learning rate overshoots and zig-zags; a small one crawls and may stall in a shallow dip (a local minimum). Move the lr slider and replay.", "set": {"iter": 40}, "dur": 6},
             ]}
 
 
