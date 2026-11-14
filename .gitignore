@@ -28,3 +28,24 @@ CRITIQUE.md
 # local screenshot runtime home
 .shot_home/
 .claude/
+
+# Secrets, keys and local data (never push)
+.env.*
+!.env.example
+*.pem
+*.p12
+*.pfx
+*.sqlite
+*.sqlite3
+*-wal
+*-shm
+users/
+workspace/
+backups/
+*.bak
+*.dump
+*.tgz
+*.tar.gz
+*.zip
+node_modules/
+*.log
