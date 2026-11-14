@@ -67,11 +67,27 @@ def test_check_scene_accepts_a_template_and_returns_the_normalised_spec():
 def test_check_scene_reports_bad_json_and_semantic_failures_with_hints():
     import json
     bad = json.loads(tools.check_scene('{"title": "x", "objects": ['))
-    assert not bad["ok"] and "not valid JSON" in bad["errors"][0] and bad["normalised_spec"] is None
+    assert not bad["ok"] and "cut off" in bad["errors"][0] and bad["normalised_spec"] is None
     typo = json.dumps({"title": "Wave", "params": {"amp": [0, 3, 1]},
                        "objects": [{"type": "plot", "expr": "amp*sin(freq*x)"}]})
     out = json.loads(tools.check_scene(typo))
     assert not out["ok"] and any("freq" in e for e in out["errors"])
+
+
+def test_check_scene_gives_actionable_no_json_and_truncation_errors_and_tolerates_wrapping():
+    import json
+    cut = json.loads(tools.check_scene('```scene\n{"title": "x", "objects": [{"type": "plot", "expr": "sin(x)"},'))
+    assert not cut["ok"] and "cut off" in cut["errors"][0]
+    assert "no JSON object" in json.loads(tools.check_scene("just prose"))["errors"][0]
+    wrapped = json.loads(tools.check_scene('Sure:\n```json\n{"template":"function_explorer", // c\n}\n```'))
+    assert wrapped["ok"]
+
+
+def test_check_scene_drops_a_step_show_of_a_missing_template_id_with_a_warning():
+    import json
+    out = json.loads(tools.check_scene(json.dumps(
+        {"template": "function_explorer", "steps": [{"caption": "c", "show": ["curve"]}]})))
+    assert out["ok"] and any("curve" in w for w in out["warnings"])
 
 
 def test_check_scene_turns_semantic_failures_into_errors_and_hints(monkeypatch):
