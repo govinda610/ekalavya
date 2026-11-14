@@ -13,8 +13,10 @@ from pathlib import Path
 
 from .fallback import build_fallback_chat_model
 
-# A teaching turn can be long (explanations, code); give it room.
-_MAX_TOKENS = 4096
+# A teaching turn can be long (explanations, code); give it room. This also covers the model's
+# thinking tokens, which count against the cap: at 4096 a scene spec often got only thinking and
+# no answer (stop_reason=max_tokens), so the reply was empty or cut off mid-JSON.
+_MAX_TOKENS = 16000
 
 # History budget: the checkpointer replays the WHOLE growing thread every turn, so a long
 # session otherwise re-sends an ever-larger transcript (cost + latency + context-window risk).
