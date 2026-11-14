@@ -774,6 +774,11 @@ def _build_steps(raw, ctx: _Ctx):
                 if base_id not in ctx.ids and key == "focus":
                     ctx.warn(f"{path}.focus", f"no object with id '{base_id}'; highlight dropped")   # a highlight is cosmetic
                     continue
+                if base_id not in ctx.ids and key == "show":
+                    # milder than rejecting the scene: the object (if any) just stays visible from the start
+                    ctx.warn(f"{path}.show", f"no object with id '{base_id}'; show dropped. Object ids: "
+                                             f"{', '.join(ctx.ids) or '(none)'}")
+                    continue
                 if base_id not in ctx.ids:
                     ctx.err(f"{path}.{key}", f"no object with id '{base_id}'. Object ids: "
                                              f"{', '.join(ctx.ids) or '(none yet)'}")
@@ -1063,6 +1068,17 @@ TEMPLATES = {
     "array_algorithm": (_t_array_algorithm, "array [..], algo bubble_sort|binary_search, target"),
     "loss_landscape_3d": (_t_loss_landscape_3d, "expr z=f(x,y) (optional), lr, start [x,y]"),
 }
+# Object ids each template creates: the ids a step's show/hide/focus may name (a test keeps this in step with the code).
+TEMPLATE_IDS = {
+    "function_explorer": "f, eq",
+    "vector_transform": "sq, sqT, v, Av, eq",
+    "distribution": "pdf, m, eq (exponential: pdf, eq)",
+    "neural_net_flow": "net (focus nodes as net.n0_0)",
+    "attention_heatmap": "attn (focus rows as attn.r1)",
+    "graph_traversal": "g (focus nodes as g.A), vis0, vis1, ...",
+    "array_algorithm": "arr (focus bars as arr.1), code (code.1)",
+    "loss_landscape_3d": "loss, path, eq",
+}
 TEMPLATE_ALIASES = {"function": "function_explorer", "explorer": "function_explorer", "matrix": "vector_transform",
                     "linear_transform": "vector_transform", "pdf": "distribution", "normal": "distribution",
                     "neural_net": "neural_net_flow", "mlp": "neural_net_flow", "attention": "attention_heatmap",
@@ -1094,17 +1110,96 @@ def _expand_template(raw: dict, ctx: _Ctx) -> dict:
 
 
 # ---- entry points -------------------------------------------------------------------------
+def _scan_json(text: str) -> tuple[str, int]:
+    """Drop // and /* */ comments (outside strings); return (text, brace depth left open at the end)."""
+    out, depth, i, in_str = [], 0, 0, False
+    while i < len(text):
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < len(text):
+                out.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+            out.append(c)
+        elif text.startswith("//", i):
+            i = text.find("\n", i)
+            if i < 0:
+                break
+            continue
+        elif text.startswith("/*", i):
+            j = text.find("*/", i + 2)
+            if j < 0:
+                break
+            i = j + 2
+            continue
+        else:
+            depth += (c in "{[") - (c in "}]")
+            out.append(c)
+        i += 1
+    return "".join(out), depth
+
+
+def parse_scene_text(text: str):
+    """Parse a model's scene reply into a Python object, tolerating the usual slips: a ```scene/```json fence,
+    prose before or after the object, // and /* */ comments, and trailing commas. Raises SceneSpecError with
+    an actionable message (no object / cut off / syntax error with position) when it cannot."""
+    text = text.strip()
+    start = text.find("{")
+    if not text:
+        raise SceneSpecError(["the reply was empty (the output budget was used up before any answer). Skip long reasoning "
+                              "and reply with ONLY a SHORT JSON scene spec."])
+    if start < 0:
+        raise SceneSpecError(["the reply contains no JSON object (no '{'). Reply with ONLY one JSON scene spec, no prose or thinking text."])
+    body, depth = _scan_json(text[start:])
+    if depth > 0:
+        raise SceneSpecError(["the JSON was cut off before it closed (the reply ran out of space). Reply again with a SHORTER spec: "
+                              "fewer objects and steps, one-sentence captions, no explanation."])
+    body = body[: body.rfind("}") + 1]
+    try:
+        return json.loads(body)
+    except json.JSONDecodeError:
+        pass
+    # trailing commas: remove a comma that is followed (after whitespace) by a closing bracket, outside strings
+    fixed = _drop_trailing_commas(body)
+    try:
+        return json.loads(fixed)
+    except json.JSONDecodeError as e:
+        raise SceneSpecError([f"not valid JSON: {e.msg} at line {e.lineno} col {e.colno}"]) from None
+
+
+def _drop_trailing_commas(text: str) -> str:
+    out, in_str, i = [], False, 0
+    while i < len(text):
+        c = text[i]
+        if in_str:
+            out.append(c)
+            if c == "\\" and i + 1 < len(text):
+                out.append(text[i + 1])
+                i += 1
+            elif c == '"':
+                in_str = False
+        elif c == '"':
+            in_str = True
+            out.append(c)
+        elif c == "," and re.match(r"\s*[}\]]", text[i + 1:]):
+            pass
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
 def normalise_scene(raw) -> tuple[dict, list[str]]:
     """Return (strict spec, warnings). Raises SceneSpecError(errors) when it can't be repaired."""
     if isinstance(raw, (str, bytes)):
         if len(raw) > MAX_SPEC_BYTES:
             raise SceneSpecError([f"spec is larger than {MAX_SPEC_BYTES} bytes; simplify it"])
         text = raw.decode() if isinstance(raw, bytes) else raw
-        text = re.sub(r"^\s*```(?:json|scene)?\s*|\s*```\s*$", "", text.strip())
-        try:
-            raw = json.loads(text)
-        except json.JSONDecodeError as e:
-            raise SceneSpecError([f"not valid JSON: {e.msg} at line {e.lineno} col {e.colno}"]) from None
+        raw = parse_scene_text(text)
     if not isinstance(raw, dict):
         raise SceneSpecError(["spec must be a JSON object like {\"title\":..., \"objects\":[...]}"])
     if len(json.dumps(raw, default=str)) > MAX_SPEC_BYTES:
@@ -1226,10 +1321,10 @@ def json_schema() -> dict:
 
 def cheatsheet() -> str:
     """Compact authoring guide for prompts (kept under ~1200 tokens)."""
-    templates = "\n".join(f"  {{\"template\":\"{n}\", ...}}  fields: {f}" for n, (_, f) in TEMPLATES.items())
+    templates = "\n".join(f"  {{\"template\":\"{n}\", ...}}  fields: {f}; object ids: {TEMPLATE_IDS[n]}" for n, (_, f) in TEMPLATES.items())
     return f"""SCENE = one JSON object in a ```scene fence. Flat, no HTML/URLs/scripts. Start with a TEMPLATE if one fits:
 {templates}
-Add "title" and optional "steps" to any template.
+Add "title" and optional "steps" to any template; a step's show/hide/focus may name ONLY the object ids listed for that template.
 
 CUSTOM: {{"title":"..","params":{{"a":[min,max,start]}},"objects":[..],"steps":[..]}}
 params -> sliders. Use a param name anywhere a number or expression is allowed ("a*sin(x)"). Math: + - * / ^ sin cos tan exp log sqrt abs pi.

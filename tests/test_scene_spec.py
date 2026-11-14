@@ -60,7 +60,7 @@ def test_json_string_input_with_fence_is_not_required_but_dict_is():
     ({}, "objects"),
     ({"objects": [{"type": "hologram"}]}, "hologram"),
     ({"objects": [{"type": "plot", "expr": "sin(x"}]}, "parentheses"),
-    ({"objects": [{"id": "a", "type": "text", "text": "x"}], "steps": [{"show": ["ghost"]}]}, "ghost"),
+    ({"objects": [{"id": "a", "type": "text", "text": "x"}], "steps": [{"hide": ["ghost"]}]}, "ghost"),
     ({"kind": "3d", "objects": [{"type": "surface3d", "expr": "x*y"}, {"type": "plot", "expr": "x"}]}, "2D"),
 ])
 def test_rejections_have_short_actionable_errors(raw, fragment):
@@ -219,3 +219,64 @@ def test_dark_hex_colours_are_lightened_for_the_dark_stage():
         {"type": "point", "at": [0, 0], "color": "#000000", "id": "a"}, {"type": "point", "at": [1, 1], "color": "#0072B2", "id": "b"}]})
     assert errors == [] and spec["objects"][0]["color"] == "#666666" and spec["objects"][1]["color"] == "#0072b2"
     assert any("too dark" in w for w in warnings)
+
+
+# --- tolerant parsing of model replies ---------------------------------------------------------
+
+from eklavya.scene_spec import TEMPLATE_IDS, parse_scene_text  # noqa: E402
+
+
+def test_parse_scene_text_tolerates_fence_prose_comments_and_trailing_commas():
+    reply = 'Here you go:\n```json\n{"a": [1, 2,], // note\n "b": "x//y", /* c */ }\n```\nHope it helps.'
+    assert parse_scene_text(reply) == {"a": [1, 2], "b": "x//y"}
+
+
+def test_parse_scene_text_keeps_commas_and_comment_markers_inside_strings():
+    assert parse_scene_text('{"t": "a, ]", "u": "http://x"}') == {"t": "a, ]", "u": "http://x"}
+
+
+@pytest.mark.parametrize("reply,fragment", [
+    ("", "empty"),
+    ("I think a line plot would be nice.", "no JSON object"),
+    ('{"title": "x", "objects": [{"type": "plot", "expr": "sin(x)"},', "cut off"),
+    ('{"title": }', "not valid JSON"),
+])
+def test_parse_scene_text_errors_say_the_cause(reply, fragment):
+    with pytest.raises(SceneSpecError) as e:
+        parse_scene_text(reply)
+    assert fragment in e.value.errors[0]
+
+
+def test_normalise_scene_accepts_a_prose_wrapped_string_spec():
+    spec, _ = normalise_scene('Sure!\n```scene\n{"objects": [{"type": "plot", "expr": "sin(x)"},],}\n```')
+    assert spec["objects"][0]["type"] == "plot"
+
+
+# --- template object ids -----------------------------------------------------------------------
+
+@pytest.mark.parametrize("name", list(scene_spec.TEMPLATES))
+def test_template_ids_listed_for_the_model_are_the_real_ones(name):
+    spec, _ = normalise_scene({"template": name})
+    listed = TEMPLATE_IDS[name]
+    for obj in spec["objects"]:
+        if obj["id"].startswith("vis"):
+            assert "vis0" in listed
+        else:
+            assert obj["id"] in listed, (name, obj["id"])
+
+
+def test_cheatsheet_lists_template_object_ids():
+    sheet = cheatsheet()
+    assert "object ids: f, eq" in sheet and "object ids: arr" in sheet
+
+
+def test_step_show_of_unknown_id_is_dropped_with_a_warning_like_focus():
+    spec, warnings = normalise_scene({"template": "function_explorer",
+                                      "steps": [{"caption": "c", "show": ["curve", "eq"], "focus": ["line"]}]})
+    assert spec["steps"][0]["show"] == ["eq"] and spec["steps"][0]["focus"] == []
+    assert any("'curve'" in w and "show dropped" in w and "f, eq" in w for w in warnings)
+
+
+def test_step_hide_of_unknown_id_is_still_an_error():
+    with pytest.raises(SceneSpecError):
+        normalise_scene({"template": "function_explorer", "steps": [{"caption": "c", "hide": ["curve"]}]})
