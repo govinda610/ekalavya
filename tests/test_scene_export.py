@@ -100,3 +100,31 @@ def test_webm_fallback(tmp_path):
             pytest.skip(str(e))
         raise
     assert report["codec"] == "vp9"
+
+
+def test_3d_card_with_formula_fits_the_frame_so_the_caption_is_visible():
+    sync_api = pytest.importorskip("playwright.sync_api")
+    from eklavya.scene_verify import ENGINE_DIR, SceneServer
+
+    from eklavya import scene_spec
+
+    spec, _warnings, errors = scene_spec.validate_scene((EXAMPLES / "08_loss_landscape.json").read_text())
+    assert not errors
+    with SceneServer(spec, ENGINE_DIR / "engine.js") as server, sync_api.sync_playwright() as pw:
+        try:
+            browser = pw.chromium.launch(channel="chrome", headless=True, args=scene_export.CHROME_ARGS)
+        except Exception:  # noqa: BLE001
+            pytest.skip("chrome not available")
+        try:
+            page = browser.new_page(viewport={"width": scene_export.LAYOUT[0], "height": scene_export.LAYOUT[1]})
+            page.goto(server.url)
+            page.wait_for_function("window.__ready === true", timeout=30000)
+            page.add_style_tag(content=scene_export.VIDEO_CSS)
+            duration = float(page.evaluate("window.__player.duration") or 0)
+            page.evaluate(scene_export.FIT_JS, duration)
+            for t in (0, duration / 2, duration):
+                page.evaluate("async (t) => { await window.__player.seek(t); await new Promise((r) => setTimeout(r, 100)); }", t)
+                assert page.evaluate("document.getElementById('ek').scrollHeight") <= scene_export.LAYOUT[1]
+                assert page.evaluate("document.querySelector('#ek .ek-caption').getBoundingClientRect().bottom") <= scene_export.LAYOUT[1]
+        finally:
+            browser.close()

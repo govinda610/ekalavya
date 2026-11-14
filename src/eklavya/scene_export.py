@@ -40,27 +40,51 @@ VIDEO_CSS = """
 body { background: #0a0d1c !important; margin: 0; overflow: hidden; }
 #ek { max-width: none !important; width: 100vw; min-height: 100vh; margin: 0 auto !important; border: 0 !important; border-radius: 0 !important; box-shadow: none !important; }
 #ek .ek-controls, #ek .ek-hint { display: none !important; }
+#ek .ek-stage.ek-wide:has(.ek-codebox) { grid-template-columns: minmax(0, 1fr) minmax(340px, 46%); }
+#ek .ek-stage.ek-wide:has(.ek-codebox) .ek-side { grid-column: 2; grid-row: 2; align-self: start; }
+#ek .ek-stage.ek-wide:has(.ek-codebox) .ek-bottom { grid-row: 3; }
+#ek .ek-codeline code { white-space: pre; }
+#ek .ek-codebox { font-size: 11px; }
 """
 SETTLE_JS = """async (t) => {
   await window.__player.seek(t);
   await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
 }"""
 
-# The scene's caption sits under the figure, so the card must fit the frame height at every moment. Narrow the
-# card (centred, same background, so it reads as side margins) until its tallest moment fits.
+# The scene's caption sits under the figure, so the card must fit the frame height at every moment. Try the full
+# width first. 3D scenes size their canvas from the width, so narrowing never helps: shrink the figure's height
+# instead (the card stays full width). Other scenes narrow the card (centred, same background, so it reads as side
+# margins) until their tallest moment fits.
 FIT_JS = """async (duration) => {
   const card = document.getElementById('ek'), frame = window.innerHeight;
   const settle = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 60))));
-  for (let width = window.innerWidth; width >= 480; width -= 60) {
-    card.style.width = width + 'px';
-    await settle();
+  const tallestMoment = async () => {
     let tallest = 0;
     for (let i = 0; i <= 12; i++) {
       await window.__player.seek(duration * i / 12);
       await settle();
       tallest = Math.max(tallest, card.scrollHeight);
     }
-    if (tallest <= frame) return width;
+    return tallest;
+  };
+  card.style.width = window.innerWidth + 'px';
+  await settle();
+  if (await tallestMoment() <= frame) return window.innerWidth;
+  const host = card.querySelector('.ek-3d');
+  if (host) {
+    const style = document.createElement('style');
+    document.head.appendChild(style);
+    for (let height = host.clientHeight; height >= 240; height -= 20) {
+      style.textContent = `#ek .ek-main { height: ${height}px !important; } #ek .ek-3d { height: ${height}px !important; }`;
+      await settle();
+      if (await tallestMoment() <= frame) return window.innerWidth;
+    }
+    return window.innerWidth;
+  }
+  for (let width = window.innerWidth - 60; width >= 480; width -= 60) {
+    card.style.width = width + 'px';
+    await settle();
+    if (await tallestMoment() <= frame) return width;
   }
   return card.style.width;
 }"""
