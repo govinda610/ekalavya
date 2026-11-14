@@ -17,6 +17,9 @@ SCENE_GUIDE = """- INTERACTIVE SCENES: to teach something that MOVES or responds
   what to watch for (e.g. "the dashed line is the projection: as a turns toward b it grows"). Never just name the step.
   For stepping algorithms, show running state as a text object per step (shown this step, hide the previous) such as
   "Visited: A, B, C" so it accumulates, and comment the code lines.
+  CHANGE REQUESTS: when the learner asks to change a scene or one of its steps ("slower here", "a different example"),
+  reply with the COMPLETE revised spec in one ```scene fence, never a patch. Keep object ids stable, change only what
+  was asked, and keep every caption teaching.
 """ + _scene_cheatsheet() + "\n"
 
 PERSONA = """\

@@ -3277,6 +3277,20 @@ function hydrateScenes(root){
   if(window.EkScene) window.EkScene.hydrate(root);
   else window.addEventListener('ekscene:loaded',()=>window.EkScene.hydrate(root),{once:true});
 }
+// "✎ Change" on a scene step: compose an ordinary chat message (with the current spec) and send it like any typed turn.
+function registerSceneEdit(){
+  window.EkScene.onEditRequest=function(r){
+    const n=r.stepIndex+1;
+    const msg='Please change step '+n+(r.stepCaption?' ("'+r.stepCaption+'")':'')+' of the scene above: '+r.request+
+      '. Reply with the full revised scene.\n\n```scene\n'+JSON.stringify(r.spec,null,1)+'\n```';
+    document.getElementById('chatin').value=msg;
+    sendChat();
+  };
+}
+if(window.EkScene) registerSceneEdit(); else window.addEventListener('ekscene:loaded',registerSceneEdit,{once:true});
+// A learner's own bubble shows a short note instead of the scene spec a change request carries
+// (the tutor still receives the full spec); otherwise their message would render as a live player.
+function renderYou(text){ return renderMd(text.replace(/```scene[\s\S]*?```/g,'*(scene attached)*')); }
 function renderMd(text){
   const html = safeMd(text);  // never trust model output in the DOM; degrades to escaped text
   const tmp=document.createElement('div'); tmp.innerHTML=html;
@@ -3494,7 +3508,7 @@ function startEdit(idx){
     for(let i=turns.length-1;i>=idx;i--){ const tt=turns[i]; if(tt.you) tt.you.remove(); if(tt.ai) tt.ai.remove(); }
     turns.length=idx;
     await truncateServer(idx);
-    const you=addMsg('you', renderMd(t)).closest('.msg');
+    const you=addMsg('you', renderYou(t)).closest('.msg');
     const turn={text:t, you, ai:null}; turns.push(turn); attachEdit(turn); renderTurnCtl();
     stream(t);
   };
@@ -3502,7 +3516,7 @@ function startEdit(idx){
 
 function sendChat(){
   const inp=document.getElementById('chatin'); const t=inp.value.trim(); if(!t)return;
-  inp.value=''; inp.style.height='auto'; const you=addMsg('you', renderMd(t)).closest('.msg');
+  inp.value=''; inp.style.height='auto'; const you=addMsg('you', renderYou(t)).closest('.msg');
   const turn={text:t, you, ai:null};
   if(streaming){ queued=turn; return; }   // queue it; it fires (and is tracked) when the current turn ends
   turns.push(turn); attachEdit(turn); renderTurnCtl();
@@ -3858,7 +3872,7 @@ async function openChat(id){
     thread=id; mode=c.mode||mode; lastSentCode=''; document.getElementById('mode').value=mode; applyMode();
     const log=document.getElementById('log'); log.innerHTML=''; turns=[];
     for(const m of (c.transcript||[])){
-      const b=addMsg(m.role==='you'?'you':'ai',''); b.innerHTML=renderMd(m.text);  // renderMd already highlights
+      const b=addMsg(m.role==='you'?'you':'ai',''); b.innerHTML=(m.role==='you'?renderYou(m.text):renderMd(m.text));  // renderMd already highlights
       // rebuild turn pairs so rewind/edit work on a loaded chat too
       if(m.role==='you'){ const turn={text:m.text, you:b.closest('.msg'), ai:null}; turns.push(turn); attachEdit(turn); }
       else if(turns.length && !turns[turns.length-1].ai){ turns[turns.length-1].ai=b.closest('.msg'); }
