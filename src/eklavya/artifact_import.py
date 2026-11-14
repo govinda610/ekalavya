@@ -141,7 +141,11 @@ def save_scenes(reply: str, thread_id: str | None = None) -> int:
         content = json.dumps(spec, sort_keys=True, separators=(",", ":"))
         digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
         if artifacts.get_by_hash("scene", digest) is None:
-            artifacts.create(spec.get("title") or "Untitled scene", "scene", content,
-                             thread_id=thread_id, content_hash=digest)
+            title = spec.get("title") or "Untitled scene"
+            same = [a for a in artifacts.list_artifacts(kind="scene")
+                    if a["title"] == title or a["title"].startswith(title + " (revision ")]
+            if same:  # a changed version of a scene already saved: keep the cards distinguishable
+                title = f"{title} (revision {len(same) + 1})"
+            artifacts.create(title, "scene", content, thread_id=thread_id, content_hash=digest)
             saved += 1
     return saved

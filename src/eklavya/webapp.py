@@ -1612,6 +1612,7 @@ table.lb th.lb-score{color:var(--gold-bright)}
 body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{animation:none !important}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none !important}}
 /* Artifacts Library — the Scriptorium (template F) */
+.lib-sep{width:1px;height:16px;background:currentColor;opacity:.3;display:inline-block}
 .lib{padding:26px 26px 60px;max-width:1080px;margin:0 auto}
 .lib-top{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap}
 .lib-top .lt-title{font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);line-height:1.1}
@@ -2708,7 +2709,11 @@ const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□',scene:'◉'};
 const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html',scene:'scene'};
 function libCard(a, feat){
   const glyph=KIND_GLYPH[a.kind]||'◆', klabel=KIND_LABEL[a.kind]||a.kind;
-  const preview=(a.content||'').replace(/[#*`>_]/g,'').replace(/<[^>]+>/g,' ').trim().slice(0,160);
+  let preview=(a.content||'').replace(/[#*`>_]/g,'').replace(/<[^>]+>/g,' ').trim().slice(0,160);
+  if(a.kind==='scene'){  // a scene's content is JSON: show what it is, not the raw spec
+    try{ const sp=JSON.parse(a.content), st=sp.steps||[], cap=(st.find(x=>x.caption)||{}).caption||'';
+      preview=(a.dimension||'2D')+' interactive scene · '+st.length+' steps'+(cap?' · '+cap:''); }catch(e){ preview='Interactive scene'; }
+  }
   const when=(a.updated_at||'').replace('T',' ').slice(0,16);
   return "<div class='artcard"+(feat?' feat':'')+"' role='button' tabindex='0' aria-label='"+esc(a.title)+"' onclick='openArtifact("+a.id+")'>"+
     "<button class='apin"+(a.pinned?' on':'')+"' title='"+(a.pinned?'Unpin':'Pin')+"' onclick='event.stopPropagation();togglePin("+a.id+","+(a.pinned?0:1)+")'>"+(a.pinned?'★':'☆')+"</button>"+
@@ -2747,7 +2752,7 @@ function loadLibrary(){
      "<span style='flex:1'></span>"+
      "<div class='lib-search'><input id='libsearch' placeholder='Search artifacts — recursion, SQL…'>"+
      "<span class='ls-ic'><svg width='16' height='16' viewBox='0 0 24 24' fill='none'><circle cx='11' cy='11' r='7' stroke='#e7b64b' stroke-width='1.8'/><line x1='16' y1='16' x2='21' y2='21' stroke='#e7b64b' stroke-width='1.8'/></svg></span></div></div>"+
-     "<div class='lib-filters'>"+pills+(dimPills?"<span style='opacity:.5'>|</span>"+dimPills:'')+"<span style='flex:1'></span>"+sortPills+"<span style='opacity:.5'>|</span>"+groupToggle+"</div>"+body+"</div>";
+     "<div class='lib-filters'>"+pills+(dimPills?"<span class='lib-sep'></span>"+dimPills:'')+"<span style='flex:1'></span>"+sortPills+"<span class='lib-sep'></span>"+groupToggle+"</div>"+body+"</div>";
     const si=document.getElementById('libsearch');
     si.value=_libQuery;  // set via property (not an interpolated attribute) so quotes/apostrophes survive
     si.oninput=()=>{ _libQuery=si.value; clearTimeout(si._t); si._t=setTimeout(loadLibrary,220); };

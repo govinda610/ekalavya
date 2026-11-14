@@ -226,3 +226,19 @@ def test_list_api_returns_dimension_and_sort():
     assert all("dimension" in r for r in rows) and len(rows) == 2
     only3d = client.get("/api/artifacts?kind=scene&dimension=3D").json()
     assert [r["dimension"] for r in only3d] == ["3D"]
+
+
+def test_revised_scene_gets_a_distinct_title():
+    import json as _json
+    from eklavya import artifact_import
+
+    spec = _json.loads((_EXAMPLES / "07_bubble_sort.json").read_text(encoding="utf-8"))
+    revised = _json.loads(_json.dumps(spec))
+    revised["array"] = [9, 3, 7, 1]            # a changed version of the same titled scene
+    first = "```scene\n" + _json.dumps(spec) + "\n```"
+    second = "```scene\n" + _json.dumps(revised) + "\n```"
+    assert artifact_import.save_scenes(first, "t1") == 1
+    assert artifact_import.save_scenes(second, "t1") == 1
+    titles = sorted(a["title"] for a in artifacts.list_artifacts(kind="scene"))
+    assert len(titles) == 2 and len(set(titles)) == 2
+    assert titles[1].endswith("(revision 2)")

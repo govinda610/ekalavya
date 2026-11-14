@@ -129,3 +129,12 @@ def test_spa_nav_has_one_progress_entry_not_three():
     assert 'data-rail="dash"' not in spa
     assert 'data-rail="journey"' not in spa
     assert 'data-rail="effect"' not in spa
+
+
+def test_overview_shows_self_reported_vs_chat_inferred_unaided():
+    _seed()
+    tools.record_attempt("Python", "recall", "heavy help", 2, True, 10.0, ai_off=True, answers_revealed=1)
+    html = overview_view.render()
+    assert "you said" in html and "chat shows" in html
+    assert "1 to review" in html          # said unaided, the chat showed a reveal
+    assert "undefined" not in html and "NaN" not in html
