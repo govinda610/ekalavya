@@ -169,3 +169,60 @@ def test_import_bridge_title_from_filename_for_code():
     a = next(r for r in rows if r["rel_path"] == "artifacts/two_sum_solution.py")
     assert a["title"] == "Two Sum Solution"        # prettified filename
     assert a["kind"] == "code"
+
+
+# --- scene auto-save, dimension, sort ---------------------------------------------------
+
+_EXAMPLES = Path(__file__).resolve().parents[1] / "data" / "scene_examples"
+
+
+def _fence(name: str) -> str:
+    return "Here you go:\n```scene\n" + (_EXAMPLES / name).read_text(encoding="utf-8") + "\n```\nDone."
+
+
+def test_save_scenes_dedupes_and_derives_dimension():
+    from eklavya import artifact_import
+
+    reply = _fence("07_bubble_sort.json") + "\n" + _fence("08_loss_landscape.json")
+    assert artifact_import.save_scenes(reply, "t1") == 2
+    assert artifact_import.save_scenes(reply, "t1") == 0          # replay: no duplicates
+    assert artifact_import.save_scenes(_fence("07_bubble_sort.json"), "t2") == 0
+    scenes = artifacts.list_artifacts(kind="scene")
+    assert len(scenes) == 2
+    by_dim = {a["dimension"]: a for a in scenes}
+    assert set(by_dim) == {"2D", "3D"}
+    assert by_dim["2D"]["thread_id"] == "t1"
+    assert [a["dimension"] for a in artifacts.list_artifacts(kind="scene", dimension="3D")] == ["3D"]
+    assert artifacts.create("x", "markdown", "y")["dimension"] is None
+
+
+def test_save_scenes_ignores_invalid_fence():
+    from eklavya import artifact_import
+
+    assert artifact_import.save_scenes("```scene\n{not json\n```") == 0
+    assert artifacts.list_artifacts(kind="scene") == []
+
+
+def test_sort_orders_keep_pinned_first():
+    a = artifacts.create("Banana", "markdown", "x")
+    b = artifacts.create("apple", "markdown", "x")
+    c = artifacts.create("Cherry", "markdown", "x")
+    artifacts.pin(c["id"])
+    titles = lambda s: [x["title"] for x in artifacts.list_artifacts(sort=s)]  # noqa: E731
+    assert titles("title") == ["Cherry", "apple", "Banana"]
+    assert titles("oldest")[0] == "Cherry" and titles("oldest")[1:] == ["Banana", "apple"]
+    assert titles("newest")[0] == "Cherry" and titles("newest")[1:] == ["apple", "Banana"]
+
+
+def test_list_api_returns_dimension_and_sort():
+    from fastapi.testclient import TestClient
+
+    from eklavya import artifact_import
+    from eklavya.webapp import create_app
+
+    artifact_import.save_scenes(_fence("07_bubble_sort.json") + _fence("08_loss_landscape.json"))
+    client = TestClient(create_app())
+    rows = client.get("/api/artifacts?kind=scene&sort=title").json()
+    assert all("dimension" in r for r in rows) and len(rows) == 2
+    only3d = client.get("/api/artifacts?kind=scene&dimension=3D").json()
+    assert [r["dimension"] for r in only3d] == ["3D"]

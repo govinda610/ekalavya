@@ -449,6 +449,7 @@ def create_app():
             from . import artifact_import
 
             artifact_import.import_new()
+            artifact_import.save_scenes(reply_text, thread)  # scenes drawn in the reply
         except Exception:
             _log.exception("artifact import failed")
         try:  # auto-name the chat from the learner's first real message
@@ -815,7 +816,7 @@ def create_app():
         return FileResponse(path, filename=name, media_type="video/mp4" if name.endswith(".mp4") else "video/webm")
 
     @app.get("/api/artifacts")
-    def artifacts_list(kind: str = "", q: str = "") -> list:
+    def artifacts_list(kind: str = "", q: str = "", sort: str = "newest", dimension: str = "") -> list:
         from . import artifact_import, artifacts
 
         # Scan the drop-folder first so a file the tutor wrote (or the learner dropped in)
@@ -825,7 +826,8 @@ def create_app():
             artifact_import.import_new()
         except Exception:
             _log.exception("artifact import failed")
-        return _with_chat_titles(artifacts.list_artifacts(kind=kind or None, query=q or None))
+        return _with_chat_titles(artifacts.list_artifacts(
+            kind=kind or None, query=q or None, sort=sort, dimension=dimension or None))
 
     @app.post("/api/artifacts")
     async def artifacts_create(request: Request):
@@ -2701,7 +2703,7 @@ function lbLeave(){
     .catch(()=>lbErr('Could not leave — please try again.'));
 }
 /* ===== Artifacts Library — the Scriptorium (template F) ===== */
-let _libFilter='', _libQuery='', _libGroup='pillar';  // group by 'pillar' or 'chat'
+let _libFilter='', _libQuery='', _libGroup='pillar', _libSort='newest', _libDim='';  // group by 'pillar' or 'chat'
 const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□',scene:'◉'};
 const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html',scene:'scene'};
 function libCard(a, feat){
@@ -2712,14 +2714,16 @@ function libCard(a, feat){
     "<button class='apin"+(a.pinned?' on':'')+"' title='"+(a.pinned?'Unpin':'Pin')+"' onclick='event.stopPropagation();togglePin("+a.id+","+(a.pinned?0:1)+")'>"+(a.pinned?'★':'☆')+"</button>"+
     "<div class='atype "+a.kind+"'>"+glyph+" "+klabel+(a.pinned?' · pinned':'')+"</div>"+
     "<h4>"+esc(a.title)+"</h4><p>"+esc(preview||'—')+"</p>"+
-    "<div class='ameta'><span>"+klabel+"</span><span>updated "+esc(when)+"</span></div></div>";
+    "<div class='ameta'><span>"+klabel+(a.dimension?" · "+a.dimension:'')+"</span><span>updated "+esc(when)+"</span></div></div>";
 }
 function loadLibrary(){
-  const url='/api/artifacts?'+(_libFilter?'kind='+encodeURIComponent(_libFilter)+'&':'')+(_libQuery?'q='+encodeURIComponent(_libQuery):'');
+  const url='/api/artifacts?'+(_libFilter?'kind='+encodeURIComponent(_libFilter)+'&':'')+'sort='+_libSort+(_libFilter==='scene'&&_libDim?'&dimension='+_libDim:'')+(_libQuery?'&q='+encodeURIComponent(_libQuery):'');
   fetch(url).then(r=>r.json()).then(list=>{
     const filters=['','markdown','code','viz','html','scene'];
     const flabels={'':'All',markdown:'Lessons',code:'Code',viz:'Visuals',html:'HTML',scene:'Scenes'};
     const pills=filters.map(f=>"<span class='lib-pill"+(f===_libFilter?' on':'')+"' role='button' tabindex='0' aria-current='"+(f===_libFilter?'true':'false')+"' onclick=\"setLibFilter('"+f+"')\">"+flabels[f]+"</span>").join('');
+    const dimPills=_libFilter!=='scene'?'':['','2D','3D'].map(d=>"<span class='lib-pill"+(d===_libDim?' on':'')+"' role='button' tabindex='0' aria-current='"+(d===_libDim?'true':'false')+"' onclick=\"setLibDim('"+d+"')\">"+(d||'Any')+"</span>").join('');
+    const sortPills=[['newest','Newest'],['oldest','Oldest'],['title','A-Z']].map(x=>"<span class='lib-pill"+(x[0]===_libSort?' on':'')+"' role='button' tabindex='0' aria-current='"+(x[0]===_libSort?'true':'false')+"' onclick=\"setLibSort('"+x[0]+"')\">"+x[1]+"</span>").join('');
     let body;
     if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>The Scriptorium is quiet — the guru hasn't written anything here yet. Ask for a lesson and it'll appear here."+
       "<div class='empty-cta-wrap'><button class='empty-cta' onclick=\"showView('practice')\">Ask Ekalavya for your first lesson</button></div></div></div>"; }
@@ -2743,14 +2747,16 @@ function loadLibrary(){
      "<span style='flex:1'></span>"+
      "<div class='lib-search'><input id='libsearch' placeholder='Search artifacts — recursion, SQL…'>"+
      "<span class='ls-ic'><svg width='16' height='16' viewBox='0 0 24 24' fill='none'><circle cx='11' cy='11' r='7' stroke='#e7b64b' stroke-width='1.8'/><line x1='16' y1='16' x2='21' y2='21' stroke='#e7b64b' stroke-width='1.8'/></svg></span></div></div>"+
-     "<div class='lib-filters'>"+pills+"<span style='flex:1'></span>"+groupToggle+"</div>"+body+"</div>";
+     "<div class='lib-filters'>"+pills+(dimPills?"<span style='opacity:.5'>|</span>"+dimPills:'')+"<span style='flex:1'></span>"+sortPills+"<span style='opacity:.5'>|</span>"+groupToggle+"</div>"+body+"</div>";
     const si=document.getElementById('libsearch');
     si.value=_libQuery;  // set via property (not an interpolated attribute) so quotes/apostrophes survive
     si.oninput=()=>{ _libQuery=si.value; clearTimeout(si._t); si._t=setTimeout(loadLibrary,220); };
     si.focus(); si.setSelectionRange(si.value.length, si.value.length);
   }).catch(()=>{ document.getElementById('library').innerHTML="<div class='lib'><div class='lib-empty'>could not load the library.</div></div>"; });
 }
-function setLibFilter(f){ _libFilter=f; loadLibrary(); }
+function setLibFilter(f){ _libFilter=f; if(f!=='scene') _libDim=''; loadLibrary(); }
+function setLibDim(d){ _libDim=d; loadLibrary(); }
+function setLibSort(s){ _libSort=s; loadLibrary(); }
 function setLibGroup(g){ _libGroup=g; loadLibrary(); }
 function togglePin(id, on){ fetch('/api/artifacts/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({pinned:!!on})}).then(()=>loadLibrary()).catch(()=>{}); }
@@ -2766,7 +2772,12 @@ let _artifacts=[], _curArt=null, _selText='', _maxArtId=0;
 function pingCanvas(){
   fetch('/api/artifacts').then(r=>r.json()).then(list=>{
     const top=list.length?Math.max.apply(null,list.map(a=>a.id)):0;
-    if(top>_maxArtId){ _maxArtId=top; _artifacts=list; _curArt=top; showPane('canvas'); }
+    if(top>_maxArtId){
+      // A scene is auto-saved but already plays inline in the chat, so it must not hijack the editor.
+      const fresh=list.filter(a=>a.id>_maxArtId);
+      _maxArtId=top; _artifacts=list;
+      if(fresh.some(a=>a.kind!=='scene')){ _curArt=top; showPane('canvas'); }
+    }
   }).catch(()=>{});
 }
 fetch('/api/artifacts').then(r=>r.json()).then(l=>{ _maxArtId=l.length?Math.max.apply(null,l.map(a=>a.id)):0; }).catch(()=>{});
