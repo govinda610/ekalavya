@@ -162,9 +162,19 @@ def _headline(ov: dict, eff: dict, strong: int) -> str:
     gap_sub = (("closing" if u["closing"] else "still open") if u["gap"] is not None
                else "run an AI-on check")
 
+    # Self-reported unaided rate beside what the chat shows (only attempts logged after the help
+    # signal existed carry chat data, so "n/a" is normal for older history).
+    chat_rate = u.get("unaided_rate_inferred")
+    assist_line = (f'you said {u["unaided_rate_self"]}% · chat shows '
+                   f'{f"{chat_rate}%" if chat_rate is not None else "n/a"}'
+                   if u.get("unaided_rate_self") is not None else "")
+    if u.get("mismatch_n"):
+        assist_line += f' · {u["mismatch_n"]} to review'
+
     creds = (
         f'<div class="ov-cred {uv_cls}"><div class="ovc-k">Unaided ability</div>'
-        f'<div class="ovc-v">{uv_word}</div><div class="ovc-s">{uv_sub}</div></div>'
+        f'<div class="ovc-v">{uv_word}</div><div class="ovc-s">{uv_sub}</div>'
+        + (f'<div class="ovc-s">{assist_line}</div>' if assist_line else "") + '</div>'
         f'<div class="ov-cred"><div class="ovc-k">AI-off vs AI-on</div>'
         f'<div class="ovc-v">{gap_val}</div><div class="ovc-s">{gap_sub}</div></div>'
         f'<div class="ov-cred"><div class="ovc-k">Calibration</div>'
