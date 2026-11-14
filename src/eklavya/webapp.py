@@ -1192,11 +1192,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .arena-welcome .aw-deva{font-family:var(--f-deva);font-size:26px;color:var(--gold);letter-spacing:.08em;margin:10px 0 2px}
 .arena-welcome .aw-title{font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--parch);letter-spacing:.03em}
 .arena-welcome .aw-sub{font-family:var(--f-body);font-size:13.5px;color:var(--parch-mute);margin-top:8px;line-height:1.5}
-.arena-welcome .aw-dots{display:flex;gap:6px;justify-content:center;margin-top:16px}
-.arena-welcome .aw-dots span{width:6px;height:6px;border-radius:50%;background:var(--gold);opacity:.35;animation:awpulse 1.2s ease-in-out infinite}
-.arena-welcome .aw-dots span:nth-child(2){animation-delay:.2s}
-.arena-welcome .aw-dots span:nth-child(3){animation-delay:.4s}
-@keyframes awpulse{0%,100%{opacity:.25;transform:scale(.85)}50%{opacity:1;transform:scale(1)}}
+.arena-welcome .aw-begin{margin-top:16px;font:600 13px var(--f-body);color:var(--gold);background:transparent;border:1px solid var(--gold);border-radius:999px;padding:7px 18px;cursor:pointer}
+.arena-welcome .aw-begin:hover,.arena-welcome .aw-begin:focus-visible{background:rgba(231,182,75,.14)}
 /* onboarding threshold (template C) — a framed "Cross the threshold / प्रवेश" intro */
 .onb-threshold{position:relative;text-align:center;margin:6px 0 4px;padding:30px 26px 26px;border:1px solid var(--line-gold);border-radius:8px;
  background:linear-gradient(160deg,rgba(35,29,24,.55),rgba(10,14,26,.65));box-shadow:var(--sh-deep);overflow:hidden;animation:fadein .6s ease}
@@ -2224,8 +2221,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <div class="aw-mark"><svg width="46" height="58" viewBox="0 0 58 76" aria-hidden="true"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.6"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2.4"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2.4" stroke-linecap="round"/></svg></div>
         <div class="aw-deva">एकलव्य</div>
         <div class="aw-title">Nock the first arrow</div>
-        <div class="aw-sub" id="awsub">Your first drill is loading — Ekalavya is drawing the bow…</div>
-        <div class="aw-dots"><span></span><span></span><span></span></div>
+        <div class="aw-sub" id="awsub">Say hello or ask for a drill below, and Ekalavya takes it from there.</div>
+        <button type="button" class="aw-begin" id="awbegin" onclick="beginSession()">Start a session</button>
       </div></div>
       <button class="scrolllatest" id="scrolllatest" aria-label="Scroll to latest" onclick="scrollToLatest()" hidden>↓</button>
       <div class="resumebar hidden" id="resumebar">
@@ -2468,17 +2465,11 @@ function looksPasted(code, biggest){
 let lastSentCode = '';   // editor code the agent has already seen this chat — avoids re-sending unchanged code
 function editorCode(){ if(!editor) return ''; const c=editor.getValue(); return c.trim()===STUB.trim()?'':c; }
 
-// The guru opens the conversation: when you ENTER an empty Arena, auto-fire the session kickoff
-// so the FIRST message is the agent's (like Claude/ChatGPT opening with a prompt). Boot only
-// auto-starts on a first-run landing; an already-onboarded learner lands on the Forest Map, so
-// clicking into Practice afterwards used to leave the arena stuck on its static "drawing the
-// bow…" placeholder with nothing actually loading. Fire ONCE, only when the arena is genuinely
-// empty and idle — a message already in the log (a live chat, or navigating away and back since
-// the DOM persists) blocks it, so this never re-fires or spams junk chats.
-function maybeAutoKickoff(){
+// Nothing is sent to the model until the learner acts. Typing a first message starts the session
+// (the chat row and the session row are created then, not on page load); this is the welcome
+// button, for a learner who would rather be led: it sends the mode's canned opener.
+function beginSession(){
   if(streaming) return;
-  const log=document.getElementById('log');
-  if(!log || log.querySelector('.msg')) return;   // a conversation already exists → don't start another
   const k=window._kickoffCfg && window._kickoffCfg[mode];
   if(k) stream(k);
 }
@@ -2495,7 +2486,7 @@ function showView(v){
   document.querySelectorAll('#prail .rail-item,#mnav .ni').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
   // re-apply the mobile chat-first Practice layout every time Practice is (re-)shown — this setup
   // used to run once at boot, so reaching Practice AFTER landing on the Forest left it broken.
-  if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); maybeAutoKickoff(); }
+  if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); }
   if(v==='prog') document.getElementById('progframe').src='/progress';   // reload → latest metrics
   if(v==='profile') document.getElementById('pframe').src='/profile';  // reload → latest profile/goals
   if(v==='tree') showMap();
@@ -3074,7 +3065,7 @@ async function showGrove(pillar){
 // Dive from a grove's concept node straight into the Practice arena, seeded on it.
 function diveIntoConcept(concept,pillar){
   showView('practice');
-  newSession(false);            // fresh chat for this topic (no auto-kickoff), not the last-open one
+  newSession();            // fresh chat for this topic, not the last-open one
   const ta=document.getElementById('chatin');
   const ask="Let's practise “"+concept+"” from "+pillar+". Give me one drill to start.";
   if(ta){ ta.value=ask; ta.focus(); }
@@ -3231,8 +3222,9 @@ function showWelcome(sub){ const l=document.getElementById('log'); if(!document.
   if(st && (st.streak>0 || st.level>1)){
     const t=document.querySelector('#arenawelcome .aw-title'); if(t) t.textContent='Welcome back, devotee';
     const s2=document.getElementById('awsub');
-    if(s2) s2.textContent=(st.streak>0?('Your '+st.streak+'-day streak is warm — '):'')+'Ekalavya is drawing your next drill…';
+    if(s2) s2.textContent=(st.streak>0?('Your '+st.streak+'-day streak is warm — '):'')+'type below to begin, or start a session.';
   }
+  const bb=document.getElementById('awbegin'); if(bb) bb.textContent = mode==='onboard' ? 'Begin onboarding' : 'Start a session';
   if(sub){ const s=document.getElementById('awsub'); if(s) s.textContent=sub; } }
 function addMsg(role, html){
   clearWelcome();
@@ -3687,7 +3679,7 @@ function sendAssist(){
 }
 document.getElementById('assin').addEventListener('keydown',e=>{if(e.key==='Enter')sendAssist();});
 
-function newSession(kickoff=true){
+function newSession(){
   mode=document.getElementById('mode').value; thread=crypto.randomUUID(); biggestPaste=0; lastSentCode='';
   turns=[]; renderTurnCtl();
   if(editor) editor.setValue(STUB);
@@ -3696,7 +3688,6 @@ function newSession(kickoff=true){
   document.getElementById('log').innerHTML=''; document.getElementById('asslog').innerHTML=''; showWelcome();
   showPane('editor');  // a fresh session starts on the editor, not a stale canvas
   applyMode(); syncModeLabel();
-  if(kickoff) fetch('/api/config').then(r=>r.json()).then(c=>{ stream(c.kickoff[mode]); });
 }
 
 // ===== visual game-mode chooser (the modes were buried in a 30px dropdown) =====
@@ -3795,15 +3786,12 @@ function showChooser(){
 function closeChooser(){ var o=document.getElementById('chooser-ov'); if(o) o.classList.remove('on');
   var _m=document.querySelector('main'); if(_m) _m.style.display=''; }  // restore the forest/app behind
 function pickChooserMode(v){
-  // Prepare a FRESH session WITHOUT streaming (new thread, cleared log, welcome), THEN switch to
-  // Practice and let showView()'s single maybeAutoKickoff() fire exactly one kickoff. Calling both
-  // showView('practice') (which auto-kickoffs) AND newSession(true) double-fired the first message —
-  // the second wiped the first's log + collided on the `streaming` guard, so nothing showed until
-  // the learner typed something manually.
+  // Prepare a FRESH session (new thread, cleared log, welcome) and show Practice. Nothing is sent
+  // until the learner types or presses the welcome button.
   // Campaign is a long-lived project, but STARTING one stays a conversational intake turn — the
   // agent asks for the role/company/loop itself — so the Campaign tile fires the same generic
   // kickoff as any other mode. Resuming a living campaign is handled by the strip below the grid.
-  closeChooser(); document.getElementById('mode').value=v; newSession(false); showView('practice');
+  closeChooser(); document.getElementById('mode').value=v; newSession(); showView('practice');
 }
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
@@ -3841,7 +3829,7 @@ function resumeCampaign(file, role, company){
   msg+=". Read /workspace/campaigns/"+file+" and pick up where we left off — remind me where the campaign stands and what's next.";
   closeChooser();
   document.getElementById('mode').value='campaign';
-  newSession(false);
+  newSession();
   stream(msg);
   showView('practice');
 }
@@ -3971,18 +3959,13 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   // returning user opens on the reworked Forest Map (unless the URL deep-links elsewhere).
   const _deep={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
   const _landing = _deep || ((!c.first_run && location.pathname==='/') ? 'tree' : 'practice');
-  window._kickoffCfg = c.kickoff;   // stash so entering an empty Arena LATER (via nav) can auto-start too
+  window._kickoffCfg = c.kickoff;   // the opener the welcome button sends
   if(_landing!=='practice') showView(_landing);
   // Post-login choice screen: a returning user lands on the Forest Map; surface the mode
   // chooser ("what do you want to do?") on top so it's an explicit choice, not the silent map.
   // Dismiss (click outside) to explore the map instead. First-run onboarding is unaffected;
   // deep-links (URL to a specific view) skip it. try/catch so it can never break the landing.
   if(_landing==='tree' && !c.first_run){ try{ showChooser(); }catch(e){} }
-  // Only kick off a session when we genuinely land IN the arena: first-run onboarding, or an
-  // explicit arena landing. Deep-links and the returning-user Forest Map must NOT auto-start a
-  // thread here (that burned tokens + spawned junk chats on every page load / deep-link) — but
-  // clicking INTO an empty Practice arena later does start one, via maybeAutoKickoff() in showView.
-  if(_landing==='practice') stream(c.kickoff[mode]);
 });
 // deep-link handling for client-only routes now runs inside the /api/config callback above.
 </script></body></html>"""
