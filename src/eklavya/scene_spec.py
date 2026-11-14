@@ -991,9 +991,9 @@ def _t_array_algorithm(r: dict) -> dict:
             steps.append({"caption": f"{_fmt(key)} settles at position {j + 2}: the sorted part now has {i + 1} values.",
                           "focus": [f"arr.{j + 2}", "code.7"], "frame": len(frames) - 1})
     elif algo.startswith("merge"):
-        code = ["def merge_sort(a):", "    if len(a) <= 1: return a        # one value is already sorted",
-                "    mid = len(a) // 2", "    left = merge_sort(a[:mid])      # sort each half",
-                "    right = merge_sort(a[mid:])", "    return merge(left, right)       # zip two sorted lists into one"]
+        code = ["def merge_sort(a):", "    if len(a) <= 1: return a  # base case",
+                "    mid = len(a) // 2", "    left = merge_sort(a[:mid])  # halves",
+                "    right = merge_sort(a[mid:])", "    return merge(left, right)  # merge"]
         steps.append({"caption": "Merge sort: split in half, sort each half, then merge the two sorted halves. Bars below show the array as the merges finish.", "focus": ["code.1"]})
         a = list(arr)
 
