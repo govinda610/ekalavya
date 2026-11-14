@@ -94,7 +94,8 @@ class Player {
       ${this.autoplay ? '<div class="ek-hint" hidden></div>' : ''}
       ${spec.title ? `<div class="ek-title">${esc(spec.title)}</div>` : ''}
       <div class="ek-bodywrap"><div class="ek-body"></div></div>
-      <div class="ek-caption" aria-live="polite"></div>
+      <div class="ek-caprow"><div class="ek-caption" aria-live="polite"></div><button type="button" class="ek-editbtn" aria-label="Ask for a change to this step" title="Ask the tutor to change this step" hidden>&#9998; Change</button></div>
+      <form class="ek-edit" hidden><input type="text" class="ek-editin" maxlength="300" placeholder="what should change in this step?" aria-label="Requested change"><button type="submit" class="ek-editsend">Send</button><button type="button" class="ek-editcancel">Cancel</button></form>
       <div class="ek-controls">
         <div class="ek-transport">
           <button type="button" class="ek-btn" data-act="prev" aria-label="Previous step" title="Previous step (left arrow)">${ICONS.prev}</button>
@@ -108,6 +109,13 @@ class Player {
       </div>`);
     this.body = c.querySelector('.ek-body');
     this.captionEl = c.querySelector('.ek-caption');
+    this.editBtn = c.querySelector('.ek-editbtn');
+    this.editForm = c.querySelector('.ek-edit');
+    this.editIn = c.querySelector('.ek-editin');
+    this.editBtn.addEventListener('click', () => this.openEdit());
+    this.editForm.addEventListener('submit', (e) => { e.preventDefault(); this.sendEdit(); });
+    this.editForm.querySelector('.ek-editcancel').addEventListener('click', () => this.closeEdit());
+    this.editIn.addEventListener('keydown', (e) => { if (e.key === 'Escape') this.closeEdit(); e.stopPropagation(); });   // typing must not trigger the player's shortcuts
     this.playBtn = c.querySelector('[data-act=play]');
     this.scrub = c.querySelector('.ek-scrub');
     this.timeEl = c.querySelector('.ek-time');
@@ -349,6 +357,7 @@ class Player {
     const total = steps.length;
     this.captionEl.hidden = !s.caption;
     this.captionEl.innerHTML = s.caption ? `<span class="ek-stepno">${s.stepIndex + 1}/${total}</span> ${esc(s.caption)}` : '';
+    this.editBtn.hidden = !s.caption || typeof window.EkScene?.onEditRequest !== 'function';
     this.scrub.value = this.t;
     this.timeEl.textContent = this.duration ? `${fmtTime(this.t)} / ${fmtTime(this.duration)}` : '';
     for (const [name, el] of Object.entries(this.sliderEls)) {
@@ -360,6 +369,25 @@ class Player {
     // slider-only scenes have nothing timed to scrub, so the whole bar goes (it returns for the 3D reset button)
     if (this.transport) this.transport.hidden = !this.spec.steps.length && !this.view.userCamera;
     this.syncTransport();
+  }
+  // ---- "highlight and ask": only offered when the host page registered EkScene.onEditRequest ----
+  openEdit() {
+    this.pause();
+    this.editStep = this.state.stepIndex;
+    this.editForm.hidden = false;
+    this.editIn.focus();
+  }
+  closeEdit() {
+    this.editForm.hidden = true;
+    this.editIn.value = '';
+    this.editBtn.focus();
+  }
+  sendEdit() {
+    const request = this.editIn.value.trim();
+    if (!request) return;
+    const step = this.tl.steps[this.editStep];
+    window.EkScene.onEditRequest({ spec: this.spec, stepIndex: this.editStep, stepCaption: step?.caption || '', request });
+    this.closeEdit();
   }
   syncTransport() {
     if (!this.playBtn) return;
