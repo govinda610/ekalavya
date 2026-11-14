@@ -11,6 +11,7 @@ Plain functions with clear CRUD semantics — unit-testable without any LLM.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 from .db import connect
@@ -28,6 +29,15 @@ def _norm_kind(kind: str) -> str:
     return kind if kind in KINDS else "markdown"
 
 
+def _dimension(content: str) -> str | None:
+    """'2D' or '3D' for a scene artifact, read from the normalised spec's `kind`."""
+    try:
+        kind = json.loads(content).get("kind")
+    except (ValueError, AttributeError):
+        return None
+    return {"2d": "2D", "3d": "3D"}.get(str(kind).lower())
+
+
 def _row(r) -> dict:
     keys = r.keys()
     return {
@@ -40,6 +50,7 @@ def _row(r) -> dict:
         "pillar": r["pillar"] if "pillar" in keys else None,
         "rel_path": r["rel_path"] if "rel_path" in keys else None,
         "content_hash": r["content_hash"] if "content_hash" in keys else None,
+        "dimension": _dimension(r["content"]) if r["kind"] == "scene" else None,
         "created_at": r["created_at"],
         "updated_at": r["updated_at"],
     }
@@ -86,6 +97,17 @@ def get_by_rel_path(rel_path: str) -> dict | None:
         conn.close()
 
 
+def get_by_hash(kind: str, content_hash: str) -> dict | None:
+    """Return the artifact of this kind with this content hash, or None (dedupe for auto-saved scenes)."""
+    conn = connect()
+    try:
+        r = conn.execute("SELECT * FROM artifacts WHERE kind = ? AND content_hash = ?",
+                         (_norm_kind(kind), content_hash)).fetchone()
+        return _row(r) if r else None
+    finally:
+        conn.close()
+
+
 def get(artifact_id: int) -> dict | None:
     """Return one artifact by id, or None if it doesn't exist."""
     conn = connect()
@@ -97,9 +119,11 @@ def get(artifact_id: int) -> dict | None:
 
 
 def list_artifacts(kind: str | None = None, query: str | None = None,
-                   pillar: str | None = None) -> list[dict]:
-    """List artifacts newest-first, pinned ones first. Optional filter by kind, pillar,
-    and/or a case-insensitive search over title + content."""
+                   pillar: str | None = None, sort: str = "newest",
+                   dimension: str | None = None) -> list[dict]:
+    """List artifacts, pinned ones first. `sort` is 'newest' (default), 'oldest' or 'title'
+    (A-Z). Optional filter by kind, pillar, scene `dimension` ('2D'/'3D'), and/or a
+    case-insensitive search over title + content."""
     sql = "SELECT * FROM artifacts"
     where, params = [], []
     if kind:
@@ -114,10 +138,15 @@ def list_artifacts(kind: str | None = None, query: str | None = None,
         params += [like, like]
     if where:
         sql += " WHERE " + " AND ".join(where)
-    sql += " ORDER BY pinned DESC, updated_at DESC, id DESC"
+    order = {"oldest": "updated_at ASC, id ASC",
+             "title": "title COLLATE NOCASE ASC, id DESC"}.get(sort, "updated_at DESC, id DESC")
+    sql += " ORDER BY pinned DESC, " + order
     conn = connect()
     try:
-        return [_row(r) for r in conn.execute(sql, params).fetchall()]
+        rows = [_row(r) for r in conn.execute(sql, params).fetchall()]
+        if dimension:
+            rows = [a for a in rows if a["dimension"] == dimension.upper()]
+        return rows
     finally:
         conn.close()
 

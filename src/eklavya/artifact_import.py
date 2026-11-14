@@ -18,6 +18,7 @@ Pure filesystem + DB; no LLM. Never deletes anything — it only inserts/updates
 from __future__ import annotations
 
 import hashlib
+import json
 import re
 from pathlib import Path
 
@@ -119,3 +120,28 @@ def import_new() -> int:
             )
             changed += 1
     return changed
+
+
+_SCENE_FENCE = re.compile(r"```scene[ \t]*\n(.*?)```", re.DOTALL)
+
+
+def save_scenes(reply: str, thread_id: str | None = None) -> int:
+    """Save every ```scene fence in a chat reply that passes check_scene into the Scriptorium.
+
+    One artifact per distinct normalised spec (deduped by content hash, so a repeated or
+    replayed scene never creates a second row). Returns how many were newly saved."""
+    from .tools import check_scene
+
+    saved = 0
+    for raw in _SCENE_FENCE.findall(reply or ""):
+        result = json.loads(check_scene(raw))
+        spec = result["normalised_spec"]
+        if not result["ok"] or spec is None:
+            continue
+        content = json.dumps(spec, sort_keys=True, separators=(",", ":"))
+        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        if artifacts.get_by_hash("scene", digest) is None:
+            artifacts.create(spec.get("title") or "Untitled scene", "scene", content,
+                             thread_id=thread_id, content_hash=digest)
+            saved += 1
+    return saved
