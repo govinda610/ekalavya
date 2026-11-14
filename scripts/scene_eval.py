@@ -15,7 +15,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import re
+import signal
 from collections import Counter
 
 from eklavya.providers import build_chat_model, get_provider
@@ -77,8 +79,13 @@ def score(reply: str) -> dict:
     row = {"parsed": False, "valid": False, "ok": False, "errors": [], "spec": None}
     try:
         raw = extract_json(reply)
-    except Exception:  # noqa: BLE001 - not JSON is the finding
+    except Exception as e:  # noqa: BLE001 - not JSON is the finding
         row["errors"] = ["no JSON object found in reply"]
+        # Keep why (no braces at all vs. a JSON syntax error) and the reply itself, so the
+        # cause can be told apart afterwards instead of being collapsed into one message.
+        row["parse_error"] = f"{type(e).__name__}: {str(e)[:100]}"
+        row["reply_head"], row["reply_tail"] = reply[:400], reply[-200:]
+        row["reply_chars"] = len(reply)
         return row
     row["parsed"] = True
     result = json.loads(check_scene(json.dumps(raw)))
@@ -106,13 +113,18 @@ def run_prompt(model, system: str, tier: str, prompt: str) -> dict:
             "first_spec": first["spec"], "final_spec": final["spec"]}
 
 
-def verified(spec, cache: dict) -> bool:
+def verified(spec, cache: dict) -> tuple[bool, list]:
+    """(passed, failing findings). The findings say which check failed, not just that one did."""
     from eklavya.scene_spec import normalise_scene
     from eklavya.scene_verify import verify_scene
 
     key = json.dumps(spec, sort_keys=True)
     if key not in cache:
-        cache[key] = verify_scene(normalise_scene(spec)[0], only=VERIFY_STAGES)["verdict"] == "pass"
+        report = verify_scene(normalise_scene(spec)[0], only=VERIFY_STAGES)
+        failing = [{"stage": st["stage"], **{k: f.get(k) for k in ("check", "message")}}
+                   for st in report["stages"] if st["status"] == "fail" for f in st["findings"]
+                   if f.get("severity", "fail") == "fail"][:6]
+        cache[key] = (report["verdict"] == "pass", failing)
     return cache[key]
 
 
@@ -128,23 +140,42 @@ def main() -> None:
     ap.add_argument("--n", type=int, default=len(PROMPTS))
     ap.add_argument("--verify", action="store_true", help="also run the browser verifier on first-try and final specs (slow)")
     ap.add_argument("--out", default=None, help="write per-prompt rows as JSON lines")
+    ap.add_argument("--max-tokens", type=int, default=4000, help="output cap per reply (thinking tokens count against it)")
+    ap.add_argument("--resume", action="store_true", help="skip prompts already in --out and append the rest")
+    ap.add_argument("--timeout", type=int, default=900, help="seconds allowed per prompt, repairs and verify included")
     args = ap.parse_args()
 
     provider = get_provider(args.provider)
     if not provider.is_configured():
         print(f"{provider.label}: no API key configured (set {provider.token_env[0]}); skipping")
         return
-    model = build_chat_model(args.provider, args.model, max_tokens=4000)
+    model = build_chat_model(args.provider, args.model, max_tokens=args.max_tokens)
     system = "Reply with ONLY one JSON scene spec, no prose.\n\n" + cheatsheet()
     rows, cache = [], {}
+    already = set()
+    if args.resume and args.out and os.path.exists(args.out):
+        with open(args.out) as f:
+            rows = [json.loads(line) for line in f if line.strip()]
+        already = {r["prompt"] for r in rows}
+
+    def on_timeout(signum, frame):
+        raise TimeoutError(f"no result within {args.timeout}s")
+
+    signal.signal(signal.SIGALRM, on_timeout)
     for tier, prompt in PROMPTS[: args.n]:
+        if prompt in already:
+            continue
+        signal.alarm(args.timeout)  # a hung API call or browser step must not stall the whole run
         try:
             row = run_prompt(model, system, tier, prompt)
+            if args.verify and row.get("final_spec") is not None:
+                first_ok, row["first_verify_failures"] = verified(row["first_spec"], cache)
+                final_ok, row["final_verify_failures"] = verified(row["final_spec"], cache)
+                row["first_verified"] = row["first"]["valid"] and first_ok
+                row["final_verified"] = row["final"]["ok"] and final_ok
         except Exception as e:  # noqa: BLE001 - report and keep going
             row = {"tier": tier, "prompt": prompt, "error": f"{type(e).__name__}: {str(e)[:120]}"}
-        if args.verify and row.get("final_spec") is not None:
-            row["first_verified"] = row["first"]["valid"] and verified(row["first_spec"], cache)
-            row["final_verified"] = row["final"]["ok"] and verified(row["final_spec"], cache)
+        signal.alarm(0)
         rows.append(row)
         print(json.dumps({k: v for k, v in row.items() if not k.endswith("_spec")}), flush=True)
         if args.out:
