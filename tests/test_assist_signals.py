@@ -122,3 +122,12 @@ def test_tool_schema_exposes_help_args():
         for name in ("hints_given", "answers_revealed", "pasted_solution"):
             assert name in params and not params[name].default
         assert "hints_given" in fn.__doc__ or fn is tools.record_attempt
+
+
+def test_tutor_prompt_has_the_answer_ladder_and_its_exceptions():
+    text = prompts.TEACHING_PRINCIPLES
+    assert "WHEN THEY ASK FOR THE ANSWER" in text
+    assert "STRONGER step" in text and "Second ask" in text          # the two rungs
+    assert "answers_revealed" in text and "ai_off=False" in text     # a reveal is recorded as assisted
+    assert "no spoilers" in text and "mock interview" in text        # the exceptions
+    assert "benchmark sitting" in text
