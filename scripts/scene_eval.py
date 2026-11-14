@@ -155,8 +155,10 @@ def main() -> None:
     already = set()
     if args.resume and args.out and os.path.exists(args.out):
         with open(args.out) as f:
-            rows = [json.loads(line) for line in f if line.strip()]
+            rows = [r for r in map(json.loads, filter(str.strip, f)) if "first" in r]  # re-run error rows
         already = {r["prompt"] for r in rows}
+        with open(args.out, "w") as f:
+            f.writelines(json.dumps(r) + "\n" for r in rows)
 
     def on_timeout(signum, frame):
         raise TimeoutError(f"no result within {args.timeout}s")
@@ -169,9 +171,11 @@ def main() -> None:
         try:
             row = run_prompt(model, system, tier, prompt)
             if args.verify and row.get("final_spec") is not None:
-                first_ok, row["first_verify_failures"] = verified(row["first_spec"], cache)
+                # An invalid first-try spec cannot be normalised, so it is never sent to the verifier.
+                first_ok, row["first_verify_failures"] = (
+                    verified(row["first_spec"], cache) if row["first"]["valid"] else (False, []))
                 final_ok, row["final_verify_failures"] = verified(row["final_spec"], cache)
-                row["first_verified"] = row["first"]["valid"] and first_ok
+                row["first_verified"] = first_ok
                 row["final_verified"] = row["final"]["ok"] and final_ok
         except Exception as e:  # noqa: BLE001 - report and keep going
             row = {"tier": tier, "prompt": prompt, "error": f"{type(e).__name__}: {str(e)[:120]}"}
