@@ -129,6 +129,27 @@ def is_first_run() -> bool:
         conn.close()
 
 
+# assist_level thresholds. "none": no hints, no reveals, no paste. "heavy": the tutor had to
+# reveal an answer, the learner pasted a solution they couldn't explain, or it took
+# HEAVY_HINTS_MIN or more hint levels. Anything in between is "light".
+HEAVY_HINTS_MIN = 3
+
+
+def assist_level(hints_given: int = 0, answers_revealed: int = 0, pasted_solution: int = 0) -> str:
+    """How much help the chat shows an attempt got: "none" | "light" | "heavy"."""
+    if answers_revealed or pasted_solution or hints_given >= HEAVY_HINTS_MIN:
+        return "heavy"
+    if hints_given:
+        return "light"
+    return "none"
+
+
+def is_mismatch(ai_off: bool, level: str) -> bool:
+    """True when the learner said unaided but the chat shows heavy help. The reverse
+    (said aided, chat shows none) is not a concern. Never used to change ai_off."""
+    return bool(ai_off) and level == "heavy"
+
+
 def ai_gap(subject: str | None = None) -> dict:
     """Unaided vs AI-assisted accuracy — the gap you're closing (Atrophy's idea).
 
@@ -140,12 +161,14 @@ def ai_gap(subject: str | None = None) -> dict:
     try:
         if subject:
             rows = conn.execute(
-                "SELECT ai_off, correct, substr(created_at, 1, 10) AS day FROM attempts "
+                "SELECT ai_off, correct, hints_given, answers_revealed, pasted_solution, "
+                "substr(created_at, 1, 10) AS day FROM attempts "
                 "WHERE subject = ? ORDER BY created_at", (subject,)
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT ai_off, correct, substr(created_at, 1, 10) AS day FROM attempts "
+                "SELECT ai_off, correct, hints_given, answers_revealed, pasted_solution, "
+                "substr(created_at, 1, 10) AS day FROM attempts "
                 "ORDER BY created_at"
             ).fetchall()
     finally:
@@ -164,8 +187,18 @@ def ai_gap(subject: str | None = None) -> dict:
     trend = [{"day": d, "rate": rate(days[d]), "n": len(days[d])}
              for d in sorted(days)][-10:]
 
+    # Only attempts recorded after the help signal existed (hints_given not NULL) have chat data.
+    tracked = [r for r in rows if r["hints_given"] is not None]
+    levels = [assist_level(r["hints_given"], r["answers_revealed"], r["pasted_solution"])
+              for r in tracked]
+    inferred_unaided = [r for r, lv in zip(tracked, levels) if lv == "none"]
+    mismatch_n = sum(is_mismatch(r["ai_off"], lv) for r, lv in zip(tracked, levels))
+
     ur, ar = rate(unaided), rate(assisted)
     return {
+        # self-reported (ai_off) stays primary; chat-inferred sits beside it.
+        "unaided_rate_self": ur, "unaided_rate_inferred": rate(inferred_unaided), "tracked_n": len(tracked),
+        "unaided_n_inferred": len(inferred_unaided), "mismatch_n": mismatch_n,
         "unaided_rate": ur, "unaided_n": len(unaided),
         "assisted_rate": ar, "assisted_n": len(assisted),
         "gap": (ar - ur) if (ur is not None and ar is not None) else None,

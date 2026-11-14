@@ -38,21 +38,29 @@ def build_server():
 
     @server.tool()
     def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str,
-                         confidence: int, reference: str, seconds: float = 0.0) -> str:
+                         confidence: int, reference: str, seconds: float = 0.0,
+                         hints_given: int = 0, answers_revealed: int = 0,
+                         pasted_solution: bool = False) -> str:
         """Tamper-proof grading of a code drill: validates YOUR `tests` against YOUR
         `reference` solution first, then runs the learner's `code` in the sandbox and
         records the real verdict (rating + spaced-repetition + XP) in one step — the
         outcome can't be faked. Use for every code drill. axis: syntax_recall |
         debugging | code_reading | api_memory | decomposition."""
-        return tools.grade_and_record(pillar, axis, concept, code, tests, confidence, reference, seconds)
+        return tools.grade_and_record(pillar, axis, concept, code, tests, confidence, reference, seconds,
+                                      hints_given=hints_given, answers_revealed=answers_revealed,
+                                      pasted_solution=pasted_solution)
 
     @server.tool()
     def record_attempt(pillar: str, axis: str, concept: str, confidence: int,
-                       correct: bool, seconds: float = 0.0, ai_off: bool = True) -> str:
+                       correct: bool, seconds: float = 0.0, ai_off: bool = True,
+                       hints_given: int = 0, answers_revealed: int = 0,
+                       pasted_solution: bool = False) -> str:
         """Record one NON-code graded attempt (conceptual / self-assessed): updates the
         rating, schedules the spaced-repetition review, logs it, and awards XP. axis is one
         of syntax_recall, debugging, code_reading, api_memory, decomposition."""
-        return tools.record_attempt(pillar, axis, concept, confidence, correct, seconds, ai_off)
+        return tools.record_attempt(pillar, axis, concept, confidence, correct, seconds, ai_off,
+                                    hints_given=hints_given, answers_revealed=answers_revealed,
+                                    pasted_solution=pasted_solution)
 
     @server.tool()
     def review_ai_usage() -> str:
