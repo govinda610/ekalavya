@@ -101,6 +101,9 @@ CREATE TABLE IF NOT EXISTS attempts (
     seconds     REAL,            -- wall-clock, stamped by the spine (not the LLM)
     ai_off      INTEGER NOT NULL DEFAULT 1,
     hints_used  INTEGER NOT NULL DEFAULT 0,
+    hints_given INTEGER,  -- tutor-reported: hint levels the tutor gave (NULL = no help data, pre-dates the signal)
+    answers_revealed INTEGER,  -- tutor-reported: direct answers/solutions revealed
+    pasted_solution INTEGER,   -- tutor-reported: learner pasted a solution they couldn't explain
     cheat_flag  INTEGER NOT NULL DEFAULT 0,
     detail      TEXT,
     subject     TEXT NOT NULL DEFAULT 'coding',

@@ -117,6 +117,13 @@ def _migrate(conn: sqlite3.Connection) -> None:
         "ON artifacts(rel_path) WHERE rel_path IS NOT NULL"
     )
 
+    # Help signals the tutor reports per attempt (chat-inferred AI-assisted vs unaided).
+    # Additive and NULLable: pre-existing rows stay NULL = "no help data", so they are excluded
+    # from the chat-inferred rate instead of being counted as unaided.
+    _add_col(conn, "attempts", "hints_given", "INTEGER")
+    _add_col(conn, "attempts", "answers_revealed", "INTEGER")
+    _add_col(conn, "attempts", "pasted_solution", "INTEGER")
+
     # Tier-1 effectiveness: the FROZEN benchmark tables (see schema.sql). Additive — create
     # them on databases made by a version that predates the benchmark, then seed the starter
     # item bank idempotently. `init_db` also runs these CREATEs from schema.sql, so this is a

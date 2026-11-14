@@ -53,6 +53,10 @@ def unaided(subject: str | None = None) -> dict:
     return {
         "unaided_rate": g["unaided_rate"],
         "unaided_n": g["unaided_n"],
+        "unaided_rate_self": g["unaided_rate_self"],
+        "unaided_rate_inferred": g["unaided_rate_inferred"],
+        "unaided_n_inferred": g["unaided_n_inferred"],
+        "mismatch_n": g["mismatch_n"],
         "assisted_rate": g["assisted_rate"],
         "assisted_n": g["assisted_n"],
         "gap": g["gap"],

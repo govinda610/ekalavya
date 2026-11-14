@@ -575,6 +575,9 @@ def record_attempt(
     answer_type: str = "code",
     item_grader: str | None = None,
     item_content: str | None = None,
+    hints_given: int = 0,
+    answers_revealed: int = 0,
+    pasted_solution: bool = False,
 ) -> str:
     """Record one graded attempt: updates the rating, schedules the review, logs
     it, awards XP, and extends the streak. Call this after each drill is judged.
@@ -591,8 +594,10 @@ def record_attempt(
     score: optional partial-credit fraction ∈ [0,1]. When given, Elo consumes the fraction
            and `correct` is derived as score ≥ τ (0.5); otherwise the passed `correct` is used
            and score is stored as its 0/1 equivalent.
+    hints_given / answers_revealed / pasted_solution: report the help THIS attempt got, honestly
+           (see grade_and_record). They are stored beside ai_off, which stays the learner's own word.
     """
-    from . import progress
+    from . import progress, report
     from .scheduling import schedule
     from .scoring import level_of, tighten, update_elo
 
@@ -642,10 +647,12 @@ def record_attempt(
         sid = progress.current_session(conn)
         cur = conn.execute(
             """INSERT INTO attempts(item_id, session_id, confidence, correct, seconds, ai_off,
-                                    detail, subject, answer_type, score)
-               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                    detail, subject, answer_type, score,
+                                    hints_given, answers_revealed, pasted_solution)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (item_id, sid, int(confidence), int(correct_bool),
-             float(seconds), int(bool(ai_off)), concept, subject, answer_type, frac),
+             float(seconds), int(bool(ai_off)), concept, subject, answer_type, frac,
+             max(0, int(hints_given)), max(0, int(answers_revealed)), int(bool(pasted_solution))),
         )
         # Close the (teaching move → outcome) pairs: link this session's still-unlinked
         # tutor turns for this concept to the attempt they led to. Scoped by session + concept
@@ -669,16 +676,22 @@ def record_attempt(
     total_xp = progress.award_xp(xp, label=concept, cause="attempt")
     streak = progress.touch_streak()
     lvl = progress.level_for(total_xp)
-    return (
+    out = (
         f"{pillar}/{axis}: {level_of(current)}→{level_of(new_rating)} "
         f"(rating {new_rating}). +{xp} XP (total {total_xp}, level {lvl}). "
         f"streak {streak}. next review: {due[:10]}."
     )
+    if report.is_mismatch(ai_off, report.assist_level(hints_given, answers_revealed, pasted_solution)):
+        out += (" NOTE: the learner said unaided but you reported heavy help. Ask ONCE, gently, "
+                "whether to mark it assisted (no penalty, no accusation); the stored ai_off is unchanged.")
+    return out
 
 
 def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str,
                      confidence: int, reference: str, seconds: float = 0.0,
-                     ai_off: bool = True, subject: str = DEFAULT_SUBJECT) -> str:
+                     ai_off: bool = True, subject: str = DEFAULT_SUBJECT,
+                     hints_given: int = 0, answers_revealed: int = 0,
+                     pasted_solution: bool = False) -> str:
     """Grade a code drill and record the VERIFIED result in one tamper-proof step.
 
     You MUST pass `reference` — your own correct solution. Before grading the
@@ -698,6 +711,11 @@ def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str
     ai_off: True when they solved it UNAIDED; pass ai_off=False if they told you they used
             AI or looked the answer up (Google/docs-for-the-answer). This only tags the attempt
             for honest unassisted-vs-assisted tracking — it never penalises them.
+    hints_given / answers_revealed / pasted_solution: report honestly the help YOU saw in this chat:
+            hints_given = how many hint levels you gave; answers_revealed = how many times you had
+            to give a direct answer or solution; pasted_solution = True if the learner pasted a full
+            solution they could not explain. These sit beside ai_off (never replace it) and keep the
+            unaided-vs-assisted picture honest. No penalty.
     """
     from .sandbox import run_tests
 
@@ -714,7 +732,9 @@ def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str
     verdict = "PASS ✓" if r.ok else "FAIL ✗"
     summary = record_attempt(pillar, axis, concept, confidence, bool(r.ok), seconds,
                              ai_off=ai_off, subject=subject,
-                             item_grader="hidden_tests", item_content=tests)
+                             item_grader="hidden_tests", item_content=tests,
+                             hints_given=hints_given, answers_revealed=answers_revealed,
+                             pasted_solution=pasted_solution)
     out = f"{verdict} (verified in sandbox, {r.seconds:.2f}s; tests validated against reference)\n"
     if r.stdout.strip():
         out += f"stdout:\n{r.stdout.strip()}\n"
@@ -735,6 +755,9 @@ def grade_and_record_subject(
     tolerance: str = "",
     seconds: float = 0.0,
     ai_off: bool = True,
+    hints_given: int = 0,
+    answers_revealed: int = 0,
+    pasted_solution: bool = False,
 ) -> str:
     """Grade a NON-CODE drill deterministically and record the VERIFIED result — the
     tamper-proof, subject-aware generalisation of grade_and_record (plan §5.5).
@@ -752,6 +775,11 @@ def grade_and_record_subject(
     - ai_off:      True when they solved it UNAIDED; pass ai_off=False if they told you they
                    used AI or looked the answer up, so an assisted answer isn't miscounted as
                    unaided in the unassisted-vs-assisted tracking. It never penalises them.
+    - hints_given / answers_revealed / pasted_solution: report honestly the help YOU saw in this chat:
+                   hints_given = how many hint levels you gave; answers_revealed = how many times you had
+                   to give a direct answer or solution; pasted_solution = True if the learner pasted a full
+                   solution they could not explain. These sit beside ai_off (never replace it) and keep the
+                   unaided-vs-assisted picture honest. No penalty.
     For code drills use grade_and_record (sandbox) instead.
     """
     from . import graders
@@ -768,7 +796,9 @@ def grade_and_record_subject(
     verdict = "PASS ✓" if res.score >= PASS_THRESHOLD else "FAIL ✗"
     summary = record_attempt(pillar, axis, concept, confidence, res.score >= PASS_THRESHOLD,
                              seconds, ai_off=ai_off, subject=subject, score=res.score,
-                             answer_type=atype, item_grader=atype, item_content=key)
+                             answer_type=atype, item_grader=atype, item_content=key,
+                             hints_given=hints_given, answers_revealed=answers_revealed,
+                             pasted_solution=pasted_solution)
     return _clip(f"{verdict} ({atype} grader, deterministic: {res.detail})\n\n{summary}")
 
 

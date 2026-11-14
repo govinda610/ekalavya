@@ -264,10 +264,19 @@ def render(ov: dict) -> str:
                      f'<div class="agstat gap"><b>{ag["gap"]:+d}</b><span>gap to close</span></div>')
         else:
             extra = '<div class="agnote muted">Do an "AI-on check" sometime to measure your gap.</div>'
+        inferred = ag.get("unaided_rate_inferred")
+        inferred_txt = f"{inferred}%" if inferred is not None else "n/a"
+        agree = (f'<div class="muted" style="font-size:11px;margin-top:6px">'
+                 f'you reported {ag["unaided_rate"]}% unaided · chat shows {inferred_txt} unaided</div>')
+        if ag.get("mismatch_n"):
+            agree += (f'<div class="muted" style="font-size:11px;margin-top:4px">'
+                      f'{ag["mismatch_n"]} attempts where your account and the chat disagreed '
+                      f'(no penalty; it just keeps your skill picture honest)</div>')
         aigap = (f'<div class="agrow"><div class="agstat"><b>{ag["unaided_rate"]}%</b>'
                  f'<span>unaided</span></div>{extra}</div>'
                  f'<div class="trend">{tbars}</div>'
-                 f'<div class="muted" style="font-size:11px;margin-top:6px">unaided accuracy · recent days</div>')
+                 f'<div class="muted" style="font-size:11px;margin-top:6px">unaided accuracy · recent days</div>'
+                 f'{agree}')
 
     goals = "".join(
         f'<div class="quest" onclick="this.classList.toggle(\'open\')" title="click to expand">'
