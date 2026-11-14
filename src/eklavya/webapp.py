@@ -3403,13 +3403,16 @@ async function consume(res, ui){
     partial += dec.decode(value,{stream:true}); const lines=partial.split('\n'); partial=lines.pop();
     for(const line of lines){ if(!line.trim())continue;
       let o; try{o=JSON.parse(line);}catch(e){continue;}
-      if(o.t){ clearWelcome(); ui.m.style.display=''; ui.buf+=o.t; const now=Date.now();
+      if(o.t){ clearWelcome(); ui.m.style.display='';
+        // text that resumes after a tool call is a new paragraph, not a continuation ("array.Here's…")
+        if(ui.afterTool){ ui.afterTool=false; if(ui.buf && !/\s$/.test(ui.buf)) ui.buf+='\n\n'; }
+        ui.buf+=o.t; const now=Date.now();
         if(now-(ui._lr||0)>100){ ui._lr=now; ui.reply.innerHTML=safeMd(ui.buf); }
         scroll(); }
-      else if(o.tool){ clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
+      else if(o.tool){ ui.afterTool=true; clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
         traceLine(ui.tb,'call','→ '+prettyTool(o.tool)); ui.sum.textContent=prettyTool(o.tool)+'…'; scroll(); }
       else if(o.result){ traceLine(ui.tb,'res','✓ '+prettyTool(o.result.name)); }
-      else if(o.autorun){ clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
+      else if(o.autorun){ ui.afterTool=true; clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
         traceLine(ui.tb,'call','⚡ ran (auto) · '+((o.autorun.command||'command').slice(0,80))); ui.sum.textContent='ran a safe command…'; scroll(); }
       else if(o.approval){ await askApproval(ui, o.approval); }
     }
