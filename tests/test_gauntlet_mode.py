@@ -13,7 +13,7 @@ def test_gauntlet_prompt_has_the_run_mechanics():
     assert "THE GAUNTLET" in g
     assert "streak" in g                                   # the run score
     assert "resets the RUN, never the LEARNING" in g       # the non-negotiable constraint
-    assert "grade_and_record" in g and "suggest_focus" in g  # reuses grader + weak-cell aim
+    assert "grade(" in g and "suggest_focus" in g  # reuses grader + weak-cell aim
 
 
 def test_gauntlet_registered_in_every_mode_map():
@@ -41,4 +41,4 @@ def test_blitz_and_boss_modes_are_wired():
         assert m in webapp._SESSION_MIN
         assert f'value="{m}"' in webapp._INDEX
     # both reuse the grader/weakness machinery, not a new toolset
-    assert "grade_and_record" in prompts.BOSS and "suggest_focus" in prompts.BLITZ
+    assert "grade" in prompts.BOSS and "suggest_focus" in prompts.BLITZ

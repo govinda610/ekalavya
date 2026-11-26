@@ -51,7 +51,9 @@ def test_record_attempt_not_agent_facing():
 
 def test_agent_facing_write_path_is_only_graders():
     names = _tool_names(tools.AGENT_TOOLS)
-    assert {"grade_and_record", "grade_and_record_subject", "grade_rubric"} <= names
+    assert "grade" in names
+    # The three graders stay internal: the model reaches them only through `grade`.
+    assert not ({"grade_and_record", "grade_and_record_subject", "grade_rubric"} & names)
 
 
 def test_shared_mode_toolsets_also_exclude_record_attempt():
