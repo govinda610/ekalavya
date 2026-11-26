@@ -11,6 +11,7 @@ from the signature, and we can unit-test them directly without any LLM.
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -155,24 +156,6 @@ def remember_preference(key: str, value: str) -> str:
     return f"remembered preference: {key} = {value}"
 
 
-def recall_preferences() -> str:
-    """Return every saved learning preference (key = value), or a note if none are set yet.
-
-    These are the durable teaching preferences the learner has stated (style, pace, spoilers,
-    examples-first, …). Honour them. They're also injected into your session context each turn,
-    so this tool is for an explicit re-read when you want the full current list.
-    """
-    conn = connect()
-    try:
-        rows = conn.execute(
-            "SELECT key, value FROM learning_prefs ORDER BY key"
-        ).fetchall()
-    finally:
-        conn.close()
-    if not rows:
-        return "(no learning preferences saved yet)"
-    return "\n".join(f"- {r['key']}: {r['value']}" for r in rows)
-
 
 def add_goal(horizon: str, text: str, deadline: str = "") -> str:
     """Record a goal the learner stated. horizon: long, medium, short, or adhoc.
@@ -312,8 +295,22 @@ def get_curriculum() -> str:
     )
 
 
-def save_baseline(pillars: list | None = None, ratings: list | None = None,
-                  goals: list | None = None, curriculum: list | None = None,
+def _as_list(value, field: str) -> list | None:
+    """Models sometimes send a list argument as a JSON string; accept both."""
+    if value is None or isinstance(value, list):
+        return value
+    if isinstance(value, str):
+        try:
+            parsed = json.loads(value)
+        except ValueError as e:
+            raise ValueError(f"{field} must be a list (got text that is not valid JSON: {e})") from e
+        if isinstance(parsed, list):
+            return parsed
+    raise ValueError(f"{field} must be a list of objects")
+
+
+def save_baseline(pillars: list | str | None = None, ratings: list | str | None = None,
+                  goals: list | str | None = None, curriculum: list | str | None = None,
                   replace_curriculum: bool = False) -> str:
     """Persist onboarding results (or later edits) in ONE call — upserts any subset.
 
@@ -330,6 +327,8 @@ def save_baseline(pillars: list | None = None, ratings: list | None = None,
     - curriculum: list of {"concept","prereqs"?,"pillar"?} — prereqs a PIPE-delimited (|) list of exact concept names
     - replace_curriculum: True to clear the existing curriculum tree before adding
     """
+    pillars, ratings = _as_list(pillars, "pillars"), _as_list(ratings, "ratings")
+    goals, curriculum = _as_list(goals, "goals"), _as_list(curriculum, "curriculum")
     n = {"pillars": 0, "ratings": 0, "goals": 0, "curriculum": 0}
     for i, p in enumerate(pillars or []):
         if isinstance(p, dict):
@@ -1203,11 +1202,11 @@ def check_scene(spec_json: str) -> str:
 
 from .assist import record_bug_verdict, review_ai_usage  # noqa: E402
 from .github import read_github  # noqa: E402
-from .resume import read_resume  # noqa: E402
 
 # The unified toolset — one small spine every interface's agent shares. deepagents adds
-# the floor tools (read_file/write_file/edit_file/ls/glob/grep/write_todos/task) on our
-# confined backend; build_agent appends the MCP web-search + docs tools. Everything else
+# the floor tools (read_file/write_file/edit_file) on our confined backend, and
+# build_agent hides the rest of its builtins (see _HIDDEN_BUILTINS); it also appends the
+# MCP docs tools. Everything else
 # (running/verifying code, reading state, searching the web) goes through those.
 # The 4 floor tools (read_file / write_file / edit_file + run_bash) already do most of the
 # work, so we add ONLY what they genuinely can't. The two real value-adds:
@@ -1218,8 +1217,6 @@ from .resume import read_resume  # noqa: E402
 #   • read_github — ground practice in the learner's REAL code on a deployed server, where
 #     their repo isn't on the box: they hand over a GitHub repo/profile link and we
 #     shallow-clone (read-only, capped) or read public API metadata to infer their stack.
-#   • read_resume — pull the learner's uploaded résumé / LinkedIn PDF text (extracted, capped,
-#     untrusted) so onboarding grounds the background + competency map in real experience.
 #   • check_scene — run the scene normaliser + semantic rules on a draft spec so a weak model can
 #     repair it before the learner sees an error (needs the server-side validator; bash can't).
 #   • get_questions / add_question — draw REAL interview questions from the curated bank
@@ -1238,15 +1235,38 @@ from .resume import read_resume  # noqa: E402
 # grade_and_record_subject / grade_rubric) are the ONLY agent-facing write path to ratings.
 AGENT_TOOLS = [
     grade_and_record, grade_and_record_subject, grade_rubric, web_search, read_github,
-    read_resume, get_questions, add_question, save_baseline, suggest_focus, schedule_review,
-    review_ai_usage, record_bug_verdict, run_bash,
-    remember_preference, recall_preferences, check_scene,
-]
+    get_questions, add_question, save_baseline, suggest_focus, schedule_review,
+    review_ai_usage, record_bug_verdict, run_bash, remember_preference, check_scene,
+]  # the full registry; each mode gets the slice it needs from tools_for()
 
-# Same tools in every mode; the prompt decides how to use them.
-ONBOARDING_TOOLS = AGENT_TOOLS
-SESSION_TOOLS = AGENT_TOOLS
-AIINTERVIEW_TOOLS = AGENT_TOOLS
+# Tools every mode has. The prompt of each mode decides how to use them.
+_BASE_TOOLS = [
+    grade_and_record, grade_and_record_subject, grade_rubric, web_search, save_baseline,
+    suggest_focus, schedule_review, run_bash, remember_preference, check_scene,
+]
+_QUESTION_TOOLS = [get_questions, add_question]
+_AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden planted-bug log
+
+_MODE_EXTRAS = {
+    "onboard": [read_github],
+    "campaign": _QUESTION_TOOLS + [read_github],
+    "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS,
+    "chat": _QUESTION_TOOLS + [read_github],
+}
+
+
+def tools_for(mode: str) -> list:
+    """The tools one mode's agent gets: the base set plus only what that mode's prompt uses.
+
+    Unlisted modes (practice, mock, gauntlet, blitz, boss, takehome) get the base set plus the
+    question-bank tools; interview-only and GitHub tools are not sent to them, which keeps
+    every request smaller."""
+    return _BASE_TOOLS + _MODE_EXTRAS.get(mode, _QUESTION_TOOLS)
+
+
+ONBOARDING_TOOLS = tools_for("onboard")
+SESSION_TOOLS = tools_for("practice")
+AIINTERVIEW_TOOLS = tools_for("aiinterview")
 
 # Tier-1 assessment: a DELIBERATELY MINIMAL toolset — pull frozen items, grade each item
 # OBJECTIVELY (sandbox/deterministic) WITHOUT touching the teaching grid, record the sitting.

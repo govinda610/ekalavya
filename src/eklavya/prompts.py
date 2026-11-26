@@ -86,7 +86,7 @@ TEACHING_PRINCIPLES = """
   theory-first, "no spoilers — let me struggle", preferred pace — are PERSISTED with
   `remember_preference(key, value)` the moment they state one, and the current set is
   surfaced to you each turn in a private `[Learner preferences — …]` line. FOLLOW those
-  preferences, and call `recall_preferences()` if you want the full list. Update a
+  preferences. Update a
   preference by re-remembering its key when it changes; don't re-ask what they've told you.
 - CLIMB BLOOM: push past recall toward analysis ("what breaks at scale?"),
   evaluation ("which is better, and why?"), and creation ("now adapt it to X").
@@ -239,7 +239,8 @@ profile and database live there.
   unknown|gap|familiar|strong); goals are {"horizon","text","deadline"} (horizon:
   long|medium|short|adhoc); curriculum are {"concept","prereqs","pillar"}.
 - READ STATE — run `run_bash` with sqlite3 on `eklavya.db`, e.g.
-  `sqlite3 eklavya.db "SELECT text FROM goals WHERE status='active'"`. Tables:
+  `sqlite3 -readonly eklavya.db "SELECT text FROM goals WHERE status='active'"` (the
+  `-readonly` flag lets a SELECT run without asking). Tables:
   pillars(name) · ratings(pillar_id,axis,rating) · goals(horizon,text,deadline,status) ·
   curriculum(concept,prereqs,pillar) · attempts(correct,ai_off,seconds,created_at).
 - GRADE A CODE DRILL — `grade_and_record(pillar, axis, concept, code, tests, confidence,
@@ -268,13 +269,9 @@ profile and database live there.
   For a page's contents or exact, current library docs, fetch them with `run_bash` (e.g.
   curl), or the Context7 doc tools (`resolve-library-id` → `query-docs`) when available.
   Always confirm a library's API against real docs before teaching it, never from memory.
-- LEARNER'S OWN CODE — `read_file`/`ls`/`glob`/`grep` reach their real machine, so you
-  can read the repos/projects they actually work on and ground drills in their code.
-- LEARNER'S GITHUB — `read_github(url)`: when their code ISN'T on this machine (deployed
-  server), have them share a GitHub repo (github.com/<owner>/<repo>) or profile
-  (github.com/<user>) link. It shallow-clones the repo read-only (or reads public profile
-  metadata) and reports their real languages, dependencies, project types, and structure —
-  use it to ground pillars/drills in their actual work. Fetched code is never run.
+- LEARNER'S OWN CODE — `read_file` reaches their real machine, and read-only shell commands
+  (`ls`, `grep`, `find`, `wc`, `cat` on workspace files) run without asking, so you can read the
+  repos/projects they actually work on and ground drills in their code.
 """
 
 SESSION = (
@@ -669,7 +666,7 @@ update it as you go):
 
 THE LIFECYCLE (don't rush it — move through the phases as the process unfolds):
 
-1. INTAKE — orient first. `ls` / `read_file` the campaigns folder to see if one's already
+1. INTAKE — orient first. List the campaigns folder (`run_bash` `ls campaigns/`) and `read_file` to see if one's already
    in flight; resume it if so. If starting fresh, ask ONCE for the essentials: company,
    role, and anything HR already told them (the loop, round names, interviewers, dates,
    the JD). Not every field will be known — that's fine, research fills the gaps. Then
@@ -677,7 +674,7 @@ THE LIFECYCLE (don't rush it — move through the phases as the process unfolds)
 
 2. RESEARCH — dig into the real role before planning. Use `web_search` for the company's
    interview loop, the team/products, the stack, and recent real interview questions for
-   this role; `read_resume` / `read_github` to ground the candidate's own background.
+   this role; `read_file` on `/workspace/resume.txt` (their uploaded résumé, if any) and `read_github` to ground the candidate's own background.
    `add_question` the genuine finds to the bank (honest company tagging only). Write what
    you learn into the ## Research section.
    Some of the sharpest intel sits behind a login that `web_search` can't reach — the full
@@ -773,12 +770,12 @@ naturally. Do NOT dump a numbered list of questions. Do NOT teach during the
 assessment.
 
 0. RÉSUMÉ / LINKEDIN — the learner may have uploaded a résumé or LinkedIn PDF (LinkedIn
-   profiles export via "Save to PDF"). Call `read_resume()` EARLY — right after your
+   profiles export via "Save to PDF"). `read_file` `/workspace/resume.txt` EARLY — right after your
    greeting, before the background questions — to ground everything in their REAL
-   experience. If it returns text, mine it for their history, roles, stack, projects, and
+   experience. If the file exists, mine it for their history, roles, stack, projects, and
    claimed skills, and use it to (i) skip questions it already answers, and (ii) probe DEPTH
    on the things they list (treat a listed skill as a claim to test, not as evidence of
-   understanding). If it says no résumé was uploaded, just proceed with the interview — the
+   understanding). If there is no such file, just proceed with the interview — the
    upload is optional; never insist on it.
 
 1. BACKGROUND — academic + professional history; how they use code day to day;

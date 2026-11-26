@@ -93,10 +93,10 @@ def test_read_resume_when_absent():
     assert "no résumé" in out.lower()
 
 
-def test_read_resume_is_an_agent_tool():
+def test_resume_is_not_a_tool_it_is_a_workspace_file():
     from eklavya.tools import AGENT_TOOLS
 
-    assert resume.read_resume in AGENT_TOOLS
+    assert resume.read_resume not in AGENT_TOOLS  # the tutor reads /workspace/resume.txt directly
 
 
 def test_upload_endpoint_stores_and_read_resume_returns_it():

@@ -90,6 +90,39 @@ def _build_tool_log_middleware():
 
     return _ToolLogMiddleware()
 
+_CUT_OFF_HINT = (
+    "\n\n(This usually means your reply hit the output limit and the tool call was cut off before "
+    "its last arguments. If you were writing a long file, write it in parts: create it with the "
+    "first part, then add the rest with edit_file.)"
+)
+
+
+def _with_cut_off_hint(text: str) -> str:
+    """Add the output-limit explanation to a 'required argument missing' tool error."""
+    if text.startswith("Error invoking tool") and "Field required" in text and _CUT_OFF_HINT not in text:
+        return text + _CUT_OFF_HINT
+    return text
+
+
+def _build_cut_off_hint_middleware():
+    """When a tool call fails because a required argument is missing, a provider cut the reply off
+    mid-call (the endpoint still reports `tool_use`), and the bare schema error leads the model to
+    retry the same oversized call. Say what probably happened and how to avoid it."""
+    from langchain.agents.middleware import AgentMiddleware
+
+    class _CutOffHintMiddleware(AgentMiddleware):
+        def wrap_tool_call(self, request, handler):
+            result = handler(request)
+            content = getattr(result, "content", None)
+            if isinstance(content, str):
+                hinted = _with_cut_off_hint(content)
+                if hinted != content:
+                    result = result.model_copy(update={"content": hinted})
+            return result
+
+    return _CutOffHintMiddleware()
+
+
 # deepagents adds a builtin `execute` shell tool to every agent. We deliberately
 # do NOT want the model to have it: all shell work goes through our own approval-
 # gated `run_bash` tool. Excluding it at the source (rather than only asking the
@@ -99,6 +132,12 @@ def _build_tool_log_middleware():
 # of the underlying provider/model. Registration is additive and idempotent, so
 # importing this module more than once is safe.
 _EXECUTE_EXCLUDED = False
+
+# Framework builtins the tutor never uses. They cost ~26k characters of tool definitions on every
+# request (`task` alone is ~14k) and no saved chat ever called them: sub-agents and todo lists are
+# out of scope, `ls`/`glob`/`grep` are read-only shell commands that run without approval through
+# run_bash (see is_safe_bash), and `execute` is replaced by the approval-gated run_bash.
+_HIDDEN_BUILTINS = frozenset({"execute", "task", "write_todos", "ls", "glob", "grep"})
 
 
 def _exclude_execute_tool() -> None:
@@ -115,25 +154,25 @@ def _exclude_execute_tool() -> None:
 
     register_harness_profile(
         "fallbackchatmodel",
-        HarnessProfile(excluded_tools=frozenset({"execute"})),
+        HarnessProfile(excluded_tools=_HIDDEN_BUILTINS),
     )
     _EXECUTE_EXCLUDED = True
 
 
 # Read-only shell commands the tutor may run WITHOUT the human-approval prompt — the trace
-# still shows they ran. Kept deliberately tight: navigation/inspection only, no code execution
-# (python), no state mutation (sqlite3 can write), no env dump (could leak keys). File-READ
-# commands (cat/head/tail/grep/nl/cut/less …) are deliberately NOT here: reading a file's
-# CONTENTS is exactly the exfil vector (cat /etc/passwd, cat ~/.eklavya-data/users.db), so any
-# file read now requires the learner's explicit approval instead of silently auto-running.
-# Anything not on this list still requires approval, so the default is always "ask".
+# still shows they ran. Reading is safe because is_safe_bash also requires EVERY path argument to
+# resolve inside the learner's own workspace (so `cat /etc/passwd` or `cat ~/.eklavya-data/users.db`
+# still ask). No code execution (python), no state mutation, no env dump (could leak keys).
+# Anything not on this list — running a script, editing or deleting a file, installing, the network —
+# still requires approval, so the default is always "ask".
 _SAFE_BASH_CMDS = frozenset({
     "pwd", "ls", "wc", "tree", "stat", "file", "du", "df", "date", "echo", "printf",
     "which", "basename", "dirname", "realpath", "sort", "uniq", "diff", "cmp",
+    "cat", "head", "tail", "nl", "cut", "grep", "find",
 })
 # Reject the whole command if it contains any shell metacharacter that could chain, redirect,
 # substitute, or escape into something unsafe (so "ls; rm -rf" or "cat $(…)" is never auto-run).
-_UNSAFE_BASH = re.compile(r"[;&|<>`$\\]|\n|--?exec|-delete|-fdelete")
+_UNSAFE_BASH = re.compile(r"[;&|<>`$\\]|\n|--?exec|-delete|-fdelete|-fprint|-fls")
 
 # A token looks like a path target (as opposed to a flag) if it isn't a bare `-x`/`--flag`.
 # We treat every non-flag argument as a path that MUST resolve inside the tenant workspace.
@@ -183,9 +222,39 @@ def is_safe_bash(command: str) -> bool:
         parts = shlex.split(cmd)
     except ValueError:
         return False
-    if not parts or parts[0] not in _SAFE_BASH_CMDS:
+    if not parts:
         return False
-    return _args_confined_to_workspace(parts[1:])
+    verb, args = parts[0], parts[1:]
+    if verb == "sqlite3":
+        return _is_readonly_sqlite(args)
+    if verb not in _SAFE_BASH_CMDS:
+        return False
+    # sort/uniq can WRITE: `sort -o FILE`, `uniq IN OUT`.
+    if verb == "sort" and any(a == "-o" or a.startswith(("--output", "-o")) for a in args):
+        return False
+    if verb == "uniq" and sum(1 for a in args if not _FLAG_RE.match(a)) > 1:
+        return False
+    return _args_confined_to_workspace(args)
+
+
+_SQL_READ_ONLY = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
+_SQL_WRITES = re.compile(r"\b(insert|update|delete|drop|alter|create|attach|replace|vacuum|pragma)\b",
+                         re.IGNORECASE)
+
+
+def _is_readonly_sqlite(args: list[str]) -> bool:
+    """`sqlite3 -readonly <db in the workspace> "SELECT …"` — reading state is routine for the tutor
+    (the prompts tell it to query eklavya.db), so a read-only SELECT runs without asking. Needs the
+    `-readonly` flag (SQLite itself then refuses writes), a database path inside the workspace, and
+    SQL that begins with SELECT/WITH and names no write keyword."""
+    if "-readonly" not in args:
+        return False
+    rest = [a for a in args if a != "-readonly"]
+    if len(rest) != 2:
+        return False
+    db, sql = rest
+    return (_args_confined_to_workspace([db]) and bool(_SQL_READ_ONLY.match(sql))
+            and not _SQL_WRITES.search(sql))
 
 
 def pending_bash_approval(agent, config) -> dict | None:
@@ -234,7 +303,8 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
         tools=list(tools) + cached_mcp_tools(),  # + web search / docs, when warmed
         system_prompt=system_prompt,
         middleware=[_build_history_window_middleware(),  # window the replayed history
-                    _build_tool_log_middleware()],        # real-time teaching-move trace
+                    _build_tool_log_middleware(),         # real-time teaching-move trace
+                    _build_cut_off_hint_middleware()],    # explain 'argument missing' as a cut-off reply
         backend=build_backend(),  # read-broad host + write-confined /workspace
         checkpointer=checkpointer,
         interrupt_on={"run_bash": {"allowed_decisions": ["approve", "reject"]}},  # human approval

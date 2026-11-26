@@ -43,3 +43,26 @@ def test_metacharacters_still_blocked():
     assert ag.is_safe_bash("ls; rm -rf /") is False
     assert ag.is_safe_bash("cat $(echo x)") is False
     assert ag.is_safe_bash("ls | grep x") is False
+
+
+def test_workspace_reads_and_read_only_sql_auto_approve():
+    workspace_dir()
+    assert ag.is_safe_bash("cat profile.md") is True
+    assert ag.is_safe_bash("head -n 20 sol.py") is True
+    assert ag.is_safe_bash("grep -rn lambda .") is True
+    assert ag.is_safe_bash("find . -name '*.py'") is True
+    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "SELECT text FROM goals"') is True
+
+
+def test_writes_scripts_and_non_readonly_sql_still_ask():
+    workspace_dir()
+    assert ag.is_safe_bash("python3 sol.py") is False             # running code asks
+    assert ag.is_safe_bash("rm sol.py") is False
+    assert ag.is_safe_bash("find . -delete") is False
+    assert ag.is_safe_bash("find . -fprint out.txt") is False
+    assert ag.is_safe_bash("sort -o sol.py sol.py") is False      # sort can write
+    assert ag.is_safe_bash("uniq in.txt out.txt") is False        # uniq can write
+    assert ag.is_safe_bash("cat a > b") is False
+    assert ag.is_safe_bash('sqlite3 eklavya.db "SELECT 1"') is False        # no -readonly
+    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "DELETE FROM goals"') is False
+    assert ag.is_safe_bash('sqlite3 -readonly /etc/x.db "SELECT 1"') is False  # outside workspace
