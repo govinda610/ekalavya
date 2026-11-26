@@ -42,7 +42,7 @@ def test_read_github_only_where_prompts_use_it():
 
 
 def test_every_mode_keeps_the_graders_and_the_core():
-    core = {"grade_and_record", "grade_and_record_subject", "grade_rubric", "run_bash",
+    core = {"grade", "run_bash",
             "save_baseline", "suggest_focus", "remember_preference", "web_search", "check_scene"}
     for mode in ("practice", "mock", "gauntlet", "blitz", "boss", "takehome", "aiinterview",
                  "campaign", "onboard", "chat"):
@@ -84,7 +84,7 @@ def test_model_never_sees_the_hidden_builtins():
     finally:
         ag.build_fallback_chat_model = orig
     assert not (set(seen) & ag._HIDDEN_BUILTINS), set(seen) & ag._HIDDEN_BUILTINS
-    assert {"read_file", "write_file", "edit_file", "run_bash", "grade_and_record"} <= set(seen)
+    assert {"read_file", "write_file", "edit_file", "run_bash", "grade"} <= set(seen)
 
 
 def test_save_baseline_accepts_json_strings_like_the_model_sent(fresh_db):
@@ -106,3 +106,12 @@ def test_argument_missing_error_explains_the_cut_off():
     assert ag._with_cut_off_hint(err + ag._CUT_OFF_HINT).count("write it in parts") == 1
     other = "FAIL ✗ (verified in sandbox)"
     assert ag._with_cut_off_hint(other) == other
+
+
+def test_agent_uses_each_providers_documented_output_maximum(monkeypatch):
+    from eklavya import providers
+
+    monkeypatch.setenv("EKLAVYA_QWEN_API_KEY", "test-key")
+    m = providers.build_chat_model("qwen", max_tokens=providers.MAX_OUTPUT)
+    assert m.max_tokens == providers.get_provider("qwen").max_output == 131_072
+    assert providers.build_chat_model("qwen", max_tokens=900).max_tokens == 900  # explicit caps stay
