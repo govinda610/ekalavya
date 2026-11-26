@@ -35,7 +35,7 @@ def _resume_path():
     return config.paths().workspace / _RESUME_FILENAME
 
 
-def extract_pdf_text(data: bytes) -> str:
+def extract_pdf_text(data: bytes, max_chars: int = _MAX_CHARS) -> str:
     """Extract text from a PDF's bytes as untrusted plain text.
 
     Returns the extracted text (capped at ~20k chars, control chars stripped). On any
@@ -77,7 +77,7 @@ def extract_pdf_text(data: bytes) -> str:
     if not text:
         return ("error: no text found in this PDF — it may be a scanned image. "
                 "Please upload a text-based résumé.")
-    return text[:_MAX_CHARS]
+    return text[:max_chars]
 
 
 def save_resume(text: str) -> str:

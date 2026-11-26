@@ -738,6 +738,18 @@ def create_app():
         await run_in_threadpool(resume.save_resume, text)
         return {"ok": True, "chars": len(text)}
 
+    @app.post("/api/upload")
+    async def upload_file(file: UploadFile = File(...)):
+        """Attach a file to the chat: it is saved under the learner's workspace `uploads/` (see
+        uploads.py for the type/size limits) and the tutor reads it with its file tools."""
+        from starlette.concurrency import run_in_threadpool
+
+        from . import uploads
+
+        data = await file.read(uploads.MAX_FILE_BYTES + 1)
+        out = await run_in_threadpool(uploads.save_upload, file.filename or "", data)
+        return JSONResponse(out, status_code=200 if out.get("ok") else 400)
+
     @app.get("/api/chats")
     def chats_list() -> list:
         from .chatstore import list_chats
@@ -1259,6 +1271,13 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 padding:11px 14px;font-family:var(--f-body);font-size:14px;resize:none;max-height:150px;line-height:1.45;overflow-y:auto;outline:none;transition:.2s}
 .inbar textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(231,182,75,.14)}
 .inbar textarea::placeholder{color:var(--parch-mute)}
+button.attach{flex:none;align-self:stretch;min-width:44px;display:flex;align-items:center;justify-content:center;
+ background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:6px;color:var(--parch-dim);cursor:pointer}
+button.attach:hover{color:var(--gold-bright);border-color:var(--gold)}
+.attachrow{display:flex;flex-wrap:wrap;gap:6px;padding:8px 12px 0;background:rgba(6,9,20,.5)}
+.attachrow .chip{font-family:var(--f-mono);font-size:11px;color:var(--parch);border:1px solid var(--line-gold);border-radius:12px;padding:4px 6px 4px 10px;display:flex;align-items:center;gap:6px}
+.attachrow .chip.bad{color:var(--vermilion-glow);border-color:var(--vermilion-glow)}
+.attachrow .chip button{background:none;border:none;color:var(--parch-mute);cursor:pointer;font-size:13px;min-width:24px;min-height:24px}
 button.send{font-family:var(--f-title);letter-spacing:.04em;font-size:15px;
 background:linear-gradient(180deg,var(--gold-bright),var(--gold) 55%,var(--gold-deep));
 color:#2a1c07;border:none;border-radius:4px;padding:0 20px;font-weight:600;cursor:pointer;
@@ -2269,8 +2288,11 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <button class="ghost" onclick="document.getElementById('resumefile').click()"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M7 3h7l4 4v14H7z" stroke="currentColor" stroke-width="1.6"/><path d="M14 3v4h4" stroke="currentColor" stroke-width="1.6"/></svg>Upload résumé / LinkedIn PDF (optional)</button>
         <span class="resumehint" id="resumehint">grounds your setup in your real experience · export LinkedIn via “Save to PDF”</span>
       </div>
+      <div class="attachrow" id="attachrow" hidden></div>
       <div class="inbar">
         <button class="rewind" id="rewindbtn" title="Rewind — drop the last exchange and try again (its message returns to the box)" onclick="rewind()" hidden>↶ Rewind</button>
+        <input type="file" id="attachfile" hidden multiple onchange="attachFiles()" accept=".pdf,.txt,.md,.csv,.json,.py,.ipynb,.tex,.png,.jpg,.jpeg,.webp,.gif">
+        <button class="attach" id="attachbtn" title="Attach a file (PDF, text, code, data, image)" aria-label="Attach a file" onclick="document.getElementById('attachfile').click()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <textarea id="chatin" rows="1" placeholder="type your answer…  (Shift+Enter for a new line)" autocomplete="off"></textarea>
         <button class="send" onclick="sendChat()">Send</button>
       </div>
@@ -3605,8 +3627,33 @@ function startEdit(idx){
   };
 }
 
+let _attached=[];  // files uploaded for the next message: {name, path, text_path?}
+function _renderAttached(){
+  const row=document.getElementById('attachrow');
+  row.hidden=!_attached.length;
+  row.innerHTML=_attached.map((a,i)=>"<span class='chip"+(a.error?' bad':'')+"'>📎 "+esc(a.name)+(a.error?' — '+esc(a.error):(a.busy?' …':''))+
+    "<button aria-label='Remove' onclick='_attached.splice("+i+",1);_renderAttached()'>×</button></span>").join('');
+}
+function attachFiles(){
+  const inp=document.getElementById('attachfile');
+  for(const f of Array.from(inp.files||[])){
+    const a={name:f.name, busy:true}; _attached.push(a); _renderAttached();
+    const fd=new FormData(); fd.append('file', f);
+    fetch('/api/upload',{method:'POST',body:fd}).then(r=>r.json()).then(d=>{
+      a.busy=false; if(d.ok){ a.path=d.path; a.text_path=d.text_path; } else a.error=d.error||'upload failed';
+    }).catch(()=>{ a.busy=false; a.error='upload failed'; }).finally(_renderAttached);
+  }
+  inp.value='';
+}
+function _attachNote(){
+  const ok=_attached.filter(a=>a.path); if(!ok.length) return '';
+  return '\n\n(Attached: '+ok.map(a=>a.path+(a.text_path?' (text: '+a.text_path+')':'')).join(', ')+')';
+}
 function sendChat(){
-  const inp=document.getElementById('chatin'); const t=inp.value.trim(); if(!t)return;
+  const inp=document.getElementById('chatin');
+  if(_attached.some(a=>a.busy)) return;  // wait for uploads to finish
+  const note=_attachNote(); const t=(inp.value.trim()||(note?'Please look at the attached file.':''))+note; if(!t.trim())return;
+  _attached=[]; _renderAttached();
   inp.value=''; inp.style.height='auto'; const you=addMsg('you', renderYou(t)).closest('.msg');
   const turn={text:t, you, ai:null};
   if(streaming){ queued=turn; return; }   // queue it; it fires (and is tracked) when the current turn ends
