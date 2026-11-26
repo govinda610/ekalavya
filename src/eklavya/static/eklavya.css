@@ -1077,3 +1077,7 @@ span[id^="s-"]{display:block;height:0;scroll-margin-top:74px}
   .thinking .td3 i,.streamline::after{animation:none!important}
   .thinking .td3 i{opacity:.7}
 }
+/* touch screens: iOS zooms the page into any field smaller than 16px when it is focused */
+@media(pointer:coarse){
+  .inp,input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:16px}
+}
