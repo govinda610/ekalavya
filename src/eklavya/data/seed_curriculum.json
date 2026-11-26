@@ -68,7 +68,8 @@
       "order": 7,
       "prereq_pillars": [
         "Foundations D: Calculus, from rules to understanding",
-        "Foundations H: Machine learning"
+        "Foundations H: Machine learning",
+        "Foundations L: Computer science fundamentals"
       ]
     },
     {
