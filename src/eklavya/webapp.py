@@ -1967,7 +1967,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  /* #1 — the Forest gets a full-height pane: no header chrome above it (per the rule above), and
     the map fills the viewport minus the bottom nav so it's actually usable, not a thin strip. */
  body[data-view="tree"] header{padding:8px 14px}
- body[data-view="tree"] #tree{min-height:calc(100vh - 118px)}
+ body[data-view="tree"] #tree{min-height:calc(100dvh - 118px)}
  .mapframe{touch-action:none}            /* let forest2d's pinch/pan own the gesture */
 }
 /* #5 — LANDSCAPE phones (short viewport): header + toolbar + input + nav ate the whole height,
@@ -2032,14 +2032,15 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  body[data-view="practice"] #content{position:relative}
  body[data-view="practice"] #practice{
    display:flex;flex-direction:column;
-   height:calc(100dvh - var(--ek-hdr,52px) - var(--ek-nav,64px));
+   height:calc(var(--vvh,100dvh) - var(--ek-hdr,52px) - var(--ek-nav,64px) - env(safe-area-inset-top,0px));
    min-height:0}
  /* While the learner is typing (input focused → keyboard up) hide the bottom nav and reclaim its
     band, so the composer sits DIRECTLY on top of the keyboard (Claude/ChatGPT) with no dead gap.
     interactive-widget=resizes-content already shrinks 100dvh to the area above the keyboard, so
     this needs NO keyboard-height math — focus/blur alone drives it, which killed the old
     double-count that left a void between the composer and the keyboard. */
- body[data-view="practice"].kbtyping #practice{height:calc(100dvh - var(--ek-hdr,52px))}
+ body[data-view="practice"].kbtyping #practice{height:calc(var(--vvh,100dvh) - var(--ek-hdr,52px) - env(safe-area-inset-top,0px))}
+ body[data-view="practice"].kbtyping{height:var(--vvh,100dvh)}   /* iOS: nothing below the composer to scroll to */
  body[data-view="practice"].kbtyping #mnav{display:none}
  /* ── chat column = the whole arena; a real message thread ── */
  body[data-view="practice"] #practice > .col.chat{
@@ -2083,7 +2084,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     is short, so there is never a dead void below the input. ── */
  body[data-view="practice"] .col.chat .inbar{
    position:sticky;bottom:0;z-index:6;margin-top:auto;
-   gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));
+   gap:8px;padding:10px 12px;   /* no bottom inset: the nav (which carries it) or the keyboard is always below */
    background:linear-gradient(180deg,rgba(10,14,26,.72),rgba(8,11,24,.94));
    border-top:1px solid var(--line-gold);align-items:flex-end}
  /* the textarea must be tall enough for ONE line of the (shortened) placeholder — no clip. It
@@ -2100,7 +2101,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     learner has scrolled up, floating just above the composer, never over the input or nav. */
  body[data-view="practice"] .scrolllatest{
    display:flex;align-items:center;justify-content:center;position:absolute;
-   left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));
+   left:50%;transform:translateX(-50%);bottom:72px;
    z-index:7;width:38px;height:38px;border-radius:50%;cursor:pointer;
    color:var(--gold-bright);background:linear-gradient(180deg,rgba(30,24,18,.96),rgba(14,11,26,.96));
    border:1px solid var(--line-gold);box-shadow:0 8px 22px -8px rgba(0,0,0,.8);font-size:17px;
@@ -2116,7 +2117,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  /* ── Editor + Canvas: an on-demand slide-over, HIDDEN by default on phones ── */
  body[data-view="practice"] #practice > .col:not(.chat){
    position:fixed;left:0;top:0;width:100vw;max-width:100vw;
-   height:calc(100dvh - var(--kb));z-index:1150;
+   height:calc(var(--vvh,100dvh) - var(--kb));z-index:1150;
    background:var(--indigo-night);overflow-x:hidden;
    /* closed: shove it a FULL viewport down (not 101% of its own possibly-shrunk height) so a
       keyboard-shortened slab can never leave the editor toolbar peeking below the composer. */
@@ -3151,6 +3152,19 @@ document.addEventListener('click',function(e){
   ta.addEventListener('blur',()=>{ document.body.classList.remove('kbtyping'); });
   if(window.visualViewport){ window.visualViewport.addEventListener('resize',()=>{
     if(document.body.classList.contains('kbtyping')) scrollLatest(); }); }
+  /* iOS Safari ignores interactive-widget=resizes-content: the keyboard overlays the page and 100dvh
+     does not shrink, so the composer would sit behind it. Publish the visible height as --vvh (the
+     phone CSS sizes the arena from it) and undo the page scroll iOS adds when an input is focused.
+     On Android Chrome --vvh equals 100dvh, so nothing changes there. Phones only; skipped while the
+     page is pinch-zoomed so zooming does not resize the layout. */
+  const vv=window.visualViewport; if(!vv) return;
+  const syncVV=()=>{
+    if(!ekMobile()){ document.body.style.removeProperty('--vvh'); return; }
+    if(Math.abs(vv.scale-1)>0.01) return;
+    document.body.style.setProperty('--vvh', Math.round(vv.height)+'px');
+    if(document.body.classList.contains('kbtyping') && (window.scrollY||vv.offsetTop)) window.scrollTo(0,0);
+  };
+  vv.addEventListener('resize',syncVV); vv.addEventListener('scroll',syncVV); syncVV();
 })();
 /* Mobile chat-first Practice setup — IDEMPOTENT so it can run at boot AND every time Practice
    becomes the active view (via showView). It was previously a run-once IIFE, which broke the
@@ -3168,7 +3182,9 @@ function syncMobilePractice(){
   // phones: the desktop placeholder ("type your answer…  (Shift+Enter for a new line)") wraps to
   // two lines and clips in the compact input, so use a short one that fits a single line. Desktop
   // keeps the full hint.
-  if(ta) ta.setAttribute('placeholder', ekMobile() ? 'Ask Ekalavya…' : _DESK_CHAT_PH);
+  // touch tablets in the desktop layout (901-1024px) have no Shift key either and the same clipping
+  const shortPh = ekMobile() || window.matchMedia('(max-width:1024px) and (pointer:coarse)').matches;
+  if(ta) ta.setAttribute('placeholder', shortPh ? 'Ask Ekalavya…' : _DESK_CHAT_PH);
   // showView() sets #practice's inline display to 'grid' (the desktop split-pane). On phones the
   // chat-first arena wants a flex COLUMN (log grows, composer pinned to the bottom via margin-top:
   // auto). An inline style beats the stylesheet's mobile `display:flex`, so when Practice is
@@ -3315,8 +3331,9 @@ if(window.require){
   require.config({paths:{vs:'/static/monaco/vs'}});
   require(['vs/editor/editor.main'], function(){
     monaco.editor.defineTheme('ek',{base:'vs-dark',inherit:true,rules:[],colors:{'editor.background':'#0a1018'}});
+    // fontSize is 16 on touch screens: iOS zooms the page into any field smaller than 16px
     editor = monaco.editor.create(document.getElementById('editor'),
-      {value:"# write your solution here\n",language:'python',theme:'ek',fontSize:14,minimap:{enabled:false},
+      {value:"# write your solution here\n",language:'python',theme:'ek',fontSize:(window.matchMedia('(pointer:coarse)').matches?16:14),minimap:{enabled:false},
        scrollBeyondLastLine:false,automaticLayout:true,fontFamily:"'JetBrains Mono',monospace"});
     editor.onDidPaste(e=>{  // measure the paste; only a big one that dominates the solution counts
       try{ const n=editor.getModel().getValueLengthInRange(e.range); if(n>biggestPaste) biggestPaste=n; }catch(_){}
