@@ -76,7 +76,7 @@ def ensure_curriculum_seeded(conn: sqlite3.Connection) -> dict:
     subject) UNIQUE constraint). Uses the passed-in connection (does not commit; the caller
     does) — this runs inside `_migrate`'s SAVEPOINT.
     """
-    counts = {"pillars": 0, "concepts": 0, "ratings": 0}
+    counts = {"pillars": 0, "concepts": 0, "ratings": 0, "bridges": 0}
     if not _onboarding_complete(conn):
         return counts
     data = _load_file()
@@ -84,13 +84,25 @@ def ensure_curriculum_seeded(conn: sqlite3.Connection) -> dict:
         return counts
 
     try:
-        for name in data.get("pillars", []):
-            name = str(name).strip()
+        for entry in data.get("pillars", []):
+            # A plain string is a legacy 'coding' pillar; a dict carries subject, an order
+            # (offset after the account's existing pillars, so nothing already there is
+            # re-ranked) and soft prerequisite pillars. All of it applies to NEW rows only.
+            spec = entry if isinstance(entry, dict) else {"name": entry}
+            name = str(spec.get("name", "")).strip()
             if not name:
                 continue
+            subject = str(spec.get("subject", "coding")).strip() or "coding"
+            if "order" in spec:
+                seq = conn.execute("SELECT COALESCE(MAX(seq), -1) + 1 FROM pillars").fetchone()[0]
+                seq += int(spec["order"])
+            else:
+                seq = None
+            deps = "|".join(str(p).strip() for p in spec.get("prereq_pillars", []) if str(p).strip())
             cur = conn.execute(
-                "INSERT OR IGNORE INTO pillars(name, is_custom, subject) VALUES(?, 1, 'coding')",
-                (name,),
+                "INSERT OR IGNORE INTO pillars(name, is_custom, subject, seq, prereq_pillars) "
+                "VALUES(?, 1, ?, ?, ?)",
+                (name, subject, seq, deps),
             )
             if cur.rowcount and cur.rowcount > 0:
                 counts["pillars"] += 1
@@ -101,11 +113,23 @@ def ensure_curriculum_seeded(conn: sqlite3.Connection) -> dict:
                 continue
             cur = conn.execute(
                 "INSERT OR IGNORE INTO curriculum(concept, prereqs, pillar, subject) "
-                "VALUES(?, ?, ?, 'coding')",
-                (concept, str(c.get("prereqs", "")).strip(), str(c.get("pillar", "")).strip()),
+                "VALUES(?, ?, ?, ?)",
+                (concept, str(c.get("prereqs", "")).strip(), str(c.get("pillar", "")).strip(),
+                 str(c.get("subject", "coding")).strip() or "coding"),
             )
             if cur.rowcount and cur.rowcount > 0:
                 counts["concepts"] += 1
+            for b in c.get("bridges", []):
+                to_concept = str(b.get("to", "")).strip()
+                if not to_concept:
+                    continue
+                cur = conn.execute(
+                    "INSERT OR IGNORE INTO concept_bridges(concept, to_concept, kind, exercise, breaks_at) "
+                    "VALUES(?, ?, ?, ?, ?)",
+                    (concept, to_concept, b.get("kind"), b.get("exercise"), b.get("breaks_at")),
+                )
+                if cur.rowcount and cur.rowcount > 0:
+                    counts["bridges"] += 1
 
         baseline = float(data.get("baseline_rating", 800.0))
         ts = _now()
@@ -132,6 +156,27 @@ def ensure_curriculum_seeded(conn: sqlite3.Connection) -> dict:
         return counts
 
     if any(counts.values()):
-        log.info("seeded curriculum parity: +%d pillars, +%d concepts, +%d ratings",
-                  counts["pillars"], counts["concepts"], counts["ratings"])
+        log.info("seeded curriculum: +%d pillars, +%d concepts, +%d ratings, +%d bridges",
+                  counts["pillars"], counts["concepts"], counts["ratings"], counts["bridges"])
     return counts
+
+
+def bridges_for(concept: str, conn: sqlite3.Connection | None = None) -> list[dict]:
+    """Read-only: the cross-track bridges recorded for `concept`, as dicts with keys
+    concept, to_concept, kind, exercise, breaks_at. Bridges only enrich teaching; they never
+    gate progress and are never prerequisites. Opens the current account's DB when no
+    connection is passed; returns [] if the table is missing."""
+    from .db import connect
+
+    own = conn is None
+    conn = conn or connect()
+    try:
+        rows = conn.execute(
+            "SELECT concept, to_concept, kind, exercise, breaks_at FROM concept_bridges "
+            "WHERE concept = ? ORDER BY id", (concept.strip(),)).fetchall()
+        return [dict(zip(("concept", "to_concept", "kind", "exercise", "breaks_at"), r)) for r in rows]
+    except sqlite3.Error:
+        return []
+    finally:
+        if own:
+            conn.close()
