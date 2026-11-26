@@ -21,9 +21,10 @@ _PROMPTS = {"practice": prompts.SESSION, "mock": prompts.MOCK,
             "aiinterview": prompts.AI_INTERVIEW, "gauntlet": prompts.GAUNTLET,
             "blitz": prompts.BLITZ, "boss": prompts.BOSS,
             "takehome": prompts.TAKEHOME, "campaign": prompts.CAMPAIGN,
-            "onboard": prompts.ONBOARDING}
+            "onboard": prompts.ONBOARDING, "chat": prompts.CHAT}
 _KICKOFF = {
     "practice": "Start today's practice session. I have 30 minutes.",
+    "chat": "Hi! I'm not sure yet what I want to do today.",
     "mock": "Start a mock interview. I have 45 minutes.",
     "aiinterview": "Start an AI-assisted mock interview. I have 45 minutes.",
     "gauntlet": "Enter the Gauntlet. Throw challenges at me until I break.",
@@ -33,11 +34,11 @@ _KICKOFF = {
     "campaign": "Start an interview campaign — help me plan and prep for a role end to end.",
     "onboard": "Begin my first-time onboarding — I'm brand new here.",
 }
-_SESSION_MIN = {"practice": 30, "mock": 45, "aiinterview": 45, "takehome": 90,
+_SESSION_MIN = {"chat": 60, "practice": 30, "mock": 45, "aiinterview": 45, "takehome": 90,
                 "gauntlet": 20, "blitz": 7, "boss": 30, "campaign": 60}
-_SESSION_MODES = ("practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz",
+_SESSION_MODES = ("chat", "practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz",
                   "boss", "campaign")
-_MODE_LABEL = {"practice": "Practice session", "mock": "Mock interview",
+_MODE_LABEL = {"chat": "Free chat", "practice": "Practice session", "mock": "Mock interview",
                "aiinterview": "AI-enabled interview", "gauntlet": "The Gauntlet",
                "blitz": "Blitz", "boss": "Boss fight",
                "takehome": "Take-home", "campaign": "Interview campaign",
@@ -1279,10 +1280,10 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .modes-ov{position:fixed;inset:0;z-index:1200;display:none;align-items:center;justify-content:center;
   background:rgba(6,8,18,.72);backdrop-filter:blur(4px);padding:24px}
 .modes-ov.on{display:flex}
-.modes-card{width:100%;max-width:720px;max-height:88vh;overflow:auto;background:var(--card-surface);
+.modes-card{width:100%;max-width:860px;max-height:88vh;overflow:auto;background:var(--card-surface);
   border:var(--card-edge);border-radius:var(--r-lg);box-shadow:var(--card-lift),0 40px 90px -30px rgba(0,0,0,.8);padding:26px}
 .modes-h{font-family:var(--f-display);font-weight:700;font-size:22px;color:var(--parch);margin:0 0 18px;text-align:center;letter-spacing:.02em}
-.modes-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.modes-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-auto-rows:1fr;gap:12px}
 .modetile{display:flex;gap:13px;align-items:flex-start;text-align:left;padding:15px 16px;border-radius:var(--r-md);cursor:pointer;
   background:var(--panel-inner);border:1px solid var(--line-soft);box-shadow:var(--panel-inner-lift);transition:.15s;color:var(--parch)}
 .modetile:hover{border-color:var(--gold);transform:translateY(-2px)}
@@ -1362,7 +1363,7 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-chip:hover{border-color:var(--gold);color:var(--parch);transform:translateY(-1px)}
 #chooser-ov .ekch-chip.sel{background:linear-gradient(180deg,rgba(79,214,192,.2),rgba(9,12,24,.7));border-color:var(--peacock-bright);color:var(--parch);box-shadow:0 0 22px -4px var(--peacock-bright)}
 #chooser-ov .ekch-chip.sel .ekch-pct{color:var(--gold-bright)}
-#chooser-ov .ekch-constel{display:grid;grid-template-columns:repeat(3,minmax(180px,206px));gap:16px 18px;justify-content:center;margin-top:2px}
+#chooser-ov .ekch-constel{display:grid;grid-template-columns:repeat(5,minmax(160px,186px));grid-auto-rows:1fr;gap:16px 16px;justify-content:center;margin-top:2px}
 #chooser-ov .ekch-panel{position:relative;padding:18px 16px 16px;border-radius:var(--r-lg);cursor:pointer;text-align:center;transition:.22s;background:radial-gradient(120% 120% at 50% 0%,rgba(22,28,50,.74),rgba(9,12,24,.68));border:1px solid var(--acc,var(--gold));box-shadow:0 0 0 4px rgba(0,0,0,.35),0 14px 40px -12px rgba(0,0,0,.9),0 0 26px -8px var(--acc,var(--gold));color:var(--parch);font:inherit;display:flex;flex-direction:column;align-items:center}
 #chooser-ov .ekch-panel::before{content:"";position:absolute;inset:5px;border-radius:var(--r-md);border:1px solid rgba(255,255,255,.06);pointer-events:none}
 #chooser-ov .ekch-kal{position:absolute;width:16px;height:16px;pointer-events:none;opacity:.72;color:var(--acc,var(--gold))}
@@ -1405,8 +1406,8 @@ button.rewind:disabled{opacity:.4;cursor:default}
 @keyframes ekchSpinR{to{transform:translate(-50%,-50%) rotate(-360deg)}}
 @keyframes ekchRot{to{transform:rotate(360deg)}}
 @keyframes ekchEmber{0%{transform:translateY(6px);opacity:.4}50%{opacity:.8}100%{transform:translateY(-12px);opacity:.4}}
-@media(max-width:900px){#chooser-ov .ekch-constel{grid-template-columns:repeat(2,minmax(160px,1fr))}}
-@media(max-width:560px){#chooser-ov .ekch-constel{grid-template-columns:1fr}#chooser-ov .ekch-h1{font-size:26px}}
+@media(max-width:1060px){#chooser-ov .ekch-constel{grid-template-columns:repeat(2,minmax(140px,1fr))}}
+@media(max-width:560px){#chooser-ov .ekch-h1{font-size:26px}}
 button.submit{font-family:var(--f-title);letter-spacing:.02em;font-size:13px;background:rgba(231,182,75,.08);color:var(--gold-bright);border:1px solid var(--gold-deep);
 border-radius:var(--r-sm);padding:8px 15px;font-weight:600;cursor:pointer;transition:.16s}
 button.submit:hover{background:rgba(231,182,75,.16)}
@@ -1731,6 +1732,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 #chatsbtn{font-family:var(--f-mono);letter-spacing:.08em;font-size:11px;text-transform:uppercase;color:var(--parch-dim);background:rgba(6,9,20,.5);
  border:1px solid var(--line-gold);border-radius:4px;padding:8px 12px;cursor:pointer;margin-left:4px;transition:.16s}
 #chatsbtn:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
+@media(min-width:901px){#chatsbtn{display:none}}  /* desktop: Chats lives in the left rail */
 #penaltybtn{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);background:rgba(6,9,20,.5);border:1px solid var(--line-gold);
  border-radius:4px;padding:7px 11px;cursor:pointer;margin-right:4px;transition:.16s}
 #penaltybtn:hover{border-color:var(--gold-deep)}
@@ -1772,6 +1774,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .chatitem .cm{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);margin-top:2px}
 .chatitem .cedit{opacity:0;color:var(--parch-mute);background:none;border:none;cursor:pointer;font-size:12px;flex:none}
 .chatitem:hover .cedit{opacity:1}
+@media(hover:none){.chatitem .cedit{opacity:.75}}  /* touch screens have no hover: keep rename/delete visible */
 .chatitem .cdel:hover{color:#e05252}
 /* AI-assistant drawer (AI-enabled interview mode) */
 #assistpanel{display:flex;flex-direction:column;height:42%;border-bottom:1px solid var(--line-soft);background:linear-gradient(180deg,rgba(20,28,40,.55),rgba(10,14,26,.7))}
@@ -2196,6 +2199,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     </button>
     <div class="rail-group">Practice</div>
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg> Arena</div>
+    <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg> Forest Map</div>
     <div class="rail-item" data-rail="library" onclick="railGo('library')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg> Library</div>
     <div class="rail-group">Progress</div>
@@ -2242,6 +2246,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <button class="modelaunch" onclick="openModes()" title="Choose a mode"><span class="ml-g">◈</span> <span id="modelabel">Daily practice</span> <span class="ml-caret">▾</span></button>
         <select id="mode" onchange="newSession()" style="display:none">
           <option value="practice">Daily practice</option>
+          <option value="chat">Free chat</option>
           <option value="mock">Mock interview</option>
           <option value="aiinterview">AI-enabled interview</option>
           <option value="gauntlet">The Gauntlet</option>
@@ -3696,6 +3701,8 @@ function newSession(){
 function _ekG(inner){ return '<svg class="ekg" viewBox="0 0 24 24" fill="none" stroke="currentColor" '
   +'stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+inner+'</svg>'; }
 const _EKGLYPH={
+ // speech bubble — free chat
+ chat:_ekG('<path d="M4 5h16v11H9l-5 4z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="12" x2="13" y2="12"/>'),
  // bow + nocked arrow — the daily draw
  practice:_ekG('<path d="M7 3C13 8 13 16 7 21"/><path d="M7 3C5 6 5 18 7 21"/><line x1="6" y1="12" x2="20" y2="12"/><path d="M20 12l-3-2M20 12l-3 2"/>'),
  // crossed swords — the gauntlet
@@ -3716,14 +3723,15 @@ const _EKGLYPH={
  pick:_ekG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/>'),
 };
 const MODES=[
- {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Gated drills tuned to your weakest spots.',                 c:'teal'},
- {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',          d:'Endless, escalating. It hunts your weaknesses and uses them against you. Die, learn, rematch.', c:'red'},
- {v:'blitz',      g:_EKGLYPH.blitz,      t:'Rapid recall',          d:'Rapid-fire recall against the clock — fluency under pressure.', c:'gold'},
- {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',      d:'One brutal, multi-part problem. Beat it to conquer a whole pillar.', c:'dragon'},
- {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',        d:'A realistic loop with an honest, specific scorecard.',       c:'peacock'},
- {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview',  d:'The 2026 format — graded on HOW you wield the AI, not just the answer.', c:'teal'},
- {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',             d:'A longer, build-something assignment on your own time.',      c:'forest'},
- {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',    d:'Prep a real role end to end — research, plan every round, and turn each stumble into a scheduled drill.', c:'gold'},
+ {v:'chat',       g:_EKGLYPH.chat,       t:'Free chat',            d:'You set the direction. Ask, learn or plan anything.', c:'peacock'},
+ {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Gated drills tuned to your weakest spots.',          c:'teal'},
+ {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',         d:'Endless, escalating rounds. Die, learn, rematch.',  c:'red'},
+ {v:'blitz',      g:_EKGLYPH.blitz,      t:'Rapid recall',         d:'Fast recall against the clock.',                    c:'gold'},
+ {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',     d:'One hard, multi-part problem to conquer a pillar.', c:'dragon'},
+ {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',       d:'A realistic loop with an honest scorecard.',        c:'peacock'},
+ {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview', d:'Graded on how you use the AI, not just the answer.', c:'teal'},
+ {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
+ {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',   d:'Prep a real role end to end, round by round.',      c:'gold'},
 ];
 function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m) document.getElementById('modelabel').textContent=m.t; }
 function openModes(){
@@ -3863,6 +3871,7 @@ function openDrawer(){ loadChats(); document.getElementById('drawer').classList.
 function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('drawerscrim').classList.remove('open'); }
 async function openChat(id){
   if(streaming) return;
+  if(document.body.dataset.view!=='practice') railGo('practice');  // opened from the rail on another page
   try{
     const c=await (await fetch('/api/chats/'+id)).json();
     thread=id; mode=c.mode||mode; lastSentCode=''; document.getElementById('mode').value=mode; applyMode();
@@ -3879,7 +3888,7 @@ async function openChat(id){
     document.getElementById('asslog').innerHTML=''; closeDrawer(); scroll(); refreshHud();
   }catch(e){}
 }
-function newChat(){ closeDrawer(); newSession(); }
+function newChat(){ closeDrawer(); if(document.body.dataset.view!=='practice') railGo('practice'); newSession(); }
 function renameChat(id, cur){
   const t=prompt('Rename chat:', cur||''); if(t==null) return;
   fetch('/api/chats/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t})})
