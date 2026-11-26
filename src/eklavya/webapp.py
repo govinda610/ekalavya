@@ -378,7 +378,7 @@ def create_app():
         buf = []
         run_outputs = []  # actual sandbox/run tool results this turn → context for the judge
         judged_this_turn = False  # did grade_rubric (a DIFFERENT-model judge) already review this turn?
-        _RUN_TOOLS = {"run_bash", "grade_and_record"}  # tools whose output is real execution
+        _RUN_TOOLS = {"run_bash", "grade", "grade_and_record"}  # output is real execution/grading
         # Loop the run so a run_bash that pauses for approval can be AUTO-APPROVED when it's a
         # safe, read-only command (whitelist) — resume in place and keep streaming — while any
         # other command still stops for the learner's explicit yes/no.
@@ -391,7 +391,8 @@ def create_app():
                     if getattr(chunk, "type", None) == "tool":
                         name = getattr(chunk, "name", "") or ""
                         content = str(chunk.content)
-                        if name == "grade_rubric":  # a separate judge model already reviewed this turn
+                        if name == "grade_rubric" or (name == "grade" and "rubric judge" in content[:80]):
+                            # a separate judge model already reviewed this turn
                             judged_this_turn = True
                         if name in _RUN_TOOLS:  # capture what the code actually printed/returned
                             run_outputs.append(f"[{name}] {content[:1000]}")

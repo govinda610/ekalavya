@@ -813,6 +813,10 @@ def grade_rubric(
     subject: str = DEFAULT_SUBJECT,
     answer_type: str = "proof",
     seconds: float = 0.0,
+    ai_off: bool = True,
+    hints_given: int = 0,
+    answers_revealed: int = 0,
+    pasted_solution: bool = False,
 ) -> str:
     """Grade a NON-DETERMINISTIC answer (proof / interpretation / explanation) with the
     constrained rubric judge and record the partial-credit result (plan §5.2–5.4).
@@ -873,8 +877,9 @@ def grade_rubric(
         w = sum(p[0] for p in parts) or 1.0
         frac = sum(p[0] * p[1] for p in parts) / w
         record_attempt(pillar, ax, concept, confidence, frac >= PASS_THRESHOLD, seconds,
-                       ai_off=True, subject=subject, score=frac, answer_type=answer_type,
-                       item_grader="rubric", item_content=prompt)
+                       ai_off=ai_off, subject=subject, score=frac, answer_type=answer_type,
+                       item_grader="rubric", item_content=prompt, hints_given=hints_given,
+                       answers_revealed=answers_revealed, pasted_solution=pasted_solution)
         recorded.append(f"{ax} {frac:.2f}")
 
     verdict = "PASS ✓" if res["score"] >= PASS_THRESHOLD else "PARTIAL"
@@ -885,6 +890,56 @@ def grade_rubric(
     flag = " ⚠ same-model judge" if res.get("same_model_judge") else ""
     return _clip(f"{verdict} (rubric judge, k=1, score {res['score']:.2f};{flag} "
                  f"axes: {', '.join(recorded)})\naudit: {detail}")
+
+
+_RUBRIC_TYPES = frozenset({"proof", "interpretation", "explanation", "essay"})
+
+
+def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, confidence: int,
+          reference: str = "", tests: str = "", key: str = "", rubric: list | str | None = None,
+          prompt: str = "", tolerance: str = "", subject: str = DEFAULT_SUBJECT,
+          seconds: float = 0.0, ai_off: bool = True, hints_given: int = 0,
+          answers_revealed: int = 0, pasted_solution: bool = False) -> str:
+    """Grade the learner's answer and record the VERIFIED result. This is the only way an attempt
+    is recorded: a grader decides pass/fail, never you. `answer_type` picks the grader:
+
+    - code: `answer` = their code, `tests` = your tests, `reference` = your own correct solution.
+      The sandbox first checks your reference passes your tests (if not, nothing is graded), then
+      runs their code and records the real result.
+    - numeric | symbolic | units | choice: `key` = the correct answer; `tolerance` optional JSON
+      for numeric, e.g. '{"abs": 0.01}'. A deterministic checker decides.
+    - proof | interpretation | explanation | essay: `prompt` = the question, `reference` = a model
+      answer, `rubric` = list of {"id", "description", "weight"?, "axis"?}. A separate judge model
+      scores it (partial credit); nothing is recorded if no judge is available.
+
+    confidence: the learner's 1 (guessing) / 2 (pretty sure) / 3 (certain).
+    subject: coding, maths, stats, ml, ... ; axis: a core axis or that subject's extension.
+    ai_off: False if they used AI or looked the answer up. hints_given / answers_revealed /
+    pasted_solution: the help you saw in this chat. These only tag the attempt; no penalty.
+    """
+    atype = (answer_type or "").strip().lower()
+    help_flags = dict(ai_off=ai_off, hints_given=hints_given, answers_revealed=answers_revealed,
+                      pasted_solution=pasted_solution)
+    if atype == "code":
+        if not tests.strip() or not reference.strip():
+            return "Not graded: a code answer needs your `tests` and your `reference` solution."
+        return grade_and_record(pillar, axis, concept, answer, tests, confidence, reference,
+                                seconds, subject=subject, **help_flags)
+    if atype in ("numeric", "symbolic", "units", "choice"):
+        if not str(key).strip():
+            return f"Not graded: a {atype} answer needs the correct answer as `key`."
+        return grade_and_record_subject(pillar, axis, concept, answer, key, atype, confidence,
+                                        subject=subject, tolerance=tolerance, seconds=seconds,
+                                        **help_flags)
+    if atype in _RUBRIC_TYPES:
+        rubric_list = _as_list(rubric, "rubric") or []
+        if not reference.strip() or not rubric_list:
+            return f"Not graded: a {atype} answer needs a `reference` answer and a `rubric`."
+        return grade_rubric(pillar, axis, concept, prompt, answer, reference, rubric_list,
+                            confidence, subject=subject, answer_type=atype, seconds=seconds,
+                            **help_flags)
+    return ("Not graded: answer_type must be code, numeric, symbolic, units, choice, proof, "
+            f"interpretation, explanation or essay (got '{answer_type}').")
 
 
 def progress_report() -> str:
@@ -1210,8 +1265,10 @@ from .github import read_github  # noqa: E402
 # (running/verifying code, reading state, searching the web) goes through those.
 # The 4 floor tools (read_file / write_file / edit_file + run_bash) already do most of the
 # work, so we add ONLY what they genuinely can't. The two real value-adds:
-#   • grade_and_record — tamper-proof grading (validates the tutor's tests against its own
-#     reference, runs the learner's code in the sandbox, records the real verdict atomically).
+#   • grade — tamper-proof grading. It routes by answer_type to the code sandbox
+#     (grade_and_record: validates the tutor's tests against its own reference, then runs the
+#     learner's code), the deterministic checkers (grade_and_record_subject) or the separate
+#     rubric judge (grade_rubric), each of which records the real verdict atomically.
 #   • web_search — reach the live web (Tavily → Serper fallback) for real interview
 #     questions and target-role research; the base tools can't touch the network.
 #   • read_github — ground practice in the learner's REAL code on a deployed server, where
@@ -1231,17 +1288,18 @@ from .github import read_github  # noqa: E402
 # NOTE: record_attempt is deliberately NOT in AGENT_TOOLS. It writes ratings/attempts with a
 # model-supplied `correct` boolean, so exposing it would let a prompt-injected (or lazy) model
 # stamp correct=True with no sandbox / no grader — defeating the whole tamper-proof claim. It
-# stays an INTERNAL function the graded wrappers below call; those wrappers (grade_and_record /
-# grade_and_record_subject / grade_rubric) are the ONLY agent-facing write path to ratings.
+# stays an INTERNAL function the graders call. `grade` (which only dispatches to
+# grade_and_record / grade_and_record_subject / grade_rubric) is the ONLY agent-facing write
+# path to ratings.
 AGENT_TOOLS = [
-    grade_and_record, grade_and_record_subject, grade_rubric, web_search, read_github,
+    grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review,
     review_ai_usage, record_bug_verdict, run_bash, remember_preference, check_scene,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
 _BASE_TOOLS = [
-    grade_and_record, grade_and_record_subject, grade_rubric, web_search, save_baseline,
+    grade, web_search, save_baseline,
     suggest_focus, schedule_review, run_bash, remember_preference, check_scene,
 ]
 _QUESTION_TOOLS = [get_questions, add_question]
