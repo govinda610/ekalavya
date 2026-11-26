@@ -1,0 +1,170 @@
+"""Phones and tablets: every view fits the width, the composer stays on screen, touch users can
+rename and delete chats, every section is reachable from the bottom nav, and the mode chooser
+shows two columns. No model is called (/api/stream is never hit; /api/chats is mocked)."""
+
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.request
+from pathlib import Path
+
+import pytest
+
+sync_api = pytest.importorskip("playwright.sync_api")
+
+ROOT = Path(__file__).resolve().parent.parent
+PORT = 4694
+PHONE = {"width": 390, "height": 844}
+TABLET = {"width": 820, "height": 1180}
+VIEWS = ["practice", "tree", "library", "prog", "profile", "settings", "leaderboard", "priorities"]
+CHATS = [{"thread_id": "t1", "title": "Merge sort practice", "mode": "practice", "updated_at": "2026-11-26T10:00:00"},
+         {"thread_id": "t2", "title": "Graphs", "mode": "chat", "updated_at": "2026-11-25T10:00:00"}]
+
+
+@pytest.fixture(scope="module")
+def server(tmp_path_factory):
+    env = {**os.environ, "EKLAVYA_HOME": str(tmp_path_factory.mktemp("home"))}
+    proc = subprocess.Popen([sys.executable, "-m", "eklavya", "serve", "--no-open", "--port", str(PORT)],
+                            cwd=ROOT, env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    base = f"http://localhost:{PORT}"
+    for _ in range(80):
+        try:
+            urllib.request.urlopen(base + "/api/config", timeout=1)
+            break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        proc.terminate()
+        pytest.skip("server did not start")
+    yield base
+    proc.terminate()
+
+
+@pytest.fixture(scope="module")
+def browser():
+    with sync_api.sync_playwright() as p:
+        try:
+            b = p.chromium.launch(channel="chrome")
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        yield b
+        b.close()
+
+
+def open_app(browser, server, viewport):
+    touch = viewport["width"] <= 1024
+    ctx = browser.new_context(viewport=viewport, has_touch=touch, is_mobile=viewport["width"] < 900)
+    page = ctx.new_page()
+    page.route("**/api/stream", lambda r: r.abort())  # never reach a model
+    page.route("**/api/chats", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(CHATS)))
+    page.goto(server + "/")
+    page.wait_for_selector("#chatin")
+    page.wait_for_timeout(800)
+    return ctx, page
+
+
+def overflow(page):
+    return page.evaluate("document.scrollingElement.scrollWidth - innerWidth")
+
+
+def visible_in_viewport(page, selector):
+    return page.evaluate("""s => { const e=document.querySelector(s); if(!e) return false; const r=e.getBoundingClientRect();
+        return r.width>0 && r.height>0 && r.top>=0 && r.bottom<=innerHeight+1 && r.left>=0 && r.right<=innerWidth+1; }""", selector)
+
+
+@pytest.mark.parametrize("viewport", [PHONE, TABLET], ids=["phone", "tablet"])
+def test_no_view_overflows_horizontally(browser, server, viewport):
+    ctx, page = open_app(browser, server, viewport)
+    try:
+        for view in VIEWS:
+            page.evaluate(f"railGo('{view}')")
+            page.wait_for_timeout(700)
+            assert overflow(page) <= 0, view
+        for overlay in ["openDrawer()", "openModes()", "showChooser()"]:
+            page.evaluate(overlay)
+            page.wait_for_timeout(500)
+            assert overflow(page) <= 0, overlay
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("viewport", [PHONE, TABLET], ids=["phone", "tablet"])
+def test_composer_is_on_screen(browser, server, viewport):
+    ctx, page = open_app(browser, server, viewport)
+    try:
+        assert visible_in_viewport(page, "#chatin")
+        assert visible_in_viewport(page, ".inbar .send")
+        page.evaluate("railGo('library')")
+        page.evaluate("railGo('practice')")  # coming back to the arena keeps the composer pinned
+        page.wait_for_timeout(500)
+        assert visible_in_viewport(page, "#chatin")
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("viewport", [PHONE, TABLET], ids=["phone", "tablet"])
+def test_chat_rename_and_delete_are_visible_and_tappable(browser, server, viewport):
+    ctx, page = open_app(browser, server, viewport)
+    try:
+        page.evaluate("openDrawer()")
+        page.wait_for_selector("#chatlist .chatitem")
+        sizes = page.evaluate("""[...document.querySelectorAll('#chatlist .chatitem .cedit')].map(b => {
+            const r=b.getBoundingClientRect(); return [parseFloat(getComputedStyle(b).opacity), r.width, r.height]; })""")
+        assert len(sizes) == 2 * len(CHATS)
+        for opacity, w, h in sizes:
+            assert opacity > 0.5 and w >= 44 and h >= 44
+    finally:
+        ctx.close()
+
+
+@pytest.mark.parametrize("viewport", [PHONE, TABLET], ids=["phone", "tablet"])
+def test_mode_chooser_shows_two_columns(browser, server, viewport):
+    ctx, page = open_app(browser, server, viewport)
+    try:
+        page.evaluate("showChooser()")
+        page.wait_for_selector("#chooserModesGrid .ekch-panel")
+        cols = page.evaluate("getComputedStyle(document.getElementById('chooserModesGrid')).gridTemplateColumns.split(' ').length")
+        assert cols == 2
+    finally:
+        ctx.close()
+
+
+def test_phone_mode_picker_opens_on_screen(browser, server):
+    ctx, page = open_app(browser, server, PHONE)
+    try:
+        page.evaluate("toggleHdrMenu()")
+        page.locator(".hdr-mode").click()
+        page.wait_for_timeout(300)
+        assert visible_in_viewport(page, "#modes .modes-card")
+    finally:
+        ctx.close()
+
+
+def test_phone_bottom_nav_reaches_every_section(browser, server):
+    ctx, page = open_app(browser, server, PHONE)
+    try:
+        for view in ["prog", "tree", "practice", "library"]:
+            page.locator(f"#mnav .ni[data-rail='{view}']").click()
+            assert page.evaluate("document.body.dataset.view") == view
+        for view in ["priorities", "settings", "profile"]:
+            page.locator("#mnavmore").click()
+            page.locator(f"#mmore .mm-item[data-rail='{view}']").click()
+            assert page.evaluate("document.body.dataset.view") == view
+            assert page.evaluate("document.getElementById('mnavmore').classList.contains('on')")
+        page.locator("#mnavmore").click()
+        page.locator("#mmore .mm-item", has_text="Chats").click()
+        assert page.evaluate("document.getElementById('drawer').classList.contains('open')")
+    finally:
+        ctx.close()
+
+
+def test_desktop_keeps_the_rail_and_hides_phone_chrome(browser, server):
+    ctx, page = open_app(browser, server, {"width": 1280, "height": 800})
+    try:
+        hidden = page.evaluate("""['#mnav','#mmore','.hdr-mode'].map(s => getComputedStyle(document.querySelector(s)).display)""")
+        assert hidden == ["none", "none", "none"]
+        assert page.evaluate("getComputedStyle(document.getElementById('prail')).display") != "none"
+    finally:
+        ctx.close()
