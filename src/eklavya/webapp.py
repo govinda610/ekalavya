@@ -1088,7 +1088,7 @@ def _mount_auth(app) -> None:
 # --- the single-page front-end ---------------------------------------------
 
 _INDEX = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Ekalavya</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Ekalavya</title>
 <link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <link rel="stylesheet" href="/static/hljs-github-dark.min.css">
@@ -1155,6 +1155,8 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
    change) and the ⋯ button is hidden. Both only come alive inside the phone media query. */
 .hdr-tray{display:contents}
 .hdr-more{display:none}
+.hdr-mode{display:none}   /* phones only: the mode picker inside the ⋯ menu */
+.mmore{display:none}       /* phones only: the bottom nav's More sheet */
 .ed-back{display:none}
 .scrolllatest{display:none}   /* the scroll-to-latest FAB is a phones-only affordance */
 /* provider chip — compact pill, not raw wrapped debug text */
@@ -1984,7 +1986,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  /* #1 — the Forest gets a full-height pane: no header chrome above it (per the rule above), and
     the map fills the viewport minus the bottom nav so it's actually usable, not a thin strip. */
  body[data-view="tree"] header{padding:8px 14px}
- body[data-view="tree"] #tree{min-height:calc(100vh - 118px)}
+ body[data-view="tree"] #tree{min-height:calc(100dvh - 118px)}
  .mapframe{touch-action:none}            /* let forest2d's pinch/pan own the gesture */
 }
 /* #5 — LANDSCAPE phones (short viewport): header + toolbar + input + nav ate the whole height,
@@ -2026,6 +2028,12 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  .inbar{gap:6px;padding:10px}
  .inbar textarea{min-width:0;font-size:16px}   /* 16px stops iOS auto-zoom on focus */
  .inbar .send{flex:none;padding:0 14px}
+ /* mv — Settings Provider row: the <select> is a wide sibling of .si, so the horizontal
+    setrow shoved it off the right edge (clipped) and squeezed the label to a sliver. Stack
+    the row and let the select go full-width. Toggle rows stay horizontal (toggles are narrow).
+    Scoped to rows that contain a select so nothing else is touched. */
+ .setrow:has(select){flex-direction:column;align-items:stretch;gap:10px}
+ .setrow select{width:100%;font-size:16px;padding:12px 12px}   /* 16px stops iOS auto-zoom */
 }
 /* ============================================================================
    MOBILE CHAT-FIRST ARENA (phones only, ≤900px). Models the interaction of
@@ -2043,14 +2051,15 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  body[data-view="practice"] #content{position:relative}
  body[data-view="practice"] #practice{
    display:flex;flex-direction:column;
-   height:calc(100dvh - var(--ek-hdr,52px) - var(--ek-nav,64px));
+   height:calc(var(--vvh,100dvh) - var(--ek-hdr,52px) - var(--ek-nav,64px) - env(safe-area-inset-top,0px));
    min-height:0}
  /* While the learner is typing (input focused → keyboard up) hide the bottom nav and reclaim its
     band, so the composer sits DIRECTLY on top of the keyboard (Claude/ChatGPT) with no dead gap.
     interactive-widget=resizes-content already shrinks 100dvh to the area above the keyboard, so
     this needs NO keyboard-height math — focus/blur alone drives it, which killed the old
     double-count that left a void between the composer and the keyboard. */
- body[data-view="practice"].kbtyping #practice{height:calc(100dvh - var(--ek-hdr,52px))}
+ body[data-view="practice"].kbtyping #practice{height:calc(var(--vvh,100dvh) - var(--ek-hdr,52px) - env(safe-area-inset-top,0px))}
+ body[data-view="practice"].kbtyping{height:var(--vvh,100dvh)}   /* iOS: nothing below the composer to scroll to */
  body[data-view="practice"].kbtyping #mnav{display:none}
  /* ── chat column = the whole arena; a real message thread ── */
  body[data-view="practice"] #practice > .col.chat{
@@ -2094,7 +2103,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     is short, so there is never a dead void below the input. ── */
  body[data-view="practice"] .col.chat .inbar{
    position:sticky;bottom:0;z-index:6;margin-top:auto;
-   gap:8px;padding:10px 12px calc(10px + env(safe-area-inset-bottom,0px));
+   gap:8px;padding:10px 12px;   /* no bottom inset: the nav (which carries it) or the keyboard is always below */
    background:linear-gradient(180deg,rgba(10,14,26,.72),rgba(8,11,24,.94));
    border-top:1px solid var(--line-gold);align-items:flex-end}
  /* the textarea must be tall enough for ONE line of the (shortened) placeholder — no clip. It
@@ -2111,7 +2120,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     learner has scrolled up, floating just above the composer, never over the input or nav. */
  body[data-view="practice"] .scrolllatest{
    display:flex;align-items:center;justify-content:center;position:absolute;
-   left:50%;transform:translateX(-50%);bottom:calc(72px + env(safe-area-inset-bottom,0px));
+   left:50%;transform:translateX(-50%);bottom:72px;
    z-index:7;width:38px;height:38px;border-radius:50%;cursor:pointer;
    color:var(--gold-bright);background:linear-gradient(180deg,rgba(30,24,18,.96),rgba(14,11,26,.96));
    border:1px solid var(--line-gold);box-shadow:0 8px 22px -8px rgba(0,0,0,.8);font-size:17px;
@@ -2127,7 +2136,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  /* ── Editor + Canvas: an on-demand slide-over, HIDDEN by default on phones ── */
  body[data-view="practice"] #practice > .col:not(.chat){
    position:fixed;left:0;top:0;width:100vw;max-width:100vw;
-   height:calc(100dvh - var(--kb));z-index:1150;
+   height:calc(var(--vvh,100dvh) - var(--kb));z-index:1150;
    background:var(--indigo-night);overflow-x:hidden;
    /* closed: shove it a FULL viewport down (not 101% of its own possibly-shrunk height) so a
       keyboard-shortened slab can never leave the editor toolbar peeking below the composer. */
@@ -2217,6 +2226,87 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  body[data-view="practice"] .hud{max-width:30px}
  body[data-view="practice"] .hud .flame{display:none}
 }
+/* ============================================================================
+   PHONE + TABLET COMPATIBILITY PASS. Every rule below sits inside a small-screen
+   (≤1024px) or touch-only (hover:none / pointer:coarse) media query, so laptops and
+   desktops render exactly as before. ============================================ */
+/* Touch screens have no hover: keep hover-revealed controls visible and thumb-sized, and drop
+   hover "lift" transforms that would otherwise stick after a tap. */
+@media(hover:none){
+ html{-webkit-tap-highlight-color:rgba(231,182,75,.16)}
+ .chatitem{padding-top:4px;padding-bottom:4px;padding-right:2px}
+ .chatitem .cedit{opacity:.85;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+ .chatitem .cedit .bico{width:16px;height:16px}
+ .modetile:hover,.fbrow button:hover,#prail .rail-new:hover{transform:none}
+}
+/* Coarse pointers (phones, tablets): 16px fields stop iOS zooming in on focus; small chips get an
+   invisible 44px hit area (the drawn chip keeps its size). */
+@media(pointer:coarse){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:16px}
+ .lib-pill,.ttab,.mapmode .mm,.fbrow button,.arena-welcome .aw-begin{position:relative}
+ .lib-pill::after,.ttab::after,.mapmode .mm::after,.arena-welcome .aw-begin::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+ .fbrow button::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+ table.lb th{padding-top:16px;padding-bottom:16px}
+ .resumebar button.ghost,.newchat,.empty-cta{min-height:44px}
+ #chooser-ov .ekch-close{width:44px;height:44px}
+ #chooser-ov .ekch-chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+}
+/* iPhone notch / home indicator (viewport-fit=cover): keep the app clear of the safe areas. */
+@media(max-width:1024px){
+ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ #drawer{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)}
+ .drawerhead .x{width:44px;height:44px;margin:-10px -10px -10px auto;font-size:22px}
+ .chatitem .ct{font-size:14px}
+ .modes-ov{padding:max(24px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px))}
+ .modes-card{max-height:88dvh}
+}
+/* Tablets in the desktop layout (901–1024px, e.g. iPad landscape / iPad Pro portrait): the rail
+   + split pane leave too little width for one editor toolbar row, so let it wrap. */
+@media(min-width:901px) and (max-width:1024px){
+ .edtoolbar{flex-wrap:wrap}
+ .edtoolbar .grow{display:none}
+}
+/* touch screens in the desktop layout (iPads): thumb-sized header controls */
+@media(min-width:901px) and (pointer:coarse){
+ header .tab,#penaltybtn,#timerbtn,#wrapbtn,#chatsbtn{min-height:44px}
+}
+@media(max-width:900px){
+ body{height:100dvh}   /* 100vh is the tallest viewport on phones: the bottom nav sat under the URL bar */
+ /* bottom nav: five slots (the rest are in the More sheet) + the home-indicator inset */
+ #mnav{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+ #mnav .ni{flex:1 1 0;min-width:0;max-width:96px;min-height:48px;padding:6px 4px;font-size:10px;letter-spacing:.04em}
+ #mnav .ni .nlabel{display:inline}
+ .mmore.open{display:flex;flex-direction:column;position:fixed;z-index:85;right:max(10px,env(safe-area-inset-right,0px));
+   bottom:calc(var(--ek-nav,72px) + 8px);width:min(260px,calc(100vw - 20px));max-height:calc(100dvh - var(--ek-nav,72px) - 24px);overflow-y:auto;
+   padding:8px;gap:2px;border-radius:12px;background:linear-gradient(160deg,rgba(30,24,18,.99),rgba(14,11,26,.99));
+   border:1px solid var(--line-gold);box-shadow:0 20px 50px -14px rgba(0,0,0,.8)}
+ .mmore .mm-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;border-radius:8px;
+   font-family:var(--f-title);font-size:16px;color:var(--parch-dim);background:none;border:1px solid transparent;cursor:pointer;text-align:left}
+ .mmore .mm-item[hidden]{display:none}
+ .mmore .mm-item.on{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.08)}
+ .mmore .mm-item svg{flex:none}
+ .mmore .mm-logout{margin:4px 0 0;padding-top:4px;border-top:1px solid var(--line-soft)}
+ .mmore .mm-logout .mm-item{color:var(--vermilion-glow)}
+ /* the arena ⋯ menu also offers the mode picker (it otherwise lives in the editor slide-over) */
+ body[data-view="practice"].hdrmenu .hdr-tray > .hdr-mode{display:flex;align-items:center;gap:6px;width:100%;min-height:46px;
+   border-radius:8px;padding:9px 12px;font-family:var(--f-title);font-size:14px;color:var(--gold-bright);
+   background:rgba(231,182,75,.08);border:1px solid var(--line-gold);cursor:pointer;text-align:left}
+ /* the editor slide-over covers the notch in landscape */
+ body[data-view="practice"] #practice > .col:not(.chat){padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ /* a long code line scrolls inside its bubble instead of widening the thread */
+ body[data-view="practice"] .msg{min-width:0;overflow-wrap:anywhere}
+ body[data-view="practice"] .msg pre{overflow-x:auto}
+ body[data-view="practice"] .log > .onb-threshold{flex-shrink:0}   /* the intro card was squashed and clipped its last line */
+}
+@media(max-width:560px){
+ /* Forest: the title and the floating map-style switch collide on a phone, so the title row
+    takes its own band above the map. */
+ .treehead{position:relative;background:none}
+}
+@media(max-height:480px) and (max-width:1000px){
+ #mnav{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ #mnav .ni{min-height:38px;padding:3px 6px;font-size:9px}
+}
 </style></head><body data-view="practice">
 <header>
   <div class="brand"><div class="logo"><span class="bowmark"><svg width="18" height="23" viewBox="0 0 58 76" aria-hidden="true"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.6"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2.4"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2.4" stroke-linecap="round"/></svg></span> <span class="g">EKALAVYA</span></div><div class="creed">स्वाध्याय · साधना · सिद्धि</div></div>
@@ -2228,6 +2318,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   <!-- .hdr-tray is display:contents on desktop (transparent to layout → desktop pixel-identical);
        on phones these three fold into a tap-to-open ⋯ popover so the slim bar stays chat-first. -->
   <div class="hdr-tray">
+  <button class="hdr-mode" onclick="document.body.classList.remove('hdrmenu');openModes()" title="Choose a mode"><span class="ml-g">◈</span> <span class="hdr-modelabel">Daily practice</span> <span class="ml-caret">▾</span></button>
   <button id="penaltybtn" onclick="togglePenalty()" title="Turn the cheat penalty on or off">☠ penalty on</button>
   <span class="timerwrap">
     <button id="timerbtn" onclick="toggleTimerMenu(event)" title="Optional focus timer — never ends the session on its own">⏱ Timer</button>
@@ -2438,11 +2529,18 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   <button class="ni" data-rail="tree" onclick="railGo('tree')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Forest</span></button>
   <button class="ni center" data-rail="practice" onclick="railGo('practice')"><span class="orb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="#2a1c07" stroke-width="2"/><line x1="4" y1="12" x2="20" y2="12" stroke="#2a1c07" stroke-width="2"/></svg></span><span class="nlabel" style="margin-top:2px">Practice</span></button>
   <button class="ni" data-rail="library" onclick="railGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Library</span></button>
-  <button class="ni mnav-lb" data-rail="leaderboard" onclick="railGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Board</span></button>
-  <button class="ni" data-rail="settings" onclick="railGo('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Settings</span></button>
-  <button class="ni" data-rail="profile" onclick="railGo('profile')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Profile</span></button>
-  <button class="ni mnav-admin" data-rail="admin" onclick="railGo('admin')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Admin</span></button>
+  <button class="ni mnav-more" id="mnavmore" onclick="toggleMoreNav(event)" aria-haspopup="true" aria-expanded="false" aria-controls="mmore"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg><span class="nlabel">More</span></button>
 </nav>
+<!-- phones only: the sections that do not fit the bottom bar. #mnav (and so this sheet) never shows on desktop. -->
+<div id="mmore" class="mmore" role="menu" aria-label="More sections">
+  <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
+  <button class="mm-item" data-rail="priorities" onclick="moreGo('priorities')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></button>
+  <button class="mm-item mnav-lb" data-rail="leaderboard" onclick="moreGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span>Leaderboard</span></button>
+  <button class="mm-item" data-rail="settings" onclick="moreGo('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="currentColor" stroke-width="1.5"/></svg><span>Settings</span></button>
+  <button class="mm-item" data-rail="profile" onclick="moreGo('profile')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg><span>Profile</span></button>
+  <button class="mm-item mnav-admin" data-rail="admin" onclick="moreGo('admin')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg><span>Admin</span></button>
+  <form method="post" action="/logout" class="mm-logout"><button type="submit" class="mm-item">⎋ Log out</button></form>
+</div>
 
 <div id="drawerscrim" onclick="closeDrawer()"></div>
 <div id="drawer">
@@ -2547,6 +2645,7 @@ function showView(v){
   document.body.setAttribute('data-view', v);
   // keep both nav surfaces in sync with the active view
   document.querySelectorAll('#prail .rail-item,#mnav .ni').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
+  syncMoreNav();   // phones: light up "More" when the active view lives in its sheet
   // re-apply the mobile chat-first Practice layout every time Practice is (re-)shown — this setup
   // used to run once at boot, so reaching Practice AFTER landing on the Forest left it broken.
   if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); }
@@ -2560,6 +2659,34 @@ function showView(v){
   if(v==='admin') loadAdmin();
 }
 function railGo(v){ showView(v); }
+/* Phones: the bottom bar keeps five slots; the other sections (Chats, Priorities, Leaderboard,
+   Profile, Settings, Admin, Log out) live in a "More" sheet that opens above the bar. The bar and
+   the sheet are display:none on desktop, so none of this is reachable there. */
+function syncMoreNav(){
+  const b=document.getElementById('mnavmore'), sheet=document.getElementById('mmore'); if(!b||!sheet) return;
+  const v=document.body.dataset.view;
+  b.classList.toggle('on', !!sheet.querySelector('.mm-item[data-rail="'+v+'"]'));
+  sheet.querySelectorAll('.mm-item[data-rail]').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
+}
+function closeMoreNav(){
+  const sheet=document.getElementById('mmore'); if(sheet) sheet.classList.remove('open');
+  const b=document.getElementById('mnavmore'); if(b) b.setAttribute('aria-expanded','false');
+}
+function toggleMoreNav(e){
+  if(e) e.stopPropagation();
+  const sheet=document.getElementById('mmore'), open=!sheet.classList.contains('open');
+  sheet.classList.toggle('open', open);
+  document.getElementById('mnavmore').setAttribute('aria-expanded', open?'true':'false');
+}
+function moreGo(v){
+  closeMoreNav();
+  if(v==='chats'){ openDrawer(); return; }
+  railGo(v);
+}
+document.addEventListener('click',function(e){
+  const sheet=document.getElementById('mmore');
+  if(sheet && sheet.classList.contains('open') && !e.target.closest('#mmore')) closeMoreNav();
+});
 
 // Keyboard a11y: primary click-only controls (segmented tabs, artifact/library pills, artifact
 // cards) are focusable spans/divs — let Enter/Space activate them like a button. Delegated so it
@@ -3047,6 +3174,19 @@ document.addEventListener('click',function(e){
   ta.addEventListener('blur',()=>{ document.body.classList.remove('kbtyping'); });
   if(window.visualViewport){ window.visualViewport.addEventListener('resize',()=>{
     if(document.body.classList.contains('kbtyping')) scrollLatest(); }); }
+  /* iOS Safari ignores interactive-widget=resizes-content: the keyboard overlays the page and 100dvh
+     does not shrink, so the composer would sit behind it. Publish the visible height as --vvh (the
+     phone CSS sizes the arena from it) and undo the page scroll iOS adds when an input is focused.
+     On Android Chrome --vvh equals 100dvh, so nothing changes there. Phones only; skipped while the
+     page is pinch-zoomed so zooming does not resize the layout. */
+  const vv=window.visualViewport; if(!vv) return;
+  const syncVV=()=>{
+    if(!ekMobile()){ document.body.style.removeProperty('--vvh'); return; }
+    if(Math.abs(vv.scale-1)>0.01) return;
+    document.body.style.setProperty('--vvh', Math.round(vv.height)+'px');
+    if(document.body.classList.contains('kbtyping') && (window.scrollY||vv.offsetTop)) window.scrollTo(0,0);
+  };
+  vv.addEventListener('resize',syncVV); vv.addEventListener('scroll',syncVV); syncVV();
 })();
 /* Mobile chat-first Practice setup — IDEMPOTENT so it can run at boot AND every time Practice
    becomes the active view (via showView). It was previously a run-once IIFE, which broke the
@@ -3064,7 +3204,9 @@ function syncMobilePractice(){
   // phones: the desktop placeholder ("type your answer…  (Shift+Enter for a new line)") wraps to
   // two lines and clips in the compact input, so use a short one that fits a single line. Desktop
   // keeps the full hint.
-  if(ta) ta.setAttribute('placeholder', ekMobile() ? 'Ask Ekalavya…' : _DESK_CHAT_PH);
+  // touch tablets in the desktop layout (901-1024px) have no Shift key either and the same clipping
+  const shortPh = ekMobile() || window.matchMedia('(max-width:1024px) and (pointer:coarse)').matches;
+  if(ta) ta.setAttribute('placeholder', shortPh ? 'Ask Ekalavya…' : _DESK_CHAT_PH);
   // showView() sets #practice's inline display to 'grid' (the desktop split-pane). On phones the
   // chat-first arena wants a flex COLUMN (log grows, composer pinned to the bottom via margin-top:
   // auto). An inline style beats the stylesheet's mobile `display:flex`, so when Practice is
@@ -3211,8 +3353,9 @@ if(window.require){
   require.config({paths:{vs:'/static/monaco/vs'}});
   require(['vs/editor/editor.main'], function(){
     monaco.editor.defineTheme('ek',{base:'vs-dark',inherit:true,rules:[],colors:{'editor.background':'#0a1018'}});
+    // fontSize is 16 on touch screens: iOS zooms the page into any field smaller than 16px
     editor = monaco.editor.create(document.getElementById('editor'),
-      {value:"# write your solution here\n",language:'python',theme:'ek',fontSize:14,minimap:{enabled:false},
+      {value:"# write your solution here\n",language:'python',theme:'ek',fontSize:(window.matchMedia('(pointer:coarse)').matches?16:14),minimap:{enabled:false},
        scrollBeyondLastLine:false,automaticLayout:true,fontFamily:"'JetBrains Mono',monospace"});
     editor.onDidPaste(e=>{  // measure the paste; only a big one that dominates the solution counts
       try{ const n=editor.getModel().getValueLengthInRange(e.range); if(n>biggestPaste) biggestPaste=n; }catch(_){}
@@ -3866,13 +4009,18 @@ const MODES=[
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
  {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',   d:'Prep a real role end to end, round by round.',      c:'gold'},
 ];
-function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m) document.getElementById('modelabel').textContent=m.t; }
+function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m){ document.getElementById('modelabel').textContent=m.t;
+  document.querySelectorAll('.hdr-modelabel').forEach(x=>x.textContent=m.t); } }  // .hdr-modelabel: the phone ⋯ menu copy
 function openModes(){
   document.getElementById('modesgrid').innerHTML = MODES.map(m=>
     `<button class="modetile ${m.c}${m.v===mode?' cur':''}" onclick="pickMode('${m.v}')">`+
     `<span class="mt-g">${m.g}</span><span class="mt-body"><span class="mt-t">${m.t}</span>`+
     `<span class="mt-d">${m.d}</span></span></button>`).join('');
-  document.getElementById('modes').classList.add('on');
+  const ov=document.getElementById('modes');
+  // Phones: #modes sits inside the editor slide-over, which is translated off-screen while closed, so a
+  // position:fixed child would open off-screen too. Lift it to <body> there. Desktop keeps it in place.
+  if(ekMobile() && ov.parentNode!==document.body){ document.body.appendChild(ov); }
+  ov.classList.add('on');
 }
 function closeModes(){ document.getElementById('modes').classList.remove('on'); }
 function pickMode(v){

@@ -132,3 +132,9 @@
 .ek-3dlabel[data-ek-kind=tick], .ek-3dlabel[data-ek-kind=axis] { background: rgba(10, 13, 28, .82); border-radius: 4px; padding: 0 3px; text-shadow: none; }
 .ek-3dlabel[data-ek-kind=label] { font-size: 15px; background: rgba(10, 13, 28, .7); border-radius: 4px; padding: 0 3px; text-shadow: none; }
 .ek-3dlabel[data-ek-kind=tick] { font-size: 10.5px; font-weight: 400; }
+/* Touch screens: a vertical swipe that starts on a 3D scene scrolls the page instead of trapping
+   it; a sideways drag still orbits. OrbitControls sets touch-action:none inline on the canvas,
+   hence !important. Mouse/trackpad pointers are unaffected. */
+@media (pointer: coarse) {
+  .ek-3d, .ek-3d canvas { touch-action: pan-y !important; }
+}
