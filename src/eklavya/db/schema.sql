@@ -143,6 +143,19 @@ CREATE TABLE IF NOT EXISTS tutor_turns (
 CREATE INDEX IF NOT EXISTS idx_tutor_turns_session ON tutor_turns(session_id);
 CREATE INDEX IF NOT EXISTS idx_tutor_turns_concept ON tutor_turns(concept);
 
+-- Cross-track bridges: optional teaching links from one concept to a concept in another track.
+-- Enrichment only: never a prerequisite, never gates progress. Names are plain text (no FK) so a
+-- bridge to a concept an account doesn't have is simply ignored.
+CREATE TABLE IF NOT EXISTS concept_bridges (
+    id         INTEGER PRIMARY KEY,
+    concept    TEXT NOT NULL,
+    to_concept TEXT NOT NULL,
+    kind       TEXT,
+    exercise   TEXT,
+    breaks_at  TEXT,
+    UNIQUE (concept, to_concept)
+);
+
 -- What the learner has actually learned, and the evidence for it.
 CREATE TABLE IF NOT EXISTS concepts (
     id          INTEGER PRIMARY KEY,
