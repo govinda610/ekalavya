@@ -26,7 +26,9 @@ def fresh():
 def test_remember_and_recall_roundtrip():
     tools.remember_preference("teaching_style", "teach by typing code in, not pasting")
     tools.remember_preference("spoilers", "no spoilers")
-    out = tools.recall_preferences()
+    from eklavya import report
+
+    out = report.preferences_block()
     assert "teaching_style: teach by typing code in, not pasting" in out
     assert "spoilers: no spoilers" in out
 
@@ -42,17 +44,21 @@ def test_remember_is_an_upsert_on_key():
 
 
 def test_empty_key_ignored():
+    from eklavya import report
+
     tools.remember_preference("   ", "whatever")
-    assert tools.recall_preferences() == "(no learning preferences saved yet)"
+    assert report.preferences_block() == ""
 
 
-def test_recall_when_none():
-    assert tools.recall_preferences() == "(no learning preferences saved yet)"
+def test_preferences_block_when_none():
+    from eklavya import report
+
+    assert report.preferences_block() == ""
 
 
 def test_tools_registered_in_shared_toolset():
     assert tools.remember_preference in tools.AGENT_TOOLS
-    assert tools.recall_preferences in tools.AGENT_TOOLS
+    assert not hasattr(tools, "recall_preferences")  # surfaced every turn instead of fetched
 
 
 def test_preferences_injected_into_session_context():

@@ -200,14 +200,14 @@ def campaign(
     from . import progress, prompts
     from .agent import build_agent
     from .chat import chat_loop
-    from .tools import SESSION_TOOLS
+    from .tools import tools_for
 
     init_db()
     p = _configured_provider(provider)
 
     banner.render(console)
     console.print(f"\n[dim]strategist: {p.label} · {p.default_model} · {minutes} min[/]\n")
-    agent = build_agent(prompts.CAMPAIGN, SESSION_TOOLS, provider=p.key)
+    agent = build_agent(prompts.CAMPAIGN, tools_for("campaign"), provider=p.key)
     progress.start_session(minutes, mode="campaign")
     try:
         chat_loop(agent,

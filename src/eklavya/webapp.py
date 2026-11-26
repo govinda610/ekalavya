@@ -94,7 +94,7 @@ def create_app():
     from .dashboard import render as render_dashboard
     from .db import init_db
     from .providers import pick
-    from .tools import AIINTERVIEW_TOOLS, ONBOARDING_TOOLS, SESSION_TOOLS
+    from .tools import tools_for
     from .tui import _chunk_text
 
     from . import config
@@ -106,7 +106,6 @@ def create_app():
     # Agents cached per (user_id, mode) — each user gets their own, built against their own
     # checkpointer/workspace via the contextvar at build time.
     agents: dict = {}
-    _TOOLS = {"onboard": ONBOARDING_TOOLS, "aiinterview": AIINTERVIEW_TOOLS}
 
     def _current_user_id() -> str:
         return config.paths().home.name  # the bound account's home is …/users/<uid>
@@ -150,7 +149,7 @@ def create_app():
 
         mode = mode if mode in _PROMPTS else "practice"
         uid = user_id or _current_user_id()
-        tools = _TOOLS.get(mode, SESSION_TOOLS)
+        tools = tools_for(mode)
         if settings.get_provider() == "auto":
             # Sticky-auto: no pinned lead — the balancer keeps every session on ONE provider
             # (highest-priority configured+eligible, per config.PROVIDER_ORDER) so its prompt
