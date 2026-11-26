@@ -311,7 +311,7 @@ def _as_list(value, field: str) -> list | None:
 
 def save_baseline(pillars: list | str | None = None, ratings: list | str | None = None,
                   goals: list | str | None = None, curriculum: list | str | None = None,
-                  replace_curriculum: bool = False) -> str:
+                  replace_curriculum: bool = False, priorities: list | str | None = None) -> str:
     """Persist onboarding results (or later edits) in ONE call — upserts any subset.
 
     - pillars:    the pillars in the intended TACKLE ORDER (foundational first). The LIST ORDER
@@ -326,9 +326,13 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     - goals:      list of {"horizon","text","deadline"?} — horizon in long/medium/short/adhoc
     - curriculum: list of {"concept","prereqs"?,"pillar"?} — prereqs a PIPE-delimited (|) list of exact concept names
     - replace_curriculum: True to clear the existing curriculum tree before adding
+    - priorities: list of {"pillar","horizon","rank"?} — horizon now|next|later|paused|none
+                  (several pillars can be "now" at once; "none" clears it). Set them with the
+                  learner, never on your own.
     """
     pillars, ratings = _as_list(pillars, "pillars"), _as_list(ratings, "ratings")
     goals, curriculum = _as_list(goals, "goals"), _as_list(curriculum, "curriculum")
+    priorities = _as_list(priorities, "priorities")
     n = {"pillars": 0, "ratings": 0, "goals": 0, "curriculum": 0}
     for i, p in enumerate(pillars or []):
         if isinstance(p, dict):
@@ -350,8 +354,12 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
             add_curriculum(c["concept"], c.get("prereqs", ""), c.get("pillar", ""),
                            c.get("subject", DEFAULT_SUBJECT))
             n["curriculum"] += 1
-    return (f"saved: {n['pillars']} pillars, {n['ratings']} ratings, "
-            f"{n['goals']} goals, {n['curriculum']} curriculum nodes")
+    out = (f"saved: {n['pillars']} pillars, {n['ratings']} ratings, "
+           f"{n['goals']} goals, {n['curriculum']} curriculum nodes")
+    if priorities:
+        from . import priorities as prio
+        out += f", {prio.save_priorities(priorities)} priorities"
+    return out
 
 
 # The unified toolset is defined once at the bottom of this module — see AGENT_TOOLS.
@@ -373,16 +381,28 @@ def suggest_focus(minutes: int = 30) -> str:
 
     Use this at the start of a session to plan. `minutes` hints how much to fit.
     """
+    from . import priorities
     from .scheduling import due_now
     from .scoring import level_of
 
+    # Draw from the learner's "now" pillars, or (with none set) from what they have practised,
+    # so newly added, untouched tracks never take over the session on their own.
+    focus = priorities.focus_pillars()
     conn = connect()
     try:
-        weak = conn.execute(
-            """SELECT p.name AS pillar, r.axis AS axis, r.rating AS rating
-               FROM ratings r JOIN pillars p ON p.id = r.pillar_id
-               ORDER BY r.rating ASC LIMIT 5"""
-        ).fetchall()
+        if focus:
+            marks = ",".join("?" * len(focus))
+            weak = conn.execute(
+                f"""SELECT p.name AS pillar, r.axis AS axis, r.rating AS rating
+                    FROM ratings r JOIN pillars p ON p.id = r.pillar_id
+                    WHERE p.name IN ({marks}) ORDER BY r.rating ASC LIMIT 5""", focus
+            ).fetchall()
+        else:
+            weak = conn.execute(
+                """SELECT p.name AS pillar, r.axis AS axis, r.rating AS rating
+                   FROM ratings r JOIN pillars p ON p.id = r.pillar_id
+                   ORDER BY r.rating ASC LIMIT 5"""
+            ).fetchall()
         # Error patterns: concepts fumbled MORE THAN ONCE and still unresolved — a
         # recurring gap to attack as a pattern, not a one-off (the misconceptions ledger
         # is written by schedule_review and the graders).
@@ -397,6 +417,9 @@ def suggest_focus(minutes: int = 30) -> str:
         conn.close()
     n_items = max(1, min(6, minutes // 10))
     lines = [f"Time budget: ~{minutes} min → aim for about {n_items} item(s)."]
+    prio = priorities.summary_line()
+    if prio:
+        lines.append(prio)
     if weak:
         lines.append("Weakest cells (target these):")
         lines += [f"  - {r['pillar']} / {r['axis']} ({level_of(r['rating'])})" for r in weak]

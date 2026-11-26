@@ -657,6 +657,22 @@ def create_app():
 
     _HANDLE_RE = _re.compile(r"^[A-Za-z0-9_-]{3,24}$")
 
+    @app.get("/api/priorities")
+    def priorities_get() -> dict:
+        from . import priorities
+        return {"pillars": priorities.list_priorities(), "horizons": list(priorities.HORIZONS)}
+
+    @app.post("/api/priorities")
+    def priorities_post(payload: dict) -> dict:
+        from fastapi import HTTPException
+
+        from . import priorities
+        try:
+            priorities.save_priorities(list(payload.get("items") or []))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"pillars": priorities.list_priorities()}
+
     @app.get("/api/leaderboard")
     def leaderboard_get(sort: str = "score", dir: str = "desc") -> dict:
         from . import leaderboard
@@ -1561,6 +1577,24 @@ button:disabled{opacity:.42;cursor:default}
 
 /* Leaderboard view (deployed only) — forest/award-tier styling */
 .lb-wrap{padding:26px 26px 60px;max-width:1080px;margin:0 auto}
+/* Priorities page: Now / Next / Later / Paused columns of pillars */
+.pr-wrap{padding:26px 26px 60px;max-width:1180px;margin:0 auto}
+.pr-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
+.pr-col{background:var(--card-surface);border:1px solid var(--line-soft);border-radius:10px;padding:12px;min-height:120px}
+.pr-col h3{font-family:var(--f-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-bright);margin:2px 4px 10px}
+.pr-col h3 small{display:block;font-family:var(--f-serif);font-style:italic;letter-spacing:0;text-transform:none;color:var(--parch-dim);font-size:12px;margin-top:3px}
+.pr-item{border:1px solid var(--line-soft);border-radius:8px;padding:9px 10px;margin-bottom:8px;background:rgba(6,9,20,.35)}
+.pr-item .pr-name{font-family:var(--f-title);font-size:14px;color:var(--parch)}
+.pr-item .pr-sub{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);margin-top:2px}
+.pr-item .pr-warn{font-family:var(--f-serif);font-style:italic;font-size:12.5px;color:var(--vermilion-glow);margin-top:5px}
+.pr-item .pr-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.pr-item .pr-acts button{font-family:var(--f-mono);font-size:10.5px;color:var(--parch-dim);background:none;border:1px solid var(--line-soft);border-radius:5px;padding:4px 7px;cursor:pointer;min-height:28px}
+.pr-item .pr-acts button:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
+.pr-empty{font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-mute);padding:4px}
+.pr-unset{margin-top:18px}
+.pr-unset summary{cursor:pointer;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--parch-dim)}
+.pr-unset .pr-cols{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+@media(max-width:900px){.pr-cols{grid-template-columns:1fr}.pr-item .pr-acts button{min-height:40px;padding:8px 10px}}
 .lb-head{display:flex;align-items:flex-end;gap:14px;margin-bottom:6px;flex-wrap:wrap}
 .lb-head .lb-title{font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);line-height:1.1}
 .lb-head .lb-sub{font-family:var(--f-serif);font-style:italic;font-size:15px;color:var(--parch-dim)}
@@ -2203,6 +2237,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg> Forest Map</div>
     <div class="rail-item" data-rail="library" onclick="railGo('library')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg> Library</div>
     <div class="rail-group">Progress</div>
+    <div class="rail-item" data-rail="priorities" onclick="railGo('priorities')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></div>
     <div class="rail-item" data-rail="prog" onclick="railGo('prog')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M3 11 L12 4 L21 11 V21 H3 Z" stroke="currentColor" stroke-width="1.6"/></svg> Overview</div>
     <div class="rail-item rail-lb" data-rail="leaderboard" onclick="railGo('leaderboard')" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg> Leaderboard</div>
     <div class="rail-item" data-rail="profile" onclick="railGo('profile')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg> Profile</div>
@@ -2317,6 +2352,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   </div>
   <div id="library"></div>
   <div id="settings"></div>
+  <div id="priorities"></div>
   <div id="leaderboard"></div>
   <div id="admin"></div>
   </div>
@@ -2482,7 +2518,7 @@ function beginSession(){
 // The rail carries Practice/Overview(prog)/Forest Map(tree)/Library/Settings.
 // Dashboard+Journey+Effectiveness are now ONE unified Overview.
 function showView(v){
-  const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block'};
+  const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block'};
   for(const id of Object.keys(DISP)){ const el=document.getElementById(id); if(el) el.style.display = (id===v)?DISP[id]:'none'; }
   // Mark the active rail on <body> so CSS can (on mobile) hide the editor-only header controls
   // + the XP HUD on non-Arena views, reclaiming ~200px, and give the Forest a full-height pane.
@@ -2497,6 +2533,7 @@ function showView(v){
   if(v==='tree') showMap();
   if(v==='library') loadLibrary();
   if(v==='settings') loadSettings();
+  if(v==='priorities') loadPriorities();
   if(v==='leaderboard') loadLeaderboard();
   if(v==='admin') loadAdmin();
 }
@@ -2608,6 +2645,55 @@ const LB_COLS=[
 function lbSortBy(key){
   if(_lbSort===key){ _lbDir=(_lbDir==='desc')?'asc':'desc'; } else { _lbSort=key; _lbDir=(key==='handle')?'asc':'desc'; }
   loadLeaderboard();
+}
+const PR_LABEL={now:'Now',next:'Next',later:'Later',paused:'Paused'};
+const PR_HINT={now:'working on these in parallel',next:'short list for after',later:'long term',paused:'on hold for now'};
+let _prPillars=[];
+function loadPriorities(){
+  const root=document.getElementById('priorities');
+  fetch('/api/priorities').then(r=>r.json()).then(d=>{ _prPillars=d.pillars||[]; root.innerHTML=renderPriorities(); })
+    .catch(()=>{ root.innerHTML="<div class='pr-wrap'><div class='lb-empty'>Could not load your priorities.</div></div>"; });
+}
+function _prCard(p){
+  const n=esc(p.name), btn=(act,arg,label,title)=>"<button data-pr='"+act+"' data-name='"+n+"' data-arg='"+arg+"'"+
+    (title?" title='"+title+"'":"")+">"+label+"</button>";
+  const acts=['now','next','later','paused'].filter(h=>h!==p.horizon).map(h=>btn('set',h,'→ '+PR_LABEL[h])).join('');
+  const order=p.horizon?(btn('move','-1','↑','Move up')+btn('move','1','↓','Move down')+btn('set','none','✕','Clear')):'';
+  const warn=(p.warnings||[]).map(w=>"<div class='pr-warn'>"+esc(w)+" — ask the tutor for a short primer first, or go ahead.</div>").join('');
+  return "<div class='pr-item'><div class='pr-name'>"+n+"</div><div class='pr-sub'>"+esc(p.subject)+(p.practised?' · practised':'')+"</div>"+
+    warn+"<div class='pr-acts'>"+order+acts+"</div></div>";
+}
+document.addEventListener('click',function(e){
+  const b=e.target.closest && e.target.closest('#priorities button[data-pr]'); if(!b) return;
+  if(b.dataset.pr==='set') prSet(b.dataset.name,b.dataset.arg); else prMove(b.dataset.name,+b.dataset.arg);
+});
+function renderPriorities(){
+  const cols=['now','next','later','paused'].map(h=>{
+    const items=_prPillars.filter(p=>p.horizon===h).sort((a,b)=>a.rank-b.rank);
+    return "<div class='pr-col'><h3>"+PR_LABEL[h]+"<small>"+PR_HINT[h]+"</small></h3>"+
+      (items.map(_prCard).join('')||"<div class='pr-empty'>Nothing here yet.</div>")+"</div>";
+  }).join('');
+  const unset=_prPillars.filter(p=>!p.horizon);
+  return "<div class='pr-wrap'><div class='lb-head'><div><div class='lb-title'>Priorities</div>"+
+    "<div class='lb-sub'>What you are working on now, next and later. Several tracks can run in parallel. "+
+    "You can also just tell the tutor.</div></div></div><div class='pr-cols'>"+cols+"</div>"+
+    (unset.length?"<details class='pr-unset'"+(_prPillars.some(p=>p.horizon)?'':' open')+"><summary>Not prioritised ("+unset.length+")</summary>"+
+      "<div class='pr-cols'>"+unset.map(_prCard).join('')+"</div></details>":'')+"</div>";
+}
+function _prSave(items){
+  return fetch('/api/priorities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items})})
+    .then(r=>r.json()).then(d=>{ if(d.pillars){ _prPillars=d.pillars; document.getElementById('priorities').innerHTML=renderPriorities(); } });
+}
+function prSet(name,h){
+  const rank=_prPillars.filter(p=>p.horizon===h).length;
+  return _prSave([{pillar:name,horizon:h,rank}]);
+}
+function prMove(name,delta){
+  const p=_prPillars.find(x=>x.name===name); if(!p||!p.horizon) return;
+  const col=_prPillars.filter(x=>x.horizon===p.horizon).sort((a,b)=>a.rank-b.rank);
+  const i=col.indexOf(p), j=i+delta; if(j<0||j>=col.length) return;
+  [col[i],col[j]]=[col[j],col[i]];
+  return _prSave(col.map((x,k)=>({pillar:x.name,horizon:x.horizon,rank:k,note:x.note})));
 }
 function loadLeaderboard(){
   const root=document.getElementById('leaderboard');
