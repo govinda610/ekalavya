@@ -1076,7 +1076,7 @@ def _mount_auth(app) -> None:
 # --- the single-page front-end ---------------------------------------------
 
 _INDEX = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,interactive-widget=resizes-content"><title>Ekalavya</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Ekalavya</title>
 <link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <link rel="stylesheet" href="/static/hljs-github-dark.min.css">
@@ -2203,6 +2203,87 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  body[data-view="practice"] #edtoggle{padding:10px 8px;font-size:10px;letter-spacing:.02em}
  body[data-view="practice"] .hud{max-width:30px}
  body[data-view="practice"] .hud .flame{display:none}
+}
+/* ============================================================================
+   PHONE + TABLET COMPATIBILITY PASS. Every rule below sits inside a small-screen
+   (≤1024px) or touch-only (hover:none / pointer:coarse) media query, so laptops and
+   desktops render exactly as before. ============================================ */
+/* Touch screens have no hover: keep hover-revealed controls visible and thumb-sized, and drop
+   hover "lift" transforms that would otherwise stick after a tap. */
+@media(hover:none){
+ html{-webkit-tap-highlight-color:rgba(231,182,75,.16)}
+ .chatitem{padding-top:4px;padding-bottom:4px;padding-right:2px}
+ .chatitem .cedit{opacity:.85;width:44px;height:44px;display:inline-flex;align-items:center;justify-content:center;border-radius:8px}
+ .chatitem .cedit .bico{width:16px;height:16px}
+ .modetile:hover,.fbrow button:hover,#prail .rail-new:hover{transform:none}
+}
+/* Coarse pointers (phones, tablets): 16px fields stop iOS zooming in on focus; small chips get an
+   invisible 44px hit area (the drawn chip keeps its size). */
+@media(pointer:coarse){
+ input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:16px}
+ .lib-pill,.ttab,.mapmode .mm,.fbrow button,.arena-welcome .aw-begin{position:relative}
+ .lib-pill::after,.ttab::after,.mapmode .mm::after,.arena-welcome .aw-begin::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+ .fbrow button::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
+ table.lb th{padding-top:16px;padding-bottom:16px}
+ .resumebar button.ghost,.newchat,.empty-cta{min-height:44px}
+ #chooser-ov .ekch-close{width:44px;height:44px}
+ #chooser-ov .ekch-chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+}
+/* iPhone notch / home indicator (viewport-fit=cover): keep the app clear of the safe areas. */
+@media(max-width:1024px){
+ body{padding-top:env(safe-area-inset-top,0px);padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ #drawer{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);padding-left:env(safe-area-inset-left,0px)}
+ .drawerhead .x{width:44px;height:44px;margin:-10px -10px -10px auto;font-size:22px}
+ .chatitem .ct{font-size:14px}
+ .modes-ov{padding:max(24px,env(safe-area-inset-top,0px)) max(24px,env(safe-area-inset-right,0px)) max(24px,env(safe-area-inset-bottom,0px)) max(24px,env(safe-area-inset-left,0px))}
+ .modes-card{max-height:88dvh}
+}
+/* Tablets in the desktop layout (901–1024px, e.g. iPad landscape / iPad Pro portrait): the rail
+   + split pane leave too little width for one editor toolbar row, so let it wrap. */
+@media(min-width:901px) and (max-width:1024px){
+ .edtoolbar{flex-wrap:wrap}
+ .edtoolbar .grow{display:none}
+}
+/* touch screens in the desktop layout (iPads): thumb-sized header controls */
+@media(min-width:901px) and (pointer:coarse){
+ header .tab,#penaltybtn,#timerbtn,#wrapbtn,#chatsbtn{min-height:44px}
+}
+@media(max-width:900px){
+ body{height:100dvh}   /* 100vh is the tallest viewport on phones: the bottom nav sat under the URL bar */
+ /* bottom nav: five slots (the rest are in the More sheet) + the home-indicator inset */
+ #mnav{padding-bottom:calc(12px + env(safe-area-inset-bottom,0px))}
+ #mnav .ni{flex:1 1 0;min-width:0;max-width:96px;min-height:48px;padding:6px 4px;font-size:10px;letter-spacing:.04em}
+ #mnav .ni .nlabel{display:inline}
+ .mmore.open{display:flex;flex-direction:column;position:fixed;z-index:85;right:max(10px,env(safe-area-inset-right,0px));
+   bottom:calc(var(--ek-nav,72px) + 8px);width:min(260px,calc(100vw - 20px));max-height:calc(100dvh - var(--ek-nav,72px) - 24px);overflow-y:auto;
+   padding:8px;gap:2px;border-radius:12px;background:linear-gradient(160deg,rgba(30,24,18,.99),rgba(14,11,26,.99));
+   border:1px solid var(--line-gold);box-shadow:0 20px 50px -14px rgba(0,0,0,.8)}
+ .mmore .mm-item{display:flex;align-items:center;gap:12px;width:100%;min-height:48px;padding:10px 12px;border-radius:8px;
+   font-family:var(--f-title);font-size:16px;color:var(--parch-dim);background:none;border:1px solid transparent;cursor:pointer;text-align:left}
+ .mmore .mm-item[hidden]{display:none}
+ .mmore .mm-item.on{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.08)}
+ .mmore .mm-item svg{flex:none}
+ .mmore .mm-logout{margin:4px 0 0;padding-top:4px;border-top:1px solid var(--line-soft)}
+ .mmore .mm-logout .mm-item{color:var(--vermilion-glow)}
+ /* the arena ⋯ menu also offers the mode picker (it otherwise lives in the editor slide-over) */
+ body[data-view="practice"].hdrmenu .hdr-tray > .hdr-mode{display:flex;align-items:center;gap:6px;width:100%;min-height:46px;
+   border-radius:8px;padding:9px 12px;font-family:var(--f-title);font-size:14px;color:var(--gold-bright);
+   background:rgba(231,182,75,.08);border:1px solid var(--line-gold);cursor:pointer;text-align:left}
+ /* the editor slide-over covers the notch in landscape */
+ body[data-view="practice"] #practice > .col:not(.chat){padding-left:env(safe-area-inset-left,0px);padding-right:env(safe-area-inset-right,0px)}
+ /* a long code line scrolls inside its bubble instead of widening the thread */
+ body[data-view="practice"] .msg{min-width:0;overflow-wrap:anywhere}
+ body[data-view="practice"] .msg pre{overflow-x:auto}
+ body[data-view="practice"] .log > .onb-threshold{flex-shrink:0}   /* the intro card was squashed and clipped its last line */
+}
+@media(max-width:560px){
+ /* Forest: the title and the floating map-style switch collide on a phone, so the title row
+    takes its own band above the map. */
+ .treehead{position:relative;background:none}
+}
+@media(max-height:480px) and (max-width:1000px){
+ #mnav{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
+ #mnav .ni{min-height:38px;padding:3px 6px;font-size:9px}
 }
 </style></head><body data-view="practice">
 <header>
