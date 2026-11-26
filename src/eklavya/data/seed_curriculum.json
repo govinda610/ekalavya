@@ -5,7 +5,99 @@
     "Computer Vision & Multimodal",
     "Indic & Speech AI",
     "Startup & Product",
-    "Research & Frontier"
+    "Research & Frontier",
+    {
+      "name": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "order": 0,
+      "prereq_pillars": []
+    },
+    {
+      "name": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "order": 1,
+      "prereq_pillars": []
+    },
+    {
+      "name": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "order": 2,
+      "prereq_pillars": [
+        "Foundations A: School Mathematics"
+      ]
+    },
+    {
+      "name": "Foundations D: Calculus",
+      "subject": "maths",
+      "order": 3,
+      "prereq_pillars": [
+        "Foundations A: School Mathematics"
+      ]
+    },
+    {
+      "name": "Foundations E: Probability",
+      "subject": "stats",
+      "order": 4,
+      "prereq_pillars": [
+        "Foundations A: School Mathematics",
+        "Foundations D: Calculus"
+      ]
+    },
+    {
+      "name": "Foundations F: Statistics",
+      "subject": "stats",
+      "order": 5,
+      "prereq_pillars": [
+        "Foundations E: Probability"
+      ]
+    },
+    {
+      "name": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "order": 6,
+      "prereq_pillars": [
+        "Foundations C: Linear Algebra",
+        "Foundations D: Calculus",
+        "Foundations E: Probability"
+      ]
+    },
+    {
+      "name": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "order": 7,
+      "prereq_pillars": [
+        "Foundations F: Statistics",
+        "Foundations G: Optimisation & Information Theory"
+      ]
+    },
+    {
+      "name": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "order": 8,
+      "prereq_pillars": [
+        "Foundations H: Machine Learning"
+      ]
+    },
+    {
+      "name": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "order": 9,
+      "prereq_pillars": []
+    },
+    {
+      "name": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "order": 10,
+      "prereq_pillars": [
+        "Foundations C: Linear Algebra"
+      ]
+    },
+    {
+      "name": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "order": 11,
+      "prereq_pillars": []
+    }
   ],
   "concepts": [
     {
@@ -692,6 +784,1048 @@
       "concept": "Train-from-scratch ladder: nanoGPT → GPT-2 size → scaling experiment — the Karpathy reproduction path",
       "prereqs": "Building a GPT from scratch | LLM pretraining: data, objectives, and training dynamics",
       "pillar": "LLM & Deep Learning Internals"
+    },
+    {
+      "concept": "Sets, logic notation, and mathematical language",
+      "prereqs": "",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Algebra: equations, inequalities, and rearranging formulas",
+      "prereqs": "",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Functions and graphs: domain, range, composition, inverses",
+      "prereqs": "Algebra: equations, inequalities, and rearranging formulas|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Polynomials: factorisation, roots, and quadratics",
+      "prereqs": "Algebra: equations, inequalities, and rearranging formulas|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Exponentials and logarithms: laws, change of base, growth",
+      "prereqs": "Functions and graphs: domain, range, composition, inverses|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Trigonometry: unit circle, radians, and identities",
+      "prereqs": "Functions and graphs: domain, range, composition, inverses|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Coordinate geometry: lines, circles, and conic sections",
+      "prereqs": "Functions and graphs: domain, range, composition, inverses|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Sequences and series: arithmetic, geometric, sigma notation",
+      "prereqs": "Algebra: equations, inequalities, and rearranging formulas|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Counting: permutations, combinations, and the binomial theorem",
+      "prereqs": "Algebra: equations, inequalities, and rearranging formulas|",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Vectors in 2D and 3D: dot product and geometric meaning",
+      "prereqs": "Trigonometry: unit circle, radians, and identities|Coordinate geometry: lines, circles, and conic sections",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Embeddings and cosine similarity",
+          "kind": "analogous_to",
+          "exercise": "Rank ten sentences by cosine similarity to a query using a sentence-embedding model and relate each score to the angle between the vectors.",
+          "breaks_at": "Cosine ignores vector length and measures angle only; embedding spaces are anisotropic, so raw scores are not calibrated probabilities."
+        }
+      ]
+    },
+    {
+      "concept": "Propositional logic: connectives, truth tables, equivalences",
+      "prereqs": "",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Predicates and quantifiers: negating nested statements",
+      "prereqs": "Propositional logic: connectives, truth tables, equivalences|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Direct proof and proof by cases",
+      "prereqs": "Predicates and quantifiers: negating nested statements|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Proof by contrapositive and by contradiction",
+      "prereqs": "Direct proof and proof by cases|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Mathematical induction: weak, strong, and structural",
+      "prereqs": "Direct proof and proof by cases|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Recursion and loop invariants: arguing correctness",
+          "kind": "implements",
+          "exercise": "Prove sum(1..n) = n(n+1)/2 by induction, then write the recursive function and a loop-invariant assert that mirrors each proof step (base case, inductive step).",
+          "breaks_at": "A test passing on 1000 inputs is evidence, not proof; ask what the induction proves that the test cannot."
+        }
+      ]
+    },
+    {
+      "concept": "Reading and writing proofs: structure, rigour, and common fallacies",
+      "prereqs": "Direct proof and proof by cases|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Vector spaces: linear combinations, span, and subspaces",
+      "prereqs": "Vectors in 2D and 3D: dot product and geometric meaning|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Linear independence, basis, and dimension",
+      "prereqs": "Vector spaces: linear combinations, span, and subspaces|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Matrices as linear maps: composition and geometric transformations",
+      "prereqs": "Vector spaces: linear combinations, span, and subspaces|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Adjacency matrices and counting walks with powers of A",
+          "kind": "analogous_to",
+          "exercise": "Build a 6-node knowledge graph, write its adjacency matrix A, and count 2-hop paths with A squared; read each entry of A^2 as a count of walks.",
+          "breaks_at": "A matrix of walk counts says nothing about edge labels or types, which a knowledge graph carries."
+        }
+      ]
+    },
+    {
+      "concept": "Linear systems: Gaussian elimination and solution sets",
+      "prereqs": "Matrices as linear maps: composition and geometric transformations|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Rank, inverses, and the four fundamental subspaces",
+      "prereqs": "Linear systems: Gaussian elimination and solution sets|Linear independence, basis, and dimension",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Determinants: signed volume and invertibility",
+      "prereqs": "Matrices as linear maps: composition and geometric transformations|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Orthogonality, projections, and Gram-Schmidt (QR)",
+      "prereqs": "Linear independence, basis, and dimension|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Least squares as orthogonal projection onto the column space",
+      "prereqs": "Orthogonality, projections, and Gram-Schmidt (QR)|Rank, inverses, and the four fundamental subspaces",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Ordinary least squares: estimator, standard errors, and residual diagnostics",
+          "kind": "implements",
+          "exercise": "Solve the normal equations for a small dataset with NumPy, then show the residual vector is orthogonal to every column of X.",
+          "breaks_at": "Orthogonality is exact algebra; the statistical claims (unbiasedness, standard errors) need assumptions about the noise."
+        }
+      ]
+    },
+    {
+      "concept": "Eigenvalues and eigenvectors: diagonalisation and powers of a matrix",
+      "prereqs": "Determinants: signed volume and invertibility|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Symmetric matrices, the spectral theorem, and positive definiteness",
+      "prereqs": "Eigenvalues and eigenvectors: diagonalisation and powers of a matrix|Orthogonality, projections, and Gram-Schmidt (QR)",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Principal component analysis as variance maximisation",
+          "kind": "implements",
+          "exercise": "Compute the covariance matrix of 2D correlated data, take its eigenvectors, and overlay them on a scatter plot as the principal axes.",
+          "breaks_at": "Eigenvectors are scale-sensitive: PCA on unstandardised features follows the units, not the structure."
+        }
+      ]
+    },
+    {
+      "concept": "Limits and continuity",
+      "prereqs": "Functions and graphs: domain, range, composition, inverses|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Derivatives: definition, rules, and interpretation",
+      "prereqs": "Limits and continuity|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Floating-point behaviour and numerical stability in practice",
+          "kind": "applies_in",
+          "exercise": "Compute (f(x+h)-f(x))/h for h = 1e-1 down to 1e-16, plot the error on log axes, and locate where round-off overtakes truncation error.",
+          "breaks_at": "The limit exists mathematically for every h to 0, but floating point has a best h; shrinking further makes the answer worse."
+        }
+      ]
+    },
+    {
+      "concept": "Chain rule and implicit differentiation",
+      "prereqs": "Derivatives: definition, rules, and interpretation|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Backpropagation as the chain rule on a computation graph",
+          "kind": "applies_in",
+          "exercise": "Write a 3-node computation graph (a*b, +c, tanh), differentiate it by hand, then match each step to the backward() pass of a micrograd-style engine.",
+          "breaks_at": "The plain chain rule does not say to cache intermediate values and sum over multiple paths; backprop does."
+        }
+      ]
+    },
+    {
+      "concept": "Applications of derivatives: optimisation, curve sketching, linearisation",
+      "prereqs": "Derivatives: definition, rules, and interpretation|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Taylor series and approximation error",
+      "prereqs": "Derivatives: definition, rules, and interpretation|Sequences and series: arithmetic, geometric, sigma notation",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Floating-point behaviour and numerical stability in practice",
+          "kind": "applies_in",
+          "exercise": "Approximate sin(x) with 1 to 6 Taylor terms in code, plot the error against the degree, and find the x beyond which adding terms stops helping.",
+          "breaks_at": "The Taylor polynomial is only a good local model; far from the centre more terms can make it worse."
+        }
+      ]
+    },
+    {
+      "concept": "Integrals: Riemann sums and the fundamental theorem of calculus",
+      "prereqs": "Derivatives: definition, rules, and interpretation|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Numerical integration and root finding in code",
+          "kind": "applies_in",
+          "exercise": "Estimate the area under x^2 on [0,1] with left, right, and midpoint rules and compare how fast each error shrinks with n.",
+          "breaks_at": "The loop is an approximation; the fundamental theorem is what makes the exact answer computable symbolically."
+        }
+      ]
+    },
+    {
+      "concept": "Partial derivatives, the gradient, and directional derivatives",
+      "prereqs": "Chain rule and implicit differentiation|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Gradient descent: update rule, step size, and convergence on quadratics",
+          "kind": "implements",
+          "exercise": "Hand-compute the gradient of f(x,y) = x^2 + 3xy + 2y^2, confirm it with autograd, then take 10 gradient-descent steps and plot the path.",
+          "breaks_at": "The gradient gives the steepest local direction, not the way to the minimum; a bad step size diverges."
+        }
+      ]
+    },
+    {
+      "concept": "Multivariable chain rule and the Jacobian",
+      "prereqs": "Partial derivatives, the gradient, and directional derivatives|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "Hessian, critical points, and the second-derivative test",
+      "prereqs": "Partial derivatives, the gradient, and directional derivatives|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Second-order methods: Newton and quasi-Newton (BFGS)",
+          "kind": "applies_in",
+          "exercise": "Compute the Hessian of a quadratic loss with a badly scaled direction and see how the condition number slows gradient descent while a Newton step solves it in one move.",
+          "breaks_at": "Newton needs the Hessian and its inverse, which costs too much in high dimensions."
+        }
+      ]
+    },
+    {
+      "concept": "Sample spaces, events, and counting-based probability",
+      "prereqs": "Counting: permutations, combinations, and the binomial theorem|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Conditional probability, independence, and total probability",
+      "prereqs": "Sample spaces, events, and counting-based probability|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Bayes' rule and reasoning from evidence to posterior",
+      "prereqs": "Conditional probability, independence, and total probability|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Probabilistic classification: Naive Bayes and generative vs discriminative models",
+          "kind": "applies_in",
+          "exercise": "Compute a diagnostic-test posterior by hand, then confirm it by counting outcomes among 100,000 simulated patients.",
+          "breaks_at": "The hand calculation needs the base rate; ignoring it is the classic error the simulation exposes."
+        }
+      ]
+    },
+    {
+      "concept": "Random variables: PMF, PDF, and CDF",
+      "prereqs": "Conditional probability, independence, and total probability|Integrals: Riemann sums and the fundamental theorem of calculus",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Expectation, variance, and linearity of expectation",
+      "prereqs": "Random variables: PMF, PDF, and CDF|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Core distributions: Bernoulli, binomial, Poisson, uniform, exponential, normal",
+      "prereqs": "Random variables: PMF, PDF, and CDF|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Joint and marginal distributions, covariance, and correlation",
+      "prereqs": "Expectation, variance, and linearity of expectation|Multiple integrals and iterated integration",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Law of large numbers",
+      "prereqs": "Expectation, variance, and linearity of expectation|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Simulation and Monte Carlo in code: seeds, sampling, and reproducibility",
+          "kind": "implements",
+          "exercise": "Estimate pi and the mean of a dice-sum by simulation and plot the error against 1/sqrt(n) on log axes.",
+          "breaks_at": "Convergence is probabilistic and slow; a single run can sit far from the mean for a long time."
+        }
+      ]
+    },
+    {
+      "concept": "Central limit theorem",
+      "prereqs": "Law of large numbers|Core distributions: Bernoulli, binomial, Poisson, uniform, exponential, normal",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Bootstrap and resampling methods",
+          "kind": "applies_in",
+          "exercise": "Resample a skewed dataset 10,000 times and watch the distribution of the sample mean become bell-shaped; then try it on a heavy-tailed sample.",
+          "breaks_at": "The CLT needs finite variance; for heavy tails the bootstrap of the mean can fail."
+        }
+      ]
+    },
+    {
+      "concept": "Descriptive statistics and exploratory data analysis",
+      "prereqs": "",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Sampling distributions and the standard error",
+      "prereqs": "Central limit theorem|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Estimator properties: bias, variance, consistency, and efficiency",
+      "prereqs": "Expectation, variance, and linearity of expectation|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Likelihood and maximum likelihood estimation",
+      "prereqs": "Estimator properties: bias, variance, consistency, and efficiency|Hessian, critical points, and the second-derivative test",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Loss functions and likelihood: squared error and cross-entropy",
+          "kind": "analogous_to",
+          "exercise": "Show that maximising the Bernoulli likelihood of a coin and minimising log loss of a logistic model give the same objective.",
+          "breaks_at": "MLE is a statement about a model family; log loss is also used when no probabilistic model is believed."
+        }
+      ]
+    },
+    {
+      "concept": "Confidence intervals: construction and correct interpretation",
+      "prereqs": "Sampling distributions and the standard error|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Hypothesis testing, p-values, and power",
+      "prereqs": "Confidence intervals: construction and correct interpretation|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Bootstrap and resampling methods",
+      "prereqs": "Sampling distributions and the standard error|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Ordinary least squares: estimator, standard errors, and residual diagnostics",
+      "prereqs": "Likelihood and maximum likelihood estimation|Hypothesis testing, p-values, and power",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 1
+    },
+    {
+      "concept": "Gradient descent: update rule, step size, and convergence on quadratics",
+      "prereqs": "Partial derivatives, the gradient, and directional derivatives|Symmetric matrices, the spectral theorem, and positive definiteness",
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
+      "concept": "The learning problem: hypothesis classes and empirical risk minimisation",
+      "prereqs": "Estimator properties: bias, variance, consistency, and efficiency|",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Bias-variance decomposition",
+      "prereqs": "The learning problem: hypothesis classes and empirical risk minimisation|",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Generalisation: train-test gaps, overfitting, and model selection",
+      "prereqs": "Bias-variance decomposition|",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Loss functions and likelihood: squared error and cross-entropy",
+      "prereqs": "The learning problem: hypothesis classes and empirical risk minimisation|Likelihood and maximum likelihood estimation",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Linear models for regression and classification",
+      "prereqs": "Loss functions and likelihood: squared error and cross-entropy|Least squares as orthogonal projection onto the column space",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "A single neuron as a linear or logistic model",
+      "prereqs": "Linear models for regression and classification|Gradient descent: update rule, step size, and convergence on quadratics",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Ordinary least squares: estimator, standard errors, and residual diagnostics",
+          "kind": "analogous_to",
+          "exercise": "Train one linear neuron by gradient descent on MSE and compare its weights with the closed-form OLS solution.",
+          "breaks_at": "Gradient descent only approaches the closed form; with ill-conditioned features it can stop well short of it."
+        }
+      ]
+    },
+    {
+      "concept": "Regularisation: ridge and lasso",
+      "prereqs": "Linear models for regression and classification|Bias-variance decomposition",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1,
+      "bridges": [
+        {
+          "to": "Bayesian estimation: conjugate priors, posterior, and MAP",
+          "kind": "analogous_to",
+          "exercise": "Fit a degree-9 polynomial with and without an L2 penalty and show the penalty equals a zero-mean Gaussian prior on the weights.",
+          "breaks_at": "The equivalence holds for the MAP estimate, not for the full posterior."
+        }
+      ]
+    },
+    {
+      "concept": "Principal component analysis as variance maximisation",
+      "prereqs": "Symmetric matrices, the spectral theorem, and positive definiteness|Joint and marginal distributions, covariance, and correlation",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Evaluation: metrics, proper scoring rules, and calibration",
+      "prereqs": "Generalisation: train-test gaps, overfitting, and model selection|",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Backpropagation as the chain rule on a computation graph",
+      "prereqs": "Chain rule and implicit differentiation|A single neuron as a linear or logistic model",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "MLPs, activation functions, and universal approximation",
+      "prereqs": "A single neuron as a linear or logistic model|",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Embeddings and cosine similarity",
+      "prereqs": "Linear models for regression and classification|",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Tokenisation: byte-pair encoding and its consequences",
+      "prereqs": "",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Attention: scaled dot-product and multi-head",
+      "prereqs": "Embeddings and cosine similarity|MLPs, activation functions, and universal approximation",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "The transformer block: residuals, layer norm, MLP, and positional encoding",
+      "prereqs": "Attention: scaled dot-product and multi-head|",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Language modelling: next-token loss, perplexity, and sampling",
+      "prereqs": "Loss functions and likelihood: squared error and cross-entropy|The transformer block: residuals, layer norm, MLP, and positional encoding|Tokenisation: byte-pair encoding and its consequences",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Graph theory basics: paths, connectivity, degree, and adjacency matrices",
+      "prereqs": "",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "Adjacency matrices and counting walks with powers of A",
+      "prereqs": "Graph theory basics: paths, connectivity, degree, and adjacency matrices|Matrices as linear maps: composition and geometric transformations",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "RDF triples, IRIs, and the RDF vs property-graph models",
+      "prereqs": "Graph theory basics: paths, connectivity, degree, and adjacency matrices|",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "SPARQL: graph patterns, filters, property paths, and aggregation",
+      "prereqs": "RDF triples, IRIs, and the RDF vs property-graph models|",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 1
+    },
+    {
+      "concept": "NumPy: arrays, broadcasting, and vectorisation",
+      "prereqs": "",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "pandas: indexing, groupby, joins, and tidy data",
+      "prereqs": "",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "Plotting with matplotlib: building and reading diagnostic plots",
+      "prereqs": "NumPy: arrays, broadcasting, and vectorisation|",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "Floating-point behaviour and numerical stability in practice",
+      "prereqs": "NumPy: arrays, broadcasting, and vectorisation|",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "Simulation and Monte Carlo in code: seeds, sampling, and reproducibility",
+      "prereqs": "NumPy: arrays, broadcasting, and vectorisation|",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "scikit-learn: pipelines, splits, and cross-validation",
+      "prereqs": "pandas: indexing, groupby, joins, and tidy data|NumPy: arrays, broadcasting, and vectorisation",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "PyTorch: tensors, autograd, and a training loop",
+      "prereqs": "NumPy: arrays, broadcasting, and vectorisation|",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "SQL for analysis: joins, window functions, and aggregation",
+      "prereqs": "",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 1
+    },
+    {
+      "concept": "Number representation: binary, two's complement, and floating point",
+      "prereqs": "",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Core data structures: arrays, linked lists, stacks, and queues",
+      "prereqs": "",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Hash tables and collision handling",
+      "prereqs": "Core data structures: arrays, linked lists, stacks, and queues|",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Asymptotic analysis: Big-O and recurrences",
+      "prereqs": "Core data structures: arrays, linked lists, stacks, and queues|",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Recursion and loop invariants: arguing correctness",
+      "prereqs": "Core data structures: arrays, linked lists, stacks, and queues|",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Trees, heaps, and balanced search trees",
+      "prereqs": "Core data structures: arrays, linked lists, stacks, and queues|",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Graph representations and traversal: BFS and DFS",
+      "prereqs": "Core data structures: arrays, linked lists, stacks, and queues|Recursion and loop invariants: arguing correctness",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 1
+    },
+    {
+      "concept": "Complex numbers: polar form and Euler's formula",
+      "prereqs": "Trigonometry: unit circle, radians, and identities|Polynomials: factorisation, roots, and quadratics",
+      "pillar": "Foundations A: School Mathematics",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Set theory: relations, functions, equivalence relations, cardinality",
+      "prereqs": "Predicates and quantifiers: negating nested statements|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Pigeonhole principle and basic combinatorial proofs",
+      "prereqs": "Proof by contrapositive and by contradiction|",
+      "pillar": "Foundations B: Proof & Logic",
+      "subject": "maths",
+      "tier": 2,
+      "bridges": [
+        {
+          "to": "Hash tables and collision handling",
+          "kind": "applies_in",
+          "exercise": "Prove that any hash function into 2^16 values must collide on 70,000 inputs, then find a collision in a 16-bit truncated hash.",
+          "breaks_at": "The proof guarantees a collision exists but says nothing about how cheaply you can find one."
+        }
+      ]
+    },
+    {
+      "concept": "Singular value decomposition: geometry and low-rank approximation",
+      "prereqs": "Symmetric matrices, the spectral theorem, and positive definiteness|",
+      "pillar": "Foundations C: Linear Algebra",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Constrained optimisation and Lagrange multipliers",
+      "prereqs": "Partial derivatives, the gradient, and directional derivatives|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Improper integrals and the Gaussian integral",
+      "prereqs": "Integrals: Riemann sums and the fundamental theorem of calculus|",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Convergence of series: ratio, comparison, and integral tests",
+      "prereqs": "Sequences and series: arithmetic, geometric, sigma notation|Limits and continuity",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Multiple integrals and iterated integration",
+      "prereqs": "Integrals: Riemann sums and the fundamental theorem of calculus|Partial derivatives, the gradient, and directional derivatives",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Newton's method for root finding",
+      "prereqs": "Applications of derivatives: optimisation, curve sketching, linearisation|Taylor series and approximation error",
+      "pillar": "Foundations D: Calculus",
+      "subject": "maths",
+      "tier": 2,
+      "bridges": [
+        {
+          "to": "Numerical integration and root finding in code",
+          "kind": "implements",
+          "exercise": "Implement Newton's method in 6 lines, then start it from a bad point and watch it diverge or cycle.",
+          "breaks_at": "Convergence is quadratic only near a simple root; globally it can fail."
+        }
+      ]
+    },
+    {
+      "concept": "Conditional expectation and the law of total variance",
+      "prereqs": "Joint and marginal distributions, covariance, and correlation|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 2
+    },
+    {
+      "concept": "Concentration inequalities: Markov, Chebyshev, Hoeffding",
+      "prereqs": "Expectation, variance, and linearity of expectation|",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 2
+    },
+    {
+      "concept": "Bayesian estimation: conjugate priors, posterior, and MAP",
+      "prereqs": "Bayes' rule and reasoning from evidence to posterior|Likelihood and maximum likelihood estimation",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 2
+    },
+    {
+      "concept": "Multiple testing: Bonferroni, false discovery rate, Benjamini-Hochberg",
+      "prereqs": "Hypothesis testing, p-values, and power|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 2
+    },
+    {
+      "concept": "Condition number and why gradient descent slows down",
+      "prereqs": "Gradient descent: update rule, step size, and convergence on quadratics|",
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Stochastic gradient descent, momentum, and Adam",
+      "prereqs": "Gradient descent: update rule, step size, and convergence on quadratics|",
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Second-order methods: Newton and quasi-Newton (BFGS)",
+      "prereqs": "Gradient descent: update rule, step size, and convergence on quadratics|Hessian, critical points, and the second-derivative test",
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Source coding: Huffman codes and the entropy bound",
+      "prereqs": "Expectation, variance, and linearity of expectation|Information theory: entropy, KL divergence, mutual information, cross-entropy loss derived from theory",
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Probabilistic classification: Naive Bayes and generative vs discriminative models",
+      "prereqs": "Bayes' rule and reasoning from evidence to posterior|Linear models for regression and classification",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Multivariate Gaussian: conditionals, marginals, and Mahalanobis distance",
+      "prereqs": "Symmetric matrices, the spectral theorem, and positive definiteness|Joint and marginal distributions, covariance, and correlation",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Latent variables, Gaussian mixtures, and the EM algorithm",
+      "prereqs": "Multivariate Gaussian: conditionals, marginals, and Mahalanobis distance|Likelihood and maximum likelihood estimation",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Probability calibration: reliability diagrams and temperature scaling",
+      "prereqs": "Evaluation: metrics, proper scoring rules, and calibration|",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Training dynamics: learning-rate schedules, warmup, and gradient clipping",
+      "prereqs": "Stochastic gradient descent, momentum, and Adam|Backpropagation as the chain rule on a computation graph",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Fine-tuning: full, LoRA, and instruction tuning",
+      "prereqs": "Language modelling: next-token loss, perplexity, and sampling|Singular value decomposition: geometry and low-rank approximation",
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Ontologies and schemas: RDFS, OWL basics, and SHACL validation",
+      "prereqs": "RDF triples, IRIs, and the RDF vs property-graph models|",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "KG construction: entity extraction, resolution, and linking",
+      "prereqs": "RDF triples, IRIs, and the RDF vs property-graph models|",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Random walks and PageRank",
+      "prereqs": "Adjacency matrices and counting walks with powers of A|Eigenvalues and eigenvectors: diagonalisation and powers of a matrix",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Spectral graph theory: the Laplacian, eigenvalues, and spectral clustering",
+      "prereqs": "Adjacency matrices and counting walks with powers of A|Symmetric matrices, the spectral theorem, and positive definiteness",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Knowledge graph embeddings: TransE, DistMult, and RotatE",
+      "prereqs": "RDF triples, IRIs, and the RDF vs property-graph models|Node embeddings: node2vec random walks, DeepWalk, LINE, structural vs neighborhood similarity",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Relational GNNs and link prediction on knowledge graphs",
+      "prereqs": "Knowledge graph embeddings: TransE, DistMult, and RotatE|Graph neural networks: message passing, node embedding aggregation, GCN, GAT, applications to knowledge graphs",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "GraphRAG: knowledge-graph-grounded retrieval and reasoning",
+      "prereqs": "SPARQL: graph patterns, filters, property paths, and aggregation|",
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "subject": "ml",
+      "tier": 2
+    },
+    {
+      "concept": "Numerical integration and root finding in code",
+      "prereqs": "Floating-point behaviour and numerical stability in practice|",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 2
+    },
+    {
+      "concept": "Linear transformations in NumPy: rotation, shear, and determinant as area scale",
+      "prereqs": "NumPy: arrays, broadcasting, and vectorisation|",
+      "pillar": "Foundations K: Coding for DS & ML",
+      "subject": "coding",
+      "tier": 2,
+      "bridges": [
+        {
+          "to": "Matrices as linear maps: composition and geometric transformations",
+          "kind": "implements",
+          "exercise": "Apply 2x2 matrices to a grid of points, plot the images, and read off rotation, shear, and the determinant as area scale.",
+          "breaks_at": "Plots show the action on a few points; they do not prove the map is linear."
+        }
+      ]
+    },
+    {
+      "concept": "Divide and conquer, dynamic programming, and greedy algorithms",
+      "prereqs": "Recursion and loop invariants: arguing correctness|Asymptotic analysis: Big-O and recurrences",
+      "pillar": "Foundations L: CS Fundamentals",
+      "subject": "cs_theory",
+      "tier": 2
+    },
+    {
+      "concept": "Modes of convergence: in probability, almost surely, in distribution",
+      "prereqs": "Central limit theorem|Concentration inequalities: Markov, Chebyshev, Hoeffding",
+      "pillar": "Foundations E: Probability",
+      "subject": "stats",
+      "tier": 3
+    },
+    {
+      "concept": "Fisher information and the Cramer-Rao bound",
+      "prereqs": "Likelihood and maximum likelihood estimation|",
+      "pillar": "Foundations F: Statistics",
+      "subject": "stats",
+      "tier": 3
+    },
+    {
+      "concept": "Projected gradient and proximal methods for constrained or sparse problems",
+      "prereqs": "Gradient descent: update rule, step size, and convergence on quadratics|Optimization theory: convex sets, duality, KKT conditions, interior-point methods beyond gradient descent",
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Learning theory: PAC learning, VC dimension, and Rademacher complexity",
+      "prereqs": "Generalisation: train-test gaps, overfitting, and model selection|Concentration inequalities: Markov, Chebyshev, Hoeffding",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 3
+    },
+    {
+      "concept": "Double descent and modern interpolating models",
+      "prereqs": "Learning theory: PAC learning, VC dimension, and Rademacher complexity|Bias-variance decomposition",
+      "pillar": "Foundations H: Machine Learning",
+      "subject": "ml",
+      "tier": 3
     }
   ],
   "ratings": [
@@ -979,6 +2113,436 @@
       "pillar": "Research & Frontier",
       "axis": "experimental_design",
       "subject": "ml"
+    },
+    {
+      "pillar": "Foundations A: School Mathematics",
+      "axis": "recall",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations A: School Mathematics",
+      "axis": "application",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations A: School Mathematics",
+      "axis": "derivation_proof",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations A: School Mathematics",
+      "axis": "transfer",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations A: School Mathematics",
+      "axis": "symbolic_manipulation",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations A: School Mathematics",
+      "axis": "counterexample_construction",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations B: Proof & Logic",
+      "axis": "recall",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations B: Proof & Logic",
+      "axis": "application",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations B: Proof & Logic",
+      "axis": "derivation_proof",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations B: Proof & Logic",
+      "axis": "transfer",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations B: Proof & Logic",
+      "axis": "symbolic_manipulation",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations B: Proof & Logic",
+      "axis": "counterexample_construction",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations C: Linear Algebra",
+      "axis": "recall",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations C: Linear Algebra",
+      "axis": "application",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations C: Linear Algebra",
+      "axis": "derivation_proof",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations C: Linear Algebra",
+      "axis": "transfer",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations C: Linear Algebra",
+      "axis": "symbolic_manipulation",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations C: Linear Algebra",
+      "axis": "counterexample_construction",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D: Calculus",
+      "axis": "recall",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D: Calculus",
+      "axis": "application",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D: Calculus",
+      "axis": "derivation_proof",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D: Calculus",
+      "axis": "transfer",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D: Calculus",
+      "axis": "symbolic_manipulation",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D: Calculus",
+      "axis": "counterexample_construction",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "recall",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "application",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "derivation_proof",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "interpretation",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "transfer",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "assumption_checking",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "model_specification",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations E: Probability",
+      "axis": "inference_validity",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "recall",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "application",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "derivation_proof",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "interpretation",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "transfer",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "assumption_checking",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "model_specification",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations F: Statistics",
+      "axis": "inference_validity",
+      "subject": "stats"
+    },
+    {
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "axis": "recall",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "axis": "application",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "axis": "derivation_proof",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "axis": "transfer",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "axis": "symbolic_manipulation",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations G: Optimisation & Information Theory",
+      "axis": "counterexample_construction",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "recall",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "application",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "derivation_proof",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "interpretation",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "synthesis",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "transfer",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "experimental_design",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "failure_diagnosis",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations H: Machine Learning",
+      "axis": "metric_selection",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "recall",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "application",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "derivation_proof",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "interpretation",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "synthesis",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "transfer",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "experimental_design",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "failure_diagnosis",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations I: Deep Learning & LLMs",
+      "axis": "metric_selection",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "recall",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "application",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "synthesis",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "transfer",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "debugging",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "code_reading",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations K: Coding for DS & ML",
+      "axis": "api_memory",
+      "subject": "coding"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "recall",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "application",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "derivation_proof",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "interpretation",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "synthesis",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "transfer",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "experimental_design",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "failure_diagnosis",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations J: Knowledge Graphs & Graph ML",
+      "axis": "metric_selection",
+      "subject": "ml"
+    },
+    {
+      "pillar": "Foundations L: CS Fundamentals",
+      "axis": "recall",
+      "subject": "cs_theory"
+    },
+    {
+      "pillar": "Foundations L: CS Fundamentals",
+      "axis": "application",
+      "subject": "cs_theory"
+    },
+    {
+      "pillar": "Foundations L: CS Fundamentals",
+      "axis": "derivation_proof",
+      "subject": "cs_theory"
+    },
+    {
+      "pillar": "Foundations L: CS Fundamentals",
+      "axis": "transfer",
+      "subject": "cs_theory"
+    },
+    {
+      "pillar": "Foundations L: CS Fundamentals",
+      "axis": "complexity_analysis",
+      "subject": "cs_theory"
+    },
+    {
+      "pillar": "Foundations L: CS Fundamentals",
+      "axis": "reduction_construction",
+      "subject": "cs_theory"
     }
   ],
   "baseline_rating": 800.0
