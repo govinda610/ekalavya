@@ -24,6 +24,9 @@ class Provider:
     token_env: tuple[str, ...]
     default_model: str
     models: tuple[str, ...] = field(default_factory=tuple)
+    # The most output tokens one reply may use (thinking included), from the provider's docs.
+    # build_chat_model(max_tokens=MAX_OUTPUT) sends this instead of a fixed cap of our own.
+    max_output: int = 32_768
 
     def token(self) -> str | None:
         for name in self.token_env:
@@ -43,6 +46,7 @@ PROVIDERS: dict[str, Provider] = {
         base_url="https://api.z.ai/api/anthropic",
         token_env=("EKLAVYA_GLM_API_KEY", "GLM_API_KEY", "Z_AI_API_KEY"),
         default_model="glm-5.2",
+        max_output=128_000,  # Z.ai docs: 128K max output for GLM-5.2
         # glm-5.3 = current flagship + fast (~2.4s TTFT; 5.2/5.1 already route to it server-side).
         # glm-5.3-flash = cheaper/more-usage but NOT faster on this plan (reasoning always-on →
         # ~8s TTFT when tested). glm-5.3-flashx is NOT on the current coding plan (429), so omitted.
@@ -55,6 +59,7 @@ PROVIDERS: dict[str, Provider] = {
         base_url="https://api.minimax.io/anthropic",
         token_env=("EKLAVYA_MINIMAX_API_KEY", "MINIMAX_API_KEY"),
         default_model="MiniMax-M3",
+        max_output=131_072,  # MiniMax docs: recommended output limit 131,072 (hard max 524,288)
         models=("MiniMax-M3", "MiniMax-M2.7"),
     ),
     "qwen": Provider(
@@ -66,6 +71,7 @@ PROVIDERS: dict[str, Provider] = {
         # ~1.2s TTFT (validated live) — far more usage + cost headroom at ~same speed. qwen3.8-max-preview
         # remains available for max quality (select it as the model if a picker/override is wired).
         default_model="qwen3.8-flash",
+        max_output=131_072,  # Alibaba Model Studio: qwen3.8-flash max output 131,072
         models=("qwen3.8-flash", "qwen3.8-max-preview", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-flash"),
     ),
     "kimi": Provider(
@@ -103,6 +109,9 @@ def pick(key: str | None = None) -> Provider:
     return others[0] if others else default
 
 
+MAX_OUTPUT = "max"  # pass as max_tokens to use the provider's documented maximum
+
+
 def build_chat_model(provider_key: str | None = None, model: str | None = None, **kwargs):
     """Build a chat model for a provider.
 
@@ -118,6 +127,8 @@ def build_chat_model(provider_key: str | None = None, model: str | None = None, 
     token = provider.token()
     if not token:
         raise RuntimeError(f"{provider.label} is not configured (set {provider.token_env[0]}).")
+    if kwargs.get("max_tokens") == MAX_OUTPUT:
+        kwargs["max_tokens"] = provider.max_output
     return ChatAnthropic(
         model=model or provider.default_model,
         base_url=provider.base_url,

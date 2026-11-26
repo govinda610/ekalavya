@@ -13,10 +13,10 @@ from pathlib import Path
 
 from .fallback import build_fallback_chat_model
 
-# A teaching turn can be long (explanations, code); give it room. This also covers the model's
-# thinking tokens, which count against the cap: at 4096 a scene spec often got only thinking and
-# no answer (stop_reason=max_tokens), so the reply was empty or cut off mid-JSON.
-_MAX_TOKENS = 16000
+# A teaching turn can be long (explanations, code, whole artifacts), and thinking tokens count
+# against the cap: at 4096 a scene spec often got only thinking and no answer. So the tutor uses
+# each provider's documented maximum (providers.Provider.max_output) rather than a cap of our own.
+from .providers import MAX_OUTPUT as _MAX_TOKENS
 
 # History budget: the checkpointer replays the WHOLE growing thread every turn, so a long
 # session otherwise re-sends an ever-larger transcript (cost + latency + context-window risk).
