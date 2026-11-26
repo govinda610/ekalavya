@@ -196,6 +196,12 @@ def _migrate(conn: sqlite3.Connection) -> None:
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_session ON tutor_turns(session_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_tutor_turns_concept ON tutor_turns(concept)")
+    # Cross-track bridges (see schema.sql): additive table, no change to existing ones.
+    conn.execute(
+        "CREATE TABLE IF NOT EXISTS concept_bridges ("
+        "id INTEGER PRIMARY KEY, concept TEXT NOT NULL, to_concept TEXT NOT NULL, "
+        "kind TEXT, exercise TEXT, breaks_at TEXT, UNIQUE (concept, to_concept))"
+    )
     # Session-close extraction (see session_extract.py + schema.sql): bind each sitting to its
     # chat thread (so its transcript is findable), store the distilled carryover brief for the
     # next session, and mark when extraction ran (so it happens at most once). Additive + guarded;
