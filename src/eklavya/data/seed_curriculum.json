@@ -1187,7 +1187,7 @@
     },
     {
       "concept": "Joint and marginal distributions, covariance, and correlation",
-      "prereqs": "Expectation, variance, and linearity of expectation|Multiple integrals and iterated integration",
+      "prereqs": "Expectation, variance, and linearity of expectation|",
       "pillar": "Foundations E: Probability",
       "subject": "stats",
       "tier": 1
