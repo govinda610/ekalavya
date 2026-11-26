@@ -219,4 +219,11 @@ h2 .grow{flex:1}
   border-radius:10px;padding:14px 16px;font-family:var(--f-mono);font-size:13px;line-height:1.7;resize:vertical}
 .hidden{display:none!important}
 .saved{color:var(--gold-bright);font-family:var(--f-mono);font-size:12px;margin-top:8px}
+/* touch screens only: 16px stops iOS zooming into the editor on focus; a 44px hit area on the small buttons and chips */
+@media(pointer:coarse){
+#pedit{font-size:16px}
+.pbtn,.pnav a{position:relative}
+.pbtn::after,.pnav a::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+.psec>summary{min-height:44px}
+}
 """
