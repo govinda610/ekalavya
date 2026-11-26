@@ -1143,6 +1143,8 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
    change) and the ⋯ button is hidden. Both only come alive inside the phone media query. */
 .hdr-tray{display:contents}
 .hdr-more{display:none}
+.hdr-mode{display:none}   /* phones only: the mode picker inside the ⋯ menu */
+.mmore{display:none}       /* phones only: the bottom nav's More sheet */
 .ed-back{display:none}
 .scrolllatest{display:none}   /* the scroll-to-latest FAB is a phones-only affordance */
 /* provider chip — compact pill, not raw wrapped debug text */
@@ -2296,6 +2298,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   <!-- .hdr-tray is display:contents on desktop (transparent to layout → desktop pixel-identical);
        on phones these three fold into a tap-to-open ⋯ popover so the slim bar stays chat-first. -->
   <div class="hdr-tray">
+  <button class="hdr-mode" onclick="document.body.classList.remove('hdrmenu');openModes()" title="Choose a mode"><span class="ml-g">◈</span> <span class="hdr-modelabel">Daily practice</span> <span class="ml-caret">▾</span></button>
   <button id="penaltybtn" onclick="togglePenalty()" title="Turn the cheat penalty on or off">☠ penalty on</button>
   <span class="timerwrap">
     <button id="timerbtn" onclick="toggleTimerMenu(event)" title="Optional focus timer — never ends the session on its own">⏱ Timer</button>
@@ -2503,11 +2506,18 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
   <button class="ni" data-rail="tree" onclick="railGo('tree')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Forest</span></button>
   <button class="ni center" data-rail="practice" onclick="railGo('practice')"><span class="orb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="#2a1c07" stroke-width="2"/><line x1="4" y1="12" x2="20" y2="12" stroke="#2a1c07" stroke-width="2"/></svg></span><span class="nlabel" style="margin-top:2px">Practice</span></button>
   <button class="ni" data-rail="library" onclick="railGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Library</span></button>
-  <button class="ni mnav-lb" data-rail="leaderboard" onclick="railGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Board</span></button>
-  <button class="ni" data-rail="settings" onclick="railGo('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Settings</span></button>
-  <button class="ni" data-rail="profile" onclick="railGo('profile')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Profile</span></button>
-  <button class="ni mnav-admin" data-rail="admin" onclick="railGo('admin')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Admin</span></button>
+  <button class="ni mnav-more" id="mnavmore" onclick="toggleMoreNav(event)" aria-haspopup="true" aria-expanded="false" aria-controls="mmore"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg><span class="nlabel">More</span></button>
 </nav>
+<!-- phones only: the sections that do not fit the bottom bar. #mnav (and so this sheet) never shows on desktop. -->
+<div id="mmore" class="mmore" role="menu" aria-label="More sections">
+  <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
+  <button class="mm-item" data-rail="priorities" onclick="moreGo('priorities')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></button>
+  <button class="mm-item mnav-lb" data-rail="leaderboard" onclick="moreGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span>Leaderboard</span></button>
+  <button class="mm-item" data-rail="settings" onclick="moreGo('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="currentColor" stroke-width="1.5"/></svg><span>Settings</span></button>
+  <button class="mm-item" data-rail="profile" onclick="moreGo('profile')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg><span>Profile</span></button>
+  <button class="mm-item mnav-admin" data-rail="admin" onclick="moreGo('admin')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg><span>Admin</span></button>
+  <form method="post" action="/logout" class="mm-logout"><button type="submit" class="mm-item">⎋ Log out</button></form>
+</div>
 
 <div id="drawerscrim" onclick="closeDrawer()"></div>
 <div id="drawer">
@@ -2612,6 +2622,7 @@ function showView(v){
   document.body.setAttribute('data-view', v);
   // keep both nav surfaces in sync with the active view
   document.querySelectorAll('#prail .rail-item,#mnav .ni').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
+  syncMoreNav();   // phones: light up "More" when the active view lives in its sheet
   // re-apply the mobile chat-first Practice layout every time Practice is (re-)shown — this setup
   // used to run once at boot, so reaching Practice AFTER landing on the Forest left it broken.
   if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); }
@@ -2625,6 +2636,34 @@ function showView(v){
   if(v==='admin') loadAdmin();
 }
 function railGo(v){ showView(v); }
+/* Phones: the bottom bar keeps five slots; the other sections (Chats, Priorities, Leaderboard,
+   Profile, Settings, Admin, Log out) live in a "More" sheet that opens above the bar. The bar and
+   the sheet are display:none on desktop, so none of this is reachable there. */
+function syncMoreNav(){
+  const b=document.getElementById('mnavmore'), sheet=document.getElementById('mmore'); if(!b||!sheet) return;
+  const v=document.body.dataset.view;
+  b.classList.toggle('on', !!sheet.querySelector('.mm-item[data-rail="'+v+'"]'));
+  sheet.querySelectorAll('.mm-item[data-rail]').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
+}
+function closeMoreNav(){
+  const sheet=document.getElementById('mmore'); if(sheet) sheet.classList.remove('open');
+  const b=document.getElementById('mnavmore'); if(b) b.setAttribute('aria-expanded','false');
+}
+function toggleMoreNav(e){
+  if(e) e.stopPropagation();
+  const sheet=document.getElementById('mmore'), open=!sheet.classList.contains('open');
+  sheet.classList.toggle('open', open);
+  document.getElementById('mnavmore').setAttribute('aria-expanded', open?'true':'false');
+}
+function moreGo(v){
+  closeMoreNav();
+  if(v==='chats'){ openDrawer(); return; }
+  railGo(v);
+}
+document.addEventListener('click',function(e){
+  const sheet=document.getElementById('mmore');
+  if(sheet && sheet.classList.contains('open') && !e.target.closest('#mmore')) closeMoreNav();
+});
 
 // Keyboard a11y: primary click-only controls (segmented tabs, artifact/library pills, artifact
 // cards) are focusable spans/divs — let Enter/Space activate them like a button. Delegated so it
@@ -3906,13 +3945,18 @@ const MODES=[
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
  {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',   d:'Prep a real role end to end, round by round.',      c:'gold'},
 ];
-function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m) document.getElementById('modelabel').textContent=m.t; }
+function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m){ document.getElementById('modelabel').textContent=m.t;
+  document.querySelectorAll('.hdr-modelabel').forEach(x=>x.textContent=m.t); } }  // .hdr-modelabel: the phone ⋯ menu copy
 function openModes(){
   document.getElementById('modesgrid').innerHTML = MODES.map(m=>
     `<button class="modetile ${m.c}${m.v===mode?' cur':''}" onclick="pickMode('${m.v}')">`+
     `<span class="mt-g">${m.g}</span><span class="mt-body"><span class="mt-t">${m.t}</span>`+
     `<span class="mt-d">${m.d}</span></span></button>`).join('');
-  document.getElementById('modes').classList.add('on');
+  const ov=document.getElementById('modes');
+  // Phones: #modes sits inside the editor slide-over, which is translated off-screen while closed, so a
+  // position:fixed child would open off-screen too. Lift it to <body> there. Desktop keeps it in place.
+  if(ekMobile() && ov.parentNode!==document.body){ document.body.appendChild(ov); }
+  ov.classList.add('on');
 }
 function closeModes(){ document.getElementById('modes').classList.remove('on'); }
 function pickMode(v){
