@@ -97,6 +97,16 @@
       "subject": "cs_theory",
       "order": 11,
       "prereq_pillars": []
+    },
+    {
+      "name": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "order": 12,
+      "prereq_pillars": [
+        "Foundations D: Calculus",
+        "Foundations C: Linear Algebra",
+        "Foundations B: Proof & Logic"
+      ]
     }
   ],
   "concepts": [
@@ -1119,6 +1129,13 @@
       ]
     },
     {
+      "concept": "Matrix calculus: gradients and Jacobians of vector and matrix functions",
+      "prereqs": "Multivariable chain rule and the Jacobian|Matrices as linear maps: composition and geometric transformations",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 1
+    },
+    {
       "concept": "Sample spaces, events, and counting-based probability",
       "prereqs": "Counting: permutations, combinations, and the binomial theorem|",
       "pillar": "Foundations E: Probability",
@@ -1617,6 +1634,62 @@
       ]
     },
     {
+      "concept": "Vector fields, divergence, and curl",
+      "prereqs": "Partial derivatives, the gradient, and directional derivatives|",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Line integrals and conservative fields",
+      "prereqs": "Vector fields, divergence, and curl|Multiple integrals and iterated integration",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Green's theorem",
+      "prereqs": "Line integrals and conservative fields|",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Curvilinear coordinates and Jacobian determinants: polar, cylindrical, spherical",
+      "prereqs": "Multiple integrals and iterated integration|Multivariable chain rule and the Jacobian|Determinants: signed volume and invertibility",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Power series and radius of convergence",
+      "prereqs": "Convergence of series: ratio, comparison, and integral tests|Taylor series and approximation error",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Fourier series: orthogonal basis of sines and cosines",
+      "prereqs": "Integrals: Riemann sums and the fundamental theorem of calculus|Trigonometry: unit circle, radians, and identities|Orthogonality, projections, and Gram-Schmidt (QR)",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "First-order ODEs: separable, linear, and phase-line analysis",
+      "prereqs": "Integrals: Riemann sums and the fundamental theorem of calculus|",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
+      "concept": "Real analysis: sequences, convergence, and completeness",
+      "prereqs": "Limits and continuity|Predicates and quantifiers: negating nested statements",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 2
+    },
+    {
       "concept": "Conditional expectation and the law of total variance",
       "prereqs": "Joint and marginal distributions, covariance, and correlation|",
       "pillar": "Foundations E: Probability",
@@ -1791,6 +1864,83 @@
       "pillar": "Foundations L: CS Fundamentals",
       "subject": "cs_theory",
       "tier": 2
+    },
+    {
+      "concept": "Surface integrals and flux",
+      "prereqs": "Line integrals and conservative fields|",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Stokes' theorem and the divergence theorem",
+      "prereqs": "Green's theorem|Surface integrals and flux",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Differentiability and the mean value theorem",
+      "prereqs": "Real analysis: sequences, convergence, and completeness|",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Sequences and series of functions: pointwise vs uniform convergence",
+      "prereqs": "Real analysis: sequences, convergence, and completeness|Convergence of series: ratio, comparison, and integral tests",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Second-order linear ODEs and linear systems",
+      "prereqs": "First-order ODEs: separable, linear, and phase-line analysis|Eigenvalues and eigenvectors: diagonalisation and powers of a matrix",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Laplace transform and solving ODEs",
+      "prereqs": "Second-order linear ODEs and linear systems|Improper integrals and the Gaussian integral",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Fourier transform and the convolution theorem",
+      "prereqs": "Fourier series: orthogonal basis of sines and cosines|Improper integrals and the Gaussian integral",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "PDE basics: heat, wave, and Laplace equations by separation of variables",
+      "prereqs": "Fourier series: orthogonal basis of sines and cosines|First-order ODEs: separable, linear, and phase-line analysis",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Calculus of variations and the Euler-Lagrange equation",
+      "prereqs": "Hessian, critical points, and the second-derivative test|First-order ODEs: separable, linear, and phase-line analysis",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Complex analysis: analytic functions and the Cauchy-Riemann equations",
+      "prereqs": "Complex numbers: polar form and Euler's formula|Multivariable chain rule and the Jacobian",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
+    },
+    {
+      "concept": "Contour integrals, Cauchy's theorem, and the residue theorem",
+      "prereqs": "Complex analysis: analytic functions and the Cauchy-Riemann equations|Line integrals and conservative fields",
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "subject": "maths",
+      "tier": 3
     },
     {
       "concept": "Modes of convergence: in probability, almost surely, in distribution",
@@ -2543,6 +2693,36 @@
       "pillar": "Foundations L: CS Fundamentals",
       "axis": "reduction_construction",
       "subject": "cs_theory"
+    },
+    {
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "axis": "recall",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "axis": "application",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "axis": "derivation_proof",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "axis": "transfer",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "axis": "symbolic_manipulation",
+      "subject": "maths"
+    },
+    {
+      "pillar": "Foundations D+: Advanced Calculus & Analysis",
+      "axis": "counterexample_construction",
+      "subject": "maths"
     }
   ],
   "baseline_rating": 800.0
