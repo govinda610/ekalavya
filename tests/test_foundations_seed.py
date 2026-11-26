@@ -75,7 +75,7 @@ def test_seeding_twice_adds_nothing(onboarded_db):
     conn = onboarded_db
     first = seed_curriculum.ensure_curriculum_seeded(conn)
     conn.commit()
-    assert first["pillars"] >= 13 and first["concepts"] >= 100 and first["bridges"] >= 8
+    assert first["pillars"] == 19 and first["concepts"] >= 100 and first["bridges"] >= 8
     second = seed_curriculum.ensure_curriculum_seeded(conn)
     assert second == {"pillars": 0, "concepts": 0, "ratings": 0, "bridges": 0}
 
@@ -133,11 +133,11 @@ def test_every_prereq_and_bridge_resolves():
     assert {c["pillar"] for c in _new_concepts()} <= pillars
 
 
-def test_prereq_tiers_never_point_forward():
+def test_prereq_tiers_never_point_forward_within_a_track():
     by_name = {c["concept"]: c for c in _new_concepts()}
     for c in by_name.values():
         for p in _prereqs(c["prereqs"]):
-            if p in by_name:
+            if p in by_name and by_name[p]["pillar"] == c["pillar"]:
                 assert by_name[p]["tier"] <= c["tier"], (c["concept"], p)
 
 
@@ -181,15 +181,18 @@ def _p(letter):
     return next(p["name"] for p in _foundation_pillars() if p["name"].startswith(f"{PREFIX}{letter}:"))
 
 
-@pytest.mark.parametrize("a,b", [
-    ("K", "A"), ("K", "B"), ("K", "C"), ("K", "D"), ("K", "D+"), ("K", "E"), ("K", "F"), ("K", "G"),
-    ("K", "H"), ("K", "I"), ("K", "J"), ("K", "L"),
-    ("L", "A"), ("L", "B"), ("L", "C"), ("L", "D"), ("L", "E"), ("L", "H"), ("L", "J"),
-    ("B", "A"), ("B", "C"), ("B", "D"), ("B", "E"),
-    ("C", "D"), ("C", "B"), ("D", "C"), ("D", "B"), ("A", "B"),
-    ("J", "D"), ("J", "D+"), ("J", "E"), ("J", "F"), ("J", "G"), ("J", "H"), ("J", "I"),
-    ("D+", "E"), ("D+", "F"), ("E", "C"),
-])
+LETTERS = ["A", "B", "C", "D", "D+", "E", "F", "G", "H", "I", "J", "K", "L"]
+INDEPENDENT = (
+    [("K", x) for x in LETTERS if x != "K"]
+    + [("L", x) for x in ("A", "B", "C", "D", "D+", "E", "F", "G", "H")]
+    + [("B", x) for x in ("A", "C", "D", "E", "F", "G", "H", "I")]
+    + [("A", x) for x in ("C", "D", "E", "F", "G", "H")]
+    + [("C", "B"), ("G", "E"), ("G", "F")]
+    + [("D+", x) for x in ("E", "F", "G", "H", "I", "J")]
+)
+
+
+@pytest.mark.parametrize("a,b", INDEPENDENT)
 def test_independent_tracks_are_not_chained(a, b):
     for derived in (False, True):
         dep = _pillar_graph(derived)
@@ -197,12 +200,14 @@ def test_independent_tracks_are_not_chained(a, b):
         assert _p(a) not in _closure(dep, _p(b)), f"{b} must not depend on {a}"
 
 
-def test_real_dependencies_are_present():
+def test_dependencies_stated_in_the_document_are_present():
     dep = _pillar_graph(False)
-    assert _p("A") in _closure(dep, _p("E")) and _p("D") in _closure(dep, _p("E"))
-    assert _p("E") in _closure(dep, _p("F"))
-    assert {_p("D"), _p("C")} <= _closure(dep, _p("D+"))
-    assert _p("A") in _closure(dep, _p("C"))
+    need = {"D": {"C"}, "E": {"D"}, "F": {"E"}, "G": {"C", "D"}, "H": {"C", "E", "F", "G"},
+            "I": {"D", "H"}, "J": {"B", "C"}, "D+": {"D", "B"}}
+    for track, prereqs in need.items():
+        assert {_p(x) for x in prereqs} <= set(dep[_p(track)]), track
+    # stage J5 needs I1: that shows up as an inferred J -> I edge
+    assert _p("I") in _pillar_graph(True)[_p("J")]
 
 
 def test_new_pillars_use_registered_subjects_and_axes():
@@ -229,34 +234,21 @@ def test_bridges_table_and_helper(onboarded_db):
     conn = onboarded_db
     seed_curriculum.ensure_curriculum_seeded(conn)
     conn.commit()
-    rows = seed_curriculum.bridges_for("Chain rule and implicit differentiation", conn)
-    assert rows and rows[0]["to_concept"] == "Backpropagation as the chain rule on a computation graph"
+    src = next(c["concept"] for c in _new_concepts() if c["concept"].startswith("D2.3 "))
+    rows = seed_curriculum.bridges_for(src, conn)
+    assert rows and rows[0]["to_concept"].startswith("I1 Networks from scratch")
     assert set(rows[0]) == {"concept", "to_concept", "kind", "exercise", "breaks_at"}
     assert seed_curriculum.bridges_for("no such concept", conn) == []
     names = {r[0] for r in conn.execute("SELECT concept FROM curriculum")}
     for r in conn.execute("SELECT concept, to_concept FROM concept_bridges"):
         assert r["concept"] in names and r["to_concept"] in names
-    # Bridges are never prerequisites.
-    assert all("|" not in b["to_concept"] for b in seed_curriculum.bridges_for("Chain rule and implicit differentiation", conn))
 
 
 def test_first_eight_bridges_present():
-    pairs = {(c["concept"], b["to"]) for c in _new_concepts() for b in c.get("bridges", [])}
-    must = [  # research file numbers 4, 5, 9, 11, 13, 14, 17, 19
-        ("Partial derivatives, the gradient, and directional derivatives",
-         "Gradient descent: update rule, step size, and convergence on quadratics"),
-        ("Chain rule and implicit differentiation",
-         "Backpropagation as the chain rule on a computation graph"),
-        ("Symmetric matrices, the spectral theorem, and positive definiteness",
-         "Principal component analysis as variance maximisation"),
-        ("Least squares as orthogonal projection onto the column space",
-         "Ordinary least squares: estimator, standard errors, and residual diagnostics"),
-        ("Law of large numbers", "Simulation and Monte Carlo in code: seeds, sampling, and reproducibility"),
-        ("Central limit theorem", "Bootstrap and resampling methods"),
-        ("Mathematical induction: weak, strong, and structural",
-         "Recursion and loop invariants: arguing correctness"),
-        ("Matrices as linear maps: composition and geometric transformations",
-         "Adjacency matrices and counting walks with powers of A"),
-    ]
-    for m in must:
-        assert m in pairs, m
+    pairs = {(c["concept"][:5].split(" ")[0], b["to"].split(" ")[0])
+             for c in _new_concepts() for b in c.get("bridges", [])}
+    must = {  # research file numbers 4, 5, 9, 11, 13, 14, 17, 19
+        ("D2.1", "G-O2"), ("D2.3", "I1"), ("C6", "H7"), ("C4", "H2"),
+        ("E10", "K2"), ("E10", "F2.1"), ("B3", "K3"), ("C2", "J1.1"),
+    }
+    assert must <= pairs, must - pairs
