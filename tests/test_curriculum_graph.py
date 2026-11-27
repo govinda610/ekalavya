@@ -14,6 +14,18 @@ from eklavya import report, tools  # noqa: E402
 from eklavya.db import connect, init_db  # noqa: E402
 
 
+
+def _learned(*args, **kwargs):
+    """Record a correct attempt on two different days: the mastery ladder's "learned"."""
+    from eklavya import tools as _t
+    from eklavya.db import connect as _connect
+    _t.record_attempt(*args, **kwargs)
+    c = _connect()
+    c.execute("UPDATE attempts SET created_at = datetime('now', '-2 days') WHERE id = (SELECT MAX(id) FROM attempts)")
+    c.commit()
+    c.close()
+    _t.record_attempt(*args, **kwargs)
+
 @pytest.fixture(autouse=True)
 def fresh():
     from eklavya import config
@@ -59,7 +71,7 @@ def test_grove_status_progresses_to_blossoming_and_active_moves():
 
     # master the foundation → Python Fundamentals fully done (blossoming); it also unlocks
     # the Embeddings concept, so RAG becomes the newly-active grove.
-    tools.record_attempt("Python Fundamentals", "syntax_recall",
+    _learned("Python Fundamentals", "syntax_recall",
                          "Basics: variables, types, control flow", 3, True)
     fm = report.forest_map()
     assert _grove(fm, "Python Fundamentals")["status"] == "blossoming"
@@ -81,7 +93,7 @@ def test_node_is_done_despite_concept_wording_drift():
     tools.add_pillar("Python Fundamentals")
     tools.add_curriculum("Async and Event Loops", "", "Python Fundamentals")
     tools.add_curriculum("Structured concurrency", "Async and Event Loops", "Python Fundamentals")
-    tools.record_attempt("Python Fundamentals", "syntax_recall",
+    _learned("Python Fundamentals", "syntax_recall",
                          "  async and event LOOPS ", 3, True)
     fm = report.forest_map("Python Fundamentals")
     st = {c["name"]: c["status"] for c in fm["concepts"]}

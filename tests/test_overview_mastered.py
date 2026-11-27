@@ -20,6 +20,18 @@ from eklavya import report, tools  # noqa: E402
 from eklavya.db import init_db  # noqa: E402
 
 
+
+def _learned(*args, **kwargs):
+    """Record a correct attempt on two different days: the mastery ladder's "learned"."""
+    from eklavya import tools as _t
+    from eklavya.db import connect as _connect
+    _t.record_attempt(*args, **kwargs)
+    c = _connect()
+    c.execute("UPDATE attempts SET created_at = datetime('now', '-2 days') WHERE id = (SELECT MAX(id) FROM attempts)")
+    c.commit()
+    c.close()
+    _t.record_attempt(*args, **kwargs)
+
 @pytest.fixture(autouse=True)
 def fresh_db():
     from eklavya import config as _cfg
@@ -47,10 +59,10 @@ def test_overview_mastered_matches_forest_blossoming():
     tools.add_curriculum("DFS", "", "Graphs")
 
     # Recursion → all concepts correct → blossoming.
-    tools.record_attempt("Recursion", "application", "base case", 2, True, 5.0)
-    tools.record_attempt("Recursion", "application", "recursive step", 2, True, 5.0)
+    _learned("Recursion", "application", "base case", 2, True, 5.0)
+    _learned("Recursion", "application", "recursive step", 2, True, 5.0)
     # Graphs → only one concept correct → NOT blossoming.
-    tools.record_attempt("Graphs", "application", "BFS", 2, True, 5.0)
+    _learned("Graphs", "application", "BFS", 2, True, 5.0)
 
     blossoming = _blossoming_count()
     assert blossoming == 1, "exactly one grove should be fully mastered"
