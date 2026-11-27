@@ -201,7 +201,7 @@ def create_app():
             response.headers.setdefault("Access-Control-Allow-Origin", "*")
             # The forest map iterates often; force revalidation so a stale cached copy never
             # makes a fixed bug look unfixed (browsers otherwise heuristically cache /static JS).
-            if str(path).endswith("forest2d.js"):
+            if str(path).endswith(("forest2d.js", "forest_atlas.js")):
                 response.headers["Cache-Control"] = "no-cache"
             return response
 
@@ -1745,6 +1745,190 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .forestroad{position:absolute;inset:0;width:100%;height:100%}
 .road-empty{margin:auto;max-width:420px;padding:40px;text-align:center;font-family:var(--f-mono);
  font-size:13px;line-height:1.6;color:var(--parch-dim)}
+/* ===== Forest Atlas: tracks by stage (static/forest_atlas.js) ===== */
+#tree.atlas-on .treehead{position:relative;background:linear-gradient(180deg,#0d1124,#0b0f20);border-bottom:1px solid var(--line-soft);padding:10px 20px;gap:10px 14px}
+#tree.atlas-on .treehead .grow{display:none}
+.atl-sum{display:none}
+#tree.atlas-on .atl-sum{display:flex;flex-wrap:wrap;gap:8px;align-items:center;flex-basis:100%}
+.as-chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:5px 12px;border-radius:var(--r-pill);
+ font:500 12px var(--f-mono);color:var(--parch-dim);background:rgba(6,9,20,.6);border:1px solid var(--line-soft);cursor:pointer;
+ transition:border-color .16s,color .16s;max-width:100%}
+.as-chip b{color:var(--parch);font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.as-chip:hover{border-color:var(--line-gold);color:var(--parch)}
+.as-chip svg{width:15px;height:15px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.as-here{color:var(--gold-bright);border-color:var(--line-gold)}
+.as-next{max-width:min(520px,100%);white-space:nowrap;color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold));border-color:transparent}
+.as-next b{color:#1c1407}.as-next:hover{color:#1c1407;filter:brightness(1.06)}
+.as-prog{display:flex;flex-direction:column;gap:4px;font:12px var(--f-mono);color:var(--parch-dim);padding:0 4px}
+.as-prog b{color:var(--parch)}
+.as-bar{display:block;height:4px;border-radius:2px;background:rgba(231,182,75,.16);overflow:hidden;min-width:140px}
+.as-bar i{display:block;height:100%;background:var(--gold);border-radius:2px}
+.forestatlas{position:absolute;inset:0;display:none}
+#tree.atlas-on .forestatlas{display:block}
+.atl-svg{display:block;width:100%;height:100%;touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none;outline:none}
+.atl-svg.panning{cursor:grabbing}
+.atl-node{cursor:pointer;transition:opacity .18s}
+.atl-node:focus{outline:none}
+.atl-node:focus-visible .atl-card{stroke:#fff6df;stroke-width:2.6}
+.atl-card{fill:#131a33;stroke:rgba(87,211,206,.55);stroke-width:1.3;transition:stroke .16s}
+.atl-node:hover .atl-card{stroke-width:2}
+.st-progress .atl-card{fill:#1b1b30;stroke:rgba(231,182,75,.7)}
+.st-mastered .atl-card{fill:#2b2414;stroke:var(--gold);stroke-width:1.7}
+.st-locked .atl-card{fill:#0e1326;stroke:rgba(207,192,160,.34);stroke-dasharray:5 4}
+.loose .atl-card{fill:#17182a;stroke:rgba(231,182,75,.5);stroke-dasharray:2 3}
+.pr-now .atl-card{stroke:var(--gold-bright);stroke-width:2.4;stroke-dasharray:none}
+.pr-paused{opacity:.55}
+.atl-node.is-sel .atl-card{stroke:#fff6df;stroke-width:2.6}
+.atl-glow{animation:atlBreath 5.6s ease-in-out infinite alternate;pointer-events:none}
+@keyframes atlBreath{from{opacity:.55}to{opacity:1}}
+.atl-ring-track{fill:none;stroke:rgba(231,182,75,.2);stroke-width:3.5}
+.st-open .atl-ring-track{stroke:rgba(87,211,206,.35)}
+.st-locked .atl-ring-track{stroke:rgba(207,192,160,.2)}
+.atl-ring{fill:none;stroke:var(--gold);stroke-width:3.5;stroke-linecap:round}
+.atl-ico path{fill:none;stroke:var(--gold-bright);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.st-locked .atl-ico path{stroke:#a3967d}
+.atl-pct{font:600 10.5px var(--f-mono);fill:var(--peacock-bright);text-anchor:middle}
+.st-progress .atl-pct{fill:var(--gold-bright)}
+.atl-tag{font:600 11px var(--f-mono);letter-spacing:.06em;fill:var(--peacock-bright)}
+.st-progress .atl-tag,.loose .atl-tag{fill:var(--gold)}
+.st-mastered .atl-tag{fill:var(--gold-bright)}
+.st-locked .atl-tag{fill:#9d917a}
+.atl-title{font:16px var(--f-title);fill:#efe4c8}
+.st-locked .atl-title{fill:#ab9f88}
+.atl-meta{font:12px var(--f-mono);fill:var(--parch-mute)}
+.atl-dot{fill:var(--gold)}
+.st-locked .atl-meta{fill:#94896f}
+.atl-badge rect{fill:var(--gold);stroke:#0b0f20;stroke-width:1.5}
+.atl-badge text{font:700 10.5px var(--f-mono);letter-spacing:.06em;fill:#1c1407}
+.pr-next .atl-badge rect{fill:#1d1a20;stroke:var(--gold)}.pr-next .atl-badge text{fill:var(--gold-bright)}
+.pr-later .atl-badge rect{fill:#141a30;stroke:rgba(207,192,160,.5)}.pr-later .atl-badge text{fill:var(--parch-dim)}
+.pr-paused .atl-badge rect{fill:#1b1f30;stroke:rgba(207,192,160,.4)}.pr-paused .atl-badge text{fill:var(--parch-dim)}
+.atl-here{pointer-events:none}
+.atl-here-ring{fill:none;stroke:var(--gold-bright);stroke-width:1.6;stroke-dasharray:3 5}
+.atl-here rect:not(.atl-here-ring),.atl-here path{fill:var(--gold-bright)}
+.atl-here text{font:700 10.5px var(--f-mono);letter-spacing:.12em;fill:#1c1407}
+.atl-stage{font:600 11px var(--f-mono);letter-spacing:.16em;fill:#a5987e}
+.atl-rule{stroke:rgba(231,182,75,.09);stroke-width:1}
+.atl-edge{fill:none;stroke:rgba(201,161,78,.5);stroke-width:1.6;transition:opacity .18s}
+.atl-edge.met{stroke:var(--gold)}
+.atl-edge.implied{display:none}
+.atl-bridge{transition:opacity .18s}
+.atl-bridge-line{fill:none;stroke:var(--peacock-bright);stroke-width:1.8;stroke-dasharray:7 6;stroke-linecap:round;opacity:.8}
+.atl-bridge-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:help}
+.atl-bridge-knot{cursor:help}
+.atl-bridge-knot rect{fill:#0c1a26;stroke:var(--peacock-bright);stroke-width:1.5}
+.atl-bridge-knot text{font:700 10px var(--f-mono);fill:var(--peacock-bright);pointer-events:none}
+.atl-bridge:hover .atl-bridge-line{opacity:1;stroke-width:2.6}
+.focusing .atl-node:not(.nb){opacity:.3}
+.focusing .atl-edge{opacity:.1}
+.focusing .atl-edge.hl-in{opacity:1;stroke:var(--gold-bright);stroke-width:2.6;display:inline}
+.focusing .atl-edge.hl-out{opacity:1;stroke:var(--peacock-bright);stroke-width:2.2;display:inline}
+.focusing .atl-bridge:not(.nb){opacity:.14}
+.focusing .atl-bridge.nb .atl-bridge-line{opacity:1;stroke-width:2.4}
+.focusing .atl-here{opacity:.5}
+.atl-tip{position:absolute;z-index:9;display:none;max-width:340px;padding:11px 13px;border-radius:10px;pointer-events:none;
+ background:rgba(9,16,26,.97);border:1px solid rgba(87,211,206,.5);box-shadow:0 14px 30px -12px rgba(0,0,0,.8);color:var(--parch)}
+.atl-tip-h{font:600 11px var(--f-mono);color:var(--peacock-bright);margin-bottom:6px}
+.atl-tip-row+.atl-tip-row{margin-top:8px;padding-top:8px;border-top:1px solid rgba(87,211,206,.18)}
+.atl-tip-k{font:11px var(--f-mono);color:var(--parch-dim);line-height:1.45}
+.atl-tip-x{font:13.5px/1.45 var(--f-body);color:var(--parch);margin-top:3px}
+.atl-ctl{position:absolute;left:12px;bottom:12px;z-index:6;display:none;gap:6px;flex-wrap:wrap}
+#tree.atlas-on .atl-ctl{display:flex}
+.atl-ctl button{display:inline-flex;align-items:center;gap:6px;min-height:36px;min-width:36px;padding:0 10px;justify-content:center;
+ border-radius:9px;background:rgba(8,11,24,.88);border:1px solid var(--line-gold);color:var(--parch-dim);font:500 12px var(--f-mono);cursor:pointer;transition:color .16s,border-color .16s}
+.atl-ctl button:hover,.atl-ctl button[aria-expanded="true"]{color:var(--gold-bright);border-color:var(--gold)}
+.atl-ctl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.atl-legend{position:absolute;left:12px;bottom:58px;z-index:7;width:300px;padding:12px 14px;border-radius:12px;
+ background:rgba(9,12,26,.97);border:1px solid var(--line-gold);box-shadow:0 16px 34px -14px rgba(0,0,0,.8)}
+.atl-legend[hidden]{display:none}
+.lg-row{display:flex;align-items:center;gap:10px;font:13px/1.35 var(--f-body);color:var(--parch);padding:3px 0}
+.lg-row svg{width:40px;height:12px;flex:none;overflow:visible}
+.lg-sw{width:40px;height:16px;border-radius:5px;flex:none;border:1.5px solid rgba(87,211,206,.6);background:#131a33}
+.lg-sw.st-progress{border-color:rgba(231,182,75,.75);background:#1b1b30}
+.lg-sw.st-mastered{border-color:var(--gold);background:#2b2414}
+.lg-sw.st-locked{border:1.5px dashed rgba(207,192,160,.45);background:#0e1326}
+.lg-sw.now{border:2px solid var(--gold-bright);box-shadow:0 0 14px 2px rgba(247,217,138,.35)}
+.lg-edge{fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lg-bridge{fill:none;stroke:var(--peacock-bright);stroke-width:1.8;stroke-dasharray:7 6;stroke-linecap:round}
+.lg-hint{font:12px/1.45 var(--f-mono);color:var(--parch-mute);margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
+.atl-panel{position:absolute;top:60px;right:12px;bottom:12px;width:380px;z-index:7;overflow-y:auto;overscroll-behavior:contain;
+ padding:18px 18px 24px;border-radius:14px;background:linear-gradient(170deg,rgba(27,24,36,.98),rgba(11,14,29,.98));
+ border:1px solid var(--line-gold);box-shadow:0 26px 50px -22px rgba(0,0,0,.85);color:var(--parch)}
+.atl-panel[hidden]{display:none}
+.atl-panel button{font-family:inherit}
+.ap-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:9px;border:1px solid transparent;background:none;color:var(--parch-dim);cursor:pointer;display:grid;place-items:center}
+.ap-x:hover{color:var(--gold-bright);border-color:var(--line-soft)}
+.ap-x svg,.ap-go svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ap-tag{font:600 11px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--peacock-bright);padding-right:40px}
+.ap-tag.st-progress{color:var(--gold)}.ap-tag.st-mastered{color:var(--gold-bright)}.ap-tag.st-locked{color:#a99c84}
+.ap-h{font:400 22px/1.25 var(--f-title);color:var(--parch);margin:6px 40px 12px 0;text-wrap:balance}
+.ap-seg{display:flex;gap:2px;margin:4px 0 8px}
+.ap-seg i{flex:1;height:8px;border-radius:2px;background:rgba(207,192,160,.16)}
+.ap-seg i.cs-done{background:var(--gold)}.ap-seg i.cs-avail{background:rgba(87,211,206,.6)}
+.ap-stat{font:12.5px var(--f-mono);color:var(--parch-dim);margin:0 0 4px}.ap-stat b{color:var(--parch)}
+.ap-sec{font:600 13px var(--f-title);letter-spacing:.04em;color:var(--gold);margin:20px 0 8px}
+.ap-p{font:14px/1.5 var(--f-body);color:var(--parch-dim);margin:0 0 6px}.ap-p b{color:var(--parch);font-weight:600}
+.ap-mono{font:12.5px/1.5 var(--f-mono)}
+.ap-warn{font:13px/1.45 var(--f-body);color:#ffb59f;background:rgba(214,59,42,.1);border:1px solid rgba(255,90,60,.3);border-radius:8px;padding:7px 10px;margin:8px 0 0}
+.ap-pri{display:flex;gap:4px;flex-wrap:wrap}
+.ap-pri button{min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line-soft);background:rgba(6,9,20,.5);color:var(--parch-dim);font:500 12px var(--f-mono);cursor:pointer}
+.ap-pri button:hover{color:var(--parch);border-color:var(--line-gold)}
+.ap-pri button[aria-pressed="true"]{color:#1c1407;background:var(--gold);border-color:var(--gold);font-weight:700}
+.ap-pri button:disabled{opacity:.5;cursor:progress}
+.ap-go{display:flex;align-items:center;gap:9px;width:100%;margin-top:16px;min-height:44px;padding:9px 14px;border-radius:10px;border:0;cursor:pointer;text-align:left;
+ font:600 14px/1.35 var(--f-body);color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold))}
+.ap-go:hover{filter:brightness(1.06)}.ap-go b{font-weight:700}
+.ap-need{margin:0;padding:0;list-style:none}
+.ap-need li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font:14px/1.45 var(--f-body);color:var(--parch);padding:4px 0}
+.ap-link{background:none;border:0;padding:2px 0;color:var(--peacock-bright);font:12px var(--f-mono);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ap-chips{display:flex;flex-wrap:wrap;gap:6px}
+.ap-chip{display:inline-flex;align-items:center;gap:7px;min-height:32px;padding:4px 11px;border-radius:var(--r-pill);border:1px solid var(--line-soft);background:rgba(6,9,20,.5);color:var(--parch);font:13px var(--f-body);cursor:pointer;text-align:left}
+.ap-chip i{font:normal 11px var(--f-mono);color:var(--parch-mute)}
+.ap-chip:hover{border-color:var(--line-gold)}
+.ap-dot{width:9px;height:9px;border-radius:50%;flex:none;border:1.5px solid var(--peacock-bright)}
+.st-progress>.ap-dot{border-color:var(--gold);background:rgba(231,182,75,.4)}
+.st-mastered>.ap-dot{border-color:var(--gold);background:var(--gold)}
+.st-locked>.ap-dot{border:1.5px dashed #a99c84}
+.ap-bridge{border:1px dashed rgba(87,211,206,.4);border-radius:10px;padding:9px 11px;margin-bottom:8px}
+.ap-bk{font:11.5px/1.45 var(--f-mono);color:var(--parch-dim)}.ap-bk span{color:var(--peacock-bright)}
+.ap-bridge p{font:13.5px/1.45 var(--f-body);color:var(--parch);margin:5px 0 2px}
+.ap-list{display:flex;flex-direction:column;gap:4px;margin-top:10px}
+.ap-row{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:9px 10px;border-radius:9px;border:1px solid var(--line-soft);background:rgba(6,9,20,.45);color:var(--parch);cursor:pointer}
+.ap-row:hover{border-color:var(--line-gold)}
+.ap-row .ap-dot{grid-row:1/3}
+.ap-rn{font:14px var(--f-body)}.ap-rm{font:11px var(--f-mono);color:var(--parch-mute);grid-column:2}
+.ap-pz{grid-row:1/3;grid-column:3;font:700 10.5px var(--f-mono);padding:3px 8px;border-radius:var(--r-pill);border:1px solid var(--gold);color:var(--gold-bright)}
+.ap-pz.pz-now{background:var(--gold);color:#1c1407}
+.ap-cl{list-style:none;margin:0;padding:0;counter-reset:c}
+.ap-cl li{display:flex;align-items:flex-start;gap:10px;padding:7px 0;border-top:1px solid rgba(231,182,75,.08);font:13.5px/1.4 var(--f-body);color:var(--parch)}
+.ap-cl li.cs-lock{color:#b3a78f}
+.ap-cdot{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px;border:1.5px dashed #a99c84}
+.cs-avail .ap-cdot{border:1.5px solid var(--peacock-bright);background:rgba(87,211,206,.25)}
+.cs-done .ap-cdot{border:1.5px solid var(--gold);background:var(--gold)}
+.ap-ct{flex:1;min-width:0;overflow-wrap:anywhere}
+.ap-cn{display:block;font:11px/1.4 var(--f-mono);color:#9d917a;margin-top:2px}
+.ap-cgo{flex:none;min-height:30px;padding:0 10px;border-radius:7px;border:1px solid rgba(87,211,206,.5);background:none;color:var(--peacock-bright);font:600 11.5px var(--f-mono);cursor:pointer}
+.ap-cgo:hover{background:rgba(87,211,206,.1)}
+.atl-panel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.atl-retry{margin-left:6px;font:inherit;color:var(--gold-bright);background:none;border:1px solid var(--line-gold);border-radius:6px;padding:4px 10px;cursor:pointer}
+.ekch-chip.ekch-all{border-style:dashed;color:var(--gold-bright)}
+@media (prefers-reduced-motion:reduce){.atl-glow{animation:none}.atl-node,.atl-edge,.atl-bridge{transition:none}}
+body.reduce-motion .atl-glow{animation:none}
+@media(max-width:820px){
+ #tree.atlas-on .treehead{padding:8px 12px}
+ #tree.atlas-on .atl-sum{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;padding-bottom:2px}
+ #tree.atlas-on .atl-sum::-webkit-scrollbar{display:none}
+ #tree.atlas-on .atl-sum{-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent);padding-right:30px}
+ .as-chip,.as-prog{flex:none}
+ .as-next{max-width:300px}
+ .atl-panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:66%;border-radius:16px 16px 0 0;border-bottom:0;padding:16px 16px 22px}
+ .atl-ctl button{min-height:44px;min-width:44px}
+ .atl-ctl button span{display:none}
+ .atl-legend{bottom:66px;width:min(300px,calc(100vw - 24px))}
+ .ap-pri button{min-height:44px;flex:1}
+ .ap-cgo{min-height:40px}
+ .mapmode .mm{padding:6px 8px}
+}
 .grove{transition:filter .2s}
 .grove:not(.locked){cursor:pointer}
 .grove:not(.locked):hover{filter:brightness(1.15) drop-shadow(0 0 14px rgba(231,182,75,.45))}
@@ -2453,15 +2637,36 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
         <button class="ttab" id="tabTrack" onclick="showGrove()" disabled>→ Single track</button>
       </div>
       <span class="grow"></span>
+      <div class="atl-sum" id="atlasSum" aria-live="polite"></div>
     </div>
     <div class="mapframe">
       <!-- map-style toggle floats on the canvas (top-right), like a map/satellite switch —
            always one place, never fights the header or the flat-map minimap overlay. -->
       <div class="mapmode" id="mapmode" role="group" aria-label="Map style">
-        <button class="mm on" id="mmTrail" onclick="setMapMode('trail')" title="Walk the winding pilgrim trail to the temple">⛰ Pilgrim Trail</button>
-        <button class="mm" id="mmFlat" onclick="setMapMode('flat')" title="The flat constellation overview map">✦ Flat map</button>
+        <button class="mm on" id="mmAtlas" onclick="setMapMode('atlas')" title="Every track by stage, with prerequisites and bridges">Atlas</button>
+        <button class="mm" id="mmTrail" onclick="setMapMode('trail')" title="Walk the winding pilgrim trail to the temple">Pilgrim Trail</button>
+        <button class="mm" id="mmFlat" onclick="setMapMode('flat')" title="The painted flat map">Painted map</button>
       </div>
-      <div id="forestroad" class="forestroad"></div><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple." style="display:none"></svg></div>
+      <div id="forestatlas" class="forestatlas"></div>
+      <div class="atl-ctl" id="atlasCtl" role="toolbar" aria-label="Map controls">
+        <button type="button" onclick="ForestAtlas.zoomBy(1.25)" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
+        <button type="button" onclick="ForestAtlas.zoomBy(0.8)" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 12h12"/></svg></button>
+        <button type="button" id="atlFit" onclick="ForestAtlas.fit()" aria-label="Fit the whole map" title="Fit the whole map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg><span>Fit</span></button>
+        <button type="button" id="atlHere" onclick="ForestAtlas.locate()" aria-label="Go to where I am" title="Go to where I am"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Where I am</span></button>
+        <button type="button" id="atlLegendBtn" onclick="toggleAtlasLegend()" aria-expanded="false" aria-controls="atlasLegend" aria-label="Legend" title="What the marks mean"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Legend</span></button>
+      </div>
+      <div class="atl-legend" id="atlasLegend" hidden>
+        <div class="lg-row"><span class="lg-sw st-mastered"></span>Mastered: every concept done</div>
+        <div class="lg-row"><span class="lg-sw st-progress"></span>In progress: practised, ring shows the share mastered</div>
+        <div class="lg-row"><span class="lg-sw st-open"></span>Open: you can start it now</div>
+        <div class="lg-row"><span class="lg-sw st-locked"></span>Locked: needs a prerequisite first</div>
+        <div class="lg-row"><span class="lg-sw now"></span>Now priority: glows</div>
+        <div class="lg-row"><svg viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h32" class="lg-edge"/><path d="M30 2l5 4-5 4" class="lg-edge"/></svg>Prerequisite: learn the top one first</div>
+        <div class="lg-row"><svg viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h36" class="lg-bridge"/></svg>Bridge: one exercise that links two tracks</div>
+        <div class="lg-hint">Same stage = can run in parallel. Drag to pan, pinch or Ctrl + scroll to zoom.</div>
+      </div>
+      <div id="forestroad" class="forestroad"></div><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple." style="display:none"></svg>
+      <aside class="atl-panel" id="atlasPanel" aria-label="Grove details" hidden></aside></div>
   </div>
   <div id="library"></div>
   <div id="settings"></div>
@@ -2511,7 +2716,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
       <div class="ekch-h1line"><span class="ekch-orn"></span><h2 class="ekch-h1">◈ What shall we work on?</h2><span class="ekch-orn r"></span></div>
       <p class="ekch-sub">Pick a grove or a mode — or let Ekalavya choose your weakest spot.</p>
       <div class="ekch-devnag ekch-dev">धनुर्विद्या · the discipline of the bow</div>
-      <div class="ekch-seclbl">◑&nbsp;&nbsp;CHOOSE A GROVE</div>
+      <div class="ekch-seclbl" id="chooserGrovesLbl">◑&nbsp;&nbsp;CHOOSE A GROVE</div>
       <div class="ekch-pillars" id="chooserGroves"></div>
       <div class="ekch-seclbl">◈&nbsp;&nbsp;CHOOSE A MODE</div>
       <div class="ekch-constel" id="chooserModesGrid"></div>
@@ -2605,6 +2810,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 <script src="/static/forest2d.js"></script>
 <script>Object.assign(window.Forest2D,window.__roadArt);</script>
 <script src="/static/forest_road.js"></script>
+<script src="/static/forest_atlas.js"></script>
 <script>
 // mermaid is vendored locally; if it somehow failed to load, degrade gracefully rather
 // than throwing at boot (diagrams simply render as their raw code blocks).
@@ -3248,19 +3454,28 @@ function _freshlyMastered(groves){
   try{ localStorage.setItem('forestMastered', JSON.stringify(now)); }catch(e){}
   return fresh;
 }
-// Map style: 'trail' = the pseudo-3D Pilgrim Trail (ForestRoad, default), 'flat' = the painterly
-// 2D constellation map (Forest2D). showMap() is the tree-view entry point; it honours the current
-// mode so a return visit re-opens the same style.
-let _mapMode='trail', _roadMounted=false;
+// Map style: 'atlas' = the Forest Atlas (every track by stage, prerequisites + bridges; default),
+// 'trail' = the pseudo-3D Pilgrim Trail (ForestRoad), 'flat' = the painted 2D map (Forest2D).
+// showMap() is the tree-view entry point; it honours the current mode so a return visit re-opens
+// the same style.
+let _mapMode='atlas', _roadMounted=false;
 function showMap(){ setMapMode(_mapMode); }
 function setMapMode(m){
   _mapMode=m;
-  const mt=document.getElementById('mmTrail'), mf=document.getElementById('mmFlat');
-  if(mt) mt.classList.toggle('on', m==='trail');
-  if(mf) mf.classList.toggle('on', m==='flat');
+  [['mmAtlas','atlas'],['mmTrail','trail'],['mmFlat','flat']].forEach(([id,v])=>{
+    const b=document.getElementById(id); if(b){ b.classList.toggle('on', m===v); b.setAttribute('aria-pressed', m===v); } });
   const road=document.getElementById('forestroad'), svg=document.getElementById('forestsvg'),
-        tabs=document.querySelector('#tree .treetabs'), sub=document.getElementById('treesub');
-  if(m==='trail'){
+        tabs=document.querySelector('#tree .treetabs'), sub=document.getElementById('treesub'),
+        atlas=document.getElementById('forestatlas'), tree=document.getElementById('tree');
+  tree.classList.toggle('atlas-on', m==='atlas');
+  if(m!=='atlas'){ if(window.ForestAtlas) ForestAtlas.destroy(); closeAtlasPanel(); }
+  if(m==='atlas'){
+    if(svg) svg.style.display='none';
+    if(road){ road.style.display='none'; if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false; }
+    if(tabs) tabs.style.display='none';
+    if(sub) sub.textContent='every track by stage · same stage = can run in parallel';
+    mountAtlas();
+  } else if(m==='trail'){
     if(svg) svg.style.display='none';
     if(road) road.style.display='';
     if(tabs) tabs.style.display='none';   // overview/single-track are flat-map concepts
@@ -3272,6 +3487,188 @@ function setMapMode(m){
     if(tabs) tabs.style.display='';
     showForest();
   }
+}
+
+/* ===== Forest Atlas (static/forest_atlas.js): tracks by stage, a side panel, a summary strip ===== */
+let _atlas=null, _atlasSel=null, _atlasList=null, _atlasPending=null, _atlasLoading=false, _atlasWarn={};
+const _HZ=['now','next','later','paused'], _HZL={now:'Now',next:'Next',later:'Later',paused:'Paused'};
+function _atlPhone(){ return window.matchMedia('(max-width:820px)').matches; }
+function _atlIcon(d){ return '<svg viewBox="0 0 24 24" aria-hidden="true">'+d+'</svg>'; }
+async function mountAtlas(){
+  const host=document.getElementById('forestatlas'); if(!host||!window.ForestAtlas) return;
+  _atlasLoading=true;
+  let d=null;
+  try{ d=await fetch('/api/forest').then(r=>{ if(!r.ok) throw new Error(r.status); return r.json(); }); }
+  catch(e){ _atlasLoading=false;
+    host.innerHTML='<div class="road-empty">Could not load the map. <button class="atl-retry" onclick="mountAtlas()">Try again</button></div>'; return; }
+  _atlasLoading=false;
+  if(_mapMode!=='atlas') return;
+  if(d.empty || !(d.groves||[]).length){
+    ForestAtlas.destroy(); _atlas=null; document.getElementById('atlasSum').innerHTML='';
+    host.innerHTML='<div class="road-empty">No forest yet. Finish onboarding and Ekalavya will plant your tracks here.</div>'; return; }
+  _atlas=d;
+  ForestAtlas.mount(host, d, {reduced:_reducedMotion(), onSelect:openAtlasGrove,
+    panelInset:()=>{ const p=document.getElementById('atlasPanel'); return (!p.hidden && !_atlPhone())? p.offsetWidth+24 : 0; },
+    bottomInset:()=>{ const p=document.getElementById('atlasPanel'); return (!p.hidden && _atlPhone())? p.offsetHeight : 0; }});
+  renderAtlasSum();
+  loadAtlasWarnings();
+  const want=_atlasPending; _atlasPending=null;
+  if(want) openAtlasGrove(want); else closeAtlasPanel();
+}
+function loadAtlasWarnings(){
+  fetch('/api/priorities').then(r=>r.json()).then(d=>{ _atlasWarn={};
+    (d.pillars||[]).forEach(p=>{ if(p.warnings&&p.warnings.length) _atlasWarn[p.name]=p.warnings; });
+    if(_atlasSel) renderAtlasPanel(); }).catch(()=>{});
+}
+function _atlAll(){ if(!_atlas) return [];
+  return (_atlas.groves||[]).concat((_atlas.practised_only||[]).map(p=>({pillar:p.pillar, loose:true, total:0, done:0,
+    concepts:[], priority:p.priority, practice:p, last_practiced:p.last_practiced, status:'loose'}))); }
+function _atlGrove(p){ return _atlAll().find(g=>g.pillar===p); }
+function _atlOpen(g){ const st=ForestAtlas.stateOf(g); return (st==='open'||st==='progress') && g.priority!=='paused' && !g.loose; }
+function _atlNextStep(){
+  const all=_atlas?_atlas.groves:[];
+  const recent=all.filter(g=>g.last_practiced && g.priority!=='paused').sort((a,b)=>a.last_practiced<b.last_practiced?1:-1);
+  const cands=all.filter(g=>g.priority==='now').concat(all.filter(g=>g.pillar===_atlas.active), recent, all.filter(_atlOpen));
+  const g=cands.find(x=>x.next); return g? {pillar:g.pillar, concept:g.next} : null;
+}
+function _atlShort(p){ const n=ForestAtlas.splitName(p); return n.tag? n.tag : p; }
+function _atlDate(ts){ if(!ts) return ''; const d=new Date(ts.replace(' ','T')); if(isNaN(d)) return '';
+  return d.toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'}); }
+function renderAtlasSum(){
+  const box=document.getElementById('atlasSum'); if(!box||!_atlas) return;
+  const all=_atlas.groves||[], t=_atlas.totals||{done:0,total:0,left:0};
+  const now=_atlAll().filter(g=>g.priority==='now'), open=all.filter(_atlOpen), nx=_atlNextStep();
+  const pct=t.total? Math.round(100*t.done/t.total):0;
+  const here=_atlas.active;
+  box.innerHTML=
+    (here? '<button class="as-chip as-here" onclick="ForestAtlas.locate()" title="Go to where I am">'+_atlIcon('<circle cx="12" cy="12" r="5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/>')+
+      '<span>You are here: <b>'+_ekEsc(_atlShort(here))+'</b></span></button>' : '')+
+    '<button class="as-chip" onclick="openAtlasList(\'now\')"><span>Now</span><b>'+now.length+'</b></button>'+
+    '<button class="as-chip" onclick="openAtlasList(\'open\')"><span>Open in parallel</span><b>'+open.length+'</b></button>'+
+    '<div class="as-prog" title="'+t.done+' of '+t.total+' concepts mastered"><span><b>'+t.done+'</b> / '+t.total+' concepts mastered · <b>'+t.left+'</b> left</span>'+
+      '<span class="as-bar"><i style="width:'+pct+'%"></i></span></div>'+
+    (nx? '<button class="as-chip as-next" data-p="'+_ekEsc(nx.pillar)+'" data-c="'+_ekEsc(nx.concept)+'" onclick="diveIntoConcept(this.dataset.c,this.dataset.p)" title="Start a session on this concept">'+
+      '<span>Next step:</span><b>'+_ekEsc(nx.concept)+'</b>'+_atlIcon('<path d="M9 6l6 6-6 6"/>')+'</button>' : '');
+}
+function closeAtlasPanel(){
+  const p=document.getElementById('atlasPanel'); if(p){ p.hidden=true; p.innerHTML=''; }
+  _atlasSel=null; _atlasList=null;
+  if(window.ForestAtlas && ForestAtlas.state()) ForestAtlas.select(null);
+}
+function openAtlasGrove(p){
+  if(!_atlas || !_atlGrove(p)) return;
+  _atlasSel=p; _atlasList=null;
+  renderAtlasPanel();
+  ForestAtlas.select(p);
+}
+function openAtlasList(kind){
+  if(!_atlas) return;
+  _atlasSel=null; _atlasList=kind; ForestAtlas.select(null);
+  renderAtlasPanel();
+}
+function _atlRowHtml(g){
+  const st=g.loose?'progress':ForestAtlas.stateOf(g);
+  const meta=g.loose? 'practised · rating '+g.practice.rating : g.done+'/'+g.total+' · '+(g.total-g.done)+' left';
+  return '<button class="ap-row st-'+st+'" data-act="go" data-p="'+_ekEsc(g.pillar)+'"><span class="ap-dot"></span>'+
+    '<span class="ap-rn">'+_ekEsc(g.pillar)+'</span><span class="ap-rm">'+meta+'</span>'+
+    (g.priority? '<span class="ap-pz pz-'+g.priority+'">'+_HZL[g.priority]+'</span>':'')+'</button>';
+}
+function renderAtlasPanel(){
+  const box=document.getElementById('atlasPanel'); if(!box||!_atlas) return;
+  const close='<button class="ap-x" data-act="close" aria-label="Close panel">'+_atlIcon('<path d="M6 6l12 12M18 6L6 18"/>')+'</button>';
+  if(_atlasList){
+    const all=_atlAll();
+    const list=_atlasList==='now'? all.filter(g=>g.priority==='now') : (_atlas.groves||[]).filter(_atlOpen);
+    const title=_atlasList==='now'? 'Your Now tracks' : 'Open in parallel';
+    const help=_atlasList==='now'
+      ? (list.length? 'The tracks you have chosen to work on now.' : 'None yet. Open a grove on the map and set its priority to Now; it will glow here and lead the session chooser.')
+      : 'Every track whose prerequisites are met. You can work on any of them side by side.';
+    box.innerHTML=close+'<h3 class="ap-h">'+title+'</h3><p class="ap-p">'+help+'</p><div class="ap-list">'+list.map(_atlRowHtml).join('')+'</div>';
+    box.hidden=false; box.scrollTop=0; return;
+  }
+  const g=_atlGrove(_atlasSel); if(!g){ closeAtlasPanel(); return; }
+  const st=g.loose?'progress':ForestAtlas.stateOf(g), nm=ForestAtlas.splitName(g.pillar);
+  const word={mastered:'Mastered',progress:'Learning',open:'Open',locked:'Locked'}[st];
+  const links=(_atlas.atlas&&_atlas.atlas.links)||[], mutual=(_atlas.atlas&&_atlas.atlas.mutual)||[];
+  const before=links.filter(l=>l.to===g.pillar).map(l=>l.from), after=links.filter(l=>l.from===g.pillar).map(l=>l.to);
+  const both=mutual.filter(l=>l.to===g.pillar||l.from===g.pillar).map(l=>l.to===g.pillar?l.from:l.to);
+  const bridges=(_atlas.bridges||[]).filter(b=>b.from_pillar===g.pillar||b.to_pillar===g.pillar);
+  const ready=g.concepts.filter(c=>c.status==='avail').length, left=g.total-g.done;
+  const chip=p=>{ const o=_atlGrove(p); const s=o?ForestAtlas.stateOf(o):'open';
+    return '<button class="ap-chip st-'+s+'" data-act="go" data-p="'+_ekEsc(p)+'"><span class="ap-dot"></span>'+_ekEsc(p)+(o&&o.total?' <i>'+o.done+'/'+o.total+'</i>':'')+'</button>'; };
+  let h=close+'<div class="ap-tag st-'+st+'">'+word+(nm.tag?' · '+_ekEsc(nm.tag):'')+(g.pillar===_atlas.active?' · you are here':'')+'</div>'+
+    '<h3 class="ap-h">'+_ekEsc(nm.title)+'</h3>';
+  if(!g.loose){
+    h+='<div class="ap-seg" aria-hidden="true">'+g.concepts.map(c=>'<i class="cs-'+c.status+'"></i>').join('')+'</div>'+
+       '<p class="ap-stat"><b>'+g.done+'</b> of '+g.total+' mastered · <b>'+left+'</b> left · <b>'+ready+'</b> ready now</p>';
+  } else {
+    h+='<p class="ap-p">You have practised this, but it has no concept map yet, so it sits outside the stages. Ask Ekalavya to map it into a track.</p>';
+  }
+  // priority
+  h+='<div class="ap-sec">Priority</div><div class="ap-pri" role="group" aria-label="Priority">'+
+     _HZ.map(z=>'<button data-act="pri" data-z="'+z+'" aria-pressed="'+(g.priority===z)+'">'+_HZL[z]+'</button>').join('')+
+     '<button data-act="pri" data-z="none" aria-pressed="'+(!g.priority)+'">None</button></div>';
+  (_atlasWarn[g.pillar]||[]).forEach(w=>{ h+='<p class="ap-warn">This track '+_ekEsc(w)+'.</p>'; });
+  // next step
+  const nextC=g.next || (g.concepts.find(c=>c.status!=='done')||{}).name;
+  h+='<button class="ap-go" data-act="practise">'+_atlIcon('<path d="M5 12h12M13 7l5 5-5 5"/>')+'<span>Practise this'+(g.next?': <b>'+_ekEsc(g.next)+'</b>':'')+'</span></button>';
+  h+='<div class="ap-sec">To reach the next level</div>';
+  if(st==='mastered'){ h+='<p class="ap-p">Every concept here is mastered.'+(after.length?' It feeds the tracks below.':'')+'</p>'; }
+  else if(st==='locked' && g.unlock_by.length){
+    h+='<p class="ap-p">This grove opens when you master '+(g.unlock_by.length>1?'these':'this')+' first:</p><ul class="ap-need">'+
+      g.unlock_by.map(u=>'<li><span>'+_ekEsc(u.concept)+'</span>'+(u.pillar?'<button class="ap-link" data-act="go" data-p="'+_ekEsc(u.pillar)+'">in '+_ekEsc(_atlShort(u.pillar))+'</button>':'')+'</li>').join('')+'</ul>';
+  } else if(!g.loose){
+    h+='<p class="ap-p">'+(g.next?'Master <b>'+_ekEsc(g.next)+'</b> next. ':'')+left+' concept'+(left===1?'':'s')+' to go to finish this track'+
+      (after.length?'; finishing it supports '+after.length+' track'+(after.length===1?'':'s')+' below.':'.')+'</p>';
+  } else { h+='<p class="ap-p">Keep practising; your rating rises as you answer unaided.</p>'; }
+  if(before.length) h+='<div class="ap-sec">Builds on</div><div class="ap-chips">'+before.map(chip).join('')+'</div>';
+  if(after.length) h+='<div class="ap-sec">Leads to</div><div class="ap-chips">'+after.map(chip).join('')+'</div>';
+  if(both.length) h+='<div class="ap-sec">Linked both ways</div><div class="ap-chips">'+both.map(chip).join('')+'</div>';
+  if(bridges.length){
+    h+='<div class="ap-sec">Bridges</div>'+bridges.map(b=>{ const other=b.from_pillar===g.pillar?b.to_pillar:b.from_pillar;
+      return '<div class="ap-bridge"><div class="ap-bk">'+_ekEsc(b.from)+' <span>'+_ekEsc((b.kind||'links to').replace(/_/g,' '))+'</span> '+_ekEsc(b.to)+'</div>'+
+        '<p>'+_ekEsc(b.exercise)+'</p><button class="ap-link" data-act="go" data-p="'+_ekEsc(other)+'">Go to '+_ekEsc(_atlShort(other))+'</button></div>'; }).join('');
+  }
+  if(g.practice){ const ev=g.practice;
+    h+='<div class="ap-sec">Practice record</div><p class="ap-p ap-mono">rating '+ev.rating+' ('+_ekEsc(ev.level)+') · '+ev.reps+' rated answer'+(ev.reps===1?'':'s')+
+       (ev.last_practiced?' · last '+_atlDate(ev.last_practiced):'')+'</p>'; }
+  if(!g.loose){
+    h+='<div class="ap-sec">Concepts in learning order</div><ol class="ap-cl">'+g.concepts.map(c=>{
+      const lbl={done:'Mastered',avail:'Ready',lock:'Locked'}[c.status];
+      const need=(c.needs&&c.needs.length)? '<span class="ap-cn">needs '+_ekEsc(c.needs[0])+(c.needs.length>1?' +'+(c.needs.length-1):'')+'</span>':'';
+      return '<li class="cs-'+c.status+'"><span class="ap-cdot" title="'+lbl+'"></span><span class="ap-ct"><span class="sr">'+lbl+': </span>'+_ekEsc(c.name)+need+'</span>'+
+        (c.status==='avail'?'<button class="ap-cgo" data-act="dive" data-c="'+_ekEsc(c.name)+'">Practise</button>':'')+'</li>'; }).join('')+'</ol>';
+  }
+  box.innerHTML=h; box.hidden=false; box.scrollTop=0;
+  box.dataset.pillar=g.pillar;
+  box._next=nextC;
+}
+document.addEventListener('click', e=>{
+  const b=e.target.closest && e.target.closest('#atlasPanel [data-act]'); if(!b) return;
+  const act=b.dataset.act, box=document.getElementById('atlasPanel'), p=_atlasSel;
+  if(act==='close') closeAtlasPanel();
+  else if(act==='go') openAtlasGrove(b.dataset.p);
+  else if(act==='dive') diveIntoConcept(b.dataset.c, p);
+  else if(act==='practise'){ if(box._next) diveIntoConcept(box._next, p); else practisePillar(p); }
+  else if(act==='pri') setAtlasPriority(p, b.dataset.z, b);
+});
+async function setAtlasPriority(p, z, btn){
+  const grp=btn.parentNode; grp.querySelectorAll('button').forEach(x=>x.disabled=true);
+  try{
+    const r=await fetch('/api/priorities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items:[{pillar:p,horizon:z}]})});
+    if(!r.ok) throw new Error(r.status);
+    const d=await fetch('/api/forest').then(r=>r.json());
+    if(!d.empty){ _atlas=d; ForestAtlas.update(d); renderAtlasSum(); if(_atlasSel) ForestAtlas.select(_atlasSel,{noFly:true}); }
+    renderAtlasPanel(); loadAtlasWarnings();
+  }catch(e){
+    grp.querySelectorAll('button').forEach(x=>x.disabled=false);
+    const w=document.createElement('p'); w.className='ap-warn'; w.textContent='Could not save the priority. Check the connection and try again.';
+    grp.after(w);
+  }
+}
+function toggleAtlasLegend(){
+  const l=document.getElementById('atlasLegend'), b=document.getElementById('atlLegendBtn');
+  l.hidden=!l.hidden; b.setAttribute('aria-expanded', !l.hidden);
 }
 // Fetch the live forest, map each grove to the trail's {name,pct,state}, and mount/update the Road.
 async function mountRoad(){
@@ -3306,6 +3703,11 @@ async function showForest(){
 }
 
 async function showGrove(pillar){
+  if(_mapMode==='atlas'){
+    if(!pillar) return;
+    if(_atlasLoading || !_atlas) _atlasPending=pillar; else openAtlasGrove(pillar);
+    return;
+  }
   pillar=pillar||_curFocus;
   if(!pillar) return showForest();
   const svg=document.getElementById('forestsvg');
@@ -3317,6 +3719,15 @@ async function showGrove(pillar){
   if(c && c.grove) document.getElementById('treesub').textContent='◆ '+pillar+' · '+c.grove.done+'/'+c.grove.total+' concepts · ← overview to return';
 }
 
+// Practise a whole track (used for tracks that have no concept map yet).
+function practisePillar(pillar){
+  showView('practice');
+  newSession();
+  const ta=document.getElementById('chatin');
+  const ask="Let's practise "+pillar+". Give me one drill to start.";
+  if(ta){ ta.value=ask; ta.focus(); }
+  if(typeof stream==='function') stream(ask);
+}
 // Dive from a grove's concept node straight into the Practice arena, seeded on it.
 function diveIntoConcept(concept,pillar){
   showView('practice');
@@ -4057,19 +4468,34 @@ function showChooser(){
   // the curriculum grows. Best-effort: the overlay is already shown; a fetch hiccup just omits chips.
   var box=document.getElementById('chooserGroves'); if(!box) return;
   box.innerHTML='';
+  // Only the groves that matter today: the Now-priority ones, or (when none are set) the few most
+  // recently practised. Everything else is one tap away on the map.
   fetch('/api/forest').then(function(r){return r.json();}).then(function(d){
     var groves=(d&&d.groves)||[];
     if(!groves.length){ return; }
-    groves.sort(function(a,b){return (a.order||0)-(b.order||0);});
-    box.innerHTML = groves.map(function(gv){
+    var all=groves.concat(((d&&d.practised_only)||[]).map(function(p){
+      return {pillar:p.pillar, total:0, done:0, priority:p.priority, last_practiced:p.last_practiced}; }));
+    var pick=all.filter(function(g){return g.priority==='now';}), lbl='YOUR NOW GROVES';
+    if(!pick.length){
+      pick=all.filter(function(g){return g.last_practiced;})
+        .sort(function(a,b){return a.last_practiced<b.last_practiced?1:-1;}).slice(0,6);
+      lbl='PICK UP WHERE YOU LEFT OFF';
+    }
+    if(!pick.length){
+      pick=groves.filter(function(g){return g.status==='active'||g.status==='unlocked';}).slice(0,6);
+      lbl='CHOOSE A GROVE';
+    }
+    var lab=document.getElementById('chooserGrovesLbl'); if(lab) lab.innerHTML='◑&nbsp;&nbsp;'+lbl;
+    box.innerHTML = pick.map(function(gv){
       var pct=gv.total?Math.round(gv.done/gv.total*100):0;
-      var sel=gv.status==='active'?' sel':'';
+      var sel=gv.pillar===d.active?' sel':'';
       return '<button class="ekch-chip'+sel+'" style="--p:'+pct+'%" data-pillar="'+_ekEsc(gv.pillar)+'">'+
-        '<span>'+_ekEsc(gv.pillar)+'</span><span class="ekch-pct">'+pct+'%</span><span class="ekch-bar"></span></button>';
-    }).join('');
-    Array.prototype.forEach.call(box.querySelectorAll('.ekch-chip'), function(b){
+        '<span>'+_ekEsc(gv.pillar)+'</span><span class="ekch-pct">'+(gv.total?pct+'%':'practised')+'</span><span class="ekch-bar"></span></button>';
+    }).join('') + '<button class="ekch-chip ekch-all" type="button">See all '+all.length+' on the map</button>';
+    Array.prototype.forEach.call(box.querySelectorAll('.ekch-chip[data-pillar]'), function(b){
       b.addEventListener('click', function(){ pickChooserGrove(b.getAttribute('data-pillar')); });
     });
+    box.querySelector('.ekch-all').addEventListener('click', function(){ closeChooser(); showView('tree'); });
   }).catch(function(){});
 }
 function closeChooser(){ var o=document.getElementById('chooser-ov'); if(o) o.classList.remove('on');
