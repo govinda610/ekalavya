@@ -1210,6 +1210,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .acctmenu .am-logout:hover{background:rgba(214,59,42,.24)}
 #content{min-height:0;min-width:0;position:relative}
 #practice{display:grid;grid-template-columns:1fr 1fr;height:100%}
+/* reading one artifact from the Library: the Canvas takes the whole page */
+body.art-reader #practice{grid-template-columns:1fr}
+body.art-reader #practice.nocode > .col:not(.chat){display:flex}
+body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #canvastabs{display:none}
+.readerbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.6);flex-wrap:wrap}
+.readerbar .rb-title{flex:1;min-width:0;font-family:var(--f-title);font-size:15px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.readerbar button{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--parch-dim);background:none;border:1px solid var(--line-gold);border-radius:6px;padding:8px 11px;cursor:pointer;min-height:36px}
+.readerbar button:hover{color:var(--gold-bright);border-color:var(--gold)}
 @media(max-width:900px){#practice{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
 #practice.nocode{grid-template-columns:1fr;grid-template-rows:1fr}       /* editor hidden → chat full width */
 #practice.nocode > .col:not(.chat){display:none}
@@ -1530,7 +1538,7 @@ button:disabled{opacity:.42;cursor:default}
 .art-echo .q{font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch)}
 #prog,#profile{display:none;height:100%}
 #prog iframe,#profile iframe{width:100%;height:100%;border:0;background:var(--indigo-night)}
-#library,#settings,#leaderboard,#admin{display:none;height:100%;overflow-y:auto}
+#library,#settings,#leaderboard,#admin,#priorities{display:none;height:100%;overflow-y:auto}
 .admin-wrap{padding:26px 26px 60px;max-width:820px;margin:0 auto}
 .admin-wrap .stitle{font-family:var(--f-title);font-size:22px;color:var(--gold-bright);margin-bottom:4px}
 .admin-wrap .ssub{font-family:var(--f-body);font-size:13.5px;color:var(--parch-dim);margin-bottom:20px}
@@ -1604,17 +1612,18 @@ button:disabled{opacity:.42;cursor:default}
 .pr-col{background:var(--card-surface);border:1px solid var(--line-soft);border-radius:10px;padding:12px;min-height:120px}
 .pr-col h3{font-family:var(--f-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-bright);margin:2px 4px 10px}
 .pr-col h3 small{display:block;font-family:var(--f-serif);font-style:italic;letter-spacing:0;text-transform:none;color:var(--parch-dim);font-size:12px;margin-top:3px}
-.pr-item{border:1px solid var(--line-soft);border-radius:8px;padding:9px 10px;margin-bottom:8px;background:rgba(6,9,20,.35)}
+.pr-item{border:1px solid var(--line-soft);border-radius:8px;padding:9px 10px;margin-bottom:8px;background:rgba(6,9,20,.35);display:flex;flex-direction:column}
 .pr-item .pr-name{font-family:var(--f-title);font-size:14px;color:var(--parch)}
 .pr-item .pr-sub{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);margin-top:2px}
 .pr-item .pr-warn{font-family:var(--f-serif);font-style:italic;font-size:12.5px;color:var(--vermilion-glow);margin-top:5px}
-.pr-item .pr-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.pr-item .pr-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto;padding-top:7px}
 .pr-item .pr-acts button{font-family:var(--f-mono);font-size:10.5px;color:var(--parch-dim);background:none;border:1px solid var(--line-soft);border-radius:5px;padding:4px 7px;cursor:pointer;min-height:28px}
 .pr-item .pr-acts button:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
 .pr-empty{font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-mute);padding:4px}
 .pr-unset{margin-top:18px}
 .pr-unset summary{cursor:pointer;font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--parch-dim)}
-.pr-unset .pr-cols{grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+.pr-unset .pr-cols{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:1fr;gap:12px}
+.pr-unset .pr-item{margin-bottom:0}
 @media(max-width:900px){.pr-cols{grid-template-columns:1fr}.pr-item .pr-acts button{min-height:40px;padding:8px 10px}}
 .lb-head{display:flex;align-items:flex-end;gap:14px;margin-bottom:6px;flex-wrap:wrap}
 .lb-head .lb-title{font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);line-height:1.1}
@@ -1680,7 +1689,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .lib-pill{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--parch-dim);background:rgba(6,9,20,.5);
  border:1px solid var(--line-soft);border-radius:999px;padding:5px 14px;cursor:pointer;transition:.14s}
 .lib-pill:hover{color:var(--gold-bright)} .lib-pill.on{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.1)}
-.lib-grid{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:16px;grid-auto-rows:min-content}
+.lib-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;grid-auto-rows:1fr}
+@media(max-width:1180px) and (min-width:901px){.lib-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:900px){.lib-grid{grid-template-columns:1fr}}
 /* artifacts grouped by pillar */
 .lib-groups{display:flex;flex-direction:column;gap:26px}
@@ -2436,6 +2446,12 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
           <button class="submit" style="flex:none" onclick="submitCode()">✓ Submit</button></div>
       </div>
       <div id="canvaspane">
+        <div class="readerbar" id="readerbar" hidden>
+          <button onclick="closeReader();railGo('library')">← Library</button>
+          <span class="rb-title" id="rbtitle"></span>
+          <button id="rbchat" onclick="readerOpenChat()" hidden>Continue in its chat</button>
+          <button onclick="closeReader()">Ask about it</button>
+        </div>
         <div class="canvas-tabs" id="canvastabs"></div>
         <div class="canvas-body" id="canvasbody"><div class="canvas-empty">No artifact selected. When the guru writes a lesson and you save it to your Canvas, it renders here.</div></div>
         <div class="selpop" id="selpop" onclick="askSelection()">Ask about this ✦</div>
@@ -2643,6 +2659,7 @@ function showView(v){
   // Mark the active rail on <body> so CSS can (on mobile) hide the editor-only header controls
   // + the XP HUD on non-Arena views, reclaiming ~200px, and give the Forest a full-height pane.
   document.body.setAttribute('data-view', v);
+  if(v!=='practice' && document.body.classList.contains('art-reader')) closeReader();
   // keep both nav surfaces in sync with the active view
   document.querySelectorAll('#prail .rail-item,#mnav .ni').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
   syncMoreNav();   // phones: light up "More" when the active view lives in its sheet
@@ -2822,7 +2839,8 @@ function renderPriorities(){
     return "<div class='pr-col'><h3>"+PR_LABEL[h]+"<small>"+PR_HINT[h]+"</small></h3>"+
       (items.map(_prCard).join('')||"<div class='pr-empty'>Nothing here yet.</div>")+"</div>";
   }).join('');
-  const unset=_prPillars.filter(p=>!p.horizon);
+  // practised tracks first, then the rest alphabetically
+  const unset=_prPillars.filter(p=>!p.horizon).sort((a,b)=>(b.practised-a.practised)||a.name.localeCompare(b.name));
   return "<div class='pr-wrap'><div class='lb-head'><div><div class='lb-title'>Priorities</div>"+
     "<div class='lb-sub'>What you are working on now, next and later. Several tracks can run in parallel. "+
     "You can also just tell the tutor.</div></div></div><div class='pr-cols'>"+cols+"</div>"+
@@ -2940,7 +2958,7 @@ const KIND_GLYPH={markdown:'◆',code:'▶',viz:'◈',html:'□',scene:'◉'};
 const KIND_LABEL={markdown:'lesson',code:'code',viz:'visual',html:'html',scene:'scene'};
 function libCard(a, feat){
   const glyph=KIND_GLYPH[a.kind]||'◆', klabel=KIND_LABEL[a.kind]||a.kind;
-  let preview=(a.content||'').replace(/[#*`>_]/g,'').replace(/<[^>]+>/g,' ').trim().slice(0,160);
+  let preview=_artPreviewText(a.content||'');
   if(a.kind==='scene'){  // a scene's content is JSON: show what it is, not the raw spec
     try{ const sp=JSON.parse(a.content), st=sp.steps||[], cap=(st.find(x=>x.caption)||{}).caption||'';
       preview=(a.dimension||'2D')+' interactive scene · '+st.length+' steps'+(cap?' · '+cap:''); }catch(e){ preview='Interactive scene'; }
@@ -2951,6 +2969,17 @@ function libCard(a, feat){
     "<div class='atype "+a.kind+"'>"+glyph+" "+klabel+(a.pinned?' · pinned':'')+"</div>"+
     "<h4>"+esc(a.title)+"</h4><p>"+esc(preview||'—')+"</p>"+
     "<div class='ameta'><span>"+klabel+(a.dimension?" · "+a.dimension:'')+"</span><span>updated "+esc(when)+"</span></div></div>";
+}
+// Card preview: readable text, never raw markup. HTML is parsed (title, styles and scripts
+// dropped) so a page shows its words, not "<!doctype html …"; markdown loses its symbols.
+function _artPreviewText(c){
+  let t=c;
+  if(/^\s*</.test(c)){
+    try{ const d=new DOMParser().parseFromString(c,'text/html');
+      d.querySelectorAll('style,script,title,head').forEach(n=>n.remove());
+      t=(d.body&&d.body.textContent)||''; }catch(e){ t=c.replace(/<[^>]*>/g,' '); }
+  } else { t=c.replace(/<[^>]*>/g,' ').replace(/[#*`>_]/g,''); }
+  return t.replace(/\s+/g,' ').trim().slice(0,160);
 }
 function loadLibrary(){
   const url='/api/artifacts?'+(_libFilter?'kind='+encodeURIComponent(_libFilter)+'&':'')+'sort='+_libSort+(_libFilter==='scene'&&_libDim?'&dimension='+_libDim:'')+(_libQuery?'&q='+encodeURIComponent(_libQuery):'');
@@ -2997,7 +3026,28 @@ function setLibGroup(g){ _libGroup=g; loadLibrary(); }
 function togglePin(id, on){ fetch('/api/artifacts/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({pinned:!!on})}).then(()=>loadLibrary()).catch(()=>{}); }
 // openArtifact(id) — opens the artifact in the arena's Canvas tab.
-function openArtifact(id){ showView('practice'); openCanvas(id); }
+// Library → read an artifact on its own: the Canvas fills the page (no chat beside it), with a
+// way back, a jump into the chat it was made in (when known), or "Ask about it" to bring the
+// chat back alongside.
+let _readerThread=null;
+function openArtifact(id){
+  showView('practice'); document.body.classList.add('art-reader');
+  if(ekMobile()) document.body.classList.add('ed-open');  // phones: the canvas is a slide-over
+  document.getElementById('readerbar').hidden=false;
+  _curArt=id; showPane('canvas');
+  loadCanvas(id).then(()=>{
+    const a=_artifacts.find(x=>x.id===id)||{};
+    document.getElementById('rbtitle').textContent=a.title||'';
+    _readerThread=a.thread_id||null;
+    document.getElementById('rbchat').hidden=!_readerThread;
+  });
+}
+function closeReader(){
+  document.body.classList.remove('art-reader');
+  if(ekMobile()) document.body.classList.remove('ed-open');
+  document.getElementById('readerbar').hidden=true;
+}
+function readerOpenChat(){ const t=_readerThread; closeReader(); if(t) openChat(t); }
 
 /* ===== Canvas — the Editor↔Canvas tab (template E) ===== */
 let _artifacts=[], _curArt=null, _selText='', _maxArtId=0;
