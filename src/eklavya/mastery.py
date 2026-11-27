@@ -5,12 +5,13 @@ higher rungs need the knowledge to survive longer gaps, because retention is wha
 says actually lasts:
 
     0 Not started  —
-    1 Student       Śiṣya        1 correct
-    2 Practitioner  Abhyāsī      2 correct on different days   (counts as "learned" on the map)
-    3 Archer        Dhanurdhara  3 correct, spread over at least 7 days
-    4 Marksman      Lakṣyavedhī  4 correct, spread over at least 21 days
-    5 Master        Siddha       5 correct, spread over at least 30 days, and no confident miss
-                                 in the last three tries
+    1 Student       Śiṣya        correct on 1 day
+    2 Practitioner  Abhyāsī      correct on 2 different days   (counts as "learned" on the map)
+    3 Archer        Dhanurdhara  correct on 3 different days, at least 7 days apart end to end
+    4 Marksman      Lakṣyavedhī  correct on 4 different days, at least 21 days apart end to end
+    5 Master        Siddha       correct on 5 different days, at least 30 days apart end to end,
+                                 and no confident miss in the last three tries
+Each rung needs one more separate day: several right answers in one sitting count once.
 
 A confident miss (they said "certain" and were wrong) on the most recent try drops one level.
 Attempts count toward a concept when the tutor tagged them with it (`curriculum_concept`), or when
@@ -51,15 +52,15 @@ def level_from(rows: list) -> int:
         level = 1
         days = sorted({_day(r["created_at"]).date() for r in unaided})
         span = (days[-1] - days[0]).days
-        if n >= 2 and len(days) >= 2:
+        if len(days) >= 2:
             level = 2
-        if level == 2 and n >= 3 and span >= 7:
+        if level == 2 and len(days) >= 3 and span >= 7:
             level = 3
-        if level == 3 and n >= 4 and span >= 21:
+        if level == 3 and len(days) >= 4 and span >= 21:
             level = 4
         recent = rows[-3:]
         no_confident_miss = not any((r["confidence"] or 0) >= 3 and not r["correct"] for r in recent)
-        if level == 4 and n >= 5 and span >= 30 and no_confident_miss:
+        if level == 4 and len(days) >= 5 and span >= 30 and no_confident_miss:
             level = 5
     last = rows[-1] if rows else None
     if last is not None and not last["correct"] and (last["confidence"] or 0) >= 3 and level > 0:
