@@ -119,3 +119,11 @@ def test_priority_prompt_uses_the_vision():
     from eklavya.prompts import TEACHING_PRINCIPLES
     rule = TEACHING_PRINCIPLES.split("PRIORITIES COME FROM")[1][:700].lower()
     assert "vision" in rule
+
+
+def test_reordering_keeps_the_reason_and_moving_horizon_clears_it():
+    priorities.save_priorities([{"pillar": "Calculus", "horizon": "now", "note": "week 1 of the core"}])
+    priorities.save_priorities([{"pillar": "Calculus", "horizon": "now", "rank": 3}])  # ↑/↓ from the page
+    assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == "week 1 of the core"
+    priorities.save_priorities([{"pillar": "Calculus", "horizon": "later"}])
+    assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == ""

@@ -1664,6 +1664,7 @@ button:disabled{opacity:.42;cursor:default}
 .pr-item{border:1px solid var(--line-soft);border-radius:8px;padding:9px 10px;margin-bottom:8px;background:rgba(6,9,20,.35);display:flex;flex-direction:column}
 .pr-item .pr-name{font-family:var(--f-title);font-size:14px;color:var(--parch)}
 .pr-item .pr-sub{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);margin-top:2px}
+.pr-item .pr-note{font-family:var(--f-body);font-size:12.5px;line-height:1.45;color:var(--parch-dim);margin-top:5px}
 .pr-item .pr-warn{font-family:var(--f-serif);font-style:italic;font-size:12.5px;color:var(--vermilion-glow);margin-top:5px}
 .pr-item .pr-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto;padding-top:7px}
 .pr-item .pr-acts button{font-family:var(--f-mono);font-size:10.5px;color:var(--parch-dim);background:none;border:1px solid var(--line-soft);border-radius:5px;padding:4px 7px;cursor:pointer;min-height:28px}
@@ -3134,7 +3135,7 @@ function _prCard(p){
   const order=p.horizon?(btn('move','-1','↑','Move up')+btn('move','1','↓','Move down')+btn('set','none','✕','Clear')):'';
   const warn=(p.warnings||[]).map(w=>"<div class='pr-warn'>"+esc(w)+" — ask the tutor for a short primer first, or go ahead.</div>").join('');
   return "<div class='pr-item'><div class='pr-name'>"+n+"</div><div class='pr-sub'>"+esc(p.subject)+(p.practised?' · practised':'')+"</div>"+
-    warn+"<div class='pr-acts'>"+order+acts+"</div></div>";
+    (p.note?"<div class='pr-note'>"+esc(p.note)+"</div>":'')+warn+"<div class='pr-acts'>"+order+acts+"</div></div>";
 }
 document.addEventListener('click',function(e){
   const b=e.target.closest && e.target.closest('#priorities button[data-pr]'); if(!b) return;

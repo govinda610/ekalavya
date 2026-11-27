@@ -91,7 +91,10 @@ def save_priorities(items: list[dict]) -> int:
             conn.execute(
                 "INSERT INTO pillar_priorities(pillar_id, horizon, rank, note, updated_at) "
                 "VALUES(?, ?, ?, ?, ?) ON CONFLICT(pillar_id) DO UPDATE SET horizon = excluded.horizon, "
-                "rank = excluded.rank, note = excluded.note, updated_at = excluded.updated_at",
+                "rank = excluded.rank, updated_at = excluded.updated_at, "
+                # a reorder from the page sends no note: keep the reason; a new horizon clears it
+                "note = CASE WHEN excluded.note <> '' THEN excluded.note "
+                "WHEN pillar_priorities.horizon = excluded.horizon THEN pillar_priorities.note ELSE '' END",
                 (row["id"], horizon, int(it.get("rank", i)), str(it.get("note") or ""), now),
             )
             changed += 1
