@@ -30,6 +30,12 @@
   }
 
   // grove → one of mastered | progress | open | locked (plus paused as an overlay)
+  // share of the track the ring shows: concepts learned (level >= 2) when known, else mastered
+  function ringShare(g) {
+    if (!g.total) return 0;
+    return (typeof g.learned === 'number' ? g.learned : g.done) / g.total;
+  }
+
   function stateOf(g) {
     if (g.loose) return 'progress';
     if (g.status === 'blossoming' || (g.total && g.done === g.total)) return 'mastered';
@@ -37,7 +43,44 @@
     if (g.done > 0 || g.practice) return 'progress';
     return 'open';
   }
-  var STATE_WORD = { mastered: 'Mastered', progress: 'Learning', open: 'Open', locked: 'Locked' };
+  /* Every user-facing string on the map, in one place, so the atlas can be translated.
+     Rule: plain English first. A Sanskrit word only ever appears as a secondary flourish
+     (a tooltip or a quiet aria-hidden ornament), never as the only way to read a state. */
+  var T = {
+    state: { mastered: 'Mastered', progress: 'Learning', open: 'Open', locked: 'Locked' },
+    practised: 'Practised',
+    concept: { done: 'Mastered', avail: 'Ready', lock: 'Locked' },
+    priority: { now: 'Now', next: 'Next', later: 'Later', paused: 'Paused', none: 'None' },
+    stage: 'Stage', startAnywhere: 'start anywhere', loose: 'Practised outside a track',
+    youAreHere: 'You are here',
+    meta: { left: 'left', learned: 'learned', mastered: 'mastered', rating: 'rating', reps: 'reps' },
+    aria: { map: 'Forest atlas: your tracks by stage, with prerequisites and bridges',
+            looseLeft: 'practised, no track map yet', conceptsLeft: 'concepts left',
+            learned: 'concepts learned', priority: 'priority' },
+    bridge: 'Bridge', bridgeKind: 'bridge',
+    // concept mastery levels 0-5: English name first; `sa` is the Sanskrit flourish for tooltips
+    level: {
+      en: ['Not started', 'Student', 'Practitioner', 'Archer', 'Marksman', 'Master'],
+      sa: ['', 'Śiṣya', 'Abhyāsī', 'Dhanurdhara', 'Lakṣyavedhī', 'Siddha'],
+      meaning: ['', 'disciple', 'one who practises', 'bow-bearer', 'one who hits the mark', 'one who has attained'],
+      title: 'Mastery level', of: 'of', sanskrit: 'Sanskrit'
+    },
+    legend: {
+      title: 'Legend',
+      mastered: 'Mastered: every concept done; the grove blossoms gold',
+      progress: 'Learning: practised; the ring shows the share learned',
+      open: 'Open: you can start it now',
+      locked: 'Locked: needs a prerequisite first; shown in mist',
+      now: 'Now priority: glows like a lamp',
+      here: 'You are here: the lamp marks your current track',
+      prereq: 'Prerequisite: an arrow from the track to learn first',
+      bridge: 'Bridge: one exercise that links two tracks',
+      levels: 'Concept mastery (in a grove\'s panel)',
+      levelsHint: 'Each notch is one level. Hover a badge for its Sanskrit name.',
+      hint: 'Same stage = can run in parallel. Drag to pan, pinch or Ctrl + scroll to zoom.'
+    }
+  };
+  var STATE_WORD = T.state;
 
   var measureCtx = null;
   function wrap(s, font, maxW, maxLines) {
@@ -100,13 +143,45 @@
     var bg = el('radialGradient', { id: 'atl-ground', cx: '50%', cy: '30%', r: '75%' }, d);
     el('stop', { offset: '0%', 'stop-color': '#18203d' }, bg);
     el('stop', { offset: '100%', 'stop-color': '#0a0d1c' }, bg);
+    // night-sky vignette over the painted ground
+    var vg = el('radialGradient', { id: 'atl-vignette', cx: '50%', cy: '42%', r: '72%' }, d);
+    el('stop', { offset: '55%', 'stop-color': '#05070f', 'stop-opacity': '0' }, vg);
+    el('stop', { offset: '100%', 'stop-color': '#05070f', 'stop-opacity': '.62' }, vg);
+    // a sparse, static star-field tile (screen space: it does not move while panning)
+    var sp = el('pattern', { id: 'atl-stars', width: 230, height: 190, patternUnits: 'userSpaceOnUse' }, d);
+    [[18, 22, .9, .5], [96, 61, .6, .35], [171, 14, .7, .4], [207, 118, 1.1, .45], [52, 141, .6, .3],
+     [133, 172, .8, .38], [149, 96, .5, .28], [11, 98, .5, .25], [83, 7, .45, .3]].forEach(function (st) {
+      el('circle', { cx: st[0], cy: st[1], r: st[2], fill: '#f3e6c4', 'fill-opacity': st[3] }, sp);
+    });
+    // a soft band of mist behind each stage
+    var mist = el('radialGradient', { id: 'atl-mist', cx: '50%', cy: '50%', r: '50%' }, d);
+    el('stop', { offset: '0%', 'stop-color': '#7cc3cc', 'stop-opacity': '.075' }, mist);
+    el('stop', { offset: '70%', 'stop-color': '#7cc3cc', 'stop-opacity': '.03' }, mist);
+    el('stop', { offset: '100%', 'stop-color': '#7cc3cc', 'stop-opacity': '0' }, mist);
+    // grove cards: lit from above, like a lamp over a manuscript page
+    [['atl-c-open', '#17203f', '#0f152b'], ['atl-c-prog', '#231f36', '#15152a'],
+     ['atl-c-mast', '#3d3117', '#211a0e'], ['atl-c-lock', '#121831', '#0c1022']].forEach(function (c) {
+      var lg = el('linearGradient', { id: c[0], x1: '0', y1: '0', x2: '0', y2: '1' }, d);
+      el('stop', { offset: '0%', 'stop-color': c[1] }, lg);
+      el('stop', { offset: '100%', 'stop-color': c[2] }, lg);
+    });
+    var hg = el('radialGradient', { id: 'atl-here-glow', cx: '50%', cy: '50%', r: '50%' }, d);
+    el('stop', { offset: '0%', 'stop-color': '#ffd37a', 'stop-opacity': '.3' }, hg);
+    el('stop', { offset: '100%', 'stop-color': '#ffd37a', 'stop-opacity': '0' }, hg);
+    // prerequisite arrows: a slim arrowhead at the target, fletching at the source (an archer's arrow)
     [['atl-arrow', '#c9a14e'], ['atl-arrow-hi', '#f7d98a'], ['atl-arrow-out', '#57d3ce']].forEach(function (m) {
-      var mk = el('marker', { id: m[0], viewBox: '0 0 10 10', refX: '8.5', refY: '5', markerWidth: '7',
-                              markerHeight: '7', orient: 'auto-start-reverse' }, d);
-      el('path', { d: 'M1 1.5 L8.5 5 L1 8.5', fill: 'none', stroke: m[1], 'stroke-width': '1.6',
-                   'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, mk);
+      var mk = el('marker', { id: m[0], viewBox: '0 0 10 10', refX: '8.6', refY: '5', markerWidth: '7.5',
+                              markerHeight: '7.5', orient: 'auto' }, d);
+      el('path', { d: 'M0.6 1.6 L9 5 L0.6 8.4 L2.8 5z', fill: m[1] }, mk);
+      var fl = el('marker', { id: m[0] + '-f', viewBox: '0 0 12 10', refX: '1', refY: '5', markerWidth: '9',
+                              markerHeight: '7.5', orient: 'auto' }, d);
+      el('path', { d: 'M5 5 L1.4 1.4 M5 5 L1.4 8.6 M9 5 L5.4 1.4 M9 5 L5.4 8.6', fill: 'none', stroke: m[1],
+                   'stroke-width': '1.3', 'stroke-linecap': 'round', opacity: '.85' }, fl);
     });
   }
+
+  // a small canopy of three crowns peeking over a grove card's top edge
+  var CROWN = 'M14 2 a9 8 0 0 1 12 -9 a10 10 0 0 1 19 -2 a9 8 0 0 1 13 9 a5 4 0 0 1 2 2z';
 
   function edgePath(a, b) {
     var x1 = a.x, y1 = a.y + H / 2, x2 = b.x, y2 = b.y - H / 2 - 3;
@@ -137,13 +212,24 @@
               (data.active === g.pillar ? ' here' : '');
     var root = el('g', { 'class': cls, transform: 'translate(' + (n.x - W / 2) + ' ' + (n.y - H / 2) + ')',
                          tabindex: '0', role: 'button', 'data-p': g.pillar }, layer);
-    var left = g.loose ? 'practised, no track map yet' : (g.total - g.done) + ' of ' + g.total + ' concepts left';
+    var hasLearned = typeof g.learned === 'number';
+    var left = g.loose ? T.aria.looseLeft : (g.total - g.done) + ' of ' + g.total + ' ' + T.aria.conceptsLeft +
+               (hasLearned ? ', ' + g.learned + ' ' + T.aria.learned : '');
     root.setAttribute('aria-label', g.pillar + ', ' + STATE_WORD[st] + ', ' + left +
-                      (g.priority ? ', priority ' + g.priority : ''));
+                      (g.priority ? ', ' + T.aria.priority + ' ' + T.priority[g.priority] : ''));
     if (g.priority === 'now') el('ellipse', { 'class': 'atl-glow', cx: W / 2, cy: H / 2, rx: W * 0.86, ry: H * 1.25, fill: 'url(#atl-now)' }, root);
+    // the grove's canopy, then the card (a page with an inner hairline rule)
+    var crown = el('g', { 'class': 'atl-crown', 'aria-hidden': 'true', transform: 'translate(-4 0) scale(1.18)' }, root);
+    el('path', { d: CROWN }, crown);
+    if (st === 'mastered') [[27, -9], [40, -11], [52, -5]].forEach(function (b) {
+      el('circle', { cx: b[0], cy: b[1], r: 1.9, 'class': 'atl-bloom' }, crown);
+    });
     el('rect', { 'class': 'atl-card', x: 0, y: 0, width: W, height: H, rx: 12 }, root);
-    // progress ring: arc = mastered share of the track
-    var cx = 30, cy = H / 2, r = 15, C = 2 * Math.PI * r, pct = g.total ? g.done / g.total : 0;
+    el('rect', { 'class': 'atl-inner', x: 3.5, y: 3.5, width: W - 7, height: H - 7, rx: 9 }, root);
+    // progress ring: arc = learned share of the track (mastered share when levels are unknown),
+    // set in a dotted rosette
+    var cx = 30, cy = H / 2, r = 15, C = 2 * Math.PI * r, pct = ringShare(g);
+    el('circle', { 'class': 'atl-rosette', cx: cx, cy: cy, r: r + 4.6 }, root);
     el('circle', { 'class': 'atl-ring-track', cx: cx, cy: cy, r: r }, root);
     if (pct > 0) el('circle', { 'class': 'atl-ring', cx: cx, cy: cy, r: r, 'stroke-dasharray': (C * pct) + ' ' + C,
                                 transform: 'rotate(-90 ' + cx + ' ' + cy + ')' }, root);
@@ -152,10 +238,10 @@
     else if (st === 'locked') el('path', { d: ICON.lock }, ig);
     else if (paused) el('path', { d: ICON.pause }, ig);
     else if (g.loose) el('circle', { r: 4, 'class': 'atl-dot' }, ig);
-    else txt('text', { 'class': 'atl-pct', y: '3.6' }, Math.round(pct * 100) + '%', ig);
+    else txt('text', { 'class': 'atl-pct' + (pct >= 0.995 ? ' full' : ''), y: '3.6' }, Math.round(pct * 100) + '%', ig);
     // text
     var nm = splitName(g.pillar), tx = 56, maxW = W - tx - 10;
-    var word = g.loose ? 'Practised' : STATE_WORD[st];
+    var word = g.loose ? T.practised : STATE_WORD[st];
     var tag = (word + (nm.tag ? ' · ' + nm.tag : '')).toUpperCase();
     if (nm.tag && wrap(tag, '600 11px "JetBrains Mono", monospace', maxW - 16, 1)[0] !== tag)
       tag = (word + ' · ' + nm.tag.replace(/^Foundations\b/, 'Fdn')).toUpperCase();
@@ -164,11 +250,14 @@
     lines.forEach(function (ln, i) {
       txt('text', { 'class': 'atl-title', x: tx, y: (lines.length === 1 ? 45 : 38) + i * 18 }, ln, root);
     });
-    var meta = g.loose ? 'rating ' + g.practice.rating + ' · ' + g.practice.reps + ' reps'
-                       : g.done + '/' + g.total + ' · ' + (g.total - g.done) + ' left';
+    var meta = g.loose ? T.meta.rating + ' ' + g.practice.rating + ' · ' + g.practice.reps + ' ' + T.meta.reps
+             : hasLearned ? g.learned + '/' + g.total + ' ' + T.meta.learned + ' · ' + g.done + ' ' + T.meta.mastered
+             : g.done + '/' + g.total + ' · ' + (g.total - g.done) + ' ' + T.meta.left;
+    if (hasLearned && wrap(meta, '12px "JetBrains Mono", monospace', maxW, 1)[0] !== meta)
+      meta = g.learned + '/' + g.total + ' ' + T.meta.learned;
     txt('text', { 'class': 'atl-meta', x: tx, y: H - 10 }, meta, root);
     if (g.priority) {
-      var word = g.priority.toUpperCase(), bw = word.length * 7.4 + 14;
+      var word = T.priority[g.priority].toUpperCase(), bw = word.length * 7.4 + 14;
       var b = el('g', { 'class': 'atl-badge', transform: 'translate(' + (W - bw - 8) + ' -9)' }, root);
       el('rect', { width: bw, height: 18, rx: 9 }, b);
       txt('text', { x: bw / 2, y: 12.6, 'text-anchor': 'middle' }, word, b);
@@ -179,10 +268,15 @@
   function drawHere(layer, n) {
     var g = el('g', { 'class': 'atl-here', transform: 'translate(' + n.x + ' ' + (n.y - H / 2) + ')' }, layer);
     el('rect', { 'class': 'atl-here-ring', x: -W / 2 - 6, y: -6, width: W + 12, height: H + 12, rx: 16 }, g);
+    // a diya (oil lamp) on the label: the light you carry through the forest
+    var label = T.youAreHere.toUpperCase(), pw = label.length * 7.6 + 40;
     var p = el('g', { transform: 'translate(0 -22)' }, g);
-    el('rect', { x: -52, y: -11, width: 104, height: 22, rx: 11 }, p);
+    el('rect', { x: -pw / 2, y: -11, width: pw, height: 22, rx: 11 }, p);
     el('path', { d: 'M-5 11 L0 17 L5 11z' }, p);
-    txt('text', { y: 4.2, 'text-anchor': 'middle' }, 'YOU ARE HERE', p);
+    var lamp = el('g', { 'class': 'atl-diya', transform: 'translate(' + (-pw / 2 + 15) + ' 1)' }, p);
+    el('path', { d: 'M-6.5 0.5 Q0 7 6.5 0.5 Q0 2.6 -6.5 0.5z' }, lamp);
+    el('path', { d: 'M0 -8.5 C2.6 -5.6 2.4 -2.2 0 -0.8 C-2.4 -2.2 -2.6 -5.6 0 -8.5z' }, lamp);
+    txt('text', { x: 9, y: 4.2, 'text-anchor': 'middle' }, label, p);
   }
 
   function render() {
@@ -190,6 +284,7 @@
     while (svg.firstChild) svg.removeChild(svg.firstChild);
     defs(svg);
     el('rect', { x: 0, y: 0, width: '100%', height: '100%', fill: 'url(#atl-ground)' }, svg);
+    el('rect', { x: 0, y: 0, width: '100%', height: '100%', fill: 'url(#atl-stars)', 'class': 'atl-sky' }, svg);
     var root = S.root = el('g', { 'class': 'atl-root' }, svg);
     var gStage = el('g', { 'class': 'atl-stages' }, root);
     var gEdges = el('g', { 'class': 'atl-edges' }, root);
@@ -199,8 +294,19 @@
 
     // stage labels + faint rules
     var lx = L.box.x + 8;
+    // mist bands: one soft band behind each row of groves, fading at both ends
+    var band = function (y) {
+      el('ellipse', { 'class': 'atl-band', cx: L.box.x + L.box.w / 2, cy: y, rx: L.box.w * 0.56, ry: H * 0.95,
+                      fill: 'url(#atl-mist)' }, gStage);
+    };
+    if (L.hasLoose) band(0);
+    L.rows.forEach(function (r, i) { band(L.y0 + i * (H + GAP_Y)); });
+    if (L.byP[data.active]) {
+      var hn = L.byP[data.active];
+      el('ellipse', { cx: hn.x, cy: hn.y, rx: W * 0.95, ry: H * 1.35, fill: 'url(#atl-here-glow)' }, gStage);
+    }
     if (L.hasLoose) {
-      txt('text', { 'class': 'atl-stage', x: lx, y: -H / 2 - 14 }, 'PRACTISED OUTSIDE A TRACK', gStage);
+      txt('text', { 'class': 'atl-stage', x: lx, y: -H / 2 - 22 }, T.loose.toUpperCase(), gStage);
     }
     // each label sits just above the left end of its own row, so it stays near the cards
     var rowLeft = function (stage) {
@@ -210,9 +316,13 @@
     if (L.hasLoose) gStage.lastChild.setAttribute('x', rowLeft(-1));
     L.rows.forEach(function (r, i) {
       var y = L.y0 + i * (H + GAP_Y);
-      el('line', { x1: L.box.x, x2: L.box.x + L.box.w, y1: y - H / 2 - 30, y2: y - H / 2 - 30, 'class': 'atl-rule' }, gStage);
-      txt('text', { 'class': 'atl-stage', x: rowLeft(i), y: y - H / 2 - 12 },
-          'STAGE ' + (i + 1) + (i === 0 ? ' · START ANYWHERE' : ''), gStage);
+      var ry = y - H / 2 - 46;
+      el('line', { x1: L.box.x, x2: L.box.x + L.box.w, y1: ry, y2: ry, 'class': 'atl-rule' }, gStage);
+      el('rect', { 'class': 'atl-rule-gem', x: -3.5, y: -3.5, width: 7, height: 7,
+                   transform: 'translate(' + (L.box.x + L.box.w / 2) + ' ' + ry + ') rotate(45)' }, gStage);
+      var lbl = el('text', { 'class': 'atl-stage', x: rowLeft(i), y: y - H / 2 - 22 }, gStage);
+      txt('tspan', { 'class': 'atl-stage-n' }, T.stage + ' ' + (i + 1), lbl);
+      if (i === 0) txt('tspan', {}, '  ·  ' + T.startAnywhere.toUpperCase(), lbl);
     });
 
     // prerequisites (drawn = transitive reduction; implied ones appear only when focused)
@@ -221,7 +331,8 @@
       var a = L.byP[lk.from], b = L.byP[lk.to]; if (!a || !b) return;
       var met = stateOf(groveOf(lk.from)) === 'mastered';
       el('path', { 'class': 'atl-edge' + (lk.drawn ? '' : ' implied') + (met ? ' met' : ''),
-                   d: edgePath(a, b), 'data-from': lk.from, 'data-to': lk.to, 'marker-end': 'url(#atl-arrow)' }, gEdges);
+                   d: edgePath(a, b), 'data-from': lk.from, 'data-to': lk.to, 'marker-end': 'url(#atl-arrow)',
+                   'marker-start': 'url(#atl-arrow-f)' }, gEdges);
     });
 
     // bridges, one curve per pair of tracks
@@ -236,6 +347,7 @@
       if (a.y > b.y || (a.y === b.y && a.x > b.x)) { var t = a; a = b; b = t; }
       var bp = bridgePath(a, b);
       var g = el('g', { 'class': 'atl-bridge', 'data-a': pr.a, 'data-b': pr.b, 'data-i': S.bridgePairs.length }, gBridges);
+      el('path', { 'class': 'atl-bridge-glow', d: bp.d }, g);
       el('path', { 'class': 'atl-bridge-line', d: bp.d }, g);
       el('path', { 'class': 'atl-bridge-hit', d: bp.d }, g);
       var m = el('g', { 'class': 'atl-bridge-knot', transform: 'translate(' + bp.mx + ' ' + bp.my + ')' }, g);
@@ -261,9 +373,10 @@
     svg.classList.add('focusing');
     var nb = {}; nb[p] = 1;
     svg.querySelectorAll('.atl-edge').forEach(function (e) {
-      if (e.getAttribute('data-to') === p) { e.classList.add('hl-in'); nb[e.getAttribute('data-from')] = 1; e.setAttribute('marker-end', 'url(#atl-arrow-hi)'); }
-      else if (e.getAttribute('data-from') === p) { e.classList.add('hl-out'); nb[e.getAttribute('data-to')] = 1; e.setAttribute('marker-end', 'url(#atl-arrow-out)'); }
-      else e.setAttribute('marker-end', 'url(#atl-arrow)');
+      var mk = 'atl-arrow';
+      if (e.getAttribute('data-to') === p) { e.classList.add('hl-in'); nb[e.getAttribute('data-from')] = 1; mk = 'atl-arrow-hi'; }
+      else if (e.getAttribute('data-from') === p) { e.classList.add('hl-out'); nb[e.getAttribute('data-to')] = 1; mk = 'atl-arrow-out'; }
+      e.setAttribute('marker-end', 'url(#' + mk + ')'); e.setAttribute('marker-start', 'url(#' + mk + '-f)');
     });
     svg.querySelectorAll('.atl-bridge').forEach(function (b) {
       var a = b.getAttribute('data-a'), c = b.getAttribute('data-b');
@@ -437,11 +550,11 @@
     var pr = S.bridgePairs[i], tip = S.tip; if (!pr || !tip) return;
     tip.innerHTML = '';
     var h = document.createElement('div'); h.className = 'atl-tip-h';
-    h.textContent = 'Bridge · ' + pr.a + ' ↔ ' + pr.b; tip.appendChild(h);
+    h.textContent = T.bridge + ' · ' + pr.a + ' ↔ ' + pr.b; tip.appendChild(h);
     pr.list.forEach(function (b) {
       var row = document.createElement('div'); row.className = 'atl-tip-row';
       var k = document.createElement('div'); k.className = 'atl-tip-k';
-      k.textContent = (b.kind || 'bridge').replace(/_/g, ' ') + ': ' + b.from + ' → ' + b.to;
+      k.textContent = (b.kind || T.bridgeKind).replace(/_/g, ' ') + ': ' + b.from + ' → ' + b.to;
       var x = document.createElement('div'); x.className = 'atl-tip-x'; x.textContent = b.exercise;
       row.appendChild(k); row.appendChild(x); tip.appendChild(row);
     });
@@ -455,12 +568,57 @@
   }
   function hideTip() { if (S && S.tip) { S.tip.style.display = 'none'; S.tipPinned = false; } }
 
+  /* ---------- HTML helpers for the panel and the legend ---------- */
+  function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return '&#' + c.charCodeAt(0) + ';'; }); }
+
+  // five arrow-feather notches along a shaft; the first `lv` are lit
+  function notches(lv) {
+    var h = '<svg class="lv-svg" viewBox="0 0 40 12" aria-hidden="true"><path class="lv-shaft" d="M1 6H39"/>';
+    for (var i = 0; i < 5; i++) {
+      var x = 4 + i * 7;
+      h += '<path class="lv-n' + (i < lv ? ' on' : '') + '" d="M' + x + ' 1.5 L' + (x + 4) + ' 6 L' + x + ' 10.5"/>';
+    }
+    return h + '</svg>';
+  }
+  function levelTip(lv, en, sa) {
+    return T.level.title + ' ' + lv + ' ' + T.level.of + ' 5: ' + en +
+           (sa ? ' · ' + T.level.sanskrit + ': ' + sa + (T.level.meaning[lv] ? ' (' + T.level.meaning[lv] + ')' : '') : '');
+  }
+  // a concept's mastery badge, or '' when the server sent no level (today's behaviour)
+  function levelBadge(c) {
+    if (!c || typeof c.level !== 'number') return '';
+    var lv = Math.max(0, Math.min(5, Math.round(c.level)));
+    var en = c.level_en || T.level.en[lv], sa = c.level_sa || T.level.sa[lv];
+    return '<span class="lv lv-' + lv + '" title="' + esc(levelTip(lv, en, sa)) + '">' + notches(lv) +
+           '<span class="lv-en">' + esc(en) + '</span></span>';
+  }
+  function legendHTML() {
+    var L = T.legend, lv = '';
+    for (var i = 1; i <= 5; i++) {
+      lv += '<div class="lg-lv" title="' + esc(levelTip(i, T.level.en[i], T.level.sa[i])) + '">' + notches(i) +
+            '<span><b>' + esc(T.level.en[i]) + '</b> <i lang="sa-Latn">' + esc(T.level.sa[i]) + '</i></span></div>';
+    }
+    var row = function (sw, text) { return '<div class="lg-row">' + sw + '<span>' + esc(text) + '</span></div>'; };
+    return '<div class="lg-h">' + esc(L.title) + '</div>' +
+      row('<span class="lg-sw st-mastered"></span>', L.mastered) +
+      row('<span class="lg-sw st-progress"></span>', L.progress) +
+      row('<span class="lg-sw st-open"></span>', L.open) +
+      row('<span class="lg-sw st-locked"></span>', L.locked) +
+      row('<span class="lg-sw now"></span>', L.now) +
+      row('<svg viewBox="0 0 40 16" aria-hidden="true"><path class="lg-diya" d="M13.5 9.5 Q20 16 26.5 9.5 Q20 11.6 13.5 9.5z M20 0.5 C22.6 3.4 22.4 6.8 20 8.2 C17.6 6.8 17.4 3.4 20 0.5z"/></svg>', L.here) +
+      row('<svg viewBox="0 0 40 12" aria-hidden="true"><path d="M3 6H33" class="lg-edge"/><path d="M5 6L2 2.5M5 6L2 9.5M9 6L6 2.5M9 6L6 9.5" class="lg-edge"/><path d="M31 2.4L38 6L31 9.6L33 6z" class="lg-tip"/></svg>', L.prereq) +
+      row('<svg viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h36" class="lg-bridge-glow"/><path d="M2 6h36" class="lg-bridge"/></svg>', L.bridge) +
+      '<div class="lg-sub">' + esc(L.levels) + '</div><div class="lg-lvs">' + lv + '</div>' +
+      '<div class="lg-note">' + esc(L.levelsHint) + '</div>' +
+      '<div class="lg-hint">' + esc(L.hint) + '</div>';
+  }
+
   /* ---------- public ---------- */
   function mount(host, data, opts) {
     destroy();
     S = { host: host, data: data, opts: opts || {}, k: 1, tx: 0, ty: 0, sel: null };
     host.innerHTML = '';
-    S.svg = el('svg', { 'class': 'atl-svg', role: 'group', 'aria-label': 'Forest atlas: your tracks by stage, with prerequisites and bridges' }, host);
+    S.svg = el('svg', { 'class': 'atl-svg', role: 'group', 'aria-label': T.aria.map }, host);
     S.svg.setAttribute('tabindex', '-1');
     S.tip = document.createElement('div'); S.tip.className = 'atl-tip'; S.tip.setAttribute('role', 'tooltip'); host.appendChild(S.tip);
     render();
@@ -493,6 +651,7 @@
     fit: function () { if (S) fit(); }, locate: function () { if (S) locate(); },
     zoomBy: function (f) { if (S) zoomBy(f); },
     state: function () { return S && { k: S.k, tx: S.tx, ty: S.ty, sel: S.sel, nodes: S.L.nodes.length }; },
-    stateOf: stateOf, splitName: splitName
+    stateOf: stateOf, splitName: splitName,
+    STRINGS: T, levelBadge: levelBadge, legendHTML: legendHTML
   };
 })();
