@@ -9,10 +9,18 @@ Nothing here hardcodes a secret: tokens come from the environment only.
 
 from __future__ import annotations
 
+import json
+import logging
 import os
+import threading
+import time
+from pathlib import Path
 from dataclasses import dataclass, field
 
 from . import config  # importing this loads .env, so tokens are available
+
+
+log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -85,15 +93,144 @@ PROVIDERS: dict[str, Provider] = {
 }
 
 
+# --- user-defined providers (providers.json) ------------------------------
+
+
+def providers_file() -> Path:
+    """Where custom providers are read from: $EKLAVYA_PROVIDERS, else <data root>/providers.json."""
+    override = os.environ.get("EKLAVYA_PROVIDERS")
+    return Path(override) if override else config.data_root() / "providers.json"
+
+
+def _parse_custom(entry: dict) -> tuple[Provider, bool]:
+    """One providers.json entry -> (Provider, override flag). Raises ValueError if unusable."""
+    key = str(entry.get("key", "")).strip()
+    base_url = str(entry.get("base_url", "")).strip().rstrip("/")
+    token_env = entry.get("token_env")
+    if isinstance(token_env, str):
+        token_env = [token_env]
+    default_model = str(entry.get("default_model", "")).strip()
+    if not key or not default_model or not token_env:
+        raise ValueError("key, default_model and token_env are required")
+    if not base_url.startswith(("http://", "https://")):
+        raise ValueError("base_url must start with http:// or https://")
+    models = tuple(str(m) for m in entry.get("models") or ()) or (default_model,)
+    return Provider(
+        key=key,
+        label=str(entry.get("label") or key),
+        base_url=base_url,
+        token_env=tuple(str(t) for t in token_env),
+        default_model=default_model,
+        models=models,
+        max_output=int(entry.get("max_output") or 32_768),
+    ), bool(entry.get("override"))
+
+
+def load_custom_providers() -> list[tuple[Provider, bool]]:
+    """Read providers.json. A missing file is normal; a bad file or entry is skipped with a warning."""
+    path = providers_file()
+    try:
+        raw = json.loads(path.read_text())
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError) as exc:
+        log.warning("ignoring %s: %s", path, exc)
+        return []
+    entries = raw.get("providers", []) if isinstance(raw, dict) else raw
+    found = []
+    for entry in entries if isinstance(entries, list) else []:
+        try:
+            found.append(_parse_custom(entry))
+        except (ValueError, TypeError, AttributeError) as exc:
+            log.warning("skipping a provider in %s: %s", path, exc)
+    return found
+
+
+def all_providers() -> dict[str, Provider]:
+    """Built-ins merged with providers.json. A built-in wins a key clash unless the file
+    entry sets "override": true. Re-read on each call (a tiny file), so edits apply live."""
+    merged = dict(PROVIDERS)
+    for provider, override in load_custom_providers():
+        if provider.key not in PROVIDERS or override:
+            merged[provider.key] = provider
+    return merged
+
+
 def get_provider(key: str | None = None) -> Provider:
-    provider = PROVIDERS.get(key or config.DEFAULT_PROVIDER)
+    providers = all_providers()
+    provider = providers.get(key or config.DEFAULT_PROVIDER)
     if provider is None:
-        raise KeyError(f"Unknown provider {key!r}. Known: {', '.join(PROVIDERS)}")
+        raise KeyError(f"Unknown provider {key!r}. Known: {', '.join(providers)}")
     return provider
 
 
 def configured_providers() -> list[Provider]:
-    return [p for p in PROVIDERS.values() if p.is_configured()]
+    return [p for p in all_providers().values() if p.is_configured()]
+
+
+# --- model discovery -------------------------------------------------------
+
+_MODELS_TTL = 3600       # a successful listing is reused for an hour
+_MODELS_FAIL_TTL = 60    # a failed one is retried after a minute
+_MAX_PAGES = 5
+_models_cache: dict[tuple[str, str], tuple[float, tuple[str, ...]]] = {}
+_models_lock = threading.Lock()
+# Tests swap this for an httpx.MockTransport; None means the real network.
+_transport = None
+
+
+def _fetch_model_ids(provider: Provider, token: str) -> list[str]:
+    """GET {base_url}/v1/models (Anthropic shape), following has_more/last_id a few pages."""
+    import httpx
+
+    headers = {"x-api-key": token, "authorization": f"Bearer {token}",
+               "anthropic-version": "2023-06-01"}
+    ids: list[str] = []
+    params: dict = {"limit": 100}
+    with httpx.Client(transport=_transport, timeout=5.0, headers=headers) as client:
+        for _ in range(_MAX_PAGES):
+            resp = client.get(f"{provider.base_url}/v1/models", params=params)
+            resp.raise_for_status()
+            body = resp.json()
+            ids += [str(m["id"]) for m in body.get("data", []) if m.get("id")]
+            if not (body.get("has_more") and body.get("last_id")):
+                break
+            params = {"limit": 100, "after_id": body["last_id"]}
+    return ids
+
+
+def list_models(provider: Provider) -> list[str]:
+    """Model ids to offer for a provider: discovered from its /v1/models (cached ~1 hour),
+    else the hard-coded `models` tuple when there is no key, the call fails, or it lists nothing.
+    The provider's default_model is always included."""
+    cache_key = (provider.key, provider.base_url)
+    now = time.time()
+    with _models_lock:
+        hit = _models_cache.get(cache_key)
+    if hit and hit[0] > now:
+        ids = list(hit[1])
+    else:
+        token = provider.token()
+        ids = []
+        ttl = _MODELS_FAIL_TTL
+        if token:
+            try:
+                ids = _fetch_model_ids(provider, token)
+                ttl = _MODELS_TTL
+            except Exception as exc:  # noqa: BLE001 — any failure means "use the static list"
+                log.info("model discovery failed for %s: %s", provider.key, type(exc).__name__)
+        with _models_lock:
+            _models_cache[cache_key] = (now + ttl, tuple(ids))
+    ids = ids or list(provider.models)
+    if provider.default_model not in ids:
+        ids.insert(0, provider.default_model)
+    return ids
+
+
+def _clear_models_cache() -> None:
+    """Forget discovered models (tests only)."""
+    with _models_lock:
+        _models_cache.clear()
 
 
 def pick(key: str | None = None) -> Provider:

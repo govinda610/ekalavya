@@ -264,7 +264,10 @@ class FallbackChatModel(BaseChatModel):
         """A ready-to-invoke Runnable for one provider (ChatAnthropic + replayed binds)."""
         from .providers import build_chat_model
 
-        base = build_chat_model(key, model=self.model, **self.build_kwargs)
+        # A model id belongs to ONE provider: apply it to the pinned lead only, so a fallback
+        # provider uses its own default instead of being sent another provider's model name.
+        model = self.model if key == self.preferred else None
+        base = build_chat_model(key, model=model, **self.build_kwargs)
         runnable = base
         for name, args, kwargs in self.binds:
             runnable = getattr(runnable, name)(*args, **kwargs)
