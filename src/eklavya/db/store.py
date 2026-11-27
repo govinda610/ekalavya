@@ -83,6 +83,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
         conn.execute("ALTER TABLE ai_assists ADD COLUMN verdict_note TEXT")
     # Temporal awareness: track each sitting's last activity (to reuse/measure it).
     # Additive; NULL on legacy rows.
+    # Which curriculum concept a drill practised (the mastery ladder counts by it). Additive.
+    attempt_cols = {r["name"] for r in conn.execute("PRAGMA table_info(attempts)")}
+    if attempt_cols and "curriculum_concept" not in attempt_cols:
+        conn.execute("ALTER TABLE attempts ADD COLUMN curriculum_concept TEXT")
     session_cols = {r["name"] for r in conn.execute("PRAGMA table_info(sessions)")}
     if session_cols and "last_active" not in session_cols:
         conn.execute("ALTER TABLE sessions ADD COLUMN last_active TEXT")
