@@ -79,3 +79,7 @@ def test_unknown_curriculum_concept_is_reported_not_stored(db):
     conn = connect()
     assert conn.execute("SELECT curriculum_concept FROM attempts").fetchone()[0] is None
     conn.close()
+
+
+def test_many_right_answers_in_one_sitting_count_once():
+    assert mastery.level_from([row("01-01"), row("01-01"), row("01-01"), row("01-24")]) == 2
