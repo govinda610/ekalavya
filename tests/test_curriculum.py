@@ -14,6 +14,18 @@ from eklavya import report, tools  # noqa: E402
 from eklavya.db import init_db  # noqa: E402
 
 
+
+def _learned(*args, **kwargs):
+    """Record a correct attempt on two different days: the mastery ladder's "learned"."""
+    from eklavya import tools as _t
+    from eklavya.db import connect as _connect
+    _t.record_attempt(*args, **kwargs)
+    c = _connect()
+    c.execute("UPDATE attempts SET created_at = datetime('now', '-2 days') WHERE id = (SELECT MAX(id) FROM attempts)")
+    c.commit()
+    c.close()
+    _t.record_attempt(*args, **kwargs)
+
 @pytest.fixture(autouse=True)
 def fresh_db():
     from eklavya import config as _cfg  # reset the REAL db (shared across test files)
@@ -44,7 +56,7 @@ def test_forest_concept_statuses_track_mastery():
     st = {c["name"]: c["status"] for c in fm["concepts"]}
     assert st["generators"] == "avail" and st["async"] == "lock"  # gen unlocked, async locked
     # master generators (a correct attempt named 'generators')
-    tools.record_attempt("Python idioms", "syntax_recall", "generators", 2, True)
+    _learned("Python idioms", "syntax_recall", "generators", 2, True)
     fm2 = report.forest_map("Python Fundamentals")
     st2 = {c["name"]: c["status"] for c in fm2["concepts"]}
     assert st2["generators"] == "done" and st2["async"] == "avail"  # gen done → async unlocks

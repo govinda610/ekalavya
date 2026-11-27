@@ -299,6 +299,9 @@ def forest_map(pillar: str | None = None) -> dict:
         from . import mastery
         levels = mastery.concept_levels(conn, [r["concept"] for r in rows])
         mastered = {_norm_concept(c) for c, lv in levels.items() if lv >= mastery.LEARNED}
+        # A dependent concept opens once its prerequisites are at least started (level 1), so a
+        # learner can move on; "done" (learned) still needs the ladder's level 2.
+        started = {_norm_concept(c) for c, lv in levels.items() if lv >= 1}
         # Recency of practice per pillar → which grove is the current focus. We take
         # the newest of (a) a rating's last_practiced and (b) an attempt whose concept
         # maps into that pillar, so a fresh attempt lights the right grove immediately.
@@ -338,7 +341,7 @@ def forest_map(pillar: str | None = None) -> dict:
     def status(c: str) -> str:
         if _norm_concept(c) in mastered:
             return "done"
-        return "avail" if all(_norm_concept(p) in mastered for p in prereqs[c]) else "lock"
+        return "avail" if all(_norm_concept(p) in started for p in prereqs[c]) else "lock"
 
     concept_status = {c: status(c) for c in concepts}
     ordered = _toposort_concepts(concepts, prereqs)  # prereqs before dependents → true order
