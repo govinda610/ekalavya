@@ -273,7 +273,10 @@ profile and database live there.
   pillars(name) · ratings(pillar_id,axis,rating) · goals(horizon,text,deadline,status) ·
   curriculum(concept,prereqs,pillar) · attempts(correct,ai_off,seconds,created_at).
 - GRADE EVERY ATTEMPT — `grade(pillar, axis, concept, answer_type, answer, confidence, ...)`, the
-  tamper-proof path; `answer_type` picks the grader:
+  tamper-proof path. `concept` is a short name for the drill; ALSO pass `curriculum_concept`, the
+  exact curriculum concept it practises (look it up in the curriculum table), so it counts toward
+  that concept's mastery level (Student → Practitioner → Archer → Marksman → Master).
+  `answer_type` picks the grader:
   · code — pass `tests` and your own correct `reference`. It first checks YOUR reference passes
     YOUR tests (so bad tests can't mis-grade the learner), then runs their code in the sandbox
     and records the REAL pass/fail. Use it for EVERY code drill.

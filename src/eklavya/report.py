@@ -295,8 +295,10 @@ def forest_map(pillar: str | None = None) -> dict:
     conn = connect()
     try:
         rows = conn.execute("SELECT concept, prereqs, pillar FROM curriculum ORDER BY id").fetchall()
-        mastered = {_norm_concept(r["detail"]) for r in
-                    conn.execute("SELECT DISTINCT detail FROM attempts WHERE correct = 1")}
+        # The mastery ladder (mastery.py): a concept counts as done ("learned") at level 2+.
+        from . import mastery
+        levels = mastery.concept_levels(conn, [r["concept"] for r in rows])
+        mastered = {_norm_concept(c) for c, lv in levels.items() if lv >= mastery.LEARNED}
         # Recency of practice per pillar → which grove is the current focus. We take
         # the newest of (a) a rating's last_practiced and (b) an attempt whose concept
         # maps into that pillar, so a fresh attempt lights the right grove immediately.
@@ -396,7 +398,9 @@ def forest_map(pillar: str | None = None) -> dict:
             "status": st,
             "done": done,
             "total": len(cs),
-            "concepts": [{"name": c, "status": concept_status[c]} for c in cs],
+            "learned": done,
+            "concepts": [{"name": c, "status": concept_status[c], **mastery.describe(levels.get(c, 0))}
+                         for c in cs],
         }
 
     if pillar:
@@ -409,7 +413,8 @@ def forest_map(pillar: str | None = None) -> dict:
         # dependency-order the concepts (topological within the pillar) so the sub-path
         # reads as a progression, and expose intra-pillar edges for the drill-in graph.
         cs = _topo_order(cs, prereqs)
-        nodes = [{"name": c, "status": concept_status[c]} for c in cs]
+        nodes = [{"name": c, "status": concept_status[c], **mastery.describe(levels.get(c, 0))}
+                 for c in cs]
         idx = {c: i for i, c in enumerate(cs)}
         c_edges = [{"from": pr, "to": c} for c in cs for pr in prereqs[c] if pr in idx]
         layout = _forest_layout(len(nodes))

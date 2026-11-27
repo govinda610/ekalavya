@@ -922,7 +922,8 @@ def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, c
           reference: str = "", tests: str = "", key: str = "", rubric: list | str | None = None,
           prompt: str = "", tolerance: str = "", subject: str = DEFAULT_SUBJECT,
           seconds: float = 0.0, ai_off: bool = True, hints_given: int = 0,
-          answers_revealed: int = 0, pasted_solution: bool = False) -> str:
+          answers_revealed: int = 0, pasted_solution: bool = False,
+          curriculum_concept: str = "") -> str:
     """Grade the learner's answer and record the VERIFIED result. This is the only way an attempt
     is recorded: a grader decides pass/fail, never you. `answer_type` picks the grader:
 
@@ -935,11 +936,44 @@ def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, c
       answer, `rubric` = list of {"id", "description", "weight"?, "axis"?}. A separate judge model
       scores it (partial credit); nothing is recorded if no judge is available.
 
+    concept: a short name for this drill (spaced review is scheduled per drill).
+    curriculum_concept: the EXACT name of the curriculum concept this drill practises (look it
+      up in the curriculum table). The mastery ladder on the map counts attempts by it.
     confidence: the learner's 1 (guessing) / 2 (pretty sure) / 3 (certain).
     subject: coding, maths, stats, ml, ... ; axis: a core axis or that subject's extension.
     ai_off: False if they used AI or looked the answer up. hints_given / answers_revealed /
     pasted_solution: the help you saw in this chat. These only tag the attempt; no penalty.
     """
+    out = _grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests, key,
+                 rubric, prompt, tolerance, subject, seconds, ai_off, hints_given,
+                 answers_revealed, pasted_solution)
+    if curriculum_concept.strip() and not out.startswith(("Not graded", "⚠", "rubric grading unavailable",
+                                                          "grading error", "unknown subject")):
+        out += "\n" + _tag_curriculum_concept(concept, curriculum_concept)
+    return out
+
+
+def _tag_curriculum_concept(drill: str, curriculum_concept: str) -> str:
+    """Stamp the attempt(s) just recorded for `drill` with their curriculum concept."""
+    conn = connect()
+    try:
+        row = conn.execute("SELECT concept FROM curriculum WHERE lower(concept) = lower(?)",
+                           (curriculum_concept.strip(),)).fetchone()
+        if row is None:
+            return (f"(curriculum concept '{curriculum_concept}' not found — pass an exact name from "
+                    "the curriculum table so this counts toward its mastery level)")
+        conn.execute(
+            "UPDATE attempts SET curriculum_concept = ? WHERE detail = ? AND curriculum_concept IS NULL "
+            "AND created_at >= datetime('now', '-2 minutes')", (row["concept"], drill))
+        conn.commit()
+    finally:
+        conn.close()
+    return f"(counted toward: {row['concept']})"
+
+
+def _grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests, key,
+           rubric, prompt, tolerance, subject, seconds, ai_off, hints_given, answers_revealed,
+           pasted_solution) -> str:
     atype = (answer_type or "").strip().lower()
     help_flags = dict(ai_off=ai_off, hints_given=hints_given, answers_revealed=answers_revealed,
                       pasted_solution=pasted_solution)
