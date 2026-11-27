@@ -1810,12 +1810,26 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .atl-node{cursor:pointer;transition:opacity .18s}
 .atl-node:focus{outline:none}
 .atl-node:focus-visible .atl-card{stroke:#fff6df;stroke-width:2.6}
-.atl-card{fill:#131a33;stroke:rgba(87,211,206,.55);stroke-width:1.3;transition:stroke .16s}
+.atl-card{fill:url(#atl-c-open);stroke:rgba(87,211,206,.55);stroke-width:1.3;transition:stroke .16s}
 .atl-node:hover .atl-card{stroke-width:2}
-.st-progress .atl-card{fill:#1b1b30;stroke:rgba(231,182,75,.7)}
-.st-mastered .atl-card{fill:#2b2414;stroke:var(--gold);stroke-width:1.7}
-.st-locked .atl-card{fill:#0e1326;stroke:rgba(207,192,160,.34);stroke-dasharray:5 4}
-.loose .atl-card{fill:#17182a;stroke:rgba(231,182,75,.5);stroke-dasharray:2 3}
+.st-progress .atl-card{fill:url(#atl-c-prog);stroke:rgba(231,182,75,.7)}
+.st-mastered .atl-card{fill:url(#atl-c-mast);stroke:var(--gold);stroke-width:1.7}
+.st-locked .atl-card{fill:url(#atl-c-lock);stroke:rgba(207,192,160,.34);stroke-dasharray:5 4}
+.loose .atl-card{fill:url(#atl-c-prog);stroke:rgba(231,182,75,.5);stroke-dasharray:2 3}
+/* manuscript inner rule, canopy over each grove, dotted rosette round the ring */
+.atl-inner{fill:none;stroke:rgba(87,211,206,.13);stroke-width:1;pointer-events:none}
+.st-progress .atl-inner,.loose .atl-inner{stroke:rgba(231,182,75,.14)}
+.st-mastered .atl-inner{stroke:rgba(255,211,122,.32)}
+.st-locked .atl-inner{stroke:rgba(207,192,160,.07)}
+.atl-crown path{fill:#17392d;stroke:rgba(82,160,97,.5);stroke-width:1}
+.st-progress .atl-crown path,.loose .atl-crown path{fill:#1d3a26;stroke:rgba(231,182,75,.42)}
+.st-mastered .atl-crown path{fill:#5a4515;stroke:var(--gold-bright)}
+.st-locked .atl-crown path{fill:#1a2036;stroke:rgba(207,192,160,.18);stroke-dasharray:2 3}
+.atl-bloom{fill:var(--gold-bright)}
+.atl-rosette{fill:none;stroke:rgba(87,211,206,.45);stroke-width:1.6;stroke-linecap:round;stroke-dasharray:0 4.19}
+.st-progress .atl-rosette,.loose .atl-rosette{stroke:rgba(231,182,75,.5)}
+.st-mastered .atl-rosette{stroke:var(--gold-bright)}
+.st-locked .atl-rosette{stroke:rgba(207,192,160,.22)}
 .pr-now .atl-card{stroke:var(--gold-bright);stroke-width:2.4;stroke-dasharray:none}
 .pr-paused{opacity:.55}
 .atl-node.is-sel .atl-card{stroke:#fff6df;stroke-width:2.6}
@@ -1829,6 +1843,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .st-locked .atl-ico path{stroke:#a3967d}
 .atl-pct{font:600 10.5px var(--f-mono);fill:var(--peacock-bright);text-anchor:middle}
 .st-progress .atl-pct{fill:var(--gold-bright)}
+.atl-pct.full{font-size:8.5px}
 .atl-tag{font:600 11px var(--f-mono);letter-spacing:.06em;fill:var(--peacock-bright)}
 .st-progress .atl-tag,.loose .atl-tag{fill:var(--gold)}
 .st-mastered .atl-tag{fill:var(--gold-bright)}
@@ -1844,19 +1859,25 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .pr-later .atl-badge rect{fill:#141a30;stroke:rgba(207,192,160,.5)}.pr-later .atl-badge text{fill:var(--parch-dim)}
 .pr-paused .atl-badge rect{fill:#1b1f30;stroke:rgba(207,192,160,.4)}.pr-paused .atl-badge text{fill:var(--parch-dim)}
 .atl-here{pointer-events:none}
-.atl-here-ring{fill:none;stroke:var(--gold-bright);stroke-width:1.6;stroke-dasharray:3 5}
-.atl-here rect:not(.atl-here-ring),.atl-here path{fill:var(--gold-bright)}
+.atl-here-ring{fill:none;stroke:var(--gold-bright);stroke-width:2;stroke-linecap:round;stroke-dasharray:0 6}
+.atl-here rect:not(.atl-here-ring),.atl-here>g>path{fill:var(--gold-bright)}
+.atl-here .atl-diya path{fill:#3a2408}
 .atl-here text{font:700 10.5px var(--f-mono);letter-spacing:.12em;fill:#1c1407}
 .atl-stage{font:600 11px var(--f-mono);letter-spacing:.16em;fill:#a5987e}
-.atl-rule{stroke:rgba(231,182,75,.09);stroke-width:1}
+.atl-stage-n{font:600 13px var(--f-display);letter-spacing:.14em;fill:#d9c08a}
+.atl-rule{stroke:rgba(231,182,75,.1);stroke-width:1}
+.atl-rule-gem{fill:#0f1430;stroke:rgba(231,182,75,.32);stroke-width:1}
+.atl-sky{pointer-events:none}
 .atl-edge{fill:none;stroke:rgba(201,161,78,.5);stroke-width:1.6;transition:opacity .18s}
 .atl-edge.met{stroke:var(--gold)}
 .atl-edge.implied{display:none}
 .atl-bridge{transition:opacity .18s}
 .atl-bridge-line{fill:none;stroke:var(--peacock-bright);stroke-width:1.8;stroke-dasharray:7 6;stroke-linecap:round;opacity:.8}
+.atl-bridge-glow{fill:none;stroke:var(--peacock-bright);stroke-width:7;stroke-linecap:round;opacity:.09;pointer-events:none}
 .atl-bridge-hit{fill:none;stroke:transparent;stroke-width:18;pointer-events:stroke;cursor:help}
 .atl-bridge-knot{cursor:help}
 .atl-bridge-knot rect{fill:#0c1a26;stroke:var(--peacock-bright);stroke-width:1.5}
+.atl-bridge:hover .atl-bridge-glow,.focusing .atl-bridge.nb .atl-bridge-glow{opacity:.18}
 .atl-bridge-knot text{font:700 10px var(--f-mono);fill:var(--peacock-bright);pointer-events:none}
 .atl-bridge:hover .atl-bridge-line{opacity:1;stroke-width:2.6}
 .focusing .atl-node:not(.nb){opacity:.3}
@@ -1867,7 +1888,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .focusing .atl-bridge.nb .atl-bridge-line{opacity:1;stroke-width:2.4}
 .focusing .atl-here{opacity:.5}
 .atl-tip{position:absolute;z-index:9;display:none;max-width:340px;padding:11px 13px;border-radius:10px;pointer-events:none;
- background:rgba(9,16,26,.97);border:1px solid rgba(87,211,206,.5);box-shadow:0 14px 30px -12px rgba(0,0,0,.8);color:var(--parch)}
+ background:linear-gradient(170deg,rgba(14,26,38,.98),rgba(9,13,26,.98));border:1px solid rgba(87,211,206,.5);box-shadow:inset 0 0 0 3px rgba(9,13,26,.98),inset 0 0 0 4px rgba(87,211,206,.12),0 14px 30px -12px rgba(0,0,0,.8);color:var(--parch)}
 .atl-tip-h{font:600 11px var(--f-mono);color:var(--peacock-bright);margin-bottom:6px}
 .atl-tip-row+.atl-tip-row{margin-top:8px;padding-top:8px;border-top:1px solid rgba(87,211,206,.18)}
 .atl-tip-k{font:11px var(--f-mono);color:var(--parch-dim);line-height:1.45}
@@ -1878,18 +1899,27 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  border-radius:9px;background:rgba(8,11,24,.88);border:1px solid var(--line-gold);color:var(--parch-dim);font:500 12px var(--f-mono);cursor:pointer;transition:color .16s,border-color .16s}
 .atl-ctl button:hover,.atl-ctl button[aria-expanded="true"]{color:var(--gold-bright);border-color:var(--gold)}
 .atl-ctl svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.atl-legend{position:absolute;left:12px;bottom:58px;z-index:7;width:300px;padding:12px 14px;border-radius:12px;
- background:rgba(9,12,26,.97);border:1px solid var(--line-gold);box-shadow:0 16px 34px -14px rgba(0,0,0,.8)}
+.atl-legend{position:absolute;left:12px;bottom:58px;z-index:7;width:320px;max-height:calc(100% - 76px);overflow-y:auto;overscroll-behavior:contain;padding:12px 14px;border-radius:12px;
+ background:linear-gradient(170deg,rgba(27,24,36,.98),rgba(9,12,26,.98));border:1px solid var(--line-gold);box-shadow:inset 0 0 0 3px rgba(9,12,26,.98),inset 0 0 0 4px rgba(231,182,75,.12),0 16px 34px -14px rgba(0,0,0,.8)}
+.lg-h{font:600 13px var(--f-display);letter-spacing:.14em;text-transform:uppercase;color:var(--gold);margin:0 0 6px}
+.lg-sub{font:600 13px var(--f-title);letter-spacing:.04em;color:var(--gold);margin:10px 0 4px;padding-top:8px;border-top:1px solid var(--line-soft)}
+.lg-lvs{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px}
+.lg-lv{display:flex;align-items:center;gap:7px;font:12.5px/1.3 var(--f-body);color:var(--parch);padding:2px 0;cursor:help}
+.lg-lv b{font-weight:600}.lg-lv i{color:var(--parch-mute);font-size:11.5px}
+.lg-lv .lv-svg{width:34px;height:11px;flex:none}
+.lg-note{font:12px/1.4 var(--f-body);color:var(--parch-mute);margin-top:4px}
 .atl-legend[hidden]{display:none}
 .lg-row{display:flex;align-items:center;gap:10px;font:13px/1.35 var(--f-body);color:var(--parch);padding:3px 0}
 .lg-row svg{width:40px;height:12px;flex:none;overflow:visible}
-.lg-sw{width:40px;height:16px;border-radius:5px;flex:none;border:1.5px solid rgba(87,211,206,.6);background:#131a33}
-.lg-sw.st-progress{border-color:rgba(231,182,75,.75);background:#1b1b30}
-.lg-sw.st-mastered{border-color:var(--gold);background:#2b2414}
-.lg-sw.st-locked{border:1.5px dashed rgba(207,192,160,.45);background:#0e1326}
+.lg-sw{width:40px;height:16px;border-radius:5px;flex:none;border:1.5px solid rgba(87,211,206,.6);background:linear-gradient(#17203f,#0f152b)}
+.lg-sw.st-progress{border-color:rgba(231,182,75,.75);background:linear-gradient(#231f36,#15152a)}
+.lg-sw.st-mastered{border-color:var(--gold);background:linear-gradient(#3d3117,#211a0e)}
+.lg-sw.st-locked{border:1.5px dashed rgba(207,192,160,.45);background:linear-gradient(#121831,#0c1022)}
 .lg-sw.now{border:2px solid var(--gold-bright);box-shadow:0 0 14px 2px rgba(247,217,138,.35)}
-.lg-edge{fill:none;stroke:var(--gold);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.lg-edge{fill:none;stroke:var(--gold);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.lg-tip,.lg-diya{fill:var(--gold-bright)}
 .lg-bridge{fill:none;stroke:var(--peacock-bright);stroke-width:1.8;stroke-dasharray:7 6;stroke-linecap:round}
+.lg-bridge-glow{fill:none;stroke:var(--peacock-bright);stroke-width:7;stroke-linecap:round;opacity:.12}
 .lg-hint{font:12px/1.45 var(--f-mono);color:var(--parch-mute);margin-top:8px;padding-top:8px;border-top:1px solid var(--line-soft)}
 .atl-panel{position:absolute;top:60px;right:12px;bottom:12px;width:380px;z-index:7;overflow-y:auto;overscroll-behavior:contain;
  padding:18px 18px 24px;border-radius:14px;background:linear-gradient(170deg,rgba(27,24,36,.98),rgba(11,14,29,.98));
@@ -1948,6 +1978,15 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .cs-done .ap-cdot{border:1.5px solid var(--gold);background:var(--gold)}
 .ap-ct{flex:1;min-width:0;overflow-wrap:anywhere}
 .ap-cn{display:block;font:11px/1.4 var(--f-mono);color:#9d917a;margin-top:2px}
+/* concept mastery: five arrow-feather notches + the English level name (Sanskrit in the tooltip) */
+.lv{display:inline-flex;align-items:center;gap:6px;margin-top:4px;padding:1px 8px 1px 5px;border-radius:var(--r-pill);border:1px solid var(--line-soft);background:rgba(6,9,20,.45);font:11px/1.5 var(--f-mono);color:var(--parch-dim);cursor:help}
+.atl-panel .lv-svg{width:34px;height:11px;flex:none;overflow:visible}
+.lv-shaft{stroke:rgba(207,192,160,.3);stroke-width:1;fill:none}
+.lv-n{fill:none;stroke:rgba(207,192,160,.32);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.lv-n.on{stroke:var(--peacock-bright)}
+.lv-4 .lv-n.on,.lv-5 .lv-n.on{stroke:var(--gold-bright)}
+.lv-2 .lv-en,.lv-3 .lv-en{color:var(--peacock-bright)}.lv-4 .lv-en,.lv-5 .lv-en{color:var(--gold-bright)}
+.lv-5{border-color:var(--line-gold)}
 .ap-cgo{flex:none;min-height:30px;padding:0 10px;border-radius:7px;border:1px solid rgba(87,211,206,.5);background:none;color:var(--peacock-bright);font:600 11.5px var(--f-mono);cursor:pointer}
 .ap-cgo:hover{background:rgba(87,211,206,.1)}
 .atl-panel .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
@@ -1965,7 +2004,7 @@ body.reduce-motion .atl-glow{animation:none}
  .atl-panel{top:auto;left:0;right:0;bottom:0;width:auto;max-height:66%;border-radius:16px 16px 0 0;border-bottom:0;padding:16px 16px 22px}
  .atl-ctl button{min-height:44px;min-width:44px}
  .atl-ctl button span{display:none}
- .atl-legend{bottom:66px;width:min(300px,calc(100vw - 24px))}
+ .atl-legend{bottom:66px;width:min(320px,calc(100vw - 24px));max-height:calc(100% - 84px)}
  .ap-pri button{min-height:44px;flex:1}
  .ap-cgo{min-height:40px}
  .mapmode .mm{padding:6px 8px}
@@ -2702,16 +2741,7 @@ body.reduce-motion .atl-glow{animation:none}
         <button type="button" id="atlHere" onclick="ForestAtlas.locate()" aria-label="Go to where I am" title="Go to where I am"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span>Where I am</span></button>
         <button type="button" id="atlLegendBtn" onclick="toggleAtlasLegend()" aria-expanded="false" aria-controls="atlasLegend" aria-label="Legend" title="What the marks mean"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Legend</span></button>
       </div>
-      <div class="atl-legend" id="atlasLegend" hidden>
-        <div class="lg-row"><span class="lg-sw st-mastered"></span>Mastered: every concept done</div>
-        <div class="lg-row"><span class="lg-sw st-progress"></span>Learning: practised; the ring shows the share mastered</div>
-        <div class="lg-row"><span class="lg-sw st-open"></span>Open: you can start it now</div>
-        <div class="lg-row"><span class="lg-sw st-locked"></span>Locked: needs a prerequisite first</div>
-        <div class="lg-row"><span class="lg-sw now"></span>Now priority: glows</div>
-        <div class="lg-row"><svg viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h32" class="lg-edge"/><path d="M30 2l5 4-5 4" class="lg-edge"/></svg>Prerequisite: learn the top one first</div>
-        <div class="lg-row"><svg viewBox="0 0 40 12" aria-hidden="true"><path d="M2 6h36" class="lg-bridge"/></svg>Bridge: one exercise that links two tracks</div>
-        <div class="lg-hint">Same stage = can run in parallel. Drag to pan, pinch or Ctrl + scroll to zoom.</div>
-      </div>
+      <div class="atl-legend" id="atlasLegend" role="region" aria-label="Legend" hidden></div>
       <div id="forestroad" class="forestroad"></div><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple." style="display:none"></svg>
       <aside class="atl-panel" id="atlasPanel" aria-label="Grove details" hidden></aside></div>
   </div>
@@ -3682,7 +3712,7 @@ function renderAtlasPanel(){
   }
   const g=_atlGrove(_atlasSel); if(!g){ closeAtlasPanel(); return; }
   const st=g.loose?'progress':ForestAtlas.stateOf(g), nm=ForestAtlas.splitName(g.pillar);
-  const word={mastered:'Mastered',progress:'Learning',open:'Open',locked:'Locked'}[st];
+  const TX=ForestAtlas.STRINGS, word=TX.state[st];
   const links=(_atlas.atlas&&_atlas.atlas.links)||[], mutual=(_atlas.atlas&&_atlas.atlas.mutual)||[];
   const before=links.filter(l=>l.to===g.pillar).map(l=>l.from), after=links.filter(l=>l.from===g.pillar).map(l=>l.to);
   const both=mutual.filter(l=>l.to===g.pillar||l.from===g.pillar).map(l=>l.to===g.pillar?l.from:l.to)
@@ -3695,14 +3725,14 @@ function renderAtlasPanel(){
     '<h3 class="ap-h">'+_ekEsc(nm.title)+'</h3>';
   if(!g.loose){
     h+='<div class="ap-seg" aria-hidden="true">'+g.concepts.map(c=>'<i class="cs-'+c.status+'"></i>').join('')+'</div>'+
-       '<p class="ap-stat"><b>'+g.done+'</b> of '+g.total+' mastered · <b>'+left+'</b> left · <b>'+ready+'</b> ready now</p>';
+       '<p class="ap-stat">'+(typeof g.learned==='number'?'<b>'+g.learned+'</b> learned · ':'')+'<b>'+g.done+'</b> of '+g.total+' mastered · <b>'+left+'</b> left · <b>'+ready+'</b> ready now</p>';
   } else {
     h+='<p class="ap-p">You have practised this, but it has no concept map yet, so it sits outside the stages. Ask Ekalavya to map it into a track.</p>';
   }
   // priority
   h+='<div class="ap-sec">Priority</div><div class="ap-pri" role="group" aria-label="Priority">'+
-     _HZ.map(z=>'<button data-act="pri" data-z="'+z+'" aria-pressed="'+(g.priority===z)+'">'+_HZL[z]+'</button>').join('')+
-     '<button data-act="pri" data-z="none" aria-pressed="'+(!g.priority)+'">None</button></div>';
+     _HZ.map(z=>'<button data-act="pri" data-z="'+z+'" aria-pressed="'+(g.priority===z)+'">'+TX.priority[z]+'</button>').join('')+
+     '<button data-act="pri" data-z="none" aria-pressed="'+(!g.priority)+'">'+TX.priority.none+'</button></div>';
   (_atlasWarn[g.pillar]||[]).forEach(w=>{ h+='<p class="ap-warn">This track '+_ekEsc(w)+'.</p>'; });
   // next step
   // what "Practise" starts: the next ready concept; for a locked grove, the concept that opens it
@@ -3732,9 +3762,9 @@ function renderAtlasPanel(){
        (ev.last_practiced?' · last '+_atlDate(ev.last_practiced):'')+'</p>'; }
   if(!g.loose){
     h+='<div class="ap-sec">Concepts in learning order</div><ol class="ap-cl">'+g.concepts.map(c=>{
-      const lbl={done:'Mastered',avail:'Ready',lock:'Locked'}[c.status];
+      const lbl=TX.concept[c.status], badge=ForestAtlas.levelBadge(c);
       const need=(c.needs&&c.needs.length)? '<span class="ap-cn">needs '+_ekEsc(c.needs[0])+(c.needs.length>1?' +'+(c.needs.length-1):'')+'</span>':'';
-      return '<li class="cs-'+c.status+'"><span class="ap-cdot" title="'+lbl+'"></span><span class="ap-ct"><span class="sr">'+lbl+': </span>'+_ekEsc(c.name)+need+'</span>'+
+      return '<li class="cs-'+c.status+'"><span class="ap-cdot" title="'+lbl+'"></span><span class="ap-ct"><span class="sr">'+lbl+': </span>'+_ekEsc(c.name)+need+badge+'</span>'+
         (c.status==='avail'?'<button class="ap-cgo" data-act="dive" data-c="'+_ekEsc(c.name)+'">Practise</button>':'')+'</li>'; }).join('')+'</ol>';
   }
   box.innerHTML=h; box.hidden=false; box.scrollTop=0;
@@ -3766,6 +3796,7 @@ async function setAtlasPriority(p, z, btn){
 }
 function toggleAtlasLegend(){
   const l=document.getElementById('atlasLegend'), b=document.getElementById('atlLegendBtn');
+  if(!l.childElementCount && window.ForestAtlas) l.innerHTML=ForestAtlas.legendHTML();
   l.hidden=!l.hidden; b.setAttribute('aria-expanded', !l.hidden);
 }
 // Fetch the live forest, map each grove to the trail's {name,pct,state}, and mount/update the Road.
