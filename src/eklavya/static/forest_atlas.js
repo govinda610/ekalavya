@@ -94,8 +94,8 @@
   function defs(svg) {
     var d = el('defs', {}, svg);
     var rg = el('radialGradient', { id: 'atl-now', cx: '50%', cy: '50%', r: '50%' }, d);
-    el('stop', { offset: '0%', 'stop-color': '#f7d98a', 'stop-opacity': '.42' }, rg);
-    el('stop', { offset: '55%', 'stop-color': '#e7b64b', 'stop-opacity': '.12' }, rg);
+    el('stop', { offset: '0%', 'stop-color': '#f7d98a', 'stop-opacity': '.55' }, rg);
+    el('stop', { offset: '55%', 'stop-color': '#e7b64b', 'stop-opacity': '.16' }, rg);
     el('stop', { offset: '100%', 'stop-color': '#e7b64b', 'stop-opacity': '0' }, rg);
     var bg = el('radialGradient', { id: 'atl-ground', cx: '50%', cy: '30%', r: '75%' }, d);
     el('stop', { offset: '0%', 'stop-color': '#18203d' }, bg);
