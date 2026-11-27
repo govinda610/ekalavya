@@ -312,6 +312,11 @@ def forest_map(pillar: str | None = None) -> dict:
         # dependency DAG (prereq_pillars). Read here so forest_map can order by the real
         # DAG (topological), not the sparse concept-derived heuristic.
         pillar_seq, pillar_deps = _pillar_order_state(conn)
+        # Extra context for the Atlas map (overview only, additive): practice evidence per
+        # pillar, the learner's priorities, and the cross-track teaching bridges.
+        evidence = _practice_evidence(conn) if not pillar else {}
+        priority_of = _priority_of(conn) if not pillar else {}
+        bridge_rows = _bridge_rows(conn) if not pillar else []
     finally:
         conn.close()
 
@@ -427,12 +432,198 @@ def forest_map(pillar: str | None = None) -> dict:
     groves = [grove(p) for p in ordered_pillars]
     for g in groves:
         g["order"] = index_of[g["pillar"]]
+        _add_atlas_fields(g, prereqs, pillar_of, concept_status, evidence, priority_of)
     layout = _forest_layout(len(groves))
+    total = sum(g["total"] for g in groves)
+    done = sum(g["done"] for g in groves)
+    # Pillars with practice evidence (ratings) but no curriculum rows: real growth that has no
+    # grove yet. Listed separately so the map can show it without changing `groves`.
+    practised_only = [{"pillar": p, "priority": priority_of.get(p), **evidence[p]}
+                      for p in sorted(evidence, key=lambda p: evidence[p]["last_practiced"] or "",
+                                      reverse=True)
+                      if p not in concepts_by_pillar and evidence[p]["last_practiced"]]
     return {
         "empty": False, "pillars": ordered_pillars, "active": active,
         "groves": groves, "edges": edges, "order": ordered_pillars,
         "layout": layout, "viewbox": layout["viewbox"],
+        "atlas": _atlas_layout(pillars, concepts, prereqs, pillar_of, pillar_deps,
+                               {p: (pillar_seq.get(p, 10**6), structural_rank.get(p, 0)) for p in pillars}),
+        "bridges": _bridges(bridge_rows, pillar_of, concept_status),
+        "practised_only": practised_only,
+        "totals": {"done": done, "total": total, "left": total - done},
     }
+
+
+def _practice_evidence(conn) -> dict[str, dict]:
+    """Per pillar: the mean rating over the axes actually practised, its level, how many rating
+    updates (practice reps) it has had, and when it was last practised."""
+    out: dict[str, dict] = {}
+    for r in conn.execute(
+        "SELECT p.name AS pillar, AVG(r.rating) AS rating, MAX(r.last_practiced) AS ts "
+        "FROM ratings r JOIN pillars p ON p.id = r.pillar_id "
+        "WHERE r.last_practiced IS NOT NULL GROUP BY p.name"
+    ):
+        name = (r["pillar"] or "").strip()
+        out[name] = {"rating": round(r["rating"]), "level": level_of(r["rating"]),
+                     "reps": 0, "last_practiced": r["ts"]}
+    for r in conn.execute("SELECT pillar, COUNT(*) AS n FROM rating_history GROUP BY pillar"):
+        name = (r["pillar"] or "").strip()
+        if name in out:
+            out[name]["reps"] = r["n"]
+    return out
+
+
+def _priority_of(conn) -> dict[str, str]:
+    """{pillar: now|next|later|paused} from the priorities table (absent on older databases)."""
+    try:
+        rows = conn.execute("SELECT p.name, pp.horizon FROM pillar_priorities pp "
+                            "JOIN pillars p ON p.id = pp.pillar_id").fetchall()
+    except Exception:  # noqa: BLE001 - table not created yet
+        return {}
+    return {r["name"]: r["horizon"] for r in rows}
+
+
+def _bridge_rows(conn) -> list:
+    try:
+        return conn.execute("SELECT concept, to_concept, kind, exercise, breaks_at "
+                            "FROM concept_bridges ORDER BY id").fetchall()
+    except Exception:  # noqa: BLE001 - table not created yet
+        return []
+
+
+def _bridges(rows, pillar_of, concept_status) -> list[dict]:
+    """Cross-track bridges whose two concepts both exist in this curriculum, with their pillars."""
+    out = []
+    for r in rows:
+        a, b = r["concept"], r["to_concept"]
+        if a in pillar_of and b in pillar_of and pillar_of[a] != pillar_of[b]:
+            out.append({"from": a, "to": b, "from_pillar": pillar_of[a], "to_pillar": pillar_of[b],
+                        "kind": r["kind"] or "", "exercise": r["exercise"] or "",
+                        "breaks_at": r["breaks_at"] or "",
+                        "open": concept_status[a] != "lock" and concept_status[b] != "lock"})
+    return out
+
+
+def _add_atlas_fields(g: dict, prereqs, pillar_of, concept_status, evidence, priority_of) -> None:
+    """Additive per-grove fields for the Atlas map: priority, practice evidence, the next ready
+    concept, what a locked concept still needs, and (for a locked grove) the shortest way in."""
+    p = g["pillar"]
+    g["priority"] = priority_of.get(p)
+    ev = evidence.get(p)
+    g["practice"] = ev
+    g["last_practiced"] = ev["last_practiced"] if ev else None
+    nxt = None
+    best = None
+    for c in g["concepts"]:
+        if c["status"] == "avail" and nxt is None:
+            nxt = c["name"]
+        if c["status"] == "lock":
+            missing = [pr for pr in prereqs[c["name"]] if concept_status.get(pr) != "done"]
+            c["needs"] = missing
+            if best is None or len(missing) < len(best):
+                best = missing
+    g["next"] = nxt
+    g["unlock_by"] = ([{"concept": m, "pillar": pillar_of.get(m, "")} for m in best]
+                      if g["status"] == "locked" and best else [])
+
+
+def _atlas_layout(pillars, concepts, prereqs, pillar_of, pillar_deps, rank) -> dict:
+    """A layered layout of the pillar graph for the Atlas map.
+
+    Edges are weighted: an explicit tutor-marked prereq pillar is strong; a concept-derived
+    edge weighs as many concept links as point that way. Older curricula contain two-way
+    links (A needs B and B needs A); we keep the dominant direction (greedy, heaviest first,
+    skipping any edge that would close a cycle) and report the rest as `mutual`.
+
+    Rows: a pillar sits one row below its deepest prerequisite. A pillar with no prerequisites
+    sits just above its nearest dependent, so roots are spread instead of piling into row 0.
+    Within a row, pillars are ordered by the mean position of their neighbours (a few sweeps)
+    to cut edge crossings. `edges` is the transitive reduction (what the map draws); `links`
+    is every kept direct prerequisite (what a selected grove highlights)."""
+    weight: dict[tuple[str, str], int] = {}
+    for c in concepts:
+        for pr in prereqs[c]:
+            a, b = pillar_of.get(pr), pillar_of[c]
+            if a and a != b:
+                weight[(a, b)] = weight.get((a, b), 0) + 1
+    explicit = set()
+    for b, deps in pillar_deps.items():
+        for a in deps:
+            if a in pillar_of.values() and b in pillar_of.values() and a != b:
+                explicit.add((a, b))
+                weight[(a, b)] = weight.get((a, b), 0) + 1000
+
+    out_adj: dict[str, set[str]] = {p: set() for p in pillars}
+
+    def reaches(src: str, dst: str) -> bool:
+        stack, seen = [src], {src}
+        while stack:
+            x = stack.pop()
+            if x == dst:
+                return True
+            for y in out_adj[x]:
+                if y not in seen:
+                    seen.add(y)
+                    stack.append(y)
+        return False
+
+    kept, mutual = [], []
+    # heaviest first; on a tie the direction that follows the tutor's tackle order wins
+    for (a, b), w in sorted(weight.items(), key=lambda kv: (-kv[1], rank[kv[0][0]] > rank[kv[0][1]], kv[0])):
+        if reaches(b, a):
+            mutual.append({"from": a, "to": b, "weight": w})
+        else:
+            out_adj[a].add(b)
+            kept.append((a, b))
+    in_adj: dict[str, set[str]] = {p: set() for p in pillars}
+    for a, b in kept:
+        in_adj[b].add(a)
+
+    row: dict[str, int] = {}
+
+    def depth(p: str) -> int:
+        if p not in row:
+            row[p] = max((depth(a) + 1 for a in in_adj[p]), default=0)
+        return row[p]
+
+    for p in pillars:
+        depth(p)
+    for p in pillars:  # roots sit just above their nearest dependent
+        if not in_adj[p] and out_adj[p]:
+            row[p] = max(0, min(row[c] for c in out_adj[p]) - 1)
+
+    n_rows = max(row.values(), default=-1) + 1
+    rows = [sorted((p for p in pillars if row[p] == i), key=lambda p: (rank[p], p))
+            for i in range(n_rows)]
+
+    def reorder(neigh) -> None:
+        pos = {p: (i + .5) / len(r) for r in rows for i, p in enumerate(r)}
+        for r in rows:
+            def bary(p: str, r=r) -> float:
+                ns = [pos[q] for q in neigh[p]]
+                return sum(ns) / len(ns) if ns else pos[p]
+            r.sort(key=lambda p: (bary(p), p))
+            for i, p in enumerate(r):
+                pos[p] = (i + .5) / len(r)
+
+    for _ in range(4):
+        reorder(in_adj)
+        reorder(out_adj)
+
+    def implied(a: str, b: str) -> bool:  # is a→b also reachable through another path?
+        stack, seen = [x for x in out_adj[a] if x != b], set()
+        while stack:
+            x = stack.pop()
+            if x == b:
+                return True
+            if x not in seen:
+                seen.add(x)
+                stack.extend(out_adj[x])
+        return False
+
+    links = [{"from": a, "to": b, "weight": weight[(a, b)] % 1000 or 1,
+              "explicit": (a, b) in explicit, "drawn": not implied(a, b)} for a, b in kept]
+    return {"rows": rows, "links": links, "mutual": mutual}
 
 
 def _grove_order(pillars, concepts_by_pillar, prereqs, pillar_of) -> list[str]:
