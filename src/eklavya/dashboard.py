@@ -589,6 +589,7 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 .quest.open .qtext{-webkit-line-clamp:unset;overflow:visible}
 .hz{font-family:var(--f-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;
   padding:3px 8px;border-radius:5px;border:1px solid}
+.hz.vision{color:var(--parch);border-color:var(--gold-deep);background:rgba(231,182,75,.14)}
 .hz.long{color:var(--vermilion-glow);border-color:rgba(214,59,42,.4);background:rgba(143,35,24,.12)}
 .hz.medium{color:var(--peacock-bright);border-color:rgba(46,163,160,.4);background:rgba(18,77,76,.18)}
 .hz.short{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.08)}

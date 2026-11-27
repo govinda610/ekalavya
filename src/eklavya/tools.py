@@ -158,13 +158,14 @@ def remember_preference(key: str, value: str) -> str:
 
 
 def add_goal(horizon: str, text: str, deadline: str = "") -> str:
-    """Record a goal the learner stated. horizon: long, medium, short, or adhoc.
+    """Record a goal the learner stated. horizon: vision, long, medium, short, or adhoc.
+    "vision" is where they want to end up (the role, the work, the life), with no fixed date.
 
     deadline is optional (free-form, e.g. '2026-08-01' or 'interview in 3 days').
     """
     horizon = horizon.strip().lower()
-    if horizon not in ("long", "medium", "short", "adhoc"):
-        return "horizon must be one of: long, medium, short, adhoc"
+    if horizon not in ("vision", "long", "medium", "short", "adhoc"):
+        return "horizon must be one of: vision, long, medium, short, adhoc"
     conn = connect()
     try:
         conn.execute(
@@ -201,7 +202,8 @@ def list_goals() -> str:
     try:
         rows = conn.execute(
             "SELECT horizon, text, deadline FROM goals WHERE status = 'active' ORDER BY "
-            "CASE horizon WHEN 'long' THEN 0 WHEN 'medium' THEN 1 WHEN 'short' THEN 2 ELSE 3 END"
+            "CASE horizon WHEN 'vision' THEN -1 WHEN 'long' THEN 0 WHEN 'medium' THEN 1 "
+            "WHEN 'short' THEN 2 ELSE 3 END"
         ).fetchall()
     finally:
         conn.close()
@@ -323,7 +325,7 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
                   dependencies; `seq` only breaks ties. Re-runnable — resend the list to re-order.
     - ratings:    list of {"pillar","axis","level"} — axis in syntax_recall/debugging/
                   code_reading/api_memory/decomposition; level in unknown/gap/familiar/strong
-    - goals:      list of {"horizon","text","deadline"?} — horizon in long/medium/short/adhoc
+    - goals:      list of {"horizon","text","deadline"?} — horizon in vision/long/medium/short/adhoc
     - curriculum: list of {"concept","prereqs"?,"pillar"?} — prereqs a PIPE-delimited (|) list of exact concept names
     - replace_curriculum: True to clear the existing curriculum tree before adding
     - priorities: list of {"pillar","horizon","rank"?} — horizon now|next|later|paused|none

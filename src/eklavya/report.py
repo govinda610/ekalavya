@@ -64,7 +64,7 @@ def goals() -> list[dict]:
     try:
         rows = conn.execute(
             "SELECT horizon, text, deadline FROM goals WHERE status='active' "
-            "ORDER BY CASE horizon WHEN 'long' THEN 0 WHEN 'medium' THEN 1 "
+            "ORDER BY CASE horizon WHEN 'vision' THEN -1 WHEN 'long' THEN 0 WHEN 'medium' THEN 1 "
             "WHEN 'short' THEN 2 ELSE 3 END"
         ).fetchall()
     finally:
