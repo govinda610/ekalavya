@@ -694,7 +694,8 @@ def create_app():
         try:
             goals = [dict(r) for r in conn.execute(
                 "SELECT horizon, text, deadline FROM goals WHERE status = 'active' "
-                "ORDER BY CASE horizon WHEN 'short' THEN 0 WHEN 'medium' THEN 1 WHEN 'long' THEN 2 ELSE 3 END")]
+                "ORDER BY CASE horizon WHEN 'vision' THEN -1 WHEN 'short' THEN 0 WHEN 'medium' THEN 1 "
+                "WHEN 'long' THEN 2 ELSE 3 END")]
         finally:
             conn.close()
         return {"pillars": priorities.list_priorities(), "horizons": list(priorities.HORIZONS),
@@ -1653,6 +1654,8 @@ button:disabled{opacity:.42;cursor:default}
 .pr-goal{border:1px solid var(--line-soft);border-radius:8px;padding:10px 12px;background:rgba(6,9,20,.35);display:flex;flex-direction:column;gap:4px}
 .pr-goal .pr-h{font-family:var(--f-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-bright)}
 .pr-goal .pr-gt{font-family:var(--f-body);font-size:13px;color:var(--parch-dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pr-goal.vision{grid-column:1/-1;border-color:var(--gold-deep);background:rgba(231,182,75,.05)}
+.pr-goal.vision .pr-gt{-webkit-line-clamp:unset;color:var(--parch)}
 .pr-goal .pr-gd{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
 .pr-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
 .pr-col{background:var(--card-surface);border:1px solid var(--line-soft);border-radius:10px;padding:12px;min-height:120px}
@@ -3116,7 +3119,7 @@ let _prPillars=[], _prGoals=[];
 function prSuggest(){
   showView('practice'); pickMode('chat');
   setTimeout(()=>{ const i=document.getElementById('chatin');
-    i.value="Please suggest my priorities (Now / Next / Later) from my goals and profile."; sendChat(); }, 300);
+    i.value="Please suggest my priorities (Now / Next / Later) from my vision, goals and profile."; sendChat(); }, 300);
 }
 function loadPriorities(){
   const root=document.getElementById('priorities');
@@ -3146,9 +3149,9 @@ function renderPriorities(){
   const unset=_prPillars.filter(p=>!p.horizon).sort((a,b)=>(b.practised-a.practised)||a.name.localeCompare(b.name));
   return "<div class='pr-wrap'><div class='lb-head'><div><div class='lb-title'>Priorities</div>"+
     "<div class='lb-sub'>What you are working on now, next and later. Several tracks can run in parallel. "+
-    "They follow from your goals below.</div></div>"+
-    "<button class='pr-suggest' onclick='prSuggest()'>✦ Suggest from my goals</button></div>"+
-    (_prGoals.length?"<div class='pr-goals'>"+_prGoals.map(g=>"<div class='pr-goal'><span class='pr-h'>"+esc(g.horizon)+
+    "They follow from your vision and goals below.</div></div>"+
+    "<button class='pr-suggest' onclick='prSuggest()'>✦ Suggest from my vision and goals</button></div>"+
+    (_prGoals.length?"<div class='pr-goals'>"+_prGoals.map(g=>"<div class='pr-goal "+(g.horizon==='vision'?'vision':'')+"'><span class='pr-h'>"+esc(g.horizon)+
       "</span><span class='pr-gt'>"+esc(g.text)+"</span>"+(g.deadline?"<span class='pr-gd'>"+esc(g.deadline)+"</span>":"")+"</div>").join('')+"</div>":'')+
     "<div class='pr-cols'>"+cols+"</div>"+
     (unset.length?"<details class='pr-unset'"+(_prPillars.some(p=>p.horizon)?'':' open')+"><summary>Not prioritised ("+unset.length+")</summary>"+

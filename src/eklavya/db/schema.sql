@@ -185,7 +185,7 @@ CREATE TABLE IF NOT EXISTS learning_prefs (
 -- Goals come from the learner: long / medium / short / ad-hoc.
 CREATE TABLE IF NOT EXISTS goals (
     id          INTEGER PRIMARY KEY,
-    horizon     TEXT NOT NULL,   -- long | medium | short | adhoc
+    horizon     TEXT NOT NULL,   -- vision | long | medium | short | adhoc
     text        TEXT NOT NULL,
     deadline    TEXT,
     status      TEXT NOT NULL DEFAULT 'active',   -- active | met | dropped

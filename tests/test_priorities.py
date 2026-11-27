@@ -99,3 +99,23 @@ def test_api_round_trip():
     assert r.status_code == 200
     assert any(p["name"] == "Calculus" and p["horizon"] == "now" for p in c.get("/api/priorities").json()["pillars"])
     assert c.post("/api/priorities", json={"items": [{"pillar": "Nope", "horizon": "now"}]}).status_code == 400
+
+
+def test_vision_is_a_goal_horizon_and_comes_first():
+    """The learner's vision (where they want to be, what they want to build) is stored like a goal
+    and leads the list, so priorities are worked out from it as well as the dated goals."""
+    from starlette.testclient import TestClient
+
+    from eklavya.webapp import create_app
+    tools.save_baseline(goals=[{"horizon": "short", "text": "Interview-ready Python"},
+                               {"horizon": "vision", "text": "Senior researcher at a frontier lab"}])
+    assert tools.list_goals().splitlines()[0].startswith("- [vision]")
+    goals = TestClient(create_app()).get("/api/priorities").json()["goals"]
+    assert [g["horizon"] for g in goals] == ["vision", "short"]
+    assert "must be one of" in tools.add_goal("dream", "x")
+
+
+def test_priority_prompt_uses_the_vision():
+    from eklavya.prompts import TEACHING_PRINCIPLES
+    rule = TEACHING_PRINCIPLES.split("PRIORITIES COME FROM")[1][:700].lower()
+    assert "vision" in rule
