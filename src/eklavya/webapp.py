@@ -689,7 +689,16 @@ def create_app():
     @app.get("/api/priorities")
     def priorities_get() -> dict:
         from . import priorities
-        return {"pillars": priorities.list_priorities(), "horizons": list(priorities.HORIZONS)}
+        from .db import connect
+        conn = connect()
+        try:
+            goals = [dict(r) for r in conn.execute(
+                "SELECT horizon, text, deadline FROM goals WHERE status = 'active' "
+                "ORDER BY CASE horizon WHEN 'short' THEN 0 WHEN 'medium' THEN 1 WHEN 'long' THEN 2 ELSE 3 END")]
+        finally:
+            conn.close()
+        return {"pillars": priorities.list_priorities(), "horizons": list(priorities.HORIZONS),
+                "goals": goals}
 
     @app.post("/api/priorities")
     def priorities_post(payload: dict) -> dict:
@@ -1638,6 +1647,13 @@ button:disabled{opacity:.42;cursor:default}
 .lb-wrap{padding:26px 26px 60px;max-width:1080px;margin:0 auto}
 /* Priorities page: Now / Next / Later / Paused columns of pillars */
 .pr-wrap{padding:26px 26px 60px;max-width:1180px;margin:0 auto}
+.pr-wrap .lb-head{justify-content:space-between;align-items:center}
+.pr-suggest{font-family:var(--f-title);font-size:14px;color:#1a1206;background:linear-gradient(180deg,var(--gold-bright),var(--gold));border:none;border-radius:8px;padding:10px 16px;cursor:pointer;min-height:40px}
+.pr-goals{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:14px}
+.pr-goal{border:1px solid var(--line-soft);border-radius:8px;padding:10px 12px;background:rgba(6,9,20,.35);display:flex;flex-direction:column;gap:4px}
+.pr-goal .pr-h{font-family:var(--f-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-bright)}
+.pr-goal .pr-gt{font-family:var(--f-body);font-size:13px;color:var(--parch-dim);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.pr-goal .pr-gd{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
 .pr-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:18px}
 .pr-col{background:var(--card-surface);border:1px solid var(--line-soft);border-radius:10px;padding:12px;min-height:120px}
 .pr-col h3{font-family:var(--f-mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--gold-bright);margin:2px 4px 10px}
@@ -3095,10 +3111,16 @@ function lbSortBy(key){
 }
 const PR_LABEL={now:'Now',next:'Next',later:'Later',paused:'Paused'};
 const PR_HINT={now:'working on these in parallel',next:'short list for after',later:'long term',paused:'on hold for now'};
-let _prPillars=[];
+let _prPillars=[], _prGoals=[];
+// Priorities follow the goals: the tutor proposes them from the learner's goals and profile.
+function prSuggest(){
+  showView('practice'); pickMode('chat');
+  setTimeout(()=>{ const i=document.getElementById('chatin');
+    i.value="Please suggest my priorities (Now / Next / Later) from my goals and profile."; sendChat(); }, 300);
+}
 function loadPriorities(){
   const root=document.getElementById('priorities');
-  fetch('/api/priorities').then(r=>r.json()).then(d=>{ _prPillars=d.pillars||[]; root.innerHTML=renderPriorities(); })
+  fetch('/api/priorities').then(r=>r.json()).then(d=>{ _prPillars=d.pillars||[]; _prGoals=d.goals||[]; root.innerHTML=renderPriorities(); })
     .catch(()=>{ root.innerHTML="<div class='pr-wrap'><div class='lb-empty'>Could not load your priorities.</div></div>"; });
 }
 function _prCard(p){
@@ -3124,7 +3146,11 @@ function renderPriorities(){
   const unset=_prPillars.filter(p=>!p.horizon).sort((a,b)=>(b.practised-a.practised)||a.name.localeCompare(b.name));
   return "<div class='pr-wrap'><div class='lb-head'><div><div class='lb-title'>Priorities</div>"+
     "<div class='lb-sub'>What you are working on now, next and later. Several tracks can run in parallel. "+
-    "You can also just tell the tutor.</div></div></div><div class='pr-cols'>"+cols+"</div>"+
+    "They follow from your goals below.</div></div>"+
+    "<button class='pr-suggest' onclick='prSuggest()'>✦ Suggest from my goals</button></div>"+
+    (_prGoals.length?"<div class='pr-goals'>"+_prGoals.map(g=>"<div class='pr-goal'><span class='pr-h'>"+esc(g.horizon)+
+      "</span><span class='pr-gt'>"+esc(g.text)+"</span>"+(g.deadline?"<span class='pr-gd'>"+esc(g.deadline)+"</span>":"")+"</div>").join('')+"</div>":'')+
+    "<div class='pr-cols'>"+cols+"</div>"+
     (unset.length?"<details class='pr-unset'"+(_prPillars.some(p=>p.horizon)?'':' open')+"><summary>Not prioritised ("+unset.length+")</summary>"+
       "<div class='pr-cols'>"+unset.map(_prCard).join('')+"</div></details>":'')+"</div>";
 }
