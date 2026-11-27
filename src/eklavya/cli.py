@@ -17,7 +17,7 @@ from rich.table import Table
 
 from . import __version__, banner, config
 from .db import init_db, schema_version
-from .providers import PROVIDERS, configured_providers
+from .providers import all_providers, configured_providers
 
 app = typer.Typer(
     add_completion=False,
@@ -876,7 +876,7 @@ def doctor() -> None:
     prov_table.add_column("provider")
     prov_table.add_column("default model")
     prov_table.add_column("token")
-    for p in PROVIDERS.values():
+    for p in all_providers().values():
         prov_table.add_row(
             p.label,
             p.default_model,

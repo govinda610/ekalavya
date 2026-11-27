@@ -17,6 +17,7 @@ _DEFAULTS = {
     "reduced_motion": False,
     "guru_voice": True,
     "provider": None,
+    "model": None,               # model id for the chosen provider; None → the provider's default
     "research_consent": False,   # opt-in: use my data for effectiveness research (Tier 2)
 }
 
@@ -50,7 +51,12 @@ def update(**changes) -> dict:
     for key in _DEFAULTS:
         if key in changes and changes[key] is not None:
             if key == "provider":
-                data[key] = str(changes[key]) or None
+                new = str(changes[key]) or None
+                if new != data.get("provider") and changes.get("model") is None:
+                    data["model"] = None  # a model id belongs to its provider; reset on switch
+                data[key] = new
+            elif key == "model":
+                data[key] = str(changes[key]).strip()[:200] or None
             elif key in ("death_on_cheat", "reduced_motion", "guru_voice"):
                 data[key] = bool(changes[key])
     _save(data)
@@ -79,3 +85,7 @@ def set_research_consent(on: bool) -> None:
 
 def get_provider() -> str | None:
     return _load().get("provider")
+
+
+def get_model() -> str | None:
+    return _load().get("model")

@@ -94,6 +94,7 @@ def create_app():
     from .agent import build_agent
     from .dashboard import render as render_dashboard
     from .db import init_db
+    from . import providers as providers_mod
     from .providers import pick
     from .tools import tools_for
     from .tui import _chunk_text
@@ -145,6 +146,12 @@ def create_app():
                 pass
         return provider
 
+    def _active_model(prov) -> str | None:
+        """The user's saved model for the provider they've pinned, or None for its default."""
+        from . import settings
+
+        return settings.get_model() if settings.get_provider() == prov.key else None
+
     def agent_for(mode: str, user_id: str | None = None):
         from . import settings
 
@@ -161,9 +168,10 @@ def create_app():
                 agents[key] = build_agent(_PROMPTS[mode], tools, provider=None)
             return agents[key]
         prov = _active_provider()
-        key = (uid, mode, prov.key)   # provider in the key → switching rebuilds the agent
+        model = _active_model(prov)
+        key = (uid, mode, prov.key, model)   # provider + model in the key → switching rebuilds the agent
         if key not in agents:
-            agents[key] = build_agent(_PROMPTS[mode], tools, provider=prov.key)
+            agents[key] = build_agent(_PROMPTS[mode], tools, provider=prov.key, model=model)
         return agents[key]
 
     app = FastAPI(title="Ekalavya", docs_url=None, redoc_url=None)
@@ -323,7 +331,7 @@ def create_app():
                     "death_on_cheat": settings.get_death_on_cheat(),
                     "deployed": config.DEPLOYED, "is_admin": _is_admin()}
         prov = _active_provider()
-        return {"provider": prov.label, "model": prov.default_model,
+        return {"provider": prov.label, "model": _active_model(prov) or prov.default_model,
                 "kickoff": _KICKOFF, "configured": prov.is_configured(),
                 "first_run": report.is_first_run(), "email": _current_email(),
                 "death_on_cheat": settings.get_death_on_cheat(),
@@ -337,9 +345,29 @@ def create_app():
         # the full provider catalogue (key + label + whether a key is set), so the
         # selector can list glm/minimax/qwen/kimi and mark the configured ones.
         provs = [{"key": p.key, "label": p.label, "configured": p.is_configured()}
-                 for p in providers.PROVIDERS.values()]
+                 for p in providers.all_providers().values()]
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
-        return {**s, "providers": provs, "active_provider": active}
+        return {**s, "providers": provs, "active_provider": active, **_model_choices(active)}
+
+    def _model_choices(active: str) -> dict:
+        """The model dropdown for the active provider (none under Auto). Never carries a key."""
+        if active == "auto":
+            return {"models": [], "active_model": None}
+        prov = _active_provider()
+        return {"models": providers_mod.list_models(prov),
+                "active_model": _active_model(prov) or prov.default_model}
+
+    @app.get("/api/models")
+    def models_get(provider: str = "") -> dict:
+        """Models offered for one provider (discovered, else the built-in list)."""
+        from fastapi import HTTPException
+
+        try:
+            prov = providers_mod.get_provider(provider)
+        except KeyError:
+            raise HTTPException(status_code=404)
+        return {"provider": prov.key, "default": prov.default_model,
+                "models": providers_mod.list_models(prov)}
 
     @app.put("/api/settings")
     async def settings_put(request: Request):
@@ -352,9 +380,10 @@ def create_app():
             reduced_motion=body.get("reduced_motion"),
             guru_voice=body.get("guru_voice"),
             provider=body.get("provider"),
+            model=body.get("model"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
-        return {**updated, "active_provider": active}
+        return {**updated, "active_provider": active, **_model_choices(active)}
 
     # thread -> (reply, judge_context): a finished turn's reply awaiting its OUT-OF-BAND
     # self-check. Filled at the end of a turn, popped by POST /api/selfcheck. Keeps the
@@ -1558,6 +1587,7 @@ button:disabled{opacity:.42;cursor:default}
 .set-foot::before,.set-foot::after{content:"";height:1px;flex:1;background:linear-gradient(90deg,transparent,var(--line-gold))}
 .set-foot::after{background:linear-gradient(90deg,var(--line-gold),transparent)}
 .set-foot-glyph{color:var(--gold);opacity:.7;font-size:13px;padding:0 14px}
+.setrow[hidden]{display:none}
 .setrow{display:flex;align-items:center;gap:18px;padding:18px 4px;border-bottom:1px solid var(--line-soft)}
 .setrow:last-child{border-bottom:0}
 .setrow .si{flex:1}
@@ -2709,6 +2739,9 @@ function saveSetting(patch){
   return fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
     body:JSON.stringify(patch)}).then(r=>r.json());
 }
+function modelOpts(models,active){
+  return (models||[]).map(m=>"<option value=\""+esc(m)+"\""+(m===active?" selected":"")+">"+esc(m)+"</option>").join('');
+}
 function loadSettings(){
   fetch('/api/settings').then(r=>r.json()).then(s=>{
     applyReducedMotion(s.reduced_motion);
@@ -2726,6 +2759,8 @@ function loadSettings(){
      "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>Stone guru (stern, epic) vs. plain mentor. Same grading either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
      "<div class='setrow' id='sr-prov'><div class='si'><div class='st'>Provider</div><div class='sd'>Which model powers the tutor. Only providers with a key set are selectable.</div></div>"+
      "<select id='provselect'>"+provOpts+"</select></div>"+
+     "<div class='setrow' id='sr-model'"+(s.active_provider==='auto'?" hidden":"")+"><div class='si'><div class='st'>Model</div><div class='sd'>Listed from the provider when it offers a list, otherwise a built-in set.</div></div>"+
+     "<select id='modelselect'>"+modelOpts(s.models,s.active_model)+"</select></div>"+
      (_deployed?lbSettingsSection():"")+
      "</div>"+
      "<div class='set-foot' aria-hidden='true'><span class='set-foot-glyph'>✦</span></div>"+
@@ -2739,11 +2774,19 @@ function loadSettings(){
     wire('#sr-cheat','death_on_cheat',on=>{ deathOnCheat=on; updatePenaltyBtn(); });
     wire('#sr-motion','reduced_motion',on=>applyReducedMotion(on));
     wire('#sr-voice','guru_voice');
+    const modelRow=document.getElementById('sr-model'), modelSel=document.getElementById('modelselect');
+    const refreshWho=()=>fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
     document.getElementById('provselect').onchange=e=>{
-      saveSetting({provider:e.target.value}).then(()=>{
-        fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
+      const key=e.target.value;
+      saveSetting({provider:key}).then(()=>{
+        modelRow.hidden=(key==='auto');
+        if(key!=='auto') fetch('/api/models?provider='+encodeURIComponent(key)).then(r=>r.json()).then(d=>{
+          modelSel.innerHTML=modelOpts(d.models,d.default);   // the provider's default is in use until one is picked
+        });
+        refreshWho();
       });
     };
+    modelSel.onchange=e=>{ saveSetting({model:e.target.value}).then(refreshWho); };
   }).catch(()=>{ document.getElementById('settings').innerHTML="<div class='settings'><div class='ssub'>could not load settings.</div></div>"; });
 }
 

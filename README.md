@@ -163,7 +163,7 @@ All four speak the Anthropic API, so one client handles any of them — just a d
 |---|---|---|
 | GLM (z.ai) — default | `EKLAVYA_GLM_API_KEY` | `glm-5.2` |
 | MiniMax | `EKLAVYA_MINIMAX_API_KEY` | `MiniMax-M3` |
-| Qwen (Alibaba) | `EKLAVYA_QWEN_API_KEY` | `qwen3.8-max-preview` |
+| Qwen (Alibaba) | `EKLAVYA_QWEN_API_KEY` | `qwen3.8-flash` |
 | Kimi (Moonshot) | `EKLAVYA_KIMI_API_KEY` | `k3` |
 
 Set **one** and it just works. Set **several** and a session automatically fails over to the next configured provider if one is down or rate-limited. Add **`EKLAVYA_BALANCE=1`** to also spread *new* sessions round-robin across providers (entry load-balancing); the failover chain is always on regardless.
@@ -191,6 +191,41 @@ Two postures, one codebase — they differ only by config:
 
 The full walkthrough (systemd, nginx, certbot, backups, sandbox hardening) is in **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
+### Providers and models
+
+Built-in providers, each read from the first env var that is set:
+
+| Provider | Env vars (first set wins) |
+|---|---|
+| `glm` (default) | `EKLAVYA_GLM_API_KEY`, `GLM_API_KEY`, `Z_AI_API_KEY` |
+| `minimax` | `EKLAVYA_MINIMAX_API_KEY`, `MINIMAX_API_KEY` |
+| `qwen` | `EKLAVYA_QWEN_API_KEY`, `QWEN_API_KEY`, `DASHSCOPE_API_KEY` |
+| `kimi` | `EKLAVYA_KIMI_API_KEY`, `KIMI_API_KEY`, `MOONSHOT_API_KEY` |
+
+GLM is the default when its key is set; otherwise the first configured provider in `EKLAVYA_PROVIDER_ORDER` (default `glm,qwen,kimi,minimax`) is used, and the rest remain as failover.
+
+**Settings** shows a Provider dropdown and, once a provider is pinned, a Model dropdown. The choice is saved per user in `settings.json` and used for that provider's requests; fallback providers still use their own default model. Switching provider resets the model to that provider's default. A model id that is not in the list is accepted and sent as-is, with the provider's `max_output`.
+
+**Model discovery.** The list comes from `GET {base_url}/v1/models` (Anthropic shape: `{"data": [{"id": ...}], "has_more", "last_id"}`), sent with the provider's key and followed through up to 5 pages. The result is cached in memory for an hour. If there is no key, the endpoint is missing or the call fails, the built-in model list is used (a failure is retried after a minute).
+
+**Custom providers.** Add providers without code changes in `providers.json` in the data root (`~/.eklavya-data/providers.json`), or at the path in `EKLAVYA_PROVIDERS`. Only Anthropic-compatible endpoints are supported. The file is re-read on each use, so edits apply without a restart.
+
+```json
+[
+  {
+    "key": "acme",
+    "label": "Acme",
+    "base_url": "https://llm.acme.example/anthropic",
+    "token_env": ["ACME_API_KEY"],
+    "default_model": "acme-1",
+    "models": ["acme-1", "acme-2"],
+    "max_output": 32768
+  }
+]
+```
+
+`key`, `base_url`, `token_env` (a name or a list of names) and `default_model` are required; `label`, `models` and `max_output` (default 32768) are optional. The file holds env var names, not keys. A built-in with the same `key` wins unless the entry sets `"override": true`. Invalid entries are skipped with a warning. The Settings page does not add providers or accept keys; edit the file.
+
 ## Configuration reference
 
 Every variable is optional except a provider key. Full annotated list in [`.env.example`](.env.example).
@@ -199,6 +234,7 @@ Every variable is optional except a provider key. Full annotated list in [`.env.
 |---|---|---|
 | `EKLAVYA_GLM_API_KEY` / `EKLAVYA_MINIMAX_API_KEY` / `EKLAVYA_QWEN_API_KEY` / `EKLAVYA_KIMI_API_KEY` | Provider credentials (set ≥1) | — |
 | `EKLAVYA_PROVIDER` | Default provider to teach with | `glm` |
+| `EKLAVYA_PROVIDERS` | Path to a custom `providers.json` | `<data root>/providers.json` |
 | `EKLAVYA_BALANCE` | Round-robin new sessions across providers | off |
 | `TAVILY_API_KEY` / `SERPER_API_KEY` | Web search for fresh interview questions | off |
 | `EKLAVYA_VERIFY` | Self-check hallucination judge | on |
