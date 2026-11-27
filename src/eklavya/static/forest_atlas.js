@@ -590,7 +590,8 @@
     var lv = Math.max(0, Math.min(5, Math.round(c.level)));
     var en = c.level_en || T.level.en[lv], sa = c.level_sa || T.level.sa[lv];
     return '<span class="lv lv-' + lv + '" title="' + esc(levelTip(lv, en, sa)) + '">' + notches(lv) +
-           '<span class="lv-en">' + esc(en) + '</span></span>';
+           '<span class="lv-en">' + esc(en) + '</span>' +
+           (sa ? '<span class="lv-sa" lang="sa-Latn"> (' + esc(sa) + ')</span>' : '') + '</span>';
   }
   function legendHTML() {
     var L = T.legend, lv = '';

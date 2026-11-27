@@ -1985,7 +1985,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .lv-n{fill:none;stroke:rgba(207,192,160,.32);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
 .lv-n.on{stroke:var(--peacock-bright)}
 .lv-4 .lv-n.on,.lv-5 .lv-n.on{stroke:var(--gold-bright)}
-.lv-2 .lv-en,.lv-3 .lv-en{color:var(--peacock-bright)}.lv-4 .lv-en,.lv-5 .lv-en{color:var(--gold-bright)}
+.lv-2 .lv-en,.lv-3 .lv-en{color:var(--peacock-bright)}
+.lv-sa{font-family:var(--f-serif);font-style:italic;color:var(--parch-dim);letter-spacing:0;text-transform:none}.lv-4 .lv-en,.lv-5 .lv-en{color:var(--gold-bright)}
 .lv-5{border-color:var(--line-gold)}
 .ap-cgo{flex:none;min-height:30px;padding:0 10px;border-radius:7px;border:1px solid rgba(87,211,206,.5);background:none;color:var(--peacock-bright);font:600 11.5px var(--f-mono);cursor:pointer}
 .ap-cgo:hover{background:rgba(87,211,206,.1)}
