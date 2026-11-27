@@ -197,3 +197,23 @@ def test_no_horizontal_overflow_on_small_screens(browser, server, size):
         assert not errors
     finally:
         ctx.close()
+
+
+def test_a_practised_track_is_never_locked(tmp_path, monkeypatch):
+    monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path))
+    from eklavya import config, report, tools
+    from eklavya.db import connect, init_db
+    if config.DB_PATH.exists():
+        config.DB_PATH.unlink()
+    init_db()
+    tools.save_baseline(pillars=["Basics", {"name": "Stats", "prereq_pillars": ["Basics"]}],
+                        curriculum=[{"concept": "basics one", "pillar": "Basics"},
+                                    {"concept": "stats one", "prereqs": "basics one", "pillar": "Stats"}],
+                        ratings=[{"pillar": "Stats", "axis": "recall", "level": "familiar", "subject": "coding"}])
+    conn = connect()
+    conn.execute("UPDATE ratings SET last_practiced = datetime('now') WHERE pillar_id = "
+                 "(SELECT id FROM pillars WHERE name = 'Stats')")
+    conn.commit()
+    conn.close()
+    groves = {g["pillar"]: g["status"] for g in report.forest_map()["groves"]}
+    assert groves["Stats"] != "locked"

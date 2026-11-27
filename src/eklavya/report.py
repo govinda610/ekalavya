@@ -346,6 +346,8 @@ def forest_map(pillar: str | None = None) -> dict:
             return "blossoming"
         if any(concept_status[c] != "lock" for c in cs):
             return "unlocked"   # has a mastered or available concept, but not all done
+        if p in recency:
+            return "unlocked"   # already practised: never show a track you work on as locked
         return "locked"
 
     statuses = {p: grove_status(p) for p in pillars}
