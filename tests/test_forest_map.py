@@ -171,6 +171,45 @@ def test_clicking_a_grove_opens_its_panel(browser, server):
         ctx.close()
 
 
+ENGLISH = r"^[A-Za-z0-9 .,:;'()+=%\-/&·]*$"
+
+
+def test_map_strings_are_english_and_levels_show_as_badges(browser, server):
+    """Every label a user reads on the map is plain English (one strings object, translatable);
+    Sanskrit only appears as a tooltip flourish. Concept levels, when present, show as badges."""
+    ctx, page, errors = open_map(browser, server, 1280, 800)
+    try:
+        strings = page.evaluate("ForestAtlas.STRINGS")
+        assert {"state", "priority", "youAreHere", "legend", "level"} <= set(strings)
+
+        def english(obj, path=""):
+            if isinstance(obj, dict):
+                for k, v in obj.items():
+                    if (path, k) != ("level", "sa"):   # the one Sanskrit list: tooltip flourish only
+                        english(v, k)
+            elif isinstance(obj, list):
+                for v in obj:
+                    english(v, path)
+            else:
+                assert __import__("re").match(ENGLISH, obj), obj
+        english(strings)
+        assert strings["level"]["en"] == ["Not started", "Student", "Practitioner", "Archer", "Marksman", "Master"]
+        # every visible SVG label on the map is English
+        labels = page.eval_on_selector_all(".atl-svg text", "ts => ts.map(t => t.textContent)")
+        assert labels and all(__import__("re").match(ENGLISH, t) for t in labels), labels
+        # legend: English first, the level names are listed
+        page.click("#atlLegendBtn")
+        legend = page.locator("#atlasLegend").inner_text()
+        assert "Mastered" in legend and "Practitioner" in legend and "Prerequisite" in legend
+        # a concept level renders as an English badge with the Sanskrit name in its tooltip
+        badge = page.evaluate("ForestAtlas.levelBadge({level: 2, level_en: 'Practitioner', level_sa: 'Abhyāsī'})")
+        assert ">Practitioner<" in badge and 'title="Mastery level 2 of 5: Practitioner' in badge and "Abhyāsī" in badge
+        assert page.evaluate("ForestAtlas.levelBadge({name: 'x'})") == ""   # no level: today's behaviour
+        assert not errors
+    finally:
+        ctx.close()
+
+
 def test_chooser_lists_only_now_groves(browser, server):
     ctx, page, errors = open_map(browser, server, 1280, 800)
     try:
