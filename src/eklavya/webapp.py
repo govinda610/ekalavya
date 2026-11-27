@@ -1710,10 +1710,11 @@ table.lb th.lb-score{color:var(--gold-bright)}
 .lb-tip{position:relative;display:inline-flex;align-items:center;gap:4px}
 .lb-tip .lb-tip-mark{width:14px;height:14px;border-radius:50%;border:1px solid var(--gold-deep);color:var(--gold-bright);
   font-size:9px;display:inline-flex;align-items:center;justify-content:center;font-style:normal}
-.lb-tip .lb-tip-body{position:absolute;top:150%;right:0;width:260px;background:linear-gradient(180deg,var(--stone-warm),var(--stone-dark));
+/* fixed, placed by lbTip(): inside the scrolling table box it was clipped and added a scroll area */
+.lb-tip .lb-tip-body{position:fixed;top:0;left:0;width:260px;max-width:calc(100vw - 16px);background:linear-gradient(180deg,var(--stone-warm),var(--stone-dark));
   border:1px solid var(--gold-deep);border-radius:8px;padding:11px 13px;font-family:var(--f-body);font-size:12px;
   color:var(--parch);line-height:1.5;text-align:left;text-transform:none;letter-spacing:0;box-shadow:var(--sh-deep);
-  opacity:0;visibility:hidden;transition:opacity .15s;z-index:10;white-space:normal;font-weight:400}
+  opacity:0;visibility:hidden;transition:opacity .15s;z-index:60;white-space:normal;font-weight:400}
 .lb-tip:hover .lb-tip-body,.lb-tip:focus-within .lb-tip-body{opacity:1;visibility:visible}
 .lb-empty{padding:40px 20px;text-align:center;font-family:var(--f-serif);font-style:italic;font-size:15px;color:var(--parch-dim)}
 /* reduced-motion: still the celebratory/ambient animations (respects the toggle + OS) */
@@ -3157,6 +3158,9 @@ function renderPriorities(){
     (unset.length?"<details class='pr-unset'"+(_prPillars.some(p=>p.horizon)?'':' open')+"><summary>Not prioritised ("+unset.length+")</summary>"+
       "<div class='pr-cols'>"+unset.map(_prCard).join('')+"</div></details>":'')+"</div>";
 }
+function lbTip(el){ const b=el.querySelector('.lb-tip-body'), r=el.getBoundingClientRect();
+  const w=Math.min(260, window.innerWidth-16);
+  b.style.left=Math.max(8, Math.min(r.right-w, window.innerWidth-w-8))+'px'; b.style.top=(r.bottom+8)+'px'; }
 function _prSave(items){
   return fetch('/api/priorities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items})})
     .then(r=>r.json()).then(d=>{ if(d.pillars){ _prPillars=d.pillars; document.getElementById('priorities').innerHTML=renderPriorities(); } });
@@ -3200,7 +3204,7 @@ function renderLeaderboard(d){
     const arrow=active?("<span class='arrow'>"+(_lbDir==='desc'?'▼':'▲')+"</span>"):'';
     const thcls=(cls?cls.replace('lb-handle ',''):'')+(key==='handle'?' tl':'');
     if(key==='score'){
-      return "<th class='"+thcls+"' onclick=\"lbSortBy('score')\"><span class='lb-tip' tabindex='0'>"+
+      return "<th class='"+thcls+"' onclick=\"lbSortBy('score')\"><span class='lb-tip' tabindex='0' onmouseenter='lbTip(this)' onfocus='lbTip(this)'>"+
         label+" <span class='lb-tip-mark'>i</span>"+
         "<span class='lb-tip-body'><b>Eklavya Score</b> — a transparent composite: "+LB_WEIGHTING+
         ". Each part is scaled 0–1000, then weighted.</span></span> "+arrow+"</th>";
