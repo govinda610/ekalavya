@@ -314,6 +314,10 @@ def forest_map(pillar: str | None = None) -> dict:
         # dependency DAG (prereq_pillars). Read here so forest_map can order by the real
         # DAG (topological), not the sparse concept-derived heuristic.
         pillar_seq, pillar_deps = _pillar_order_state(conn)
+        # Once the pillar dependencies have been curated (meta flag), only the explicit
+        # prereq_pillars count: loose concept-name matches no longer invent pillar links.
+        curated = bool(conn.execute(
+            "SELECT 1 FROM meta WHERE key = 'pillar_deps_curated' AND value = '1'").fetchone())
         # Extra context for the Atlas map (overview only, additive): practice evidence per
         # pillar, the learner's priorities, and the cross-track teaching bridges.
         evidence = _practice_evidence(conn) if not pillar else {}
@@ -360,7 +364,7 @@ def forest_map(pillar: str | None = None) -> dict:
     # tutor intends; concept-derived ones keep older curricula working. Independent pillars
     # (incl. across subjects) depend on nothing → free to sit on parallel branches.
     dep: dict[str, set[str]] = {p: set() for p in pillars}
-    for c in concepts:
+    for c in concepts if not curated else ():
         pa = pillar_of[c]
         for pr in prereqs[c]:
             pb = pillar_of.get(pr)
@@ -454,7 +458,8 @@ def forest_map(pillar: str | None = None) -> dict:
         "groves": groves, "edges": edges, "order": ordered_pillars,
         "layout": layout, "viewbox": layout["viewbox"],
         "atlas": _atlas_layout(pillars, concepts, prereqs, pillar_of, pillar_deps,
-                               {p: (pillar_seq.get(p, 10**6), structural_rank.get(p, 0)) for p in pillars}),
+                               {p: (pillar_seq.get(p, 10**6), structural_rank.get(p, 0)) for p in pillars},
+                               curated=curated),
         "bridges": _bridges(bridge_rows, pillar_of, concept_status),
         "practised_only": practised_only,
         "totals": {"done": done, "total": total, "left": total - done},
@@ -534,7 +539,7 @@ def _add_atlas_fields(g: dict, prereqs, pillar_of, concept_status, evidence, pri
                       if g["status"] == "locked" and best else [])
 
 
-def _atlas_layout(pillars, concepts, prereqs, pillar_of, pillar_deps, rank) -> dict:
+def _atlas_layout(pillars, concepts, prereqs, pillar_of, pillar_deps, rank, curated=False) -> dict:
     """A layered layout of the pillar graph for the Atlas map.
 
     Edges are weighted: an explicit tutor-marked prereq pillar is strong; a concept-derived
@@ -548,7 +553,7 @@ def _atlas_layout(pillars, concepts, prereqs, pillar_of, pillar_deps, rank) -> d
     to cut edge crossings. `edges` is the transitive reduction (what the map draws); `links`
     is every kept direct prerequisite (what a selected grove highlights)."""
     weight: dict[tuple[str, str], int] = {}
-    for c in concepts:
+    for c in concepts if not curated else ():
         for pr in prereqs[c]:
             a, b = pillar_of.get(pr), pillar_of[c]
             if a and a != b:

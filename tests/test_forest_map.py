@@ -256,3 +256,24 @@ def test_a_practised_track_is_never_locked(tmp_path, monkeypatch):
     conn.close()
     groves = {g["pillar"]: g["status"] for g in report.forest_map()["groves"]}
     assert groves["Stats"] != "locked"
+
+
+def test_curated_dependencies_replace_loose_concept_links(tmp_path, monkeypatch):
+    monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path))
+    from eklavya import config, report, tools
+    from eklavya.db import connect, init_db
+    if config.DB_PATH.exists():
+        config.DB_PATH.unlink()
+    init_db()
+    # a concept in "Basics" lists a concept in "Advanced" as a prereq: a loose, backwards link
+    tools.save_baseline(pillars=["Basics", {"name": "Advanced", "prereq_pillars": ["Basics"]}],
+                        curriculum=[{"concept": "adv one", "pillar": "Advanced"},
+                                    {"concept": "basics one", "prereqs": "adv one|", "pillar": "Basics"}])
+    def links():
+        return {(l["from"], l["to"]) for l in report.forest_map()["atlas"]["links"]}
+    assert ("Advanced", "Basics") in links() or ("Basics", "Advanced") in links()
+    conn = connect()
+    conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('pillar_deps_curated', '1')")
+    conn.commit()
+    conn.close()
+    assert links() == {("Basics", "Advanced")}
