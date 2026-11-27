@@ -1855,6 +1855,7 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
  padding:18px 18px 24px;border-radius:14px;background:linear-gradient(170deg,rgba(27,24,36,.98),rgba(11,14,29,.98));
  border:1px solid var(--line-gold);box-shadow:0 26px 50px -22px rgba(0,0,0,.85);color:var(--parch)}
 .atl-panel[hidden]{display:none}
+.atl-panel svg,.atl-ctl svg,.atl-legend svg{flex:none}   /* .mapframe svg stretches the map svg; not these icons */
 .atl-panel button{font-family:inherit}
 .ap-x{position:absolute;top:10px;right:10px;width:36px;height:36px;border-radius:9px;border:1px solid transparent;background:none;color:var(--parch-dim);cursor:pointer;display:grid;place-items:center}
 .ap-x:hover{color:var(--gold-bright);border-color:var(--line-soft)}
@@ -1875,9 +1876,9 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .ap-pri button:hover{color:var(--parch);border-color:var(--line-gold)}
 .ap-pri button[aria-pressed="true"]{color:#1c1407;background:var(--gold);border-color:var(--gold);font-weight:700}
 .ap-pri button:disabled{opacity:.5;cursor:progress}
-.ap-go{display:flex;align-items:center;gap:9px;width:100%;margin-top:16px;min-height:44px;padding:9px 14px;border-radius:10px;border:0;cursor:pointer;text-align:left;
+.ap-go{display:flex;align-items:center;justify-content:flex-start;gap:9px;width:100%;margin-top:16px;min-height:44px;padding:9px 14px;border-radius:10px;border:0;cursor:pointer;text-align:left;
  font:600 14px/1.35 var(--f-body);color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold))}
-.ap-go:hover{filter:brightness(1.06)}.ap-go b{font-weight:700}
+.ap-go:hover{filter:brightness(1.06)}.ap-go b{font-weight:700}.ap-go span{flex:1;text-align:left}
 .ap-need{margin:0;padding:0;list-style:none}
 .ap-need li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font:14px/1.45 var(--f-body);color:var(--parch);padding:4px 0}
 .ap-link{background:none;border:0;padding:2px 0;color:var(--peacock-bright);font:12px var(--f-mono);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
@@ -2657,7 +2658,7 @@ body.reduce-motion .atl-glow{animation:none}
       </div>
       <div class="atl-legend" id="atlasLegend" hidden>
         <div class="lg-row"><span class="lg-sw st-mastered"></span>Mastered: every concept done</div>
-        <div class="lg-row"><span class="lg-sw st-progress"></span>In progress: practised, ring shows the share mastered</div>
+        <div class="lg-row"><span class="lg-sw st-progress"></span>Learning: practised; the ring shows the share mastered</div>
         <div class="lg-row"><span class="lg-sw st-open"></span>Open: you can start it now</div>
         <div class="lg-row"><span class="lg-sw st-locked"></span>Locked: needs a prerequisite first</div>
         <div class="lg-row"><span class="lg-sw now"></span>Now priority: glows</div>
@@ -3591,7 +3592,8 @@ function renderAtlasPanel(){
   const word={mastered:'Mastered',progress:'Learning',open:'Open',locked:'Locked'}[st];
   const links=(_atlas.atlas&&_atlas.atlas.links)||[], mutual=(_atlas.atlas&&_atlas.atlas.mutual)||[];
   const before=links.filter(l=>l.to===g.pillar).map(l=>l.from), after=links.filter(l=>l.from===g.pillar).map(l=>l.to);
-  const both=mutual.filter(l=>l.to===g.pillar||l.from===g.pillar).map(l=>l.to===g.pillar?l.from:l.to);
+  const both=mutual.filter(l=>l.to===g.pillar||l.from===g.pillar).map(l=>l.to===g.pillar?l.from:l.to)
+    .filter(x=>!before.includes(x) && !after.includes(x));
   const bridges=(_atlas.bridges||[]).filter(b=>b.from_pillar===g.pillar||b.to_pillar===g.pillar);
   const ready=g.concepts.filter(c=>c.status==='avail').length, left=g.total-g.done;
   const chip=p=>{ const o=_atlGrove(p); const s=o?ForestAtlas.stateOf(o):'open';
@@ -3610,8 +3612,11 @@ function renderAtlasPanel(){
      '<button data-act="pri" data-z="none" aria-pressed="'+(!g.priority)+'">None</button></div>';
   (_atlasWarn[g.pillar]||[]).forEach(w=>{ h+='<p class="ap-warn">This track '+_ekEsc(w)+'.</p>'; });
   // next step
-  const nextC=g.next || (g.concepts.find(c=>c.status!=='done')||{}).name;
-  h+='<button class="ap-go" data-act="practise">'+_atlIcon('<path d="M5 12h12M13 7l5 5-5 5"/>')+'<span>Practise this'+(g.next?': <b>'+_ekEsc(g.next)+'</b>':'')+'</span></button>';
+  // what "Practise" starts: the next ready concept; for a locked grove, the concept that opens it
+  const key=(st==='locked' && g.unlock_by.length)? g.unlock_by[0] : null;
+  const nextC=key? key.concept : (g.next || (g.concepts.find(c=>c.status!=='done')||{}).name);
+  const label=key? 'Practise what opens it: <b>'+_ekEsc(key.concept)+'</b>' : 'Practise this'+(g.next?': <b>'+_ekEsc(g.next)+'</b>':'');
+  h+='<button class="ap-go" data-act="practise">'+_atlIcon('<path d="M5 12h12M13 7l5 5-5 5"/>')+'<span>'+label+'</span></button>';
   h+='<div class="ap-sec">To reach the next level</div>';
   if(st==='mastered'){ h+='<p class="ap-p">Every concept here is mastered.'+(after.length?' It feeds the tracks below.':'')+'</p>'; }
   else if(st==='locked' && g.unlock_by.length){
@@ -3641,7 +3646,7 @@ function renderAtlasPanel(){
   }
   box.innerHTML=h; box.hidden=false; box.scrollTop=0;
   box.dataset.pillar=g.pillar;
-  box._next=nextC;
+  box._next=nextC; box._nextPillar=key? (key.pillar||g.pillar) : g.pillar;
 }
 document.addEventListener('click', e=>{
   const b=e.target.closest && e.target.closest('#atlasPanel [data-act]'); if(!b) return;
@@ -3649,7 +3654,7 @@ document.addEventListener('click', e=>{
   if(act==='close') closeAtlasPanel();
   else if(act==='go') openAtlasGrove(b.dataset.p);
   else if(act==='dive') diveIntoConcept(b.dataset.c, p);
-  else if(act==='practise'){ if(box._next) diveIntoConcept(box._next, p); else practisePillar(p); }
+  else if(act==='practise'){ if(box._next) diveIntoConcept(box._next, box._nextPillar||p); else practisePillar(p); }
   else if(act==='pri') setAtlasPriority(p, b.dataset.z, b);
 });
 async function setAtlasPriority(p, z, btn){
