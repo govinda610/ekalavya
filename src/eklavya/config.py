@@ -44,14 +44,14 @@ DEPLOYED = os.environ.get("EKLAVYA_DEPLOYED", "0") not in ("0", "", "false", "Fa
 # of the proxy's own address.
 TRUST_PROXY = os.environ.get("EKLAVYA_TRUST_PROXY", "0") not in ("0", "", "false", "False")
 
-# Which provider/model to teach with by default (overridable via env). Qwen leads by
+# Which provider/model to teach with by default (overridable via env). GLM leads by
 # default now (it heads the sticky priority order below).
-DEFAULT_PROVIDER = os.environ.get("EKLAVYA_PROVIDER", "qwen")
+DEFAULT_PROVIDER = os.environ.get("EKLAVYA_PROVIDER", "glm")
 
 # The explicit priority order the sticky balancer prefers, highest-priority first,
 # intersected with the configured providers at runtime. Comma-separated env override.
 PROVIDER_ORDER = [
-    p.strip() for p in os.environ.get("EKLAVYA_PROVIDER_ORDER", "qwen,kimi,glm,minimax").split(",")
+    p.strip() for p in os.environ.get("EKLAVYA_PROVIDER_ORDER", "glm,qwen,kimi,minimax").split(",")
     if p.strip()
 ]
 
