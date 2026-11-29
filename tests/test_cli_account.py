@@ -89,3 +89,19 @@ def test_bound_command_routes_state_to_the_selected_account_home(root):
     assert a_db.exists()
     # b's home was never created by a's command
     assert not b_db.exists()
+
+
+def test_a_terminal_command_makes_its_account_the_fallback_for_other_threads(root, monkeypatch):
+    """The TUI reads stats on its UI loop and runs replies on worker threads, which don't see
+    the main thread's binding: they must still land on the bound account, not ~/.eklavya."""
+    import os
+    import threading
+
+    uid = auth.create_user("solo@example.com", "passwordlong1")
+    r = runner.invoke(app, ["--user", uid, "chats"])
+    assert r.exit_code == 0, r.output
+    assert os.environ.get("EKLAVYA_HOME") == str(config.user_home(uid))
+    seen = []
+    t = threading.Thread(target=lambda: seen.append(config.paths().home))
+    t.start(); t.join()
+    assert seen == [config.user_home(uid)]
