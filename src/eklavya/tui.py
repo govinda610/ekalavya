@@ -419,22 +419,34 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
     rejected — nothing runs without consent."""
     from langgraph.types import Command
 
-    from .agent import pending_bash_approval
+    from .agent import is_safe_bash, pending_bash_approval
 
     def stream(text: str):
         from .report import with_session_context
 
         # Same fresh temporal-context line the web/CLI inject, so the TUI is time-aware too.
         inputs = {"messages": [{"role": "user", "content": with_session_context(text)}]}
+        last_id = None
         while True:
             for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):
+                # Only the tutor's own words: tool results (grader verdicts, query output) are
+                # private to the tutor, as on the web.
+                if getattr(message_chunk, "type", "") == "tool":
+                    continue
                 token = _chunk_text(message_chunk)
                 if token:
+                    # A new message after a tool call starts a new paragraph, not mid-sentence.
+                    if last_id is not None and getattr(message_chunk, "id", None) != last_id:
+                        yield "\n\n"
+                    last_id = getattr(message_chunk, "id", None)
                     yield token
             appr = pending_bash_approval(agent, config)
             if appr is None:
                 break
-            ok = approve(appr["command"], appr["explanation"]) if approve else False
+            # Safe read-only commands (reading the learner's own state) run without asking, as
+            # on the web and in the plain terminal; anything else asks.
+            ok = is_safe_bash(appr["command"]) or (
+                approve(appr["command"], appr["explanation"]) if approve else False)
             decision = "approve" if ok else "reject"
             if not ok:
                 yield "\n\n_(command rejected — nothing ran)_\n"

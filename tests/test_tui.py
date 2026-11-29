@@ -183,3 +183,22 @@ async def test_code_editor_submit_sends_fenced_code():
 
         assert any("```python" in c and "def f()" in c for c in rec.calls)
         assert not editor.has_class("on")  # editor closes after submitting
+
+
+def test_stream_shows_only_the_tutors_words_not_tool_output():
+    class Msg:
+        def __init__(self, text, kind, mid):
+            self.content, self.type, self.id = text, kind, mid
+
+    class Agent:
+        def stream(self, inputs, config=None, stream_mode=None):
+            return iter([(Msg("Right, recording it.", "AIMessageChunk", "a1"), {}),
+                         (Msg("PASS ✓ (numeric grader)", "tool", "t1"), {}),
+                         (Msg("Next one:", "AIMessageChunk", "a2"), {})])
+
+        def get_state(self, config):
+            return _State(())
+
+    out = "".join(make_stream_responder(Agent(), {})("go"))
+    assert "PASS" not in out
+    assert out == "Right, recording it.\n\nNext one:"

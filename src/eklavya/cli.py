@@ -56,6 +56,13 @@ def _root(
     if ctx.invoked_subcommand in _NO_BIND:
         return
     _bind_account(user)
+    if ctx.invoked_subcommand != "serve":
+        # A terminal process serves one account. Make it the process-wide fallback too, so
+        # work on other threads (the TUI's UI loop and reply workers, MCP handlers) uses this
+        # account instead of the retired ~/.eklavya. Not for `serve`: the web binds per request.
+        import os
+
+        os.environ["EKLAVYA_HOME"] = str(config.paths().home)
     if ctx.invoked_subcommand is not None:
         return
     init_db()
