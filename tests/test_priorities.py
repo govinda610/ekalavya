@@ -54,6 +54,14 @@ def test_moving_ahead_of_a_prerequisite_warns():
     assert prob["warnings"] and "Calculus" in prob["warnings"][0]
 
 
+def test_a_reason_that_names_the_prerequisite_silences_the_warning():
+    priorities.save_priorities([{"pillar": "Probability", "horizon": "now",
+                                 "note": "Starts before Calculus on purpose."},
+                                {"pillar": "Calculus", "horizon": "later"}])
+    prob = next(p for p in priorities.list_priorities() if p["name"] == "Probability")
+    assert prob["warnings"] == []
+
+
 def test_unknown_pillar_or_horizon_is_rejected():
     with pytest.raises(ValueError):
         priorities.save_priorities([{"pillar": "Nope", "horizon": "now"}])
