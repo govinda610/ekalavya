@@ -20,17 +20,28 @@ def new_thread() -> dict:
     return {"configurable": {"thread_id": str(uuid.uuid4())}}
 
 
-def _approve_bash(console: Console | None, appr: dict) -> str:
-    """Ask the learner to approve a run_bash command in the terminal (safe default: reject)."""
+def _approve_bash(console: Console | None, appr: dict, status=None) -> str:
+    """Approve a run_bash command: safe read-only ones (reading the learner's own state) run
+    without asking, as on the web; anything else asks in the terminal (safe default: reject).
+    The "thinking…" spinner is paused while asking so the question and the typed answer show."""
+    from .agent import is_safe_bash
+
+    if is_safe_bash(appr.get("command", "")):
+        return "approve"
     if console is None:
         return "reject"
+    if status is not None:
+        status.stop()
     console.print(Panel(f"[bold]{appr['command']}[/]\n\n[dim]{appr['explanation']}[/]",
                         title="[yellow]⏻ run this command?[/]", border_style="yellow", padding=(0, 2)))
     ans = console.input("[yellow]approve? [y/N] ›[/] ").strip().lower()
+    if status is not None:
+        status.start()
     return "approve" if ans in ("y", "yes") else "reject"
 
 
-def run_turn(agent, config: dict, user_text: str, console: Console | None = None) -> str:
+def run_turn(agent, config: dict, user_text: str, console: Console | None = None,
+             status=None) -> str:
     """Send one user message, return the agent's final reply text (with a self-check
     correction appended). Pauses for terminal approval when the agent calls run_bash."""
     from langgraph.types import Command
@@ -46,7 +57,7 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
         appr = pending_bash_approval(agent, config)
         if not appr:
             break
-        decision = _approve_bash(console, appr)
+        decision = _approve_bash(console, appr, status)
         inputs = Command(resume={"decisions": [{"type": decision}]})
     reply = result["messages"][-1].text
     note = selfcheck(reply, context=user_text)  # what the learner asked → context-aware judge
@@ -95,8 +106,8 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
             else:
                 _show(console, m["text"])
     elif kickoff:
-        with console.status("[dim]thinking…[/]"):
-            reply = run_turn(agent, config, kickoff, console)
+        with console.status("[dim]thinking…[/]") as status:
+            reply = run_turn(agent, config, kickoff, console, status)
         _show(console, reply)
 
     console.print("[dim](type your answer · /help for commands · /exit to leave)[/]\n")
@@ -115,8 +126,8 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
                 break
             console.print(Panel(slash, border_style="magenta", title="[magenta]/[/]", padding=(0, 2)))
             continue
-        with console.status("[dim]thinking…[/]"):
-            reply = run_turn(agent, config, user, console)
+        with console.status("[dim]thinking…[/]") as status:
+            reply = run_turn(agent, config, user, console, status)
         _show(console, reply)
         if mode:
             _autoname(thread_id, kickoff)

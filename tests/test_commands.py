@@ -36,3 +36,14 @@ def test_prefix_matching_resolves_stats():
 
 def test_unknown_command():
     assert "Unknown" in handle_slash("/zzz")
+
+
+def test_priorities_command_lists_chosen_tracks_with_reasons():
+    from eklavya import priorities, tools
+    tools.save_baseline(pillars=["Python Fundamentals"],
+                        ratings=[{"pillar": "Python Fundamentals", "axis": "debugging", "level": "familiar"}])
+    assert "No priorities" in handle_slash("/priorities")
+    priorities.save_priorities([{"pillar": "Python Fundamentals", "horizon": "now",
+                                 "note": "Coding screens gate everything."}])
+    out = handle_slash("/pri")
+    assert "Now" in out and "Python Fundamentals — Coding screens gate everything." in out
