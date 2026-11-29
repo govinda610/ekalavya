@@ -24,8 +24,10 @@ def _all(sql: str, params=()):
 
 def xp_curve() -> list[tuple[str, int]]:
     """Cumulative XP over time from the rewards ledger."""
+    # datetime(): timestamps are stored both as "YYYY-MM-DD HH:MM:SS" and ISO with "T", so a
+    # plain text sort can put them out of order.
     rows = _all("SELECT amount, created_at FROM rewards WHERE kind IN ('xp','penalty') "
-                "ORDER BY created_at")
+                "ORDER BY datetime(created_at), id")
     cum, pts = 0, []
     for r in rows:
         cum = max(0, cum + (r["amount"] or 0))
