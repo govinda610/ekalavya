@@ -939,6 +939,57 @@ def create_app():
             raise HTTPException(status_code=404)
         return {"ok": True}
 
+    # --- notes on the learner's PDFs (markdown files in workspace/notes) ---
+    @app.get("/api/pdfs")
+    def pdfs_list() -> list:
+        from . import pdfnotes
+
+        return pdfnotes.list_pdfs()
+
+    @app.get("/api/pdfs/file")
+    def pdfs_file(path: str):
+        from fastapi import HTTPException
+        from fastapi.responses import FileResponse
+
+        from . import pdfnotes
+
+        p = pdfnotes.pdf_path(path)
+        if p is None:
+            raise HTTPException(status_code=404)
+        # inline: shown in the reader, not downloaded
+        return FileResponse(p, media_type="application/pdf",
+                            headers={"Content-Disposition": f'inline; filename="{p.name}"'})
+
+    @app.get("/api/pdfs/notes")
+    def pdfs_notes(path: str):
+        from fastapi import HTTPException
+
+        from . import pdfnotes
+
+        if pdfnotes.pdf_path(path) is None:
+            raise HTTPException(status_code=404)
+        return pdfnotes.get_notes(path)
+
+    @app.post("/api/pdfs/notes")
+    async def pdfs_add_note(request: Request):
+        from . import pdfnotes
+
+        body = await request.json()
+        try:
+            return pdfnotes.add_note(str(body.get("path", "")), int(body.get("page") or 0),
+                                     str(body.get("text", "")))
+        except (ValueError, TypeError) as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
+    @app.delete("/api/pdfs/notes")
+    def pdfs_delete_note(path: str, i: int):
+        from . import pdfnotes
+
+        try:
+            return pdfnotes.delete_note(path, i)
+        except ValueError as exc:
+            return JSONResponse({"error": str(exc)}, status_code=400)
+
     # --- interview campaigns (file-backed, read-only) ----------------------
     # A campaign is a living markdown file the agent maintains in workspace/campaigns/;
     # this just lists them so the launcher can offer a "resume" picker. No CRUD — the
@@ -1773,6 +1824,48 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .empty-cta:hover{filter:brightness(1.06);box-shadow:0 10px 28px -8px rgba(231,182,75,.85)}
 .lib-newbtn{font-family:var(--f-title);font-size:13px;background:linear-gradient(180deg,var(--gold-bright),var(--gold) 55%,var(--gold-deep));
  color:#2a1c07;border:none;border-radius:4px;padding:10px 18px;font-weight:600;cursor:pointer}
+/* ===== Documents: the learner's PDFs, read with notes per page ===== */
+.lib-docs{margin-bottom:22px}
+.lib-docs .lib-phead{margin-bottom:10px}
+.ld-row{display:flex;gap:12px;flex-wrap:wrap}
+.ld-card{display:flex;align-items:center;gap:12px;min-width:240px;max-width:360px;flex:1 1 260px;padding:12px 14px;cursor:pointer;
+ border:1px solid rgba(231,182,75,.22);border-radius:var(--r-md);background:linear-gradient(168deg,rgba(46,38,30,.6),rgba(13,14,28,.8));
+ color:var(--parch);text-align:left;font:inherit;transition:.16s}
+.ld-card:hover{border-color:rgba(231,182,75,.45)}
+.ld-card .ld-ic{flex:none;width:34px;height:42px;border:1px solid var(--gold-deep);border-radius:4px;display:grid;place-items:center;
+ font-family:var(--f-mono);font-size:9px;color:var(--gold-bright);background:rgba(231,182,75,.08)}
+.ld-card .ld-name{font-family:var(--f-title);font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ld-card .ld-meta{font-family:var(--f-mono);font-size:10px;color:var(--parch-mute);letter-spacing:.04em}
+.ld-add{border-style:dashed;color:var(--parch-dim);justify-content:center;max-width:220px}
+#pdfreader{position:fixed;inset:0;z-index:1100;display:none;background:var(--void,#0a0d1c);flex-direction:column}
+#pdfreader.on{display:flex}
+.pr-bar{display:flex;align-items:center;gap:12px;padding:10px 16px;border-bottom:1px solid var(--line-gold)}
+.pr-bar .pr-title{font-family:var(--f-title);font-size:16px;color:var(--parch);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pr-bar a,.pr-bar button{font-family:var(--f-mono);font-size:11px;letter-spacing:.04em;color:var(--parch-dim);background:rgba(6,9,20,.5);
+ border:1px solid var(--line-soft);border-radius:999px;padding:7px 14px;cursor:pointer;text-decoration:none;min-height:34px}
+.pr-bar a:hover,.pr-bar button:hover{color:var(--gold-bright)}
+.pr-body{flex:1;display:grid;grid-template-columns:minmax(0,1fr) 360px;min-height:0}
+.pr-body iframe{width:100%;height:100%;border:0;background:#2b2b2b}
+.pr-notes{border-left:1px solid var(--line-gold);display:flex;flex-direction:column;min-height:0;padding:14px 16px;gap:12px}
+.pr-notes h3{font-family:var(--f-display);font-size:15px;color:var(--parch);margin:0}
+.pr-form{display:flex;flex-direction:column;gap:8px}
+.pr-form label{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);display:flex;align-items:center;gap:8px}
+.pr-form input,.pr-form textarea{background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:6px;color:var(--parch);
+ font-family:var(--f-body);font-size:15px;padding:8px 10px;outline:none}
+.pr-form input{width:80px}
+.pr-form textarea{min-height:90px;resize:vertical}
+.pr-form input:focus,.pr-form textarea:focus{border-color:var(--gold)}
+.pr-form .pr-save{align-self:flex-start}
+.pr-list{flex:1;overflow:auto;display:flex;flex-direction:column;gap:10px;min-height:0}
+.pr-note{border:1px solid var(--line-soft);border-radius:8px;padding:9px 11px;background:rgba(6,9,20,.45)}
+.pr-note .pn-top{display:flex;align-items:center;gap:8px;font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
+.pr-note .pn-page{color:var(--gold-bright);background:none;border:1px solid var(--line-gold);border-radius:999px;padding:2px 9px;cursor:pointer;font:inherit;min-height:26px}
+.pr-note .pn-del{margin-left:auto;background:none;border:none;color:var(--parch-mute);cursor:pointer;font-size:15px;min-width:30px;min-height:30px}
+.pr-note .pn-del:hover{color:var(--vermilion-glow)}
+.pr-note .pn-text{font-family:var(--f-body);font-size:14px;color:var(--parch);white-space:pre-wrap;margin-top:6px;line-height:1.5}
+.pr-empty{font-family:var(--f-body);font-style:italic;color:var(--parch-dim);font-size:14px}
+@media(max-width:900px){.pr-body{grid-template-columns:1fr;grid-template-rows:55% 45%}
+ .pr-notes{border-left:0;border-top:1px solid var(--line-gold);padding-bottom:calc(14px + env(safe-area-inset-bottom))}}
 /* ===== Skill Tree — D's data-driven FOREST MAP (groves on a winding path) =====
    Art lifted from Ekalavya-Template-v2 §4; the SVG is now generated from live data. */
 /* full-bleed: the map fills the content area (no floating rounded debug box, spec §13) */
@@ -2768,6 +2861,18 @@ body.reduce-motion .atl-glow{animation:none}
       <aside class="atl-panel" id="atlasPanel" aria-label="Grove details" hidden></aside></div>
   </div>
   <div id="library"></div>
+  <div id="pdfreader" role="dialog" aria-modal="true" aria-labelledby="prtitle">
+    <div class="pr-bar"><span class="pr-title" id="prtitle"></span>
+      <a id="propen" target="_blank" rel="noopener">Open in a new tab</a>
+      <button onclick="closePdf()">✕ Close</button></div>
+    <div class="pr-body"><iframe id="prframe" title="PDF"></iframe>
+      <div class="pr-notes"><h3>Notes</h3>
+        <div class="pr-form"><label>Page <input id="prpage" type="number" min="1" value="1" inputmode="numeric"></label>
+          <textarea id="prtext" placeholder="A question, an idea, something to revisit…"></textarea>
+          <button class="lib-newbtn pr-save" onclick="pdfSaveNote()">Save note</button></div>
+        <div class="pr-list" id="prlist"></div></div></div>
+  </div>
+  <input type="file" id="pdfupload" accept="application/pdf,.pdf" hidden onchange="uploadPdf()">
   <div id="settings"></div>
   <div id="priorities"></div>
   <div id="leaderboard"></div>
@@ -3327,13 +3432,71 @@ function loadLibrary(){
      "<span style='flex:1'></span>"+
      "<div class='lib-search'><input id='libsearch' placeholder='Search artifacts — recursion, SQL…'>"+
      "<span class='ls-ic'><svg width='16' height='16' viewBox='0 0 24 24' fill='none'><circle cx='11' cy='11' r='7' stroke='#e7b64b' stroke-width='1.8'/><line x1='16' y1='16' x2='21' y2='21' stroke='#e7b64b' stroke-width='1.8'/></svg></span></div></div>"+
+     "<div class='lib-docs' id='libdocs'></div>"+
      "<div class='lib-filters'>"+pills+(dimPills?"<span class='lib-sep'></span>"+dimPills:'')+"<span style='flex:1'></span>"+sortPills+"<span class='lib-sep'></span>"+groupToggle+"</div>"+body+"</div>";
+    loadDocs();
     const si=document.getElementById('libsearch');
     si.value=_libQuery;  // set via property (not an interpolated attribute) so quotes/apostrophes survive
     si.oninput=()=>{ _libQuery=si.value; clearTimeout(si._t); si._t=setTimeout(loadLibrary,220); };
     si.focus(); si.setSelectionRange(si.value.length, si.value.length);
   }).catch(()=>{ document.getElementById('library').innerHTML="<div class='lib'><div class='lib-empty'>could not load the library.</div></div>"; });
 }
+// Documents: the learner's PDFs. Notes are kept per page in workspace/notes/<pdf>.md.
+let _pdf=null;
+function loadDocs(){
+  fetch('/api/pdfs').then(r=>r.json()).then(list=>{
+    const el=document.getElementById('libdocs'); if(!el) return;
+    const cards=list.map(d=>"<button class='ld-card' data-path=\""+esc(d.path)+"\" onclick='openPdf(this.dataset.path)'><span class='ld-ic'>PDF</span>"+
+      "<span style='min-width:0'><div class='ld-name'>"+esc(d.name)+"</div><div class='ld-meta'>"+
+      (d.notes?d.notes+(d.notes===1?' note':' notes'):'no notes yet')+" · "+Math.max(1,Math.round(d.size/1024))+" KB</div></span></button>").join('');
+    el.innerHTML="<div class='lib-phead'><span class='lp-name'>Documents</span><span class='lp-n'>"+list.length+"</span></div>"+
+      "<div class='ld-row'>"+cards+"<button class='ld-card ld-add' onclick=\"document.getElementById('pdfupload').click()\">+ Add a PDF</button></div>";
+  }).catch(()=>{});
+}
+function uploadPdf(){
+  const inp=document.getElementById('pdfupload'); const f=inp.files&&inp.files[0]; if(!f) return;
+  const fd=new FormData(); fd.append('file', f);
+  fetch('/api/upload',{method:'POST',body:fd}).then(r=>r.json()).then(d=>{
+    inp.value=''; if(!d.ok){ alert(d.error||'Could not add that PDF.'); return; }
+    loadDocs(); openPdf(d.path.replace(/^\/workspace\//,''));
+  }).catch(()=>{ inp.value=''; alert('Could not add that PDF.'); });
+}
+function _pdfUrl(page){ return '/api/pdfs/file?path='+encodeURIComponent(_pdf)+(page?'#page='+page:''); }
+function openPdf(path){
+  _pdf=path;
+  document.getElementById('prtitle').textContent=path.split('/').pop();
+  document.getElementById('prframe').src=_pdfUrl(1);
+  document.getElementById('propen').href=_pdfUrl(0);
+  document.getElementById('prpage').value=1;
+  document.getElementById('pdfreader').classList.add('on');
+  pdfLoadNotes();
+  setTimeout(()=>document.getElementById('prtext').focus(),50);
+}
+function closePdf(){ document.getElementById('pdfreader').classList.remove('on'); document.getElementById('prframe').src='about:blank'; _pdf=null; loadDocs(); }
+function pdfGo(page){
+  document.getElementById('prpage').value=page;
+  const fr=document.getElementById('prframe'); fr.src='about:blank'; setTimeout(()=>{ fr.src=_pdfUrl(page); },30);
+}
+function pdfRenderNotes(list){
+  const el=document.getElementById('prlist');
+  if(!list.length){ el.innerHTML="<div class='pr-empty'>No notes yet. Pick the page you're on, write, and save.</div>"; return; }
+  el.innerHTML=list.map((n,i)=>"<div class='pr-note'><div class='pn-top'><button class='pn-page' onclick='pdfGo("+n.page+")' aria-label='Go to page "+n.page+"'>p. "+n.page+"</button>"+
+    "<span>"+esc(n.at)+"</span><button class='pn-del' onclick='pdfDelNote("+i+")' aria-label='Delete this note'>×</button></div>"+
+    "<div class='pn-text'>"+esc(n.text)+"</div></div>").join('');
+}
+function pdfLoadNotes(){ fetch('/api/pdfs/notes?path='+encodeURIComponent(_pdf)).then(r=>r.json()).then(pdfRenderNotes).catch(()=>{}); }
+function pdfSaveNote(){
+  const t=document.getElementById('prtext'); const page=parseInt(document.getElementById('prpage').value,10)||1;
+  if(!t.value.trim()){ t.focus(); return; }
+  fetch('/api/pdfs/notes',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({path:_pdf,page:page,text:t.value})})
+    .then(r=>r.json()).then(d=>{ if(d.error){ alert(d.error); return; } t.value=''; pdfRenderNotes(d); }).catch(()=>{});
+}
+function pdfDelNote(i){
+  if(!confirm('Delete this note?')) return;
+  fetch('/api/pdfs/notes?path='+encodeURIComponent(_pdf)+'&i='+i,{method:'DELETE'}).then(r=>r.json()).then(d=>{ if(!d.error) pdfRenderNotes(d); }).catch(()=>{});
+}
+document.addEventListener('keydown',e=>{ if(e.key==='Escape' && _pdf && document.getElementById('pdfreader').classList.contains('on')) closePdf(); });
+document.addEventListener('keydown',e=>{ if((e.metaKey||e.ctrlKey) && e.key==='Enter' && document.activeElement && document.activeElement.id==='prtext') pdfSaveNote(); });
 function setLibFilter(f){ _libFilter=f; if(f!=='scene') _libDim=''; loadLibrary(); }
 function setLibDim(d){ _libDim=d; loadLibrary(); }
 function setLibSort(s){ _libSort=s; loadLibrary(); }
