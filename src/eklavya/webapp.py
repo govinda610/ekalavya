@@ -2141,6 +2141,11 @@ body.reduce-motion .atl-glow{animation:none}
 @media(max-width:820px){.treehead{padding:8px 12px}.treehead .ttitle{font-size:15px}.treehead .tsub{display:none}}
 .treeempty{margin:auto;padding:50px;text-align:center;max-width:440px;color:var(--parch-dim)}
 .hidden{display:none !important}
+.thinking{font-family:var(--f-body);font-style:italic;color:#5c4a2a}
+.thinking i{font-style:normal;animation:thinkdot 1.2s infinite}
+.thinking i:nth-child(2){animation-delay:.2s}.thinking i:nth-child(3){animation-delay:.4s}
+@keyframes thinkdot{0%,60%,100%{opacity:.2}30%{opacity:1}}
+@media (prefers-reduced-motion:reduce){.thinking i{animation:none}}
 .dim{color:var(--parch-dim)} .typing:after{content:'▍';color:var(--gold);animation:blink 1s steps(2) infinite}
 @keyframes blink{50%{opacity:0}}
 /* thinking trace (tool calls/results, collapsed by default) — the guru at work */
@@ -4330,8 +4335,9 @@ function addAiMsg(){
   const sum=document.createElement('summary'); sum.className='tsum'; sum.textContent='working…';
   const tb=el('tbody'); trace.appendChild(sum); trace.appendChild(tb);
   const reply=el('reply'); reply.classList.add('typing');
+  reply.innerHTML='<span class="thinking">Ekalavya is thinking<i>.</i><i>.</i><i>.</i></span>';  // replaced by the first words
   m.appendChild(who); m.appendChild(trace); m.appendChild(reply);
-  if(document.getElementById('arenawelcome')) m.style.display='none';  // stay hidden behind the welcome until first content
+
   document.getElementById('log').appendChild(m); scroll();
   return {m,trace,sum,tb,reply,buf:'',steps:0};
 }
@@ -4380,6 +4386,7 @@ function attachFeedback(ui){
 }
 function askApproval(ui, req){
   return new Promise(resolve=>{
+    if(!ui.buf) ui.reply.innerHTML='';   // waiting on the learner, not thinking
     ui.trace.style.display='block';
     traceLine(ui.tb,'call','⏸ awaiting approval — '+req.command);
     const card=el('approve');
@@ -4444,6 +4451,7 @@ function addErrorCard(desc, onRetry){
 }
 async function stream(text, code){
   if(streaming) return; streaming=true; setBusy(true);
+  clearWelcome();   // the reply bubble (with "thinking…") shows at once, even for an opener the guru sends
   const ui=addAiMsg();
   if(turns.length && !turns[turns.length-1].ai) turns[turns.length-1].ai=ui.m;  // pair with its user turn
   let failed=false, aborted=false;
