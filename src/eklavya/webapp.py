@@ -1328,6 +1328,8 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 .arena-welcome .aw-title{font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--parch);letter-spacing:.03em}
 .arena-welcome .aw-sub{font-family:var(--f-body);font-size:13.5px;color:var(--parch-mute);margin-top:8px;line-height:1.5}
 .arena-welcome .aw-begin{margin-top:16px;font:600 13px var(--f-body);color:var(--gold);background:transparent;border:1px solid var(--gold);border-radius:999px;padding:7px 18px;cursor:pointer}
+.arena-welcome .aw-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.arena-welcome .aw-pick{border-color:var(--line-gold);color:var(--parch-dim)}
 .arena-welcome .aw-begin:hover,.arena-welcome .aw-begin:focus-visible{background:rgba(231,182,75,.14)}
 /* onboarding threshold (template C) — a framed "Cross the threshold / प्रवेश" intro */
 .onb-threshold{position:relative;text-align:center;margin:6px 0 4px;padding:30px 26px 26px;border:1px solid var(--line-gold);border-radius:8px;
@@ -2770,7 +2772,8 @@ body.reduce-motion .atl-glow{animation:none}
         <div class="aw-deva">एकलव्य</div>
         <div class="aw-title">Nock the first arrow</div>
         <div class="aw-sub" id="awsub">Say hello or ask for a drill below, and Ekalavya takes it from there.</div>
-        <button type="button" class="aw-begin" id="awbegin" onclick="beginSession()">Start a session</button>
+        <div class="aw-actions"><button type="button" class="aw-begin" id="awbegin" onclick="beginSession()">Start a session</button>
+        <button type="button" class="aw-begin aw-pick" onclick="pickWeakest()">◎ Ekalavya picks my weakest spot</button></div>
       </div></div>
       <button class="scrolllatest" id="scrolllatest" aria-label="Scroll to latest" onclick="scrollToLatest()" hidden>↓</button>
       <div class="resumebar hidden" id="resumebar">
@@ -4236,6 +4239,7 @@ function showWelcome(sub){ const l=document.getElementById('log'); if(!document.
     if(s2) s2.textContent=(st.streak>0?('Your '+st.streak+'-day streak is warm — '):'')+'type below to begin, or start a session.';
   }
   const bb=document.getElementById('awbegin'); if(bb) bb.textContent = mode==='onboard' ? 'Begin onboarding' : 'Start a session';
+  const pk=document.querySelector('#arenawelcome .aw-pick'); if(pk) pk.hidden = mode==='onboard';
   if(sub){ const s=document.getElementById('awsub'); if(s) s.textContent=sub; } }
 function addMsg(role, html){
   clearWelcome();
@@ -4872,6 +4876,9 @@ function pickChooserMode(v, kickoff){
   // The guru speaks first: send the mode's opener straight away instead of waiting on the welcome.
   if(kickoff){ stream(kickoff); } else { beginSession(); }
 }
+// From the Practice welcome: same as the chooser's "Ekalavya picks" tile, in the current chat.
+function pickWeakest(){ if(streaming) return; document.getElementById('mode').value='practice'; mode='practice';
+  applyMode(); syncModeLabel(); stream(PICK_KICKOFF); }
 const PICK_KICKOFF="Pick my weakest spot right now and drill me on it. I have 30 minutes.";
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
