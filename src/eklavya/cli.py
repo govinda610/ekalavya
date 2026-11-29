@@ -868,6 +868,9 @@ def doctor() -> None:
             dist,
             f"{ok} installed" if present else f"{warn} not yet (uv sync --extra agent)",
         )
+    mcp_ok = _has_module("mcp")
+    dep_table.add_row("mcp", f"{ok} installed (eklavya mcp)" if mcp_ok
+                      else f"{warn} not yet (uv sync --extra mcp) — needed for `eklavya mcp`")
     console.print(dep_table)
     console.print()
 
