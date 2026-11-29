@@ -57,8 +57,15 @@ def milestones() -> list[tuple[str, str, str]]:
 
 
 def activity() -> dict[str, int]:
-    rows = _all("SELECT substr(created_at,1,10) AS d, COUNT(*) AS n FROM attempts GROUP BY d")
-    return {r["d"]: r["n"] for r in rows}
+    """Per day: graded attempts plus sessions opened, so a day spent learning in chat without
+    a graded drill still counts as practice."""
+    out: dict[str, int] = {}
+    for sql in ("SELECT substr(created_at,1,10) AS d, COUNT(*) AS n FROM attempts GROUP BY d",
+                "SELECT substr(started_at,1,10) AS d, COUNT(*) AS n FROM sessions GROUP BY d"):
+        for r in _all(sql):
+            if r["d"]:
+                out[r["d"]] = out.get(r["d"], 0) + r["n"]
+    return out
 
 
 def achievements() -> list[dict]:
