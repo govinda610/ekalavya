@@ -57,6 +57,10 @@ def list_priorities() -> list[dict]:
                 p = by_name.get(pre)
                 if p is None:
                     continue
+                # The card's reason already names this prerequisite (e.g. "starts before
+                # Foundations D on purpose"), so the order is deliberate: no warning.
+                if pre.split(":")[0].strip().lower() in (r["note"] or "").lower():
+                    continue
                 if p["horizon"] is None and pre not in practised:
                     warnings.append(f"builds on {pre}, which you haven't started")
                 elif p["horizon"] is not None and order[p["horizon"]] > order[r["horizon"]]:
