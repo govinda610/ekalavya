@@ -10,6 +10,17 @@ Note: over stdio, stdout IS the protocol wire, so nothing here prints to it.
 
 from __future__ import annotations
 
+# Told to every agent that connects, before it calls anything.
+INSTRUCTIONS = """Ekalavya is the learner's own tutor state: profile, vision and goals, priorities,
+mastery ratings, spaced-repetition reviews and graded attempts. You are the teacher; these tools
+are the record. Start a session with `session_brief` (who they are, what to work on, what is due).
+Teach Socratically: make them recall and produce before you explain, and never hand over a full
+solution they have not attempted. Record every answer through a grader (`grade_and_record` for a
+code drill, `grade` for maths, numeric, choice or written answers); never record a result you
+judged yourself. Ask their confidence on a 1-3 scale (1 guessing, 2 pretty sure, 3 certain)
+before revealing anything. Use `schedule_review` for a gap that came up without a drill. The
+`practice_session` prompt has the full teaching method."""
+
 
 def build_server():
     """Build the FastMCP server with Ekalavya's tools registered."""
@@ -19,7 +30,76 @@ def build_server():
     from .db import init_db
 
     init_db()
-    server = FastMCP("Ekalavya")
+    server = FastMCP("Ekalavya", instructions=INSTRUCTIONS)
+
+    @server.tool()
+    def session_brief() -> str:
+        """Call first. The learner's profile (vision, goals, standing instructions, notes from
+        past sessions), their priorities, saved teaching preferences, time since the last
+        session and what is due for review."""
+        from . import priorities
+
+        parts = [report.session_context_line(), priorities.summary_line(),
+                 report.preferences_block(), report.carryover_note(), tools.list_goals(),
+                 "Profile:\n" + tools.read_profile()]
+        return "\n\n".join(p for p in parts if p)
+
+    @server.tool()
+    def get_priorities() -> list[dict]:
+        """The tracks the learner chose to work on: horizon (now, next, later, paused), order,
+        the reason for each, and a warning when one sits ahead of its prerequisite."""
+        from . import priorities
+
+        return [p for p in priorities.list_priorities() if p["horizon"]]
+
+    @server.tool()
+    def add_goal(horizon: str, text: str, deadline: str = "") -> str:
+        """Save a goal the learner states. horizon: vision (where they want to end up, no
+        deadline), long, medium, short or adhoc. deadline: YYYY-MM or YYYY-MM-DD."""
+        return tools.add_goal(horizon, text, deadline)
+
+    @server.tool()
+    def get_curriculum() -> str:
+        """The learner's curriculum: every concept with its track and prerequisites. Use the
+        exact concept name as `curriculum_concept` when grading."""
+        return tools.get_curriculum()
+
+    @server.tool()
+    def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, confidence: int,
+              reference: str = "", tests: str = "", key: str = "", rubric: list | str | None = None,
+              prompt: str = "", tolerance: str = "", subject: str = "coding", seconds: float = 0.0,
+              ai_off: bool = True, hints_given: int = 0, answers_revealed: int = 0,
+              pasted_solution: bool = False, curriculum_concept: str = "") -> str:
+        """Grade any answer and record the verified result. answer_type: code (needs `tests` and
+        your own `reference`), numeric | symbolic | units | choice (needs `key`; `tolerance` JSON
+        for numeric, e.g. '{"abs": 0.01}'), or proof | interpretation | explanation | essay (needs
+        `prompt`, a model `reference` and a `rubric` list of {"id", "description"}). confidence:
+        1 guessing, 2 pretty sure, 3 certain. subject: coding, maths, stats, ml, ..."""
+        return tools.grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests,
+                           key, rubric, prompt, tolerance, subject, seconds, ai_off, hints_given,
+                           answers_revealed, pasted_solution, curriculum_concept)
+
+    @server.tool()
+    def schedule_review(concept: str, note: str = "") -> str:
+        """Log a gap that showed up without a graded drill and schedule it for spaced review.
+        `note` is what exposed it."""
+        return tools.schedule_review(concept, note)
+
+    @server.tool()
+    def get_questions(topic: str = "", company: str = "", role: str = "", n: int = 5) -> str:
+        """Real interview questions from the learner's bank, filtered by topic, company or role."""
+        return tools.get_questions(topic=topic, company=company, role=role, n=n)
+
+    @server.prompt()
+    def practice_session(minutes: int = 30) -> str:
+        """Run a daily practice session the Ekalavya way."""
+        from .prompts import PERSONA, TEACHING_PRINCIPLES
+
+        return (PERSONA + TEACHING_PRINCIPLES
+                + f"\n# Now\nRun a {minutes}-minute practice session. Call session_brief, then "
+                  "suggest_focus, pick the weakest cell in a 'now' track, and drill it. Grade every "
+                  "answer with grade_and_record or grade. Close by saying what improved and what "
+                  "is due next.")
 
     @server.tool()
     def get_progress() -> dict:

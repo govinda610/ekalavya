@@ -34,3 +34,27 @@ async def test_grade_and_record_tool_works_through_server():
         "confidence": 3, "reference": "def s(xs): return sum(xs)",
     })
     assert "PASS" in str(result)
+
+
+async def test_server_gives_an_outside_agent_what_it_needs_to_teach():
+    server = build_server()
+    names = {t.name for t in await server.list_tools()}
+    assert {"session_brief", "get_priorities", "add_goal", "get_curriculum", "grade",
+            "schedule_review", "get_questions"} <= names
+    assert "practice_session" in {p.name for p in await server.list_prompts()}
+    assert "grader" in (server.instructions or "")
+
+
+async def test_goal_added_through_server_shows_in_the_brief():
+    server = build_server()
+    await server.call_tool("add_goal", {"horizon": "vision", "text": "Lead a research lab"})
+    brief = str(await server.call_tool("session_brief", {}))
+    assert "Lead a research lab" in brief
+
+
+async def test_numeric_answer_is_graded_through_server():
+    server = build_server()
+    out = str(await server.call_tool("grade", {
+        "pillar": "Probability", "axis": "recall", "concept": "fair die mean", "subject": "maths",
+        "answer_type": "numeric", "answer": "3.5", "key": "3.5", "confidence": 2}))
+    assert "PASS" in out.upper() or "correct" in out.lower()
