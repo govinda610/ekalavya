@@ -1465,6 +1465,10 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-fc.tl{top:26px;left:26px}#chooser-ov .ekch-fc.tr{top:26px;right:26px;transform:scaleX(-1)}
 #chooser-ov .ekch-fc.bl{bottom:26px;left:26px;transform:scaleY(-1)}#chooser-ov .ekch-fc.br{bottom:26px;right:26px;transform:scale(-1)}
 /* dismiss control — gold ✕ ringed in a hairline circle, on-theme; sits above every scene layer */
+#chooser-ov .ekch-signout{position:fixed;top:20px;left:20px;z-index:20;margin:0}
+#chooser-ov .ekch-signout button{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--parch-dim);cursor:pointer;
+  background:rgba(9,12,24,.6);border:1px solid var(--line-soft);border-radius:var(--r-pill);padding:0 14px;min-height:38px}
+#chooser-ov .ekch-signout button:hover{color:var(--gold-bright);border-color:var(--line-gold)}
 #chooser-ov .ekch-close{position:fixed;top:20px;right:20px;z-index:20;width:38px;height:38px;padding:0;
   display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gold);
   background:rgba(9,12,24,.6);border:1px solid var(--line-gold);border-radius:var(--r-pill);
@@ -1513,10 +1517,6 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-td{font-family:var(--f-body);font-size:12px;line-height:1.42;color:var(--parch-dim)}
 #chooser-ov .ekch-panel:hover{transform:translateY(-6px) scale(1.02);box-shadow:0 0 0 4px rgba(0,0,0,.35),0 22px 50px -12px rgba(0,0,0,.9),0 0 44px -4px var(--acc,var(--gold))}
 #chooser-ov .ekch-panel.ekch-pick{border-style:dashed;background:radial-gradient(120% 120% at 50% 0%,rgba(18,22,40,.55),rgba(9,12,24,.5))}
-#chooser-ov .ekch-skip{margin-top:22px;display:flex;align-items:center;gap:14px;justify-content:center}
-#chooser-ov .ekch-seal{width:44px;height:44px;border-radius:50%;flex:0 0 auto;background:radial-gradient(circle at 38% 34%,#d85a44,#a83521 60%,#7d2314);box-shadow:0 6px 16px -4px rgba(0,0,0,.7),inset 0 2px 4px rgba(255,255,255,.3),inset 0 -4px 8px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center;color:#f7d98a;font-size:20px;border:2px solid rgba(125,35,20,.6);text-shadow:0 1px 2px rgba(0,0,0,.5)}
-#chooser-ov .ekch-skip button{font-family:var(--f-title);font-size:15px;color:var(--gold-bright);background:rgba(9,12,24,.6);border:1px solid var(--line-gold);border-radius:var(--r-pill);padding:11px 30px;cursor:pointer;letter-spacing:.03em;transition:.2s;box-shadow:0 6px 20px -8px rgba(0,0,0,.8)}
-#chooser-ov .ekch-skip button:hover{background:rgba(231,182,75,.14)}
 /* Resume-a-campaign strip — read-only list of living campaigns, themed to the chooser's dark glass. */
 #chooser-ov .ekch-camplist{display:flex;flex-direction:column;gap:9px;width:100%;max-width:560px;margin:0 auto}
 #chooser-ov .ekch-camp{display:flex;align-items:center;gap:12px;text-align:left;width:100%;padding:11px 14px;cursor:pointer;min-height:44px;background:rgba(9,12,24,.66);border:1px solid var(--line-gold);border-radius:var(--r-md);color:var(--parch);transition:.16s;box-shadow:0 4px 14px -6px rgba(0,0,0,.8)}
@@ -2716,7 +2716,7 @@ body.reduce-motion .atl-glow{animation:none}
 </header>
 <main>
   <nav id="prail" aria-label="Sections">
-    <button class="rail-new" onclick="newSession()" title="Begin a fresh session — a new chat with the guru">
+    <button class="rail-new" onclick="showChooser()" title="Begin a fresh session — choose a grove or a mode">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       <span>New session</span>
     </button>
@@ -2894,6 +2894,7 @@ body.reduce-motion .atl-glow{animation:none}
       <div class="ekch-temple"></div><div class="ekch-treeline"></div>
       <div class="ekch-crestglow"></div><div class="ekch-dim"></div><div class="ekch-vignette"></div>
     </div>
+    <form method="post" action="/logout" class="ekch-signout"><button type="submit" title="Sign out and go back to the login screen">⎋ Sign out</button></form>
     <button type="button" class="ekch-close" aria-label="Close" title="Close (Esc)" onclick="closeChooser()">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" fill="none"/></svg>
     </button>
@@ -2926,10 +2927,6 @@ body.reduce-motion .atl-glow{animation:none}
       <div class="ekch-constel" id="chooserModesGrid"></div>
       <div class="ekch-seclbl">◆&nbsp;&nbsp;RESUME A CAMPAIGN</div>
       <div class="ekch-camplist" id="chooserCampList"></div>
-      <div class="ekch-skip">
-        <div class="ekch-seal ekch-dev">ए</div>
-        <button onclick="pickChooserMode('practice')">◑ Ekalavya picks my weakest spot</button>
-      </div>
     </div>
   </div>
 </div>
@@ -4775,15 +4772,27 @@ function _ekKal(){ return '<svg class="ekch-kal tl" viewBox="0 0 16 16" aria-hid
   '<svg class="ekch-kal tr" viewBox="0 0 16 16" aria-hidden="true"><use href="#ekch-kal"/></svg>'+
   '<svg class="ekch-kal bl" viewBox="0 0 16 16" aria-hidden="true"><use href="#ekch-kal"/></svg>'+
   '<svg class="ekch-kal br" viewBox="0 0 16 16" aria-hidden="true"><use href="#ekch-kal"/></svg>'; }
+// Browser history: the chooser and "what I picked" are separate steps, so Back from a mode or
+// grove reopens the chooser, and Forward returns. _ekHistNav is set while replaying a step.
+var _ekHistNav=false;
+window.addEventListener('popstate', function(e){
+  var st=e.state||{}; _ekHistNav=true;
+  try{ if(st.ek==='chooser'){ showChooser(); } else if(st.ek==='app'){ closeChooser(); } }
+  finally{ _ekHistNav=false; }
+});
 function showChooser(){
   var ov=document.getElementById('chooser-ov'); if(!ov) return;
+  if(!_ekHistNav){
+    var st=history.state||{};
+    if(st.ek==='app'){ history.pushState({ek:'chooser'}, ''); } else { history.replaceState({ek:'chooser'}, ''); }
+  }
   var g=document.getElementById('chooserModesGrid');
   if(g){
     g.innerHTML = MODES.map(function(m){
       return '<button class="ekch-panel" style="--acc:'+_ekAcc(m.c)+'" onclick="pickChooserMode(\''+m.v+'\')">'+
         _ekKal()+'<span class="ekch-glyph">'+m.g+'</span><span class="ekch-tt">'+_ekEsc(m.t)+'</span>'+
         '<span class="ekch-td">'+_ekEsc(m.d)+'</span></button>'; }).join('')
-      + '<button class="ekch-panel ekch-pick" style="--acc:var(--gold-deep)" onclick="pickChooserMode(\'practice\')">'+
+      + '<button class="ekch-panel ekch-pick" style="--acc:var(--gold-deep)" onclick="pickChooserMode(\'practice\', PICK_KICKOFF)">'+
         _ekKal()+'<span class="ekch-glyph" style="color:var(--gold)">'+_EKGLYPH.pick+'</span><span class="ekch-tt">Ekalavya picks</span>'+
         '<span class="ekch-td">The master finds your weakest spot.</span></button>';
   }
@@ -4829,16 +4838,21 @@ function showChooser(){
     box.querySelector('.ekch-all').addEventListener('click', function(){ closeChooser(); showView('tree'); });
   }).catch(function(){});
 }
-function closeChooser(){ var o=document.getElementById('chooser-ov'); if(o) o.classList.remove('on');
+function closeChooser(){ var o=document.getElementById('chooser-ov');
+  var wasOpen=o && o.classList.contains('on'); if(o) o.classList.remove('on');
+  if(wasOpen && !_ekHistNav){ history.pushState({ek:'app'}, ''); }
   var _m=document.querySelector('main'); if(_m) _m.style.display=''; }  // restore the forest/app behind
-function pickChooserMode(v){
+function pickChooserMode(v, kickoff){
   // Prepare a FRESH session (new thread, cleared log, welcome) and show Practice. Nothing is sent
   // until the learner types or presses the welcome button.
   // Campaign is a long-lived project, but STARTING one stays a conversational intake turn — the
   // agent asks for the role/company/loop itself — so the Campaign tile fires the same generic
   // kickoff as any other mode. Resuming a living campaign is handled by the strip below the grid.
   closeChooser(); document.getElementById('mode').value=v; newSession(); showView('practice');
+  // The guru speaks first: send the mode's opener straight away instead of waiting on the welcome.
+  if(kickoff){ stream(kickoff); } else { beginSession(); }
 }
+const PICK_KICKOFF="Pick my weakest spot right now and drill me on it. I have 30 minutes.";
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
 
@@ -4926,7 +4940,7 @@ async function openChat(id){
     document.getElementById('asslog').innerHTML=''; closeDrawer(); scroll(); refreshHud();
   }catch(e){}
 }
-function newChat(){ closeDrawer(); if(document.body.dataset.view!=='practice') railGo('practice'); newSession(); }
+function newChat(){ closeDrawer(); showChooser(); }
 function renameChat(id, cur){
   const t=prompt('Rename chat:', cur||''); if(t==null) return;
   fetch('/api/chats/'+id,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({title:t})})
