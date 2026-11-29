@@ -801,9 +801,16 @@ def create_app():
 
         _require_owner(thread_id)
         meta = get_chat(thread_id) or {}
+        # A chat left waiting on a command approval can be answered when it is reopened.
+        approval = None
+        try:
+            approval = _pending_approval(agent_for(meta.get("mode") or "practice"),
+                                         {"configurable": {"thread_id": thread_id}})
+        except Exception:
+            _log.exception("could not read a pending approval")
         return {"thread_id": thread_id, "mode": meta.get("mode"),
                 "title": meta.get("title") or _MODE_LABEL.get(meta.get("mode"), "Chat"),
-                "transcript": transcript(thread_id)}
+                "transcript": transcript(thread_id), "approval": approval}
 
     @app.patch("/api/chats/{thread_id}")
     async def chat_rename(thread_id: str, request: Request):
@@ -4951,7 +4958,17 @@ async function openChat(id){
     }
     renderTurnCtl();
     document.getElementById('asslog').innerHTML=''; closeDrawer(); scroll(); refreshHud();
+    if(c.approval){ resumePaused(c.approval); }   // it was waiting on you: ask again
   }catch(e){}
+}
+// A reopened chat paused on a command approval: show the card again; the answer resumes the run.
+async function resumePaused(req){
+  if(streaming) return; streaming=true; setBusy(true);
+  const ui=addAiMsg();
+  try{ await askApproval(ui, req); }catch(e){}
+  streaming=false; setBusy(false);
+  if(ui.buf.trim() || ui.steps>0){ ui.m.style.display=''; finalizeMsg(ui); } else { ui.m.remove(); }
+  refreshHud(); pingCanvas();
 }
 function newChat(){ closeDrawer(); showChooser(); }
 function renameChat(id, cur){
