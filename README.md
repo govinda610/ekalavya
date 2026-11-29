@@ -18,7 +18,7 @@
 
 ## What it is
 
-Ekalavya is a coding-and-learning tutor built on a **LangGraph agent** that teaches you Socratically, drills you daily on your weakest spots, grades your code in a **sandbox against hidden tests**, and tracks the one metric that actually matters: **what you can do *unaided***. It runs as a browser app (`eklavya serve`), an immersive terminal UI (`eklavya tui`), or an **MCP server** any coding agent can drive.
+Ekalavya is a coding-and-learning tutor built on a **LangGraph agent** that teaches you Socratically, drills you daily on your weakest spots, grades your code in a **sandbox against hidden tests**, and tracks the one metric that actually matters: **what you can do *unaided***. It runs three ways on the same data: a browser app (`eklavya serve`), the terminal (`eklavya practice` or the full-screen `eklavya tui`), and an **MCP server** that lets any coding agent (Claude Code, Cursor, …) run your sessions while Ekalavya keeps the record.
 
 It's named after the self-taught archer from the Mahābhārata — an outsider who was turned away from the school and mastered the craft alone in the forest. (More on why, below.)
 
@@ -37,7 +37,9 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 📉 **AI-off vs AI-on gap tracking** — every attempt is tagged unaided or assisted, so you can watch your *unaided* accuracy trend and whether the gap is *closing*. The guardrail against dependency.
 - ⚖️ **Multi-provider with failover + load-balancing** — GLM, MiniMax, Qwen, and Kimi (all Anthropic-compatible). Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
 - 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus blitz/gauntlet/boss drills.
+- 🧭 **Vision, goals and priorities** — you say where you want to end up (a *vision* with no deadline) and your long, medium and short goals. Tracks are set to Now, Next, Later or Paused, each with its reason, and practice draws from what is Now. A warning shows when a track sits ahead of its prerequisite, unless its reason already explains why.
 - 📚 **Artifacts library** (the Scriptorium) — durable lessons, code, HTML, and visuals the tutor authors, grouped by pillar and kept for you.
+- 📄 **Notes on your PDFs** — open a book or paper from the Library, read it beside a notes panel, and keep notes page by page. They are saved as plain markdown in your workspace, and the tutor reads them, so a question you wrote on page 40 can become tomorrow's drill.
 - 👥 **Multi-user with per-user isolation** — each account gets its own SQLite home; a user's workspace can never read another's data or the account table.
 - 🏆 **Opt-in leaderboard with the Eklavya Score** — a privacy-safe board (public handle only, never email/name) ranking opted-in learners by a transparent composite: 40% unassisted skill · 20% mastery · 20% XP · 10% streak · 10% achievements.
 
@@ -103,9 +105,11 @@ The **Arena** — a Socratic conversation on one side, a real code editor on the
 ```
                     ┌──────────────────────────────────────┐
    Browser  ───────▶│  FastAPI / Starlette SPA (webapp.py)  │
-   TUI (Textual) ──▶│  · per-request tenant isolation       │
-   MCP client   ───▶│  · signed-cookie auth (deployed)      │
+                    │  · per-request tenant isolation       │
+                    │  · signed-cookie auth (deployed)      │
                     └───────────────┬──────────────────────┘
+   CLI · TUI ───────────────────────┤  (one account per terminal process)
+   MCP client ── mcp_server.py ─────┤  (the other agent teaches; these tools keep the record)
                                     │
                     ┌───────────────▼──────────────────────┐
                     │  LangGraph deepagents (agent.py)      │  the teaching brain — decides WHEN
@@ -128,7 +132,7 @@ State lives locally in SQLite (one home per user); the learner profile is a mark
 Needs **Python 3.11+** and [uv](https://docs.astral.sh/uv/). It talks to any Anthropic-compatible model endpoint — bring at least one provider key (GLM and/or MiniMax work great).
 
 ```bash
-uv sync --extra agent --extra tui --extra web
+uv sync --extra agent --extra tui --extra web --extra mcp
 cp .env.example .env          # add ONE provider key (e.g. EKLAVYA_GLM_API_KEY=...)
 uv run eklavya doctor         # check Python, deps, providers, and state
 uv run eklavya onboard        # one-time Socratic interview → your baseline
@@ -153,7 +157,9 @@ uv run eklavya tui
 | `eklavya mcp` | Run as an MCP server so another agent can drive your practice |
 | `eklavya doctor` | Check Python, dependencies, providers, and state |
 
-Inside any session, type `/` for commands (`/help`, `/stats`, `/goals`, `/exit`) — prefixes work, like the agents you already use.
+Inside any terminal session, type `/` for commands (`/help`, `/stats`, `/goals`, `/priorities`, `/chats`, `/exit`); prefixes work, like the agents you already use. When the tutor reads your own state (for example looking up a curriculum concept with a read-only `sqlite3` query) it runs without asking, as in the browser; anything else asks first.
+
+With several accounts on one machine, pick one with `eklavya --user you@example.com …` or `eklavya login`; `eklavya whoami` shows which account and data folder a command uses.
 
 ### Providers
 
@@ -170,17 +176,31 @@ Set **one** and it just works. Set **several** and a session automatically fails
 
 ### Drive it from another agent (MCP)
 
-Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server, exposing its spine (progress, focus suggestions, sandboxed grading, spaced-repetition recording) as tools. Point a coding agent at it and *that* agent becomes the tutor brain while Ekalavya keeps the state. For Claude Code:
+Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server (`uv sync --extra mcp`). Point a coding agent at it and *that* agent becomes the teacher, while Ekalavya keeps the real state: your profile, goals, priorities, ratings, reviews and graded attempts. Agents that connect get short teaching instructions (Socratic, confidence first, every answer through a grader), and a `practice_session` prompt with the full method.
+
+| Tool | What it does |
+|---|---|
+| `session_brief` | Call first: profile, vision and goals, priorities, saved preferences, time since the last session, reviews due |
+| `suggest_focus` · `get_progress` · `get_priorities` · `list_goals` · `get_curriculum` | What to work on and where you stand |
+| `grade_and_record` | Grade a code drill in the sandbox against the agent's own tests and reference, and record it |
+| `grade` | Grade any answer: code, numeric, symbolic, choice, or a written answer against a rubric |
+| `record_attempt` · `schedule_review` | Record a self-assessed answer; schedule a gap for spaced review |
+| `add_goal` · `get_questions` · `web_search` | Save a goal; real interview questions; live web search |
+
+For Claude Code, available in every project:
 
 ```bash
-claude mcp add ekalavya -- eklavya mcp
+claude mcp add -s user ekalavya -e EKLAVYA_USER=you@example.com -- /path/to/ekalavya/.venv/bin/eklavya mcp
 ```
 
 or in an `.mcp.json`:
 
 ```json
-{ "mcpServers": { "ekalavya": { "command": "eklavya", "args": ["mcp"] } } }
+{ "mcpServers": { "ekalavya": { "command": "eklavya", "args": ["mcp"],
+                                "env": { "EKLAVYA_USER": "you@example.com" } } } }
 ```
+
+`EKLAVYA_USER` picks the account (it can be left out when there is only one); `EKLAVYA_DATA_ROOT` points at a data folder other than `~/.eklavya-data`. Then ask the agent something like "start my Ekalavya practice".
 
 ## Self-host / deploy
 
@@ -266,7 +286,13 @@ It also bakes in **self-explanation**, **elaborative interrogation** ("why is th
 uv run pytest        # fast, offline, no API key needed
 ```
 
-There are also a few live checks under `scripts/` that hit a real model to verify the providers and the end-to-end grading loop.
+There are also a few live checks under `scripts/` that hit a real model to verify the providers and the end-to-end grading loop, and a click-through check of the whole web app at four screen sizes:
+
+```bash
+uv run python scripts/e2e_crawl.py --base http://localhost:4646 --out /tmp/e2e
+```
+
+It never calls the model, and any request that would change data is answered with an empty success instead of reaching the server, so it is safe to point at real data. It writes screenshots and `report.json`, and lists the console errors, overflow, scrolling and click failures it found.
 
 ## License
 
