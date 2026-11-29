@@ -1477,8 +1477,6 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-signout{position:fixed;top:24px;left:104px;z-index:20;margin:0}   /* clear of the corner flourish */
 #chooser-ov .ekch-signout button{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;color:var(--parch);cursor:pointer;
   background:rgba(9,12,24,.9);border:1px solid var(--line-gold);border-radius:var(--r-pill);padding:0 16px;min-height:38px}
-#chooser-ov .ekch-tag{font-family:var(--f-mono);font-size:9px;letter-spacing:.06em;text-transform:uppercase;color:var(--peacock-bright);
-  border:1px solid rgba(79,214,192,.45);border-radius:999px;padding:1px 6px}
 #chooser-ov .ekch-signout button:hover{color:var(--gold-bright);border-color:var(--line-gold)}
 #chooser-ov .ekch-close{position:fixed;top:20px;right:20px;z-index:20;width:38px;height:38px;padding:0;
   display:flex;align-items:center;justify-content:center;cursor:pointer;color:var(--gold);
@@ -4865,10 +4863,9 @@ function showChooser(){
     var lab=document.getElementById('chooserGrovesLbl'); if(lab) lab.innerHTML='◑&nbsp;&nbsp;'+lbl;
     box.innerHTML = pick.map(function(gv){
       var pct=gv.total?Math.round(gv.done/gv.total*100):0;
-      var last=gv.pillar===d.active;   // the grove practised most recently
-      return '<button class="ekch-chip'+(last?' sel':'')+'" style="--p:'+pct+'%" data-pillar="'+_ekEsc(gv.pillar)+'"'+
-        (last?' title="The grove you practised most recently"':'')+'>'+
-        '<span>'+_ekEsc(gv.pillar)+'</span>'+(last?'<span class="ekch-tag">last practised</span>':'')+
+      // Your Now groves, all equal, in your own order (no grove singled out).
+      return '<button class="ekch-chip" style="--p:'+pct+'%" data-pillar="'+_ekEsc(gv.pillar)+'">'+
+        '<span>'+_ekEsc(gv.pillar)+'</span>'+
         '<span class="ekch-pct">'+(gv.total?pct+'%':'practised')+'</span><span class="ekch-bar"></span></button>';
     }).join('') + '<button class="ekch-chip ekch-all" type="button">See all '+all.length+' on the map</button>';
     Array.prototype.forEach.call(box.querySelectorAll('.ekch-chip[data-pillar]'), function(b){

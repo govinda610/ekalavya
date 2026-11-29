@@ -135,3 +135,13 @@ def test_reordering_keeps_the_reason_and_moving_horizon_clears_it():
     assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == "week 1 of the core"
     priorities.save_priorities([{"pillar": "Calculus", "horizon": "later"}])
     assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == ""
+
+
+def test_forest_puts_the_learner_on_their_first_now_grove_not_the_last_touched_one():
+    from eklavya import report
+    tools.add_curriculum("loops", pillar="Python Fundamentals")
+    tools.add_curriculum("limits", pillar="Calculus")
+    tools.record_attempt("Calculus", "recall", "limits", 2, True)  # practised most recently
+    priorities.save_priorities([{"pillar": "Python Fundamentals", "horizon": "now"},
+                                {"pillar": "Calculus", "horizon": "later"}])
+    assert report.forest_map()["active"] == "Python Fundamentals"

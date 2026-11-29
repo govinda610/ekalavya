@@ -5,6 +5,8 @@ Shared by the dashboard (and usable by the TUI/CLI). Pure queries — no writes.
 
 from __future__ import annotations
 
+import sqlite3
+
 from . import progress, subjects
 from .db import connect
 from .scoring import level_of
@@ -390,7 +392,21 @@ def forest_map(pillar: str | None = None) -> dict:
     non_mastered = [p for p in base_order if statuses[p] != "blossoming"]
     active = None
     practised = [p for p in non_mastered if p in recency]
-    if practised:
+    # The learner's own order wins: with priorities set, the first "now" grove (by their rank)
+    # is where they are, not whichever grove a stray old attempt happened to touch last.
+    pc = connect()
+    try:
+        now_first = [r["name"] for r in pc.execute(
+            "SELECT p.name FROM pillar_priorities pp JOIN pillars p ON p.id = pp.pillar_id "
+            "WHERE pp.horizon = 'now' ORDER BY pp.rank, p.name")]
+    except sqlite3.OperationalError:  # an older database without the priorities table
+        now_first = []
+    finally:
+        pc.close()
+    now_first = [p for p in now_first if p in non_mastered]
+    if now_first:
+        active = now_first[0]
+    elif practised:
         active = max(practised, key=lambda p: recency[p])
     else:
         unlocked = [p for p in non_mastered if statuses[p] == "unlocked"]
