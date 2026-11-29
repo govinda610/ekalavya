@@ -5,7 +5,8 @@
 > स्वाध्याय · साधना · सिद्धि — *self-study · devoted practice · mastery*
 
 <p align="center">
-  <img src="docs/screenshots/forest-map.png" width="92%" alt="The Forest of Mastery — a winding path of learning groves climbing to the Svarga-Dwāra temple">
+  <img src="docs/screenshots/demo.gif" width="94%" alt="A 30-second tour: choose what to work on, Ekalavya picks your weakest spot and starts teaching, a step-through visualiser, the Forest of Mastery, priorities, and your journey">
+  <br><sub>30-second tour on a demo account · <a href="docs/screenshots/demo.mp4">watch it as a video</a></sub>
 </p>
 
 <p align="center">
@@ -15,6 +16,34 @@
   <img src="https://img.shields.io/badge/providers-GLM%20%C2%B7%20MiniMax%20%C2%B7%20Qwen%20%C2%B7%20Kimi-6E56CF" alt="Multi-provider">
   <img src="https://img.shields.io/badge/MCP-server-orange" alt="MCP server">
 </p>
+
+<table>
+<tr>
+<th width="33%">🌐 In the browser</th><th width="33%">⌨️ In the terminal</th><th width="33%">🤖 From any agent (MCP)</th>
+</tr>
+<tr>
+<td><a href="docs/screenshots/arena.jpg"><img src="docs/screenshots/arena.jpg" alt="The Arena: the guru's Socratic chat beside a real code editor"></a></td>
+<td><a href="docs/screenshots/tui.jpg"><img src="docs/screenshots/tui.jpg" alt="The full-screen terminal app"></a></td>
+<td>
+
+```text
+you › start my Ekalavya practice
+
+claude › (session_brief, suggest_focus)
+Start with Python scope (LEGB). It's in
+your Now priorities, and 25 reviews are
+due. Predict first: what does bump()
+print, and why? Confidence 1-3?
+```
+
+</td>
+</tr>
+<tr>
+<td><code>eklavya serve</code><br><sub>chat, editor, canvas, forest map, progress</sub></td>
+<td><code>eklavya practice</code> · <code>eklavya tui</code><br><sub>the same tutor, the same record</sub></td>
+<td><code>claude mcp add ekalavya -- eklavya mcp</code><br><sub>Claude Code, Cursor or any MCP client teaches; Ekalavya keeps the score</sub></td>
+</tr>
+</table>
 
 ## What it is
 
@@ -43,31 +72,56 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 👥 **Multi-user with per-user isolation** — each account gets its own SQLite home; a user's workspace can never read another's data or the account table.
 - 🏆 **Opt-in leaderboard with the Eklavya Score** — a privacy-safe board (public handle only, never email/name) ranking opted-in learners by a transparent composite: 40% unassisted skill · 20% mastery · 20% XP · 10% streak · 10% achievements.
 
-### One glance at your progress
+## A look around
 
-The **Overview** is a single bento dashboard — rank ring, streak, groves mastered, and the credibility trio (unaided trend, AI-off↔AI-on gap, calibration clarity):
+Every screen below is a throwaway demo learner, "Arjun", not real data.
 
-<p align="center">
-  <img src="docs/screenshots/overview.png" width="90%" alt="Overview dashboard — rank ring, streak, groves mastered, unaided trend, AI-off/AI-on gap, and calibration">
-</p>
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes, and 'Ekalavya picks'"></a><br><sub><b>What shall we work on?</b> Your Now groves, ten modes, or let Ekalavya pick your weakest spot. Back always returns here.</sub></td>
+<td width="50%"><a href="docs/screenshots/forest.jpg"><img src="docs/screenshots/forest.jpg" alt="The Forest of Mastery atlas"></a><br><sub><b>The Forest of Mastery.</b> Every track by stage, its prerequisites, what is learned, and where you are.</sub></td>
+</tr>
+<tr>
+<td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><sub><b>The Canvas.</b> Lessons and step-through visualisers the guru writes, kept in your library.</sub></td>
+<td><a href="docs/screenshots/priorities.jpg"><img src="docs/screenshots/priorities.jpg" alt="Priorities: vision, goals, and Now / Next / Later / Paused tracks"></a><br><sub><b>Priorities.</b> Worked back from your vision: Now, Next, Later and Paused, each with its reason.</sub></td>
+</tr>
+<tr>
+<td><a href="docs/screenshots/journey.jpg"><img src="docs/screenshots/journey.jpg" alt="Journey: milestones, a 12-week activity grid, and XP over time"></a><br><sub><b>Your journey.</b> Milestones, twelve weeks of activity, and XP plotted by date.</sub></td>
+<td><a href="docs/screenshots/pdf-notes.jpg"><img src="docs/screenshots/pdf-notes.jpg" alt="Reading a PDF with page notes beside it"></a><br><sub><b>Notes on your PDFs.</b> Read a book or paper and keep notes page by page; the tutor reads them too.</sub></td>
+</tr>
+</table>
 
-The **leaderboard** ranks opted-in learners on honest, unassisted skill — with sortable columns for Unassisted rating and the Eklavya Score, and your own row highlighted:
+<details>
+<summary><b>More screens</b>: overview, profile, library, settings, anti-cheat, terminal</summary>
+<br>
+<table>
+<tr>
+<td width="50%"><img src="docs/screenshots/overview.jpg" alt="Overview: rank, streak, unaided ability, calibration, today's quest and goals"><br><sub><b>Overview.</b> Rank, unaided ability, calibration, today's quest and your goals.</sub></td>
+<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Profile: what Ekalavya knows about you, editable"><br><sub><b>Profile.</b> What Ekalavya knows about you, as plain markdown you can edit.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/library.jpg" alt="The Scriptorium: documents and artifacts by pillar"><br><sub><b>The Scriptorium.</b> Your PDFs, and everything the guru wrote, grouped by track.</sub></td>
+<td><img src="docs/screenshots/settings.jpg" alt="Settings: cheat penalty, motion, voice, provider and model"><br><sub><b>Settings.</b> Cheat penalty, guru voice, provider and model.</sub></td>
+</tr>
+<tr>
+<td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><sub><b>Anti-cheat.</b> Paste an AI's answer and the round is lost; type it yourself to reclaim it.</sub></td>
+<td><img src="docs/screenshots/tui.jpg" alt="The full-screen terminal app"><br><sub><b>The terminal app.</b> <code>eklavya tui</code>: the same tutor with a built-in editor.</sub></td>
+</tr>
+</table>
+</details>
 
-<p align="center">
-  <img src="docs/screenshots/leaderboard.png" width="90%" alt="Opt-in leaderboard ranked by unassisted skill and Eklavya Score, with your row highlighted">
-</p>
-
-The **Scriptorium** keeps everything the tutor authors — lessons, code, visuals — grouped by pillar:
-
-<p align="center">
-  <img src="docs/screenshots/library.png" width="90%" alt="The Scriptorium — the artifacts library grouped by pillar">
-</p>
-
-The whole thing lives behind an Apple-style scroll landing — the forest scene fixed, a glassmorphic sign-in card sliding up over it:
-
-<p align="center">
-  <img src="docs/screenshots/landing.png" width="90%" alt="Ekalavya landing page">
-</p>
+<details>
+<summary><b>On a phone</b></summary>
+<br>
+<table>
+<tr>
+<td width="25%"><img src="docs/screenshots/phone-chooser.jpg" alt="Chooser on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-arena.jpg" alt="The guru's reply on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-forest.jpg" alt="The forest map on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-overview.jpg" alt="Progress on a phone"></td>
+</tr>
+</table>
+</details>
 
 ## Why "Ekalavya"?
 
@@ -82,23 +136,6 @@ I keep coming back to that story because I'm an outsider to this field too — m
 - **Calibration scoring** — being confident *and wrong* (the illusion of knowing) costs you far more than an honest "I'm not sure."
 - **Learns from your real code** — point it at a repo (`eklavya scan PATH`) and it tailors your practice to the frameworks you actually use.
 - **Visual explanations** — Mermaid flowcharts/sequence/class/state diagrams and KaTeX maths, rendered inline.
-
-The **Arena** — a Socratic conversation on one side, a real code editor on the other. The tutor probes instead of hands over answers; you write the code and run it against hidden tests:
-
-<p align="center">
-  <img src="docs/screenshots/arena.png" width="90%" alt="The practice Arena — Socratic chat beside a live code editor">
-</p>
-
-<table>
-<tr>
-<td width="50%"><img src="docs/screenshots/modes.png" alt="Game-mode chooser — Gauntlet, Blitz, Boss fight, Mock, AI-enabled interview, Take-home"><br><sub><b>Choose your trial</b> — daily practice, the Gauntlet, Blitz, Boss fights, mock + AI-enabled interviews, take-homes.</sub></td>
-<td width="50%"><img src="docs/screenshots/forest-track.png" alt="Single-track forest — drilling into one pillar's concept chain"><br><sub><b>Drill into a grove</b> — one pillar's full concept chain, prereq-ordered along the path.</sub></td>
-</tr>
-<tr>
-<td><img src="docs/screenshots/settings.png" alt="Settings — provider selection, load-balancing, and the leaderboard opt-in"><br><sub><b>Settings</b> — pick a provider or Auto (load-balanced), and opt into the leaderboard with a handle.</sub></td>
-<td><img src="docs/screenshots/death.png" alt="Your Aim Faltered — the anti-cheat penalty overlay"><br><sub><b>Anti-cheat</b> — paste an AI's answer and the round is lost, Souls-style; type it yourself to reclaim your merit.</sub></td>
-</tr>
-</table>
 
 ## Architecture
 
