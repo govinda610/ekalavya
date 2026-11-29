@@ -72,3 +72,11 @@ def test_terminal_runs_safe_reads_without_asking_and_rejects_others_when_it_cann
     risky = {"command": "rm -rf profile.md", "explanation": ""}
     assert _approve_bash(None, safe) == "approve"
     assert _approve_bash(None, risky) == "reject"
+
+
+def test_several_waiting_commands_get_one_decision_each_and_all_must_be_safe():
+    from eklavya.agent import approval_is_safe, resume_with
+    safe = 'sqlite3 -readonly eklavya.db "SELECT 1"'
+    assert approval_is_safe({"commands": [{"command": safe}, {"command": safe}]})
+    assert not approval_is_safe({"commands": [{"command": safe}, {"command": "rm -rf x"}]})
+    assert resume_with("reject", 2).resume == {"decisions": [{"type": "reject"}, {"type": "reject"}]}

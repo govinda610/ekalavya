@@ -46,20 +46,10 @@ _MODE_LABEL = {"chat": "Free chat", "practice": "Practice session", "mock": "Moc
 
 
 def _pending_approval(agent, config) -> dict | None:
-    """If the agent paused for run_bash approval, return the command + explanation."""
-    try:
-        interrupts = getattr(agent.get_state(config), "interrupts", None) or ()
-    except Exception:
-        return None
-    if not interrupts:
-        return None
-    reqs = (interrupts[0].value or {}).get("action_requests") or []
-    if not reqs:
-        return None
-    args = reqs[0].get("args") or {}
-    return {"tool": reqs[0].get("name", "run_bash"),
-            "command": args.get("command", ""),
-            "explanation": args.get("explanation", "")}
+    """If the agent paused for run_bash approval, return the commands waiting (see agent.py)."""
+    from .agent import pending_bash_approval
+
+    return pending_bash_approval(agent, config)
 
 
 def client_ip(request) -> str:
@@ -393,9 +383,7 @@ def create_app():
     def _events(agent, config, thread, inputs):
         """One agent run (a new turn OR a resume): route tool activity to the trace,
         stream the reply, and pause for run_bash approval (auto-approving safe read-only ones)."""
-        from langgraph.types import Command
-
-        from .agent import is_safe_bash
+        from .agent import approval_is_safe, resume_with
         from .config import set_current_thread  # (the `config` param shadows the module here)
         from .verify import enabled as _verify_on, worth_checking
 
@@ -444,10 +432,18 @@ def create_app():
             approval = _pending_approval(agent, config)  # paused for run_bash?
             if not approval:
                 break
-            if is_safe_bash(approval.get("command", "")):  # safe read-only → run without asking
+            if approval_is_safe(approval):  # all safe read-only → run without asking
                 yield json.dumps({"autorun": approval}) + "\n"  # trace shows it ran, no prompt
-                current = Command(resume={"decisions": [{"type": "approve"}]})
+                current = resume_with("approve", approval["count"])
                 continue
+            # A file the tutor wrote before pausing (e.g. a visualiser) shows up now, not only
+            # after the learner answers the approval.
+            try:
+                from . import artifact_import
+
+                artifact_import.import_new()
+            except Exception:
+                _log.exception("artifact import failed")
             yield json.dumps({"approval": approval}) + "\n"
             yield json.dumps({"done": True, "paused": True}) + "\n"
             return
@@ -578,7 +574,7 @@ def create_app():
 
     @app.post("/api/resume")
     async def resume(request: Request):
-        from langgraph.types import Command
+        from .agent import resume_with
 
         body = await request.json()
         mode = body.get("mode", "practice")
@@ -586,8 +582,11 @@ def create_app():
         _require_owner(thread)
         decision = "approve" if body.get("decision") == "approve" else "reject"
         config = {"configurable": {"thread_id": thread}}
-        cmd = Command(resume={"decisions": [{"type": decision}]})
-        return StreamingResponse(_events(agent_for(mode), config, thread, cmd),
+        agent = agent_for(mode)
+        # One decision for every command the tutor is waiting on (it may ask for several at once).
+        waiting = _pending_approval(agent, config)
+        cmd = resume_with(decision, waiting["count"] if waiting else 1)
+        return StreamingResponse(_events(agent, config, thread, cmd),
                                  media_type="application/x-ndjson")
 
     @app.post("/api/truncate")
@@ -1383,6 +1382,7 @@ background:linear-gradient(180deg,var(--gold-bright),var(--gold) 55%,var(--gold-
 color:#2a1c07;border:none;border-radius:4px;padding:0 20px;font-weight:600;cursor:pointer;
 box-shadow:0 6px 20px -6px rgba(231,182,75,.55),inset 0 1px 0 rgba(255,255,255,.4);transition:.2s}
 button.send:hover{transform:translateY(-1px)}
+button.send.stop{background:rgba(6,9,20,.75);color:var(--gold-bright);border:1px solid var(--gold-deep);box-shadow:none}
 /* conversation controls (#36): rewind button + per-message edit + Esc-cancel note */
 button.rewind{font-family:var(--f-mono);letter-spacing:.08em;text-transform:uppercase;font-size:11px;
  background:rgba(6,9,20,.5);color:var(--parch-dim);border:1px solid var(--line-gold);border-radius:4px;
@@ -2764,7 +2764,7 @@ body.reduce-motion .atl-glow{animation:none}
         <input type="file" id="attachfile" hidden multiple onchange="attachFiles()" accept=".pdf,.txt,.md,.csv,.json,.py,.ipynb,.tex,.png,.jpg,.jpeg,.webp,.gif">
         <button class="attach" id="attachbtn" title="Attach a file (PDF, text, code, data, image)" aria-label="Attach a file" onclick="document.getElementById('attachfile').click()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <textarea id="chatin" rows="1" placeholder="type your answer…  (Shift+Enter for a new line)" autocomplete="off"></textarea>
-        <button class="send" onclick="sendChat()">Send</button>
+        <button class="send" onclick="sendOrStop()" aria-label="Send">Send</button>
       </div>
     </div>
     <div class="col">
@@ -4405,7 +4405,11 @@ async function consume(res, ui){
   }
 }
 let queued=null, queuedSubmit=false;
-function setBusy(on){ const b=document.querySelector('.inbar .send'); if(b){b.disabled=on;b.style.opacity=on?'.45':'';b.textContent=on?'…':'Send';} renderTurnCtl(); }
+// While the guru is replying the Send button becomes Stop (Esc does the same); a message typed
+// meanwhile is still queued with Enter.
+function setBusy(on){ const b=document.querySelector('.inbar .send'); if(b){b.classList.toggle('stop',on);b.textContent=on?'■ Stop':'Send';
+  b.setAttribute('aria-label',on?'Stop the reply':'Send');} renderTurnCtl(); }
+function sendOrStop(){ if(streaming){ cancelStream(); } else { sendChat(); } }
 // themed error card (template §5) — "The arrow found no wind" + Retry
 function addErrorCard(desc, onRetry){
   clearWelcome();

@@ -82,3 +82,19 @@ def test_chatstore_strips_the_session_context_from_titles_and_transcript():
     ctx = "[session context — 4m elapsed of a planned 30m · session #12 · today is Fri 2026-08-01]"
     assert chatstore._strip_ctx(ctx + "\n\nExplain closures.") == "Explain closures."
     assert chatstore._strip_ctx("no context here") == "no context here"
+
+
+def test_gap_is_measured_from_the_latest_visit_even_when_an_older_one_has_a_higher_id():
+    """Sessions merged in from another copy of the data get higher ids than newer ones."""
+    from datetime import datetime, timedelta, timezone
+
+    recent = (datetime.now(timezone.utc) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%S+00:00")
+    conn = connect()
+    conn.execute("INSERT INTO sessions(planned_min, started_at, last_active, ended_at) "
+                 "VALUES(30, ?, ?, ?)", (recent[:19].replace("T", " "), recent, recent))
+    conn.execute("INSERT INTO sessions(planned_min, started_at, last_active, ended_at) "
+                 "VALUES(30, '2020-01-01 10:00:00', '2020-01-01T11:00:00+00:00', NULL)")
+    conn.commit()
+    conn.close()
+    progress.ensure_session(30, "practice")
+    assert 2.5 < report.session_context()["gap_days"] < 3.5

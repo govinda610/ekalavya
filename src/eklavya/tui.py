@@ -417,9 +417,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
     Textual approval modal) whether to run it; the interrupt is then resumed with
     the matching decision. When `approve` is None (e.g. tests), commands are
     rejected — nothing runs without consent."""
-    from langgraph.types import Command
-
-    from .agent import is_safe_bash, pending_bash_approval
+    from .agent import approval_is_safe, pending_bash_approval, resume_with
 
     def stream(text: str):
         from .report import with_session_context
@@ -445,11 +443,11 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
                 break
             # Safe read-only commands (reading the learner's own state) run without asking, as
             # on the web and in the plain terminal; anything else asks.
-            ok = is_safe_bash(appr["command"]) or (
+            ok = approval_is_safe(appr) or (
                 approve(appr["command"], appr["explanation"]) if approve else False)
             decision = "approve" if ok else "reject"
             if not ok:
                 yield "\n\n_(command rejected — nothing ran)_\n"
-            inputs = Command(resume={"decisions": [{"type": decision}]})
+            inputs = resume_with(decision, appr.get("count", 1))
 
     return stream
