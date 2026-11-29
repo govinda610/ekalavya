@@ -62,7 +62,7 @@ def render() -> str:
     # goals with deadlines
     if goals:
         goal_html = "".join(
-            f'<div class="quest" onclick="this.classList.toggle(\'open\')" title="click to expand">'
+            f'<div class="quest {g["horizon"]}" onclick="this.classList.toggle(\'open\')" title="click to expand">'
             f'<span class="hz {g["horizon"]}">{g["horizon"]}</span>'
             f'<span class="qtext">{html.escape(g["text"])}</span>'
             + (f'<span class="muted qd">· {html.escape(g["deadline"])}</span>' if g.get("deadline") else "")
@@ -203,7 +203,9 @@ async function saveProfile(){{
 _PCSS = """
 /* Goals and the mastery map stack full width under the profile. Goals' cards flow in a
    responsive row so the card fills its width instead of sitting half-empty. */
+.wrap{max-width:1200px}   /* same width as the Overview */
 .pquests{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.pquests .quest.vision{grid-column:1/-1}   /* where it all leads: its own full row */
 h2 .grow{flex:1}
 .pbtn{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);background:rgba(6,9,20,.5);border:1px solid var(--line-soft);
   border-radius:6px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}
@@ -220,9 +222,9 @@ h2 .grow{flex:1}
 
 /* profile body: a short contents list beside the sections (sticky on desktop, folded on
    phones), and the text held to a readable measure */
-.playout{display:grid;grid-template-columns:220px minmax(0,1fr);gap:28px;align-items:start}
+.playout{display:grid;grid-template-columns:240px minmax(0,96ch);gap:32px;align-items:start;justify-content:center}
 .playout:has(.ptoc.hidden){grid-template-columns:minmax(0,1fr)}
-.pmain{max-width:76ch;min-width:0}
+.pmain{min-width:0}
 .ptitle{font-family:var(--f-display);font-size:22px;font-weight:700;color:var(--parch);margin:0 0 12px}
 .ptitle:empty{display:none}
 .ptoc{position:sticky;top:16px;border-right:1px solid var(--line-soft);padding-right:16px}

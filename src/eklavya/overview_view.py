@@ -760,6 +760,76 @@ def _chronicle(sessions: list[dict]) -> str:
 
 # --- journey band (timeline + achievements + heatmap + XP curve + chronicle) -
 
+def _activity_card(acts: dict[str, int]) -> str:
+    """The last 12 weeks as a week-by-weekday grid that fills the card, with month marks
+    above and the numbers that matter below (active days, longest run, this week)."""
+    today = date.today()
+    start = today - timedelta(days=today.weekday() + 7 * 11)  # a Monday, 12 weeks back
+    days = [start + timedelta(days=i) for i in range((today - start).days + 1)]
+    maxn = max((acts.get(d.isoformat(), 0) for d in days), default=0) or 1
+    cells = ""
+    for d in days:
+        n = acts.get(d.isoformat(), 0)
+        lvl = 0 if n == 0 else 1 + min(3, int(3 * n / maxn))
+        cells += (f'<div class="hc l{lvl}" title="{d.strftime("%a %d %b")}: '
+                  f'{n} {"activity" if n == 1 else "activities"}"></div>')
+    months = ""
+    for w in range(12):
+        monday = start + timedelta(weeks=w)
+        label = monday.strftime("%b") if w == 0 or monday.day <= 7 else ""
+        months += f'<span>{label}</span>'
+    active = [d for d in days if acts.get(d.isoformat(), 0)]
+    best = run = 0
+    for d in days:
+        run = run + 1 if acts.get(d.isoformat(), 0) else 0
+        best = max(best, run)
+    week = sum(1 for d in days[-(today.weekday() + 1):] if acts.get(d.isoformat(), 0))
+    return (f'<div class="act-grid"><div class="act-months">{months}</div>'
+            f'<div class="act-days"><span>Mon</span><span></span><span>Wed</span><span></span>'
+            f'<span>Fri</span><span></span><span></span></div><div class="act-cells">{cells}</div></div>'
+            f'<div class="act-stats"><div><b>{len(active)}</b><span>active days</span></div>'
+            f'<div><b>{best}</b><span>longest run</span></div>'
+            f'<div><b>{week}</b><span>this week</span></div></div>'
+            f'<div class="muted ov-note">last 12 weeks · each square is a day · brighter = more practice</div>')
+
+
+def _xp_card(curve: list[tuple[str, int]]) -> str:
+    """Cumulative XP as a filled area with its scale, dates and recent gain."""
+    if len(curve) < 2:
+        return '<div class="ov-spark-empty muted">your XP curve starts with your first graded drill</div>'
+    total = curve[-1][1]
+    cutoff = (date.today() - timedelta(days=30)).isoformat()
+    before = [xp for stamp, xp in curve if stamp[:10] < cutoff]
+    gained = total - (before[-1] if before else 0)
+    w, h = 300, 120
+    from datetime import datetime
+
+    def _t(stamp: str) -> float:
+        try:
+            return datetime.fromisoformat(stamp[:19].replace(" ", "T")).timestamp()
+        except ValueError:
+            return 0.0
+    t0, t1 = _t(curve[0][0]), _t(curve[-1][0])
+    span = (t1 - t0) or 1
+    # x by date, so a month-long gap shows as a flat stretch, not as steady growth
+    pts = [((_t(stamp) - t0) / span * w, h - 6 - xp / (total or 1) * (h - 16)) for stamp, xp in curve]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    area = f"0,{h} " + line + f" {w},{h}"
+    grid = "".join(f'<line x1="0" x2="{w}" y1="{h - 6 - f * (h - 16):.1f}" y2="{h - 6 - f * (h - 16):.1f}" '
+                   f'class="xp-gl"/>' for f in (0.5, 1.0))
+    first, last = curve[0][0][:10], curve[-1][0][:10]
+    return (f'<div class="xp-head"><b>{total:,}</b><span>XP total</span>'
+            f'<em>+{gained:,} in the last 30 days</em></div>'
+            f'<div class="xp-chart"><span class="xp-y top">{total:,}</span><span class="xp-y mid">{total // 2:,}</span>'
+            f'<svg viewBox="0 0 {w} {h}" preserveAspectRatio="none" aria-label="XP over time">'
+            f'<defs><linearGradient id="xpfill" x1="0" y1="0" x2="0" y2="1">'
+            f'<stop offset="0" stop-color="#e7b64b" stop-opacity=".38"/>'
+            f'<stop offset="1" stop-color="#e7b64b" stop-opacity="0"/></linearGradient></defs>{grid}'
+            f'<polygon points="{area}" fill="url(#xpfill)"/>'
+            f'<polyline points="{line}" fill="none" stroke="#e7b64b" stroke-width="2" vector-effect="non-scaling-stroke"/>'
+            f'</svg></div><div class="xp-x"><span>{first}</span><span>{last}</span></div>')
+
+
 def _journey_band(ov: dict) -> str:
     ms = journey.milestones()
     acts = journey.activity()
@@ -782,18 +852,8 @@ def _journey_band(ov: dict) -> str:
 
     ach_html = _badges(achs)
 
-    today = date.today()
-    start = today - timedelta(days=today.weekday() + 7 * 11)
-    maxn = max(acts.values(), default=1)
-    heat, d = "", start
-    while d <= today:
-        n = acts.get(d.isoformat(), 0)
-        op = 0.10 if n == 0 else 0.35 + 0.65 * min(1.0, n / maxn)
-        heat += f'<div class="hc" style="background:rgba(231,182,75,{op:.2f})" title="{d.isoformat()}: {n}"></div>'
-        d += timedelta(days=1)
-
-    spark = _spark([p[1] for p in curve], "#e7b64b",
-                   empty="your XP curve starts with your first graded drill")
+    activity_html = _activity_card(acts)
+    xp_html = _xp_card(curve)
 
     chronicle = _chronicle(ov["sessions"])
 
@@ -804,10 +864,8 @@ def _journey_band(ov: dict) -> str:
     <div class="ov-trio">
       <section class="card ov-timeline"><h2>{_icon("hourglass")} Milestones</h2>
         <div class="timeline">{timeline}</div></section>
-      <section class="card ov-activity"><h2>{_icon("calendar")} Activity</h2><div class="heat">{heat}</div>
-        <div class="muted ov-note">last 12 weeks · brighter = more practice</div></section>
-      <section class="card ov-xp"><h2>{_icon("trend")} XP over time</h2>{spark}
-        <div class="muted ov-note">total XP earned across your practice</div></section>
+      <section class="card ov-activity"><h2>{_icon("calendar")} Activity</h2>{activity_html}</section>
+      <section class="card ov-xp"><h2>{_icon("trend")} XP over time</h2>{xp_html}</section>
     </div>
     <section class="card ov-ach"><h2>{_icon("medal")} Achievements</h2>
       <div class="achgrid">{ach_html}</div></section>
@@ -951,9 +1009,28 @@ _OVCSS = """
 /* journey: three equal cards in one row, then achievements and the chronicle full width */
 .ov-trio{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:stretch}
 .ov-trio .card{display:flex;flex-direction:column}
-.ov-activity .heat{margin:auto 0;min-width:0}
 .ov-trio .ov-activity{overflow:visible}
-.ov-xp .ov-spark,.ov-xp .ov-spark-empty{margin:auto 0}
+.ov-xp .ov-spark-empty{margin:auto 0}
+.act-grid{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:4px 8px;margin-top:6px}
+.act-months{grid-column:2;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
+.act-days{grid-row:2;display:grid;grid-template-rows:repeat(7,1fr);gap:4px;font-family:var(--f-mono);font-size:9px;color:var(--parch-mute);align-items:center}
+.act-cells{grid-row:2;grid-column:2;display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(12,1fr);gap:4px}
+.act-cells .hc{aspect-ratio:1;width:100%;border-radius:3px;background:rgba(231,182,75,.07);border:1px solid rgba(231,182,75,.10)}
+.act-cells .hc.l1{background:rgba(231,182,75,.35)}.act-cells .hc.l2{background:rgba(231,182,75,.55)}
+.act-cells .hc.l3{background:rgba(231,182,75,.78)}.act-cells .hc.l4{background:#f7d98a;box-shadow:0 0 8px rgba(247,217,138,.45)}
+.act-stats,.xp-head{display:flex;gap:10px;margin-top:14px}
+.act-stats div{flex:1;background:var(--panel-inner);border:1px solid var(--line-soft);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
+.act-stats b,.xp-head b{font-family:var(--f-display);font-size:20px;color:var(--gold-bright);font-variant-numeric:tabular-nums}
+.act-stats span,.xp-head span{font-family:var(--f-mono);font-size:10px;letter-spacing:.04em;color:var(--parch-mute)}
+.xp-head{align-items:baseline;margin:6px 0 10px}
+.xp-head b{font-size:26px}
+.xp-head em{margin-left:auto;font-style:normal;font-family:var(--f-mono);font-size:11px;color:var(--peacock-bright)}
+.xp-chart{position:relative;flex:1;min-height:120px;padding-left:34px}
+.xp-chart svg{width:100%;height:100%;min-height:120px;display:block;border-bottom:1px solid var(--line-soft)}
+.xp-gl{stroke:rgba(231,182,75,.12);stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
+.xp-y{position:absolute;left:0;font-family:var(--f-mono);font-size:9px;color:var(--parch-mute)}
+.xp-y.top{top:0}.xp-y.mid{top:calc(50% - 6px)}
+.xp-x{display:flex;justify-content:space-between;padding-left:34px;margin-top:4px;font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
 .ov-note{font-size:11px;margin-top:8px}
 .ov-ach .achgrid{display:block}
 .ov-ach .badgegrid{grid-template-columns:repeat(3,minmax(0,1fr))}
