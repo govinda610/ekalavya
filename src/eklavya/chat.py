@@ -24,9 +24,9 @@ def _approve_bash(console: Console | None, appr: dict, status=None) -> str:
     """Approve a run_bash command: safe read-only ones (reading the learner's own state) run
     without asking, as on the web; anything else asks in the terminal (safe default: reject).
     The "thinking…" spinner is paused while asking so the question and the typed answer show."""
-    from .agent import is_safe_bash
+    from .agent import approval_is_safe
 
-    if is_safe_bash(appr.get("command", "")):
+    if approval_is_safe(appr):
         return "approve"
     if console is None:
         return "reject"
@@ -44,9 +44,7 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
              status=None) -> str:
     """Send one user message, return the agent's final reply text (with a self-check
     correction appended). Pauses for terminal approval when the agent calls run_bash."""
-    from langgraph.types import Command
-
-    from .agent import pending_bash_approval
+    from .agent import pending_bash_approval, resume_with
     from .report import with_session_context
     from .verify import selfcheck
 
@@ -58,7 +56,7 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
         if not appr:
             break
         decision = _approve_bash(console, appr, status)
-        inputs = Command(resume={"decisions": [{"type": decision}]})
+        inputs = resume_with(decision, appr.get("count", 1))
     reply = result["messages"][-1].text
     note = selfcheck(reply, context=user_text)  # what the learner asked → context-aware judge
     return reply + note if note else reply

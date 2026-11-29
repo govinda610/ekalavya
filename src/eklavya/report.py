@@ -847,9 +847,11 @@ def session_context() -> dict:
             "SELECT id, planned_min, started_at, last_active FROM sessions ORDER BY id DESC LIMIT 1"
         ).fetchone()
         total = conn.execute("SELECT COUNT(*) AS c FROM sessions").fetchone()["c"]
+        # The previous visit by TIME, not by row id: sessions merged in from another copy of
+        # the data get new, higher ids, so "id < current" can pick a months-old session.
         prev = conn.execute(
-            "SELECT id, started_at, last_active, ended_at FROM sessions "
-            "WHERE id < ? ORDER BY id DESC LIMIT 1", (cur["id"],)
+            "SELECT id, started_at, last_active, ended_at FROM sessions WHERE id != ? "
+            "ORDER BY datetime(COALESCE(last_active, started_at)) DESC LIMIT 1", (cur["id"],)
         ).fetchone() if cur else None
         last_topics: list[str] = []
         if prev:

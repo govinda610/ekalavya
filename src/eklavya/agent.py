@@ -258,7 +258,11 @@ def _is_readonly_sqlite(args: list[str]) -> bool:
 
 
 def pending_bash_approval(agent, config) -> dict | None:
-    """If the agent paused for run_bash approval, return {tool, command, explanation}; else None."""
+    """If the agent paused for run_bash approval, return what it wants to run; else None.
+
+    The model can ask for several commands in one turn, and the agent then waits for one
+    decision per command. `commands` lists them all and `count` says how many decisions the
+    resume must carry (see `resume_with`); `command`/`explanation` join them for display."""
     try:
         interrupts = getattr(agent.get_state(config), "interrupts", None) or ()
     except Exception:
@@ -268,9 +272,24 @@ def pending_bash_approval(agent, config) -> dict | None:
     reqs = (interrupts[0].value or {}).get("action_requests") or []
     if not reqs:
         return None
-    args = reqs[0].get("args") or {}
-    return {"tool": reqs[0].get("name", "run_bash"),
-            "command": args.get("command", ""), "explanation": args.get("explanation", "")}
+    commands = [{"command": (r.get("args") or {}).get("command", ""),
+                 "explanation": (r.get("args") or {}).get("explanation", "")} for r in reqs]
+    return {"tool": reqs[0].get("name", "run_bash"), "count": len(commands), "commands": commands,
+            "command": "\n".join(c["command"] for c in commands),
+            "explanation": " · ".join(c["explanation"] for c in commands if c["explanation"])}
+
+
+def approval_is_safe(approval: dict) -> bool:
+    """Every waiting command is a safe read-only one, so all can run without asking."""
+    commands = approval.get("commands") or [{"command": approval.get("command", "")}]
+    return all(is_safe_bash(c.get("command", "")) for c in commands)
+
+
+def resume_with(decision: str, count: int = 1):
+    """The resume command for a paused run: the same decision for each waiting command."""
+    from langgraph.types import Command
+
+    return Command(resume={"decisions": [{"type": decision}] * max(1, count)})
 
 
 def build_agent(system_prompt: str, tools: list, provider: str | None = None,
