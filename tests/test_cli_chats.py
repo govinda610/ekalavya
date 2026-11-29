@@ -64,3 +64,11 @@ def test_slash_chats():
 def test_slash_chats_prefix_matches():
     out = handle_slash("/ch")            # prefix → chats
     assert "No past chats yet" in out
+
+
+def test_terminal_runs_safe_reads_without_asking_and_rejects_others_when_it_cannot_ask():
+    from eklavya.chat import _approve_bash
+    safe = {"command": 'sqlite3 -readonly eklavya.db "SELECT concept FROM curriculum"', "explanation": ""}
+    risky = {"command": "rm -rf profile.md", "explanation": ""}
+    assert _approve_bash(None, safe) == "approve"
+    assert _approve_bash(None, risky) == "reject"

@@ -17,6 +17,7 @@ _COMMANDS = {
     "help": "list commands",
     "stats": "your streak, level, XP and mastery map",
     "goals": "your active goals",
+    "priorities": "what you're working on now, next and later, with the reason for each",
     "chats": "your past chats (resume with `eklavya resume <#>`)",
     "exit": "leave the session (progress is saved)",
 }
@@ -24,7 +25,7 @@ _COMMANDS = {
 
 def _help() -> str:
     lines = ["Commands — type `/` then the name (prefixes work, e.g. `/st`):"]
-    lines += [f"  /{name:<7} {desc}" for name, desc in _COMMANDS.items()]
+    lines += [f"  /{name:<11} {desc}" for name, desc in _COMMANDS.items()]
     return "\n".join(lines)
 
 
@@ -57,6 +58,21 @@ def handle_slash(text: str) -> str | None:
         from .tools import list_goals
 
         return "Your goals:\n" + list_goals()
+    if name == "priorities":
+        from .priorities import _LABELS, HORIZONS, list_priorities
+
+        chosen = [p for p in list_priorities() if p["horizon"]]
+        if not chosen:
+            return "No priorities set yet. Set them on the Priorities page, or ask the tutor."
+        lines = ["Your priorities:"]
+        for h in HORIZONS:
+            group = sorted((p for p in chosen if p["horizon"] == h), key=lambda p: p["rank"] or 0)
+            if group:
+                lines.append(f"\n{_LABELS[h]}")
+                for p in group:
+                    lines.append(f"  • {p['name']}" + (f" — {p['note']}" if p["note"] else ""))
+                    lines += [f"    ⚠ {w}" for w in p["warnings"]]
+        return "\n".join(lines)
     if name == "chats":
         from .chatstore import list_chats
 
