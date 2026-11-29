@@ -2152,6 +2152,19 @@ body.reduce-motion .atl-glow{animation:none}
  padding:2px 8px;font-size:13px;line-height:1;color:var(--parch-dim);transition:border-color .12s,transform .08s}
 .fbrow button:hover{border-color:var(--gold);transform:translateY(-1px)}
 .fbrow.done{color:var(--forest-lit)}
+/* Inside the guru's light parchment bubble the dark-theme washes above turn muddy grey with
+   low-contrast text, so the label, step list and feedback row get parchment inks instead. */
+.msg.ai .who{background:none;border:none;padding:0;border-radius:0}
+.msg.ai .trace{background:rgba(255,250,236,.55);border-color:#c6ac7d}
+.msg.ai .trace .tsum{color:#5f3d10}
+.msg.ai .trace .tsum:before{color:#8a5e1f}
+.msg.ai .trace[open] .tsum{color:#4a2f0c;border-bottom-color:#d6c296}
+.msg.ai .tline{color:#4a3a22}
+.msg.ai .tline.call{color:#7a4e10} .msg.ai .tline.res{color:#1d5552}
+.msg.ai .fbrow{color:#5c4a2a}
+.msg.ai .fbrow button{background:rgba(255,250,236,.7);border-color:#c6ac7d;color:#3d2c12}
+.msg.ai .fbrow button:hover{border-color:#8a5e1f}
+.msg.ai .fbrow.done{color:#2f5a2a}
 /* bash approval card */
 .approve{margin:2px 0 8px;border:1px solid var(--gold);border-radius:11px;background:linear-gradient(160deg,rgba(35,29,24,.9),rgba(20,15,8,.92));padding:14px 16px;box-shadow:0 10px 30px -12px rgba(231,182,75,.4)}
 .approve .ah{font-family:var(--f-title);letter-spacing:.02em;color:var(--gold-bright);font-size:13px;margin-bottom:8px}
