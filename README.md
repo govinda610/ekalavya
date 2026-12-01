@@ -39,9 +39,9 @@ print, and why? Confidence 1-3?
 </td>
 </tr>
 <tr>
-<td><code>eklavya serve</code><br><sub>chat, editor, canvas, forest map, progress</sub></td>
-<td><code>eklavya practice</code> · <code>eklavya tui</code><br><sub>the same tutor, the same record</sub></td>
-<td><code>claude mcp add ekalavya -- eklavya mcp</code><br><sub>Claude Code, Cursor or any MCP client teaches; Ekalavya keeps the score</sub></td>
+<td><code>eklavya serve</code><br>chat, editor, canvas, forest map, progress</td>
+<td><code>eklavya practice</code> · <code>eklavya tui</code><br>the same tutor, the same record</td>
+<td><code>claude mcp add ekalavya -- eklavya mcp</code><br>Claude Code, Cursor or any MCP client teaches; Ekalavya keeps the score</td>
 </tr>
 </table>
 
@@ -78,16 +78,16 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 
 <table>
 <tr>
-<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes, and 'Ekalavya picks'"></a><br><sub><b>What shall we work on?</b> Your Now groves, ten modes, or let Ekalavya pick your weakest spot. Back always returns here.</sub></td>
-<td width="50%"><a href="docs/screenshots/forest.jpg"><img src="docs/screenshots/forest.jpg" alt="The Forest of Mastery atlas"></a><br><sub><b>The Forest of Mastery.</b> Every track by stage, its prerequisites, what is learned, and where you are.</sub></td>
+<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes, and 'Ekalavya picks'"></a><br><b>What shall we work on?</b> Your Now groves, ten modes, or let Ekalavya pick your weakest spot. Back always returns here.</td>
+<td width="50%"><a href="docs/screenshots/forest.jpg"><img src="docs/screenshots/forest.jpg" alt="The Forest of Mastery atlas"></a><br><b>The Forest of Mastery.</b> Every track by stage, its prerequisites, what is learned, and where you are.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><sub><b>The Canvas.</b> Lessons and step-through visualisers the guru writes, kept in your library.</sub></td>
-<td><a href="docs/screenshots/priorities.jpg"><img src="docs/screenshots/priorities.jpg" alt="Priorities: vision, goals, and Now / Next / Later / Paused tracks"></a><br><sub><b>Priorities.</b> Worked back from your vision: Now, Next, Later and Paused, each with its reason.</sub></td>
+<td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><b>The Canvas.</b> Lessons and step-through visualisers the guru writes, kept in your library.</td>
+<td><a href="docs/screenshots/priorities.jpg"><img src="docs/screenshots/priorities.jpg" alt="Priorities: vision, goals, and Now / Next / Later / Paused tracks"></a><br><b>Priorities.</b> Worked back from your vision: Now, Next, Later and Paused, each with its reason.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/journey.jpg"><img src="docs/screenshots/journey.jpg" alt="Journey: milestones, a 12-week activity grid, and XP over time"></a><br><sub><b>Your journey.</b> Milestones, twelve weeks of activity, and XP plotted by date.</sub></td>
-<td><a href="docs/screenshots/pdf-notes.jpg"><img src="docs/screenshots/pdf-notes.jpg" alt="Reading a PDF with page notes beside it"></a><br><sub><b>Notes on your PDFs.</b> Read a book or paper and keep notes page by page; the tutor reads them too.</sub></td>
+<td><a href="docs/screenshots/journey.jpg"><img src="docs/screenshots/journey.jpg" alt="Journey: milestones, a 12-week activity grid, and XP over time"></a><br><b>Your journey.</b> Milestones, twelve weeks of activity, and XP plotted by date.</td>
+<td><a href="docs/screenshots/pdf-notes.jpg"><img src="docs/screenshots/pdf-notes.jpg" alt="Reading a PDF with page notes beside it"></a><br><b>Notes on your PDFs.</b> Read a book or paper and keep notes page by page; the tutor reads them too.</td>
 </tr>
 </table>
 
@@ -96,16 +96,16 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 <br>
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/overview.jpg" alt="Overview: rank, streak, unaided ability, calibration, today's quest and goals"><br><sub><b>Overview.</b> Rank, unaided ability, calibration, today's quest and your goals.</sub></td>
-<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Profile: what Ekalavya knows about you, editable"><br><sub><b>Profile.</b> What Ekalavya knows about you, as plain markdown you can edit.</sub></td>
+<td width="50%"><img src="docs/screenshots/overview.jpg" alt="Overview: rank, streak, unaided ability, calibration, today's quest and goals"><br><b>Overview.</b> Rank, unaided ability, calibration, today's quest and your goals.</td>
+<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Profile: what Ekalavya knows about you, editable"><br><b>Profile.</b> What Ekalavya knows about you, as plain markdown you can edit.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/library.jpg" alt="The Scriptorium: documents and artifacts by pillar"><br><sub><b>The Scriptorium.</b> Your PDFs, and everything the guru wrote, grouped by track.</sub></td>
-<td><img src="docs/screenshots/settings.jpg" alt="Settings: cheat penalty, motion, voice, provider and model"><br><sub><b>Settings.</b> Cheat penalty, guru voice, provider and model.</sub></td>
+<td><img src="docs/screenshots/library.jpg" alt="The Scriptorium: documents and artifacts by pillar"><br><b>The Scriptorium.</b> Your PDFs, and everything the guru wrote, grouped by track.</td>
+<td><img src="docs/screenshots/settings.jpg" alt="Settings: cheat penalty, motion, voice, provider and model"><br><b>Settings.</b> Cheat penalty, guru voice, provider and model.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><sub><b>Anti-cheat.</b> Paste an AI's answer and the round is lost; type it yourself to reclaim it.</sub></td>
-<td><img src="docs/screenshots/tui.jpg" alt="The full-screen terminal app"><br><sub><b>The terminal app.</b> <code>eklavya tui</code>: the same tutor with a built-in editor.</sub></td>
+<td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><b>Anti-cheat.</b> Paste an AI's answer and the round is lost; type it yourself to reclaim it.</td>
+<td><img src="docs/screenshots/tui.jpg" alt="The full-screen terminal app"><br><b>The terminal app.</b> <code>eklavya tui</code>: the same tutor with a built-in editor.</td>
 </tr>
 </table>
 </details>
