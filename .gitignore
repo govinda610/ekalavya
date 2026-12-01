@@ -49,3 +49,7 @@ backups/
 *.zip
 node_modules/
 *.log
+
+# Research notes stay local
+docs/research/
+docs/MODE_RESEARCH_*.md
