@@ -13,7 +13,7 @@
   <img src="https://img.shields.io/badge/python-3.11%20%7C%203.12-3776AB?logo=python&logoColor=white" alt="Python 3.11 | 3.12">
   <img src="https://img.shields.io/badge/license-MIT-green" alt="MIT License">
   <img src="https://img.shields.io/badge/agent-LangGraph%20%C2%B7%20deepagents-1C3C3C" alt="Built on LangGraph deepagents">
-  <img src="https://img.shields.io/badge/providers-GLM%20%C2%B7%20MiniMax%20%C2%B7%20Qwen%20%C2%B7%20Kimi-6E56CF" alt="Multi-provider">
+  <img src="https://img.shields.io/badge/providers-Claude%20%C2%B7%20OpenAI%20%C2%B7%20GLM%20%C2%B7%20MiniMax%20%C2%B7%20Qwen%20%C2%B7%20Kimi-6E56CF" alt="Multi-provider">
   <img src="https://img.shields.io/badge/MCP-server-orange" alt="MCP server">
 </p>
 
@@ -65,7 +65,7 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 🌳 **The Forest of Mastery** — a living skill-tree map, drawn live from your curriculum + attempts. Groves blossom as you master them, one lights up as your active focus, and a winding path climbs toward the temple. Not decoration: it *is* your progress.
 - 📐 **Effectiveness / IRT benchmark** — a **frozen item bank the tutor never teaches from** yields a stable ability score (Rasch/1PL θ) — the non-circular "am I really improving?" ruler, separate from the drills.
 - 📉 **AI-off vs AI-on gap tracking** — every attempt is tagged unaided or assisted, so you can watch your *unaided* accuracy trend and whether the gap is *closing*. The guardrail against dependency.
-- ⚖️ **Multi-provider with failover + load-balancing** — GLM, MiniMax, Qwen, and Kimi (all Anthropic-compatible). Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
+- ⚖️ **Multi-provider with failover + load-balancing** — Claude, OpenAI, GLM, MiniMax, Qwen and Kimi. Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
 - 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus blitz/gauntlet/boss drills.
 - 🧭 **Vision, goals and priorities** — you say where you want to end up (a *vision* with no deadline) and your long, medium and short goals. Tracks are set to Now, Next, Later or Paused, each with its reason, and practice draws from what is Now. A warning shows when a track sits ahead of its prerequisite, unless its reason already explains why.
 - 📚 **Artifacts library** (the Scriptorium) — durable lessons, code, HTML, and visuals the tutor authors, grouped by pillar and kept for you.
@@ -117,7 +117,7 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 <td><img src="docs/screenshots/settings.jpg" alt="Settings: cheat penalty, motion, voice, provider and model"><br><b>Settings.</b> Cheat penalty, guru voice, provider and model.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><b>Anti-cheat.</b> Paste an AI's answer and the round is lost; type it yourself to reclaim it.</td>
+<td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><b>Anti-cheat.</b> Paste a full solution into the editor or a drill chat (web, terminal, or reported over MCP) and the round is lost; type it yourself to reclaim it. It can be switched off, and then nothing is checked.</td>
 </tr>
 </table>
 </details>
@@ -170,7 +170,7 @@ I keep coming back to that story because I'm an outsider to this field too — m
         ▼                           ▼                           ▼
   Provider layer            Per-user SQLite              Frozen benchmark
   (providers.py)            $DATA_ROOT/users/<id>/       (never taught from)
-  GLM·MiniMax·Qwen·Kimi     eklavya.db + profile.md      θ ability ruler
+  Claude·OpenAI·GLM·Qwen…   eklavya.db + profile.md      θ ability ruler
   failover + balancing
 ```
 
@@ -212,7 +212,7 @@ With several accounts on one machine, pick one with `eklavya --user you@example.
 
 ### Providers
 
-All four speak the Anthropic API, so one client handles any of them — just a different base URL + token.
+GLM, MiniMax, Qwen and Kimi speak the Anthropic API, so the Claude client handles them with a different base URL and token. OpenAI uses its Responses API.
 
 | Provider | Env var | Default model |
 |---|---|---|
@@ -220,6 +220,10 @@ All four speak the Anthropic API, so one client handles any of them — just a d
 | MiniMax | `EKLAVYA_MINIMAX_API_KEY` | `MiniMax-M3` |
 | Qwen (Alibaba) | `EKLAVYA_QWEN_API_KEY` | `qwen3.8-flash` |
 | Kimi (Moonshot) | `EKLAVYA_KIMI_API_KEY` | `k3` |
+| Claude (Anthropic) | `EKLAVYA_ANTHROPIC_API_KEY` | `claude-opus-5-5` |
+| OpenAI | `EKLAVYA_OPENAI_API_KEY` | `gpt-6.2-sol` |
+
+Claude and OpenAI read only the `EKLAVYA_`-prefixed key, so an `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` you exported for other tools is never picked up and billed by surprise.
 
 Set **one** and it just works. Set **several** and a session automatically fails over to the next configured provider if one is down or rate-limited. Add **`EKLAVYA_BALANCE=1`** to also spread *new* sessions round-robin across providers (entry load-balancing); the failover chain is always on regardless.
 
@@ -272,6 +276,8 @@ Built-in providers, each read from the first env var that is set:
 | `minimax` | `EKLAVYA_MINIMAX_API_KEY`, `MINIMAX_API_KEY` |
 | `qwen` | `EKLAVYA_QWEN_API_KEY`, `QWEN_API_KEY`, `DASHSCOPE_API_KEY` |
 | `kimi` | `EKLAVYA_KIMI_API_KEY`, `KIMI_API_KEY`, `MOONSHOT_API_KEY` |
+| `claude` | `EKLAVYA_ANTHROPIC_API_KEY` |
+| `openai` | `EKLAVYA_OPENAI_API_KEY` |
 
 GLM is the default when its key is set; otherwise the first configured provider in `EKLAVYA_PROVIDER_ORDER` (default `glm,qwen,kimi,minimax`) is used, and the rest remain as failover.
 
@@ -303,7 +309,7 @@ Every variable is optional except a provider key. Full annotated list in [`.env.
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `EKLAVYA_GLM_API_KEY` / `EKLAVYA_MINIMAX_API_KEY` / `EKLAVYA_QWEN_API_KEY` / `EKLAVYA_KIMI_API_KEY` | Provider credentials (set ≥1) | — |
+| `EKLAVYA_GLM_API_KEY` / `EKLAVYA_MINIMAX_API_KEY` / `EKLAVYA_QWEN_API_KEY` / `EKLAVYA_KIMI_API_KEY` / `EKLAVYA_ANTHROPIC_API_KEY` / `EKLAVYA_OPENAI_API_KEY` | Provider credentials (set ≥1) | — |
 | `EKLAVYA_PROVIDER` | Default provider to teach with | `glm` |
 | `EKLAVYA_PROVIDERS` | Path to a custom `providers.json` | `<data root>/providers.json` |
 | `EKLAVYA_BALANCE` | Round-robin new sessions across providers | off |
