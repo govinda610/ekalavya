@@ -80,6 +80,33 @@ def _autoname(thread_id: str, kickoff: str | None) -> None:
         pass
 
 
+def _rest_of_paste() -> list[str]:
+    """Lines already waiting on stdin the instant one line was read: the rest of a multi-line
+    paste. (A typed line never has more queued behind it.)"""
+    import select
+    import sys
+
+    lines: list[str] = []
+    try:
+        while select.select([sys.stdin], [], [], 0.03)[0]:
+            line = sys.stdin.readline()
+            if not line:
+                break
+            lines.append(line.rstrip("\n"))
+    except (OSError, ValueError):  # not a real terminal (tests, pipes on some platforms)
+        pass
+    return lines
+
+
+def pasted_solution(text: str, burst_chars: int, mode: str | None) -> bool:
+    """Should this chat message trip the cheat penalty? Only when the penalty is on, in a drill
+    mode, and a single pasted burst dominates a message that defines a function or class."""
+    from . import progress, settings
+
+    return (settings.get_death_on_cheat() and (mode or "practice") in progress.CHAT_GUARDED_MODES
+            and progress.looks_pasted_into_chat(text, burst_chars))
+
+
 def chat_loop(agent, kickoff: str | None, console: Console | None = None,
               config: dict | None = None, mode: str | None = None,
               replay: list | None = None) -> None:
@@ -111,11 +138,24 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
     console.print("[dim](type your answer · /help for commands · /exit to leave)[/]\n")
     while True:
         try:
-            user = console.input("[bold green]you ›[/] ").strip()
+            first = console.input("[bold green]you ›[/] ")
         except (EOFError, KeyboardInterrupt):
             console.print("\n[dim]session paused. your progress is saved.[/]")
             break
+        rest = _rest_of_paste()  # a multi-line paste arrives as ONE message, not one per line
+        user = "\n".join([first, *rest]).strip()
         if not user:
+            continue
+        burst = len(user) if (rest or "\n" in first) else 0  # chars that arrived as one paste
+        if pasted_solution(user, burst, mode):
+            from . import progress
+
+            lost = progress.penalise("a full solution was pasted into the chat")["lost"]
+            console.print(Panel(f"[bold red]YOU DIED[/]\n\nA full solution was pasted into the chat.\n"
+                                f"Souls dropped: [red]-{lost} XP[/]. Streak broken.\n"
+                                "[dim]Type your answer yourself to reclaim them. "
+                                "`/penalty off` turns this check off.[/]",
+                                border_style="red", title="⚰  caught", title_align="left"))
             continue
         slash = handle_slash(user)
         if slash is not None:

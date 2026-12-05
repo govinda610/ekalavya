@@ -336,7 +336,7 @@ class EklavyaApp(App):
         code = editor.text.strip()
         if not code:
             return
-        if self.guard and progress.looks_pasted(code, self._biggest_paste):
+        if self.guard and self.death_on_cheat and progress.looks_pasted(code, self._biggest_paste):
             self._flag_cheat("a full solution was pasted into the editor")
             return  # keep the code on-screen — never wipe on a (possibly false) trigger
         editor.text = ""
@@ -356,9 +356,6 @@ class EklavyaApp(App):
     def _flag_cheat(self, reason: str) -> None:
         from . import progress
 
-        if not self.death_on_cheat:  # penalty off → a quiet note, no punishment, code untouched
-            self._write_agent(f"⚠ {reason} — noticed, but the penalty is off, so nothing happens.")
-            return
         result = progress.penalise(reason)
         self.history.append(("death", reason))
         self.query_one("#log", RichLog).write(

@@ -32,6 +32,19 @@ def build_server():
     init_db()
     server = FastMCP("Ekalavya", instructions=INSTRUCTIONS)
 
+    def _with_paste_penalty(result: str, pasted: bool) -> str:
+        # Over MCP we can't see keystrokes, so the connected assistant reports a paste
+        # (`pasted_solution`). With the cheat penalty on, that costs XP like a paste on the web;
+        # with it off, nothing happens.
+        from . import settings
+
+        if not (pasted and settings.get_death_on_cheat()):
+            return result
+        lost = progress.penalise("a pasted solution, reported over MCP")["lost"]
+        return (result + f"\nCheat penalty applied: -{lost} XP and the streak is broken, because the "
+                "learner pasted the solution. Tell them plainly; typing the next answer themselves "
+                "reclaims the XP.")
+
     @server.tool()
     def session_brief() -> str:
         """Call first. The learner's profile (vision, goals, standing instructions, notes from
@@ -74,10 +87,12 @@ def build_server():
         your own `reference`), numeric | symbolic | units | choice (needs `key`; `tolerance` JSON
         for numeric, e.g. '{"abs": 0.01}'), or proof | interpretation | explanation | essay (needs
         `prompt`, a model `reference` and a `rubric` list of {"id", "description"}). confidence:
-        1 guessing, 2 pretty sure, 3 certain. subject: coding, maths, stats, ml, ..."""
-        return tools.grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests,
+        1 guessing, 2 pretty sure, 3 certain. subject: coding, maths, stats, ml, ...
+        pasted_solution: True if the learner pasted a full solution instead of writing it
+        (when their cheat penalty is on, this costs XP and the streak)."""
+        return _with_paste_penalty(tools.grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests,
                            key, rubric, prompt, tolerance, subject, seconds, ai_off, hints_given,
-                           answers_revealed, pasted_solution, curriculum_concept)
+                           answers_revealed, pasted_solution, curriculum_concept), pasted_solution)
 
     @server.tool()
     def schedule_review(concept: str, note: str = "") -> str:
@@ -125,10 +140,11 @@ def build_server():
         `reference` solution first, then runs the learner's `code` in the sandbox and
         records the real verdict (rating + spaced-repetition + XP) in one step — the
         outcome can't be faked. Use for every code drill. axis: syntax_recall |
-        debugging | code_reading | api_memory | decomposition."""
-        return tools.grade_and_record(pillar, axis, concept, code, tests, confidence, reference, seconds,
+        debugging | code_reading | api_memory | decomposition. pasted_solution: True if the
+        learner pasted the code instead of writing it (costs XP when their penalty is on)."""
+        return _with_paste_penalty(tools.grade_and_record(pillar, axis, concept, code, tests, confidence, reference, seconds,
                                       hints_given=hints_given, answers_revealed=answers_revealed,
-                                      pasted_solution=pasted_solution)
+                                      pasted_solution=pasted_solution), pasted_solution)
 
     @server.tool()
     def record_attempt(pillar: str, axis: str, concept: str, confidence: int,
@@ -138,9 +154,9 @@ def build_server():
         """Record one NON-code graded attempt (conceptual / self-assessed): updates the
         rating, schedules the spaced-repetition review, logs it, and awards XP. axis is one
         of syntax_recall, debugging, code_reading, api_memory, decomposition."""
-        return tools.record_attempt(pillar, axis, concept, confidence, correct, seconds, ai_off,
+        return _with_paste_penalty(tools.record_attempt(pillar, axis, concept, confidence, correct, seconds, ai_off,
                                     hints_given=hints_given, answers_revealed=answers_revealed,
-                                    pasted_solution=pasted_solution)
+                                    pasted_solution=pasted_solution), pasted_solution)
 
     @server.tool()
     def review_ai_usage() -> str:
