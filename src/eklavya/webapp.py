@@ -383,7 +383,7 @@ def create_app():
     def _events(agent, config, thread, inputs):
         """One agent run (a new turn OR a resume): route tool activity to the trace,
         stream the reply, and pause for run_bash approval (auto-approving safe read-only ones)."""
-        from .agent import approval_is_safe, resume_with
+        from .agent import approval_is_safe, nested_model_output, resume_with
         from .config import set_current_thread  # (the `config` param shadows the module here)
         from .verify import enabled as _verify_on, worth_checking
 
@@ -404,6 +404,8 @@ def create_app():
         while True:
             try:
                 for chunk, _meta in agent.stream(current, config=config, stream_mode="messages"):
+                    if nested_model_output(chunk, _meta):
+                        continue  # a model called INSIDE a tool (e.g. the rubric judge): never the guru's words
                     # deepagents' documented routing: tool result / tool call → trace;
                     # the assistant's own text (an AI chunk with no tool call) → the bubble.
                     if getattr(chunk, "type", None) == "tool":

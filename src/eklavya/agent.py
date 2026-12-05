@@ -328,3 +328,13 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
         checkpointer=checkpointer,
         interrupt_on={"run_bash": {"allowed_decisions": ["approve", "reject"]}},  # human approval
     )
+
+
+def nested_model_output(chunk, meta) -> bool:
+    """True for a streamed AI chunk that came from a model called INSIDE a tool (the rubric
+    judge, the hint helper, ...) rather than from the tutor itself. LangGraph's "messages"
+    stream yields every chat-model call in the run, tagged with the graph node it ran in;
+    tutor text comes from the "model" node, tool internals from "tools". Tool results
+    themselves (type "tool") are not affected."""
+    return getattr(chunk, "type", "") != "tool" and (meta or {}).get("langgraph_node") == "tools"
+
