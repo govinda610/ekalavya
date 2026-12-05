@@ -16,7 +16,6 @@ from pathlib import Path
 _TMP = tempfile.mkdtemp(prefix="eklavya-iso-")
 os.environ["EKLAVYA_HOME"] = _TMP
 
-import pytest  # noqa: E402
 
 from eklavya import backups as bk  # noqa: E402
 from eklavya import chatstore, config, progress, settings, tools  # noqa: E402

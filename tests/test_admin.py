@@ -7,7 +7,6 @@ approve flips status→active (the user can then log in), reject removes the pen
 and an ACTIVE account is never affected by reject.
 """
 
-import os
 import tempfile
 from pathlib import Path
 

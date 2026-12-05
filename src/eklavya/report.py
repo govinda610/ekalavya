@@ -10,7 +10,6 @@ import sqlite3
 from . import progress, subjects
 from .db import connect
 from .scoring import level_of
-from .tools import AXES
 
 
 def grid(subject: str | None = None) -> dict:

@@ -152,7 +152,7 @@ def touch_streak(today: str | None = None) -> int:
 # probability of being right. Used to score calibration ("the illusion of knowing").
 # Shares scoring.CONFIDENCE_P (single source of truth) so the calibration Brier score and
 # the Elo-surprise update react to the SAME implied probabilities for a given attempt.
-from .scoring import CONFIDENCE_P as _CONF_P
+from .scoring import CONFIDENCE_P as _CONF_P  # noqa: E402
 
 
 def calibration(window: int = 50, subject: str | None = None) -> dict:

@@ -24,7 +24,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from . import config
-from .providers import configured_providers, get_provider
+from .providers import configured_providers
 
 
 # --- which providers to try, and in what order -----------------------------

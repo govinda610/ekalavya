@@ -218,7 +218,7 @@ def _messages(thread_id: str) -> list:
         return []
 
 
-import re as _re
+import re as _re  # noqa: E402  (kept beside the helpers that use it)
 
 # The private "[session context — …]" briefing (and the "[Learner preferences — …]" and
 # "[carryover — …]" blocks that may follow it) the app prepends to each user turn (#59/#88) is

@@ -98,7 +98,6 @@ def render() -> str:
     # hero stat ribbon — a game-HUD summary of the journey so far
     st = progress.stats()
     strong = _all("SELECT COUNT(*) AS n FROM ratings WHERE rating >= 1300")[0]["n"]
-    sessions = _all("SELECT COUNT(*) AS n FROM sessions")[0]["n"]
     cal = st.get("calibration") or {}
     clarity = "—" if cal.get("brier") is None else str(max(0, min(100, round((1 - cal["brier"]) * 100))))
     ribbon_cells = [
