@@ -65,6 +65,7 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 🌳 **The Forest of Mastery** — a living skill-tree map, drawn live from your curriculum + attempts. Groves blossom as you master them, one lights up as your active focus, and a winding path climbs toward the temple. Not decoration: it *is* your progress.
 - 📐 **Effectiveness / IRT benchmark** — a **frozen item bank the tutor never teaches from** yields a stable ability score (Rasch/1PL θ) — the non-circular "am I really improving?" ruler, separate from the drills.
 - 📉 **AI-off vs AI-on gap tracking** — every attempt is tagged unaided or assisted, so you can watch your *unaided* accuracy trend and whether the gap is *closing*. The guardrail against dependency.
+- 🟩 **A skill map coloured by evidence, not guesses** — each square is *untested* until you attempt it, then *learning*, *shaky* (your latest try was wrong), *solid* (right without help on two different days) or *mastered* (still right a month later). Onboarding's estimate only picks the starting difficulty; hover a square to see why it has its colour. XP is kept separate and only measures effort, so its ranks (Seeker → Regular → Committed → Devoted → Tireless → Unwavering) name how much you practise, never how good you are.
 - ⚖️ **Multi-provider with failover + load-balancing** — Claude, OpenAI, GLM, MiniMax, Qwen and Kimi. Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
 - 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus blitz/gauntlet/boss drills.
 - 🧭 **Vision, goals and priorities** — you say where you want to end up (a *vision* with no deadline) and your long, medium and short goals. Tracks are set to Now, Next, Later or Paused, each with its reason, and practice draws from what is Now. A warning shows when a track sits ahead of its prerequisite, unless its reason already explains why.
@@ -109,7 +110,7 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 <br>
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/overview.jpg" alt="Overview: rank, streak, unaided ability, calibration, today's quest and goals"><br><b>Overview.</b> Rank, unaided ability, calibration, today's quest and your goals.</td>
+<td width="50%"><img src="docs/screenshots/overview.jpg" alt="Overview: effort rank, streak, unaided ability, calibration, today's quest and goals"><br><b>Overview.</b> Effort rank, unaided ability, calibration, today's quest and your goals.</td>
 <td width="50%"><img src="docs/screenshots/profile.jpg" alt="Profile: what Ekalavya knows about you, editable"><br><b>Profile.</b> What Ekalavya knows about you, as plain markdown you can edit.</td>
 </tr>
 <tr>
