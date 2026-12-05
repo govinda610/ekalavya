@@ -100,3 +100,10 @@ def test_check_scene_turns_semantic_failures_into_errors_and_hints(monkeypatch):
     out = json.loads(tools.check_scene('{"template":"function_explorer"}'))
     assert not out["ok"] and out["errors"] == ["bars 'b' are not sorted"]
     assert out["repair_hints"] == ["sort largest first"] and "no unit" in out["warnings"]
+
+
+def test_run_bash_python_is_the_apps_own_interpreter(monkeypatch):
+    # An old Python first on the server's PATH (e.g. conda 3.9) must not be what the guru runs.
+    monkeypatch.setenv("PATH", "/usr/bin:/bin")
+    out = tools.run_bash("python3 -c 'import sys;print(sys.version_info[:2])'", "print the version")
+    assert out.strip() == str(tuple(__import__("sys").version_info[:2]))

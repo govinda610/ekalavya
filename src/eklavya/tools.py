@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -507,6 +508,10 @@ def run_bash(command: str, explanation: str) -> str:
     import os
     _secret = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
     safe_env = {k: v for k, v in os.environ.items() if not _secret.search(k)}
+    # `python`/`python3` in these commands must be the app's own interpreter (3.11+), not
+    # whatever older Python happens to sit first on the server's PATH (e.g. a conda 3.9).
+    py_dir = os.path.dirname(sys.executable)
+    safe_env["PATH"] = py_dir + os.pathsep + safe_env.get("PATH", "/usr/bin:/bin")
     try:
         r = subprocess.run(command, shell=True, cwd=str(workspace_dir()), env=safe_env,
                            capture_output=True, text=True, timeout=60)
