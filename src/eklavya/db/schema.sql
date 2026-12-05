@@ -7,7 +7,7 @@ PRAGMA foreign_keys = ON;
 
 -- The subject registry: one row per subject, declaring its axes, answer types, and
 -- benchmark tag. Seeded idempotently from subjects.py (the authoritative in-code
--- definition). See docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md §6.
+-- definition).
 CREATE TABLE IF NOT EXISTS subjects (
     id           INTEGER PRIMARY KEY,
     key          TEXT NOT NULL UNIQUE,     -- 'coding' | 'maths' | 'stats' | 'ml' | 'cs_theory' | ...

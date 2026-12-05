@@ -1,7 +1,7 @@
 /* ============================================================================
    Ekalavya · Forest of Mastery — 2D painterly MAP renderer (SVG)
    ----------------------------------------------------------------------------
-   A legible enchanted-forest MAP (per docs/design/FOREST_RENDER_FIX_SPEC.md §0.5)
+   A legible enchanted-forest MAP
    built to reference forest_bg.jpg: a luminous winding path from a foreground
    ENTRANCE up to a golden TEMPLE, ~18 named grove medallions each permanently
    labelled, prerequisite edges drawn between them, proscenium framing, night
@@ -510,7 +510,7 @@
     // fixed in flames() — the flicker class was overriding their positioning transform.)
     const glow = el('circle', { cx: tp.x, cy: tp.y + 6, r: (110 + pct * 70).toFixed(0), fill: 'url(#templeGlow)', opacity: (0.5 + pct * 0.5).toFixed(2) }, g);
     if (!reduced) anim(glow, 'opacity', (0.5 + pct * 0.5).toFixed(2), (0.4 + pct * 0.32).toFixed(2), '6s');
-    // ── SVARGA-DWĀRA CITADEL (ported from docs/design/temple_final.html) ─────────
+    // ── SVARGA-DWĀRA CITADEL (ported from the temple design mock) ─────────
     // The goal citadel: a Puri-style deul (curved shikhara + ribbed amalaka stack +
     // Nila-chakra + streaming flag) flanked by Siddhivinayak cluster-spires and Meenakshi
     // gopurams, fronted by an Angkor colonnade wall of relief-panel devatās, and the great

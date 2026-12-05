@@ -218,7 +218,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _add_col(conn, "attempts", "pillar", "TEXT")
     _add_col(conn, "attempts", "axis", "TEXT")
     _optional_step(conn, "attempt_cells", _backfill_attempt_cells)
-    # === Unified Subject Framework (docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md) ===
+    # === Unified Subject Framework (see subjects.py) ===
     # Additive + guarded + reversible: create the registry tables, add `subject`/answer_type/
     # score columns (backfilling legacy rows to 'coding'), and rebuild `ratings` (UNIQUE change +
     # legacy axis remap) via copy-verify-swap that KEEPS the old table until parity is confirmed.

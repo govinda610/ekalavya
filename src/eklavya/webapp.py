@@ -5145,7 +5145,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
 # --- shared cinematic hero scene (Option E) --------------------------------
 # The lone Bhil archer repeatedly drawing and loosing arrows at a distant target beside the
 # clay statue of Droṇa under a spinning sun (MISS, MISS, then HIT + a celebration burst).
-# The SVG below is copied VERBATIM from docs/design/E_merged/index.html (scene lines 913–1156);
+# The SVG below is copied VERBATIM from the "Option E" design mock (scene lines 913–1156);
 # only `preserveAspectRatio` is parameterised so the same scene fills a full-viewport slice.
 # `_HERO_JS` is the verbatim driving IIFE (source lines 2620–2755) wrapped in a <script>.
 # One scene instance per page → no duplicate-id collisions across pages.
@@ -5399,7 +5399,7 @@ def _hero_scene(preserve: str) -> str:
     )
 
 
-# The verbatim shot-loop IIFE (docs/design/E_merged/index.html lines 2620–2755), wrapped in a
+# The verbatim shot-loop IIFE (the "Option E" mock, lines 2620–2755), wrapped in a
 # <script>. Drives the draw → loose → fly → hit/miss cycle via the Web Animations API.
 _HERO_JS = r"""<script>
 (function(){
@@ -5583,7 +5583,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
 .scroll{position:relative;z-index:1}
 /* a thin brand bar floating over the top of the hero (transparent, never competes with the wordmark) */
 .land-nav{position:absolute;top:0;left:0;right:0;z-index:5;border-bottom:0;background:transparent;padding:20px clamp(26px,6vw,90px)}
-/* HERO — the rich Option E hero, full-viewport, copy pinned to the bottom-left like docs/design/E_merged */
+/* HERO — the rich Option E hero, full-viewport, copy pinned to the bottom-left like the Option E mock */
 .auth-hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end}
 .auth-hero .hero-copy{max-width:1000px}
 /* AUTH — a full-viewport section that slides its glassmorphic card UP over the same scene */
@@ -5648,7 +5648,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
 
   <!-- ============================================================
        HERO — the RICH Option E hero (identical to /welcome), over the
-       FIXED animated scene. docs/design/E_merged/index.html · hero-copy.
+       FIXED animated scene. the Option E mock · hero-copy.
        ============================================================ -->
   <header class="auth-hero" id="hero">
     <!-- rotating yantra behind (from Option E) -->
@@ -5773,7 +5773,7 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 """ + _HEAD + r"""
 <style>body{padding:0;min-height:100vh}
 /* the landing sits ON the hero itself — the animated Option E scene fills the hero band,
-   the copy is pinned to the bottom, exactly as in docs/design/E_merged/index.html. The
+   the copy is pinned to the bottom, exactly as in the Option E mock. The
    shared .landing indigo ground carries the section below the hero (feature cards). */
 /* a fixed brand bar floats over the top of the full-bleed hero (Option E has no nav; we add a
    thin one for auth entry, kept transparent so it never competes with the giant wordmark) */
@@ -5790,7 +5790,7 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 
   <!-- ============================================================
        HERO — FULL-BLEED · DYNAMIC (Option E, ported verbatim)
-       docs/design/E_merged/index.html · <header class="hero"> …
+       the Option E mock · <header class="hero"> …
        ============================================================ -->
   <header class="hero">
     <!-- rotating yantra behind (from Option E) -->

@@ -1,6 +1,6 @@
 """Deterministic, ground-truth graders — the tamper-proof path for non-code answers.
 
-docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md §5. These extend the tamper-proof guarantee of
+These extend the tamper-proof guarantee of
 the code sandbox (tools.grade_and_record) to maths and stats: each grader does ONE
 deterministic thing with NO LLM in the loop, so the model can't fake the outcome — the
 grader decides truth, not the tutor. Every grader returns a `GradeResult` with a
