@@ -359,3 +359,9 @@ def test_first_run_greys_out_weakest_spot_and_labels_onboarding():
     assert "window._firstRun=!!c.first_run" in page
     assert "pk.disabled=!!window._firstRun" in page and "after onboarding" in page
     assert "mode==='onboard' ? 'Onboarding'" in page
+
+
+def test_settings_offers_redo_onboarding():
+    from starlette.testclient import TestClient
+    page = TestClient(create_app()).get("/").text
+    assert "function redoOnboarding()" in page and "/api/onboarding/redo" in page

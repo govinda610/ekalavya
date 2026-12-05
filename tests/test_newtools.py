@@ -107,3 +107,27 @@ def test_run_bash_python_is_the_apps_own_interpreter(monkeypatch):
     monkeypatch.setenv("PATH", "/usr/bin:/bin")
     out = tools.run_bash("python3 -c 'import sys;print(sys.version_info[:2])'", "print the version")
     assert out.strip() == str(tuple(__import__("sys").version_info[:2]))
+
+
+def test_redo_onboarding_keeps_earned_ratings_and_retires_goals():
+    from eklavya.db import connect
+    tools.record_attempt(pillar="Python Fundamentals", axis="recall", concept="dicts",
+                         correct=True, confidence=3, seconds=30)
+    c = connect()
+    earned = c.execute("SELECT rating FROM ratings").fetchone()["rating"]
+    c.close()
+    tools.save_baseline(goals=[{"horizon": "short", "text": "old goal"}])
+    assert tools.retire_goals_for_redo() == 1
+    # the redo's self-reported baseline must not overwrite the earned cell...
+    tools.save_baseline(ratings=[{"pillar": "Python Fundamentals", "axis": "recall", "level": "gap"},
+                                 {"pillar": "Python Fundamentals", "axis": "debugging", "level": "familiar"}],
+                        goals=[{"horizon": "short", "text": "new goal"}])
+    c = connect()
+    try:
+        rows = {r["axis"]: r["rating"] for r in c.execute("SELECT axis, rating FROM ratings")}
+        assert rows["recall"] == earned            # earned through a graded attempt: kept
+        assert rows["debugging"] == 1150.0         # untouched cell: baseline applies
+        goals = {r["text"]: r["status"] for r in c.execute("SELECT text, status FROM goals")}
+        assert goals == {"old goal": "dropped", "new goal": "active"}  # retired, not deleted
+    finally:
+        c.close()

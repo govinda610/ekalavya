@@ -121,8 +121,12 @@ def set_baseline_rating(pillar: str, axis: str, level: str, subject: str = DEFAU
             """INSERT INTO ratings(pillar_id, axis, subject, rating, confidence, first_seen, last_practiced)
                VALUES(?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(pillar_id, axis, subject)
-               DO UPDATE SET rating = excluded.rating, last_practiced = excluded.last_practiced""",
-            (pid, axis, subject, LEVELS[level], 0.3, _now(), _now()),
+               DO UPDATE SET rating = excluded.rating, last_practiced = excluded.last_practiced
+               -- a self-reported level never overwrites a cell earned through graded attempts
+               -- (e.g. when onboarding is redone): only cells with no rating history are reset
+               WHERE NOT EXISTS (SELECT 1 FROM rating_history h
+                                 WHERE h.pillar = ? AND h.axis = ? AND h.subject = ?)""",
+            (pid, axis, subject, LEVELS[level], 0.3, _now(), _now(), pillar.strip(), axis, subject),
         )
         conn.commit()
     finally:
@@ -195,6 +199,19 @@ def mastery_summary() -> str:
         return "(no ratings yet)"
     lines = [f"- {r['pillar']} / {r['axis']}: {inv.get(r['rating'], round(r['rating']))}" for r in rows]
     return "\n".join(lines)
+
+
+def retire_goals_for_redo() -> int:
+    """Before onboarding is redone: back up, then mark every active goal 'dropped' (kept, not
+    deleted) so the fresh interview's goals don't pile up on top of the old ones."""
+    _guard_destructive("redo onboarding")
+    conn = connect()
+    try:
+        n = conn.execute("UPDATE goals SET status = 'dropped' WHERE status = 'active'").rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    return n
 
 
 def list_goals() -> str:
