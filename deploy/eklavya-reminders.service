@@ -1,0 +1,23 @@
+# One pass of the review-reminder emails (`eklavya reminders`). Started daily by
+# eklavya-reminders.timer. Same user, data root and env file as eklavya.service.
+# Install: sudo cp deploy/eklavya-reminders.{service,timer} /etc/systemd/system/
+#          sudo systemctl daemon-reload && sudo systemctl enable --now eklavya-reminders.timer
+# Check:   sudo -u eklavya ... eklavya reminders --dry-run   (lists what would be sent)
+
+[Unit]
+Description=Ekalavya review-reminder emails (one pass)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=eklavya
+WorkingDirectory=/opt/eklavya/app
+Environment=EKLAVYA_DEPLOYED=1
+Environment=EKLAVYA_DATA_ROOT=/var/lib/eklavya
+# needs EKLAVYA_SECRET_KEY (signs the unsubscribe links), SMTP_* and EKLAVYA_PUBLIC_URL
+EnvironmentFile=/etc/eklavya.env
+ExecStart=/opt/eklavya/.local/bin/uv run eklavya reminders
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/eklavya
+PrivateTmp=true

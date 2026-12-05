@@ -145,7 +145,7 @@ I keep coming back to that story because I'm an outsider to this field too — m
 ## Also in the box
 
 - A one-time **Socratic onboarding** that maps where you're strong, where you're weak, and what you're building.
-- **Spaced repetition (FSRS)** so concepts come back exactly when you're about to forget them.
+- **Spaced repetition (FSRS)** so concepts come back exactly when you're about to forget them. A review queue shows what's due (web, `/reviews` in the terminal, `review_queue` over MCP), and an opt-in daily email tells you when reviews are waiting.
 - **Calibration scoring** — being confident *and wrong* (the illusion of knowing) costs you far more than an honest "I'm not sure."
 - **Learns from your real code** — point it at a repo (`eklavya scan PATH`) and it tailors your practice to the frameworks you actually use.
 - **Visual explanations** — Mermaid flowcharts/sequence/class/state diagrams and KaTeX maths, rendered inline.

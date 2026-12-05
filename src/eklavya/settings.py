@@ -19,6 +19,7 @@ _DEFAULTS = {
     "provider": None,
     "model": None,               # model id for the chosen provider; None → the provider's default
     "research_consent": False,   # opt-in: use my data for effectiveness research (Tier 2)
+    "review_emails": False,      # opt-in: a short email on days spaced reviews are due
 }
 
 
@@ -57,7 +58,7 @@ def update(**changes) -> dict:
                 data[key] = new
             elif key == "model":
                 data[key] = str(changes[key]).strip()[:200] or None
-            elif key in ("death_on_cheat", "reduced_motion", "guru_voice"):
+            elif key in ("death_on_cheat", "reduced_motion", "guru_voice", "review_emails"):
                 data[key] = bool(changes[key])
     _save(data)
     return data
@@ -89,3 +90,18 @@ def get_provider() -> str | None:
 
 def get_model() -> str | None:
     return _load().get("model")
+
+
+def get_review_emails() -> bool:
+    return bool(_load().get("review_emails", False))
+
+
+def last_review_email() -> str | None:
+    """When the last review reminder went out (ISO, UTC), or None."""
+    return _load().get("last_review_email")
+
+
+def mark_review_email_sent(when: str) -> None:
+    data = _load()
+    data["last_review_email"] = when
+    _save(data)
