@@ -35,6 +35,15 @@ class Provider:
     # The most output tokens one reply may use (thinking included), from the provider's docs.
     # build_chat_model(max_tokens=MAX_OUTPUT) sends this instead of a fixed cap of our own.
     max_output: int = 32_768
+    # Which wire protocol: "anthropic" (Messages API, incl. the compatible GLM/MiniMax/Qwen/Kimi
+    # endpoints) or "openai" (OpenAI's Responses API).
+    api: str = "anthropic"
+    # False for models that reject sampling settings (current Claude and OpenAI reasoning models
+    # 400 on temperature/top_p/top_k): build_chat_model drops them instead of failing the call.
+    sampling: bool = True
+    # Smallest max_tokens worth sending. Models that always think spend output tokens on that
+    # first, so a tiny cap (e.g. the 900-token judge) would leave no room for the answer.
+    min_output: int = 0
 
     def token(self) -> str | None:
         for name in self.token_env:
@@ -89,6 +98,31 @@ PROVIDERS: dict[str, Provider] = {
         token_env=("EKLAVYA_KIMI_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY"),
         default_model="k3",
         models=("k3", "k3-256k", "kimi-for-coding", "kimi-for-coding-highspeed"),
+    ),
+    # Claude and OpenAI read ONLY their Eklavya-prefixed key, never a plain ANTHROPIC_API_KEY /
+    # OPENAI_API_KEY already exported for other tools: otherwise that key would silently join
+    # the failover chain and start billing. Setting the prefixed key is the opt-in.
+    "claude": Provider(
+        key="claude",
+        label="Claude (Anthropic)",
+        base_url="https://api.anthropic.com",
+        token_env=("EKLAVYA_ANTHROPIC_API_KEY",),
+        default_model="claude-opus-5-5",
+        max_output=128_000,  # Anthropic docs: 128K max output on all four current models
+        sampling=False,      # sampling params return a 400 on current Claude models
+        min_output=8_000,    # thinking is always on, and it shares the output budget
+        models=("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1"),
+    ),
+    "openai": Provider(
+        key="openai",
+        label="OpenAI",
+        base_url="https://api.openai.com",
+        token_env=("EKLAVYA_OPENAI_API_KEY",),
+        default_model="gpt-6.2-sol",  # OpenAI's balance of intelligence and cost
+        api="openai",
+        sampling=False,      # reasoning models reject temperature
+        min_output=8_000,    # reasoning tokens count toward the output cap
+        models=("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna"),
     ),
 }
 
@@ -196,6 +230,8 @@ def _fetch_model_ids(provider: Provider, token: str) -> list[str]:
             if not (body.get("has_more") and body.get("last_id")):
                 break
             params = {"limit": 100, "after_id": body["last_id"]}
+    if provider.api == "openai":  # OpenAI also lists embedding/speech/image models: keep chat ones
+        ids = [i for i in ids if i.startswith("gpt-")]
     return ids
 
 
@@ -258,14 +294,30 @@ def build_chat_model(provider_key: str | None = None, model: str | None = None, 
     providers mid-conversation is just calling a different model with the same
     message history.
     """
-    from langchain_anthropic import ChatAnthropic
-
     provider = get_provider(provider_key)
     token = provider.token()
     if not token:
         raise RuntimeError(f"{provider.label} is not configured (set {provider.token_env[0]}).")
     if kwargs.get("max_tokens") == MAX_OUTPUT:
         kwargs["max_tokens"] = provider.max_output
+    if kwargs.get("max_tokens") and kwargs["max_tokens"] < provider.min_output:
+        kwargs["max_tokens"] = provider.min_output
+    if not provider.sampling:
+        for name in ("temperature", "top_p", "top_k"):
+            kwargs.pop(name, None)
+    if provider.api == "openai":
+        from langchain_openai import ChatOpenAI
+
+        # The Responses API: OpenAI's current models only call tools there.
+        return ChatOpenAI(
+            model=model or provider.default_model,
+            base_url=f"{provider.base_url}/v1",
+            api_key=token,
+            use_responses_api=True,
+            **kwargs,
+        )
+    from langchain_anthropic import ChatAnthropic
+
     return ChatAnthropic(
         model=model or provider.default_model,
         base_url=provider.base_url,
