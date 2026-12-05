@@ -9,8 +9,8 @@ truth, no new metric store — then RESTORE the previous binding in a ``finally`
 never cross. A board row carries ONLY the handle + numeric columns; email / real name / uid
 never leave this module.
 
-The **Eklavya Score** is a transparent composite (see docs/design/LEADERBOARD_SPEC.md §
-"Eklavya Score"). Every normalisation constant lives in ``_NORM`` below so the whole
+The **Eklavya Score** is a transparent composite (weights in the README,
+under "Opt-in leaderboard"). Every normalisation constant lives in ``_NORM`` below so the whole
 weighting is retunable in one place once real user data exists.
 """
 

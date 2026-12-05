@@ -1,8 +1,8 @@
 """The subject registry — the single source of truth for what subjects exist, which
 axes each measures, and what answer types (graders) each admits.
 
-Design: docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md (Option C — a universal competency
-CORE every subject shares, PLUS per-subject extension axes). This module is pure,
+Design: a universal competency
+CORE every subject shares, plus per-subject extension axes. This module is pure,
 in-code data + small helpers — no DB, no LLM — so it's trivially testable and imported
 freely. The `subjects`/`axes` tables (db/schema.sql) are SEEDED from this registry
 idempotently; this module stays the authoritative definition.
