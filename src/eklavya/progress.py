@@ -27,6 +27,17 @@ def looks_pasted(code: str, biggest_paste: int) -> bool:
     return bool(re.search(r"\b(def|return|for|while|class|import)\b|[={}()]", code))
 
 
+# Modes where a solution pasted into the CHAT counts as cheating. Not free chat, take-homes,
+# campaigns, onboarding or the AI-enabled interview: pasting your own code there is normal.
+CHAT_GUARDED_MODES = frozenset({"practice", "gauntlet", "blitz", "boss", "mock"})
+
+
+def looks_pasted_into_chat(text: str, biggest_paste: int) -> bool:
+    """A chat message is a pasted solution only when a big paste dominates it AND it defines
+    a function or class, so a pasted error message or question never counts."""
+    return looks_pasted(text, biggest_paste) and bool(re.search(r"\b(def|class)\s+\w+", text or ""))
+
+
 def _get(conn, key: str, default: str | None = None) -> str | None:
     row = conn.execute("SELECT value FROM meta WHERE key = ?", (key,)).fetchone()
     return row["value"] if row else default

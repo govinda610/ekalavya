@@ -3080,6 +3080,11 @@ function looksPasted(code, biggest){
   if(biggest < 0.6*code.length) return false;
   return /\b(def|return|for|while|class|import)\b|[={}()]/.test(code);
 }
+// the chat box: same rule, but only in drill modes and only for a message that defines a function
+// or class (mirror of progress.looks_pasted_into_chat / CHAT_GUARDED_MODES)
+let biggestChatPaste = 0;
+const CHAT_GUARDED = new Set(['practice','gauntlet','blitz','boss','mock']);
+function looksChatPasted(text, biggest){ return looksPasted(text, biggest) && /\b(def|class)\s+\w+/.test(text||''); }
 let lastSentCode = '';   // editor code the agent has already seen this chat — avoids re-sending unchanged code
 function editorCode(){ if(!editor) return ''; const c=editor.getValue(); return c.trim()===STUB.trim()?'':c; }
 
@@ -4241,11 +4246,8 @@ function showReclaim(amt){ const r=document.getElementById('reclaim');
   document.getElementById('reclaimn').textContent="+"+amt+" XP restored"; r.classList.add('on');
   setTimeout(()=>r.classList.remove('on'),2800); }
 function flagCheat(reason){
-  // NEVER wipe the editor — the learner's work always stays.
-  if(!deathOnCheat){                 // penalty disabled → a quiet note, no punishment
-    addMsg('ai','<span class="dim">⚠ '+reason+" — noticed, but the penalty is off, so nothing happens.</span>");
-    return;
-  }
+  // NEVER wipe the editor — the learner's work always stays. Only called when the penalty is on:
+  // with it off, nothing is checked at all.
   fetch('/api/penalise',{method:'POST'}).then(r=>r.json()).then(d=>{
     document.getElementById('deathsub').innerHTML =
       reason+". Streak broken. <span class='dim'>Your code is untouched.</span>";
@@ -4609,6 +4611,10 @@ function sendChat(){
   const inp=document.getElementById('chatin');
   if(_attached.some(a=>a.busy)) return;  // wait for uploads to finish
   const note=_attachNote(); const t=(inp.value.trim()||(note?'Please look at the attached file.':''))+note; if(!t.trim())return;
+  if(deathOnCheat && CHAT_GUARDED.has(mode) && looksChatPasted(inp.value, biggestChatPaste)){
+    flagCheat('A full solution was pasted into the chat'); return;   // the text stays in the box
+  }
+  biggestChatPaste = 0;
   _attached=[]; _renderAttached();
   inp.value=''; inp.style.height='auto'; const you=addMsg('you', renderYou(t)).closest('.msg');
   const turn={text:t, you, ai:null};
@@ -4680,7 +4686,10 @@ async function runCode(){
   }catch(e){ renderRunPane({ok:false, exit_code:'—', seconds:'0', stderr:"Couldn't reach the sandbox — try again."}); }
 }
 (function(){const ta=document.getElementById('chatin');
-  ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,150)+'px';});
+  ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,150)+'px';
+    if(ta.value.length < biggestChatPaste) biggestChatPaste=0;});   // pasted block deleted → forget it
+  ta.addEventListener('paste',e=>{ const n=((e.clipboardData&&e.clipboardData.getData('text'))||'').length;
+    if(n>biggestChatPaste) biggestChatPaste=n; });                  // measure only; judged on send
   ta.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendChat();} });
 })();
 // Single Escape handler with precedence: an OPEN overlay (mode chooser, chat drawer) is
@@ -4704,7 +4713,7 @@ function submitCode(){
   if(streaming){ queuedSubmit=true; flashSubmit('✓ queued…'); return; }  // sends after the current reply, not silently dropped
   flashSubmit('✓ Submit code');
   const guarded = (mode!=='aiinterview' && mode!=='onboard');  // no anti-cheat in AI-interview or onboarding
-  if(guarded && looksPasted(code, biggestPaste)){             // a big paste dominates → flag, but keep the code
+  if(guarded && deathOnCheat && looksPasted(code, biggestPaste)){  // penalty on + a big paste dominates → flag, keep the code
     flagCheat('A full solution was pasted into the editor'); return;
   }
   if(guarded){
@@ -4774,7 +4783,7 @@ function sendAssist(){
 document.getElementById('assin').addEventListener('keydown',e=>{if(e.key==='Enter')sendAssist();});
 
 function newSession(){
-  mode=document.getElementById('mode').value; thread=crypto.randomUUID(); biggestPaste=0; lastSentCode='';
+  mode=document.getElementById('mode').value; thread=crypto.randomUUID(); biggestPaste=0; biggestChatPaste=0; lastSentCode='';
   turns=[]; renderTurnCtl();
   if(editor) editor.setValue(STUB);
   const et=document.getElementById('edtests'); if(et) et.classList.add('hidden');   // drop stale run output

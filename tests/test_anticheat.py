@@ -91,7 +91,7 @@ async def test_small_paste_is_not_flagged():
         assert any("prices" in s for s in sent)  # sent normally
 
 
-async def test_penalty_off_shows_note_without_dropping_xp():
+async def test_penalty_off_means_nothing_is_checked():
     sent = []
     app = EklavyaApp(responder=lambda t: sent.append(t) or "ok", use_worker=False, guard=True)
     async with app.run_test():
@@ -103,7 +103,7 @@ async def test_penalty_off_shows_note_without_dropping_xp():
         app.action_submit_code()
         assert not any(role == "death" for role, _ in app.history)  # no penalty
         assert progress.stats()["xp"] == 100                        # XP untouched
-        assert app.query_one("#editor").text == BIG_SOLUTION        # code kept
+        assert any("solution(nums)" in t for t in sent)             # submitted normally, no block
 
 
 def test_penalise_sets_penance_and_reclaim_restores():
@@ -147,3 +147,57 @@ async def test_typed_code_is_sent_normally():
         app.query_one("#editor").text = "def f(): return 1"
         app.action_submit_code()
         assert any("def f()" in s for s in sent)
+
+
+TRACEBACK = ("Traceback (most recent call last):\n  File \"main.py\", line 12, in <module>\n"
+             "    result = compute(prices)\n  File \"main.py\", line 8, in compute\n"
+             "    return sum(x for x in prices) / len(prices)\nZeroDivisionError: division by zero\n"
+             "I don't understand why len(prices) is zero here, prices = load() should fill it?") * 2
+
+
+def test_chat_paste_rule_needs_a_definition_so_errors_never_count():
+    assert progress.looks_pasted_into_chat(BIG_SOLUTION, len(BIG_SOLUTION))
+    assert not progress.looks_pasted_into_chat(TRACEBACK, len(TRACEBACK))     # pasted error: fine
+    assert not progress.looks_pasted_into_chat(BIG_SOLUTION, 20)               # typed: fine
+
+
+def test_terminal_chat_paste_respects_mode_and_the_off_switch():
+    from eklavya import settings
+    from eklavya.chat import pasted_solution
+
+    n = len(BIG_SOLUTION)
+    settings.set_death_on_cheat(True)
+    assert pasted_solution(BIG_SOLUTION, n, "practice")
+    assert not pasted_solution(BIG_SOLUTION, n, "chat")       # free chat: pasting your code is normal
+    assert not pasted_solution(BIG_SOLUTION, 0, "practice")   # arrived as typed lines
+    settings.set_death_on_cheat(False)
+    try:
+        assert not pasted_solution(BIG_SOLUTION, n, "practice")   # off means off
+    finally:
+        settings.set_death_on_cheat(True)
+
+
+def test_penalty_slash_command_toggles_the_shared_setting():
+    from eklavya import settings
+    from eklavya.commands import handle_slash
+
+    assert "off" in handle_slash("/penalty off") and settings.get_death_on_cheat() is False
+    assert "on" in handle_slash("/penalty on") and settings.get_death_on_cheat() is True
+
+
+async def test_mcp_reported_paste_costs_xp_only_when_on():
+    from eklavya import settings
+    from eklavya.mcp_server import build_server
+
+    server = build_server()
+    progress.award_xp(100)
+    args = {"pillar": "Python Fundamentals", "axis": "recall", "concept": "dicts",
+            "confidence": 2, "correct": True, "pasted_solution": True}
+    settings.set_death_on_cheat(False)
+    await server.call_tool("record_attempt", args)
+    xp_off = progress.stats()["xp"]
+    assert xp_off >= 100                                   # off: nothing taken
+    settings.set_death_on_cheat(True)
+    await server.call_tool("record_attempt", args)
+    assert progress.stats()["xp"] < xp_off                 # on: the reported paste costs XP
+    assert progress.stats()["streak"] == 0

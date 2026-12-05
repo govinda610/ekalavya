@@ -19,6 +19,7 @@ _COMMANDS = {
     "goals": "your active goals",
     "priorities": "what you're working on now, next and later, with the reason for each",
     "chats": "your past chats (resume with `eklavya resume <#>`)",
+    "penalty": "turn the cheat penalty on or off (`/penalty off`); shared with the web",
     "exit": "leave the session (progress is saved)",
 }
 
@@ -73,6 +74,17 @@ def handle_slash(text: str) -> str | None:
                     lines.append(f"  • {p['name']}" + (f" — {p['note']}" if p["note"] else ""))
                     lines += [f"    ⚠ {w}" for w in p["warnings"]]
         return "\n".join(lines)
+    if name == "penalty":
+        from . import settings
+
+        arg = (text.split()[1].lower() if len(text.split()) > 1 else "")
+        if arg in ("on", "off"):
+            settings.set_death_on_cheat(arg == "on")
+        on = settings.get_death_on_cheat()
+        return (f"Cheat penalty is {'on' if on else 'off'}. "
+                + ("A pasted full solution costs XP and breaks the streak."
+                   if on else "Nothing is checked or penalised.")
+                + ("" if arg in ("on", "off") else " Use `/penalty on` or `/penalty off`."))
     if name == "chats":
         from .chatstore import list_chats
 
