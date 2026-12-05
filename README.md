@@ -5,8 +5,8 @@
 > स्वाध्याय · साधना · सिद्धि — *self-study · devoted practice · mastery*
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" width="94%" alt="A 30-second tour: choose what to work on, Ekalavya picks your weakest spot and starts teaching, a step-through visualiser, the Forest of Mastery, priorities, and your journey">
-  <br><sub>30-second tour on a demo account · <a href="docs/screenshots/demo.mp4">watch it as a video</a></sub>
+  <img src="docs/screenshots/demo.gif" width="94%" alt="Highlights of a real session: choose a mode, submit code to the sandbox and approve the run, the guru shows the code was right only 1 time in 8, the fix is recorded, a lesson opens in the Canvas, the Forest of Mastery, the 'Am I actually getting better?' panel, and the anti-cheat penalty for a pasted answer">
+  <br>A real session on a demo account, 33 seconds of highlights. <a href="docs/screenshots/demo.mp4">Watch the full two minutes</a>.
 </p>
 
 <p align="center">
@@ -24,24 +24,25 @@
 <tr>
 <td><a href="docs/screenshots/arena.jpg"><img src="docs/screenshots/arena.jpg" alt="The Arena: the guru's Socratic chat beside a real code editor"></a></td>
 <td><a href="docs/screenshots/tui.jpg"><img src="docs/screenshots/tui.jpg" alt="The full-screen terminal app"></a></td>
-<td>
-
-```text
-you › start my Ekalavya practice
-
-claude › (session_brief, suggest_focus)
-Start with Python scope (LEGB). It's in
-your Now priorities, and 25 reviews are
-due. Predict first: what does bump()
-print, and why? Confidence 1-3?
-```
-
-</td>
+<td><a href="docs/screenshots/mcp.jpg"><img src="docs/screenshots/mcp.jpg" alt="Claude Code calling Ekalavya's MCP tools: session brief, progress, focus, then a first question"></a></td>
 </tr>
 <tr>
 <td><code>eklavya serve</code><br>chat, editor, canvas, forest map, progress</td>
 <td><code>eklavya practice</code> · <code>eklavya tui</code><br>the same tutor, the same record</td>
 <td><code>claude mcp add ekalavya -- eklavya mcp</code><br>Claude Code, Cursor or any MCP client teaches; Ekalavya keeps the score</td>
+</tr>
+</table>
+
+## Watch it catch a bug
+
+In the session above, the learner writes `first_unique(s)` and loops over `set(s)` to find the first character that appears once. The tests pass. The guru doesn't stop at a green tick: it runs the same code under eight different hash seeds and gets the right answer once in eight, because a set has no order. It asks for a diagnosis before a fix. Then it checks the fix across twelve seeds, records it as an unaided attempt, and writes the lesson into the learner's library.
+
+None of this is scripted. It is the model's own output from a real session.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/grading.jpg"><img src="docs/screenshots/grading.jpg" alt="The guru reruns a passing solution under eight hash seeds and finds it right once"></a><br><b>A pass that was luck.</b> The guru tests the code it was handed, then asks why it failed.</td>
+<td width="50%"><a href="docs/screenshots/lesson.jpg"><img src="docs/screenshots/lesson.jpg" alt="The lesson the guru wrote: order guarantees, dict versus set"></a><br><b>The lesson it leaves behind.</b> Written into the Canvas and kept in your library.</td>
 </tr>
 </table>
 
@@ -78,12 +79,24 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 
 <table>
 <tr>
-<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes, and 'Ekalavya picks'"></a><br><b>What shall we work on?</b> Your Now groves, ten modes, or let Ekalavya pick your weakest spot. Back always returns here.</td>
+<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes, and 'Ekalavya picks'"></a><br><b>What shall we work on?</b> Your Now groves, ten modes, or let Ekalavya pick your weakest spot.</td>
 <td width="50%"><a href="docs/screenshots/forest.jpg"><img src="docs/screenshots/forest.jpg" alt="The Forest of Mastery atlas"></a><br><b>The Forest of Mastery.</b> Every track by stage, its prerequisites, what is learned, and where you are.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><b>The Canvas.</b> Lessons and step-through visualisers the guru writes, kept in your library.</td>
+<td><a href="docs/screenshots/getting-better.jpg"><img src="docs/screenshots/getting-better.jpg" alt="Am I actually getting better: benchmark ability, unaided accuracy over time, the dependency gap, ability trajectory"></a><br><b>Am I actually getting better?</b> A frozen benchmark the tutor never teaches from, unaided accuracy over time, and the gap between your work with and without AI.</td>
+<td><a href="docs/screenshots/maths.jpg"><img src="docs/screenshots/maths.jpg" alt="A probability answer checked two ways, with the maths typeset"></a><br><b>Maths, checked.</b> The guru verified this answer two independent ways, then asked for the derivation it skipped.</td>
+</tr>
+<tr>
+<td><a href="docs/screenshots/mock-interview.jpg"><img src="docs/screenshots/mock-interview.jpg" alt="A mock interview: the rounds, their timing, and what is scored"></a><br><b>Mock interview.</b> A final-round loop built from your goals, with rounds, timings, and what each one scores.</td>
+<td><a href="docs/screenshots/onboarding.jpg"><img src="docs/screenshots/onboarding.jpg" alt="Onboarding a new learner"></a><br><b>First visit.</b> A short interview about your work and goals; a résumé or LinkedIn PDF is optional.</td>
+</tr>
+<tr>
+<td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><b>The Canvas.</b> Step-through visualisers the guru writes, kept in your library.</td>
+<td><a href="docs/screenshots/diagram.jpg"><img src="docs/screenshots/diagram.jpg" alt="A flowchart of a Python dict lookup, drawn in chat"></a><br><b>Diagrams in chat.</b> Flowcharts, sequence and state diagrams, and typeset maths, inline.</td>
+</tr>
+<tr>
 <td><a href="docs/screenshots/priorities.jpg"><img src="docs/screenshots/priorities.jpg" alt="Priorities: vision, goals, and Now / Next / Later / Paused tracks"></a><br><b>Priorities.</b> Worked back from your vision: Now, Next, Later and Paused, each with its reason.</td>
+<td><a href="docs/screenshots/leaderboard.jpg"><img src="docs/screenshots/leaderboard.jpg" alt="The opt-in leaderboard"></a><br><b>Leaderboard.</b> Opt-in, public handles only, ranked by the Eklavya Score.</td>
 </tr>
 <tr>
 <td><a href="docs/screenshots/journey.jpg"><img src="docs/screenshots/journey.jpg" alt="Journey: milestones, a 12-week activity grid, and XP over time"></a><br><b>Your journey.</b> Milestones, twelve weeks of activity, and XP plotted by date.</td>
@@ -92,7 +105,7 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 </table>
 
 <details>
-<summary><b>More screens</b>: overview, profile, library, settings, anti-cheat, terminal</summary>
+<summary><b>More screens</b>: overview, profile, library, settings, anti-cheat</summary>
 <br>
 <table>
 <tr>
@@ -105,7 +118,6 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 </tr>
 <tr>
 <td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><b>Anti-cheat.</b> Paste an AI's answer and the round is lost; type it yourself to reclaim it.</td>
-<td><img src="docs/screenshots/tui.jpg" alt="The full-screen terminal app"><br><b>The terminal app.</b> <code>eklavya tui</code>: the same tutor with a built-in editor.</td>
 </tr>
 </table>
 </details>
@@ -238,6 +250,8 @@ or in an `.mcp.json`:
 ```
 
 `EKLAVYA_USER` picks the account (it can be left out when there is only one); `EKLAVYA_DATA_ROOT` points at a data folder other than `~/.eklavya-data`. Then ask the agent something like "start my Ekalavya practice".
+
+<img src="docs/screenshots/mcp.jpg" width="80%" alt="Claude Code calling Ekalavya's MCP tools on a demo account">
 
 ## Self-host / deploy
 
