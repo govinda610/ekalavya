@@ -1322,7 +1322,7 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 .col.chat{border-right:1px solid var(--line-soft)}
 .log{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 /* empty/loading state for the chat column — never a blank void before the first drill */
-.arena-welcome{margin:auto;max-width:340px;text-align:center;padding:32px 20px;animation:fadein .6s ease}
+.arena-welcome{margin:auto;flex-shrink:0;max-width:340px;text-align:center;padding:32px 20px;animation:fadein .6s ease}
 .arena-welcome .aw-mark{opacity:.9;filter:drop-shadow(0 0 14px rgba(231,182,75,.25))}
 .arena-welcome .aw-deva{font-family:var(--f-deva);font-size:26px;color:var(--gold);letter-spacing:.08em;margin:10px 0 2px}
 .arena-welcome .aw-title{font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--parch);letter-spacing:.03em}
@@ -1330,9 +1330,14 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 .arena-welcome .aw-begin{margin-top:16px;font:600 13px var(--f-body);color:var(--gold);background:transparent;border:1px solid var(--gold);border-radius:999px;padding:7px 18px;cursor:pointer}
 .arena-welcome .aw-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 .arena-welcome .aw-pick{border-color:var(--line-gold);color:var(--parch-dim)}
+/* under the onboarding threshold card the welcome is just the buttons: the card already greets */
+.onb-threshold ~ .arena-welcome{padding-top:8px}
+.onb-threshold ~ .arena-welcome .aw-mark,.onb-threshold ~ .arena-welcome .aw-deva,.onb-threshold ~ .arena-welcome .aw-title{display:none}
+/* before onboarding there is no "weakest spot" to pick yet: greyed out, with the reason in the label */
+.arena-welcome .aw-pick:disabled,#chooser-ov .ekch-pick:disabled{opacity:.42;cursor:not-allowed;background:transparent}
 .arena-welcome .aw-begin:hover,.arena-welcome .aw-begin:focus-visible{background:rgba(231,182,75,.14)}
 /* onboarding threshold (template C) — a framed "Cross the threshold / प्रवेश" intro */
-.onb-threshold{position:relative;text-align:center;margin:6px 0 4px;padding:30px 26px 26px;border:1px solid var(--line-gold);border-radius:8px;
+.onb-threshold{position:relative;flex-shrink:0;text-align:center;margin:6px 0 4px;padding:30px 26px 26px;border:1px solid var(--line-gold);border-radius:8px;
  background:linear-gradient(160deg,rgba(35,29,24,.55),rgba(10,14,26,.65));box-shadow:var(--sh-deep);overflow:hidden;animation:fadein .6s ease}
 .onb-threshold::before,.onb-threshold::after{content:"";position:absolute;width:16px;height:16px;border:1.5px solid var(--gold);opacity:.6}
 .onb-threshold::before{top:9px;left:9px;border-right:0;border-bottom:0}
@@ -4161,6 +4166,10 @@ function setHud(s){const pct=(s.xp%100)/100, next=s.level+1;
    "<span class='rank'>"+rank(s.level)+"</span>"+
    "<span class='prog'>Lv <b>"+s.level+"</b> · <b>"+Math.round(pct*100)+"%</b> → R"+next+"</span>";}
 function refreshHud(){ fetch('/api/stats').then(r=>r.json()).then(s=>{ window._lastStats=s; setHud(s); celebrate(s); }).catch(()=>{}); }
+// Runs after every turn: once onboarding has really completed, unlock what needs a known level.
+function recheckFirstRun(){ if(!window._firstRun) return;
+  fetch('/api/config').then(r=>r.json()).then(c=>{ if(!c.first_run){ window._firstRun=false;
+    if(document.getElementById('arenawelcome')) showWelcome(); } }).catch(()=>{}); }
 
 /* ===== celebration moments (template §5): level-up ceremony + achievement toast =====
    The app exposes level + streak; we mirror the dashboard's achievement rules client-side
@@ -4254,7 +4263,13 @@ function showWelcome(sub){ const l=document.getElementById('log'); if(!document.
     if(s2) s2.textContent=(st.streak>0?('Your '+st.streak+'-day streak is warm — '):'')+'type below to begin, or start a session.';
   }
   const bb=document.getElementById('awbegin'); if(bb) bb.textContent = mode==='onboard' ? 'Begin onboarding' : 'Start a session';
-  const pk=document.querySelector('#arenawelcome .aw-pick'); if(pk) pk.hidden = mode==='onboard';
+  // No ratings exist before onboarding, so "my weakest spot" means nothing yet: grey it out, say why.
+  const pk=document.querySelector('#arenawelcome .aw-pick');
+  if(pk){ pk.disabled=!!window._firstRun;
+    pk.textContent='◎ Ekalavya picks my weakest spot'+(window._firstRun?' · after onboarding':'');
+    pk.title=window._firstRun?'Unlocks once onboarding is done: Ekalavya has to learn where you stand first.':''; }
+  if(mode==='onboard' && !sub){ const s=document.getElementById('awsub');
+    if(s) s.textContent='Press Begin onboarding, or just say hello below.'; }
   if(sub){ const s=document.getElementById('awsub'); if(s) s.textContent=sub; } }
 function addMsg(role, html){
   clearWelcome();
@@ -4495,7 +4510,7 @@ async function stream(text, code){
   if(!ui.buf.trim() && ui.steps===0){                       // the turn produced nothing (e.g. no provider key)
     ui.m.remove(); showWelcome('Nothing came back — check that a provider key is set, then hit ↻ New.');
   } else { ui.m.style.display=''; finalizeMsg(ui); maybeSelfcheck(ui); }
-  refreshHud();
+  refreshHud(); recheckFirstRun();
   pingCanvas();  // if the guru saved a new artifact this turn, surface it in the Canvas
   if(queued){ const q=queued; queued=null;                     // a message typed mid-stream
     turns.push(q); attachEdit(q); renderTurnCtl(); stream(q.text); }
@@ -4798,8 +4813,9 @@ const MODES=[
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
  {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',   d:'Prep a real role end to end, round by round.',      c:'gold'},
 ];
-function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); if(m){ document.getElementById('modelabel').textContent=m.t;
-  document.querySelectorAll('.hdr-modelabel').forEach(x=>x.textContent=m.t); } }  // .hdr-modelabel: the phone ⋯ menu copy
+function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); const t=mode==='onboard' ? 'Onboarding' : (m && m.t);
+  if(t){ document.getElementById('modelabel').textContent=t;
+  document.querySelectorAll('.hdr-modelabel').forEach(x=>x.textContent=t); } }  // .hdr-modelabel: the phone ⋯ menu copy  // .hdr-modelabel: the phone ⋯ menu copy
 function openModes(){
   document.getElementById('modesgrid').innerHTML = MODES.map(m=>
     `<button class="modetile ${m.c}${m.v===mode?' cur':''}" onclick="pickMode('${m.v}')">`+
@@ -4842,9 +4858,9 @@ function showChooser(){
       return '<button class="ekch-panel" style="--acc:'+_ekAcc(m.c)+'" onclick="pickChooserMode(\''+m.v+'\')">'+
         _ekKal()+'<span class="ekch-glyph">'+m.g+'</span><span class="ekch-tt">'+_ekEsc(m.t)+'</span>'+
         '<span class="ekch-td">'+_ekEsc(m.d)+'</span></button>'; }).join('')
-      + '<button class="ekch-panel ekch-pick" style="--acc:var(--gold-deep)" onclick="pickChooserMode(\'practice\', PICK_KICKOFF)">'+
+      + '<button class="ekch-panel ekch-pick" style="--acc:var(--gold-deep)"'+(window._firstRun?' disabled':'')+' onclick="pickChooserMode(\'practice\', PICK_KICKOFF)">'+
         _ekKal()+'<span class="ekch-glyph" style="color:var(--gold)">'+_EKGLYPH.pick+'</span><span class="ekch-tt">Ekalavya picks</span>'+
-        '<span class="ekch-td">The master finds your weakest spot.</span></button>';
+        '<span class="ekch-td">'+(window._firstRun?'Unlocks after onboarding.':'The master finds your weakest spot.')+'</span></button>';
   }
   ov.classList.add('on');
   loadChooserCampaigns();  // populate the "resume a campaign" strip (read-only, best-effort)
@@ -5078,8 +5094,11 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   }
   // Admin approvals nav is revealed ONLY for the configured owner (EKLAVYA_ADMIN_EMAIL).
   if(c.is_admin){ document.querySelectorAll('.rail-admin,.mnav-admin').forEach(x=>x.hidden=false); }
+  window._firstRun=!!c.first_run;
   if(c.first_run){ mode='onboard'; document.getElementById('mode').value='onboard'; }  // new user → onboard, not "welcome back"
   applyMode();
+  syncModeLabel();  // the header's mode menu must say Onboarding, not the default "Daily practice"
+  if(document.getElementById('arenawelcome')) showWelcome();  // redraw the welcome for this learner's state
   // #78 — default home: a NEW user starts in the onboarding CHAT; an already-onboarded
   // returning user opens on the reworked Forest Map (unless the URL deep-links elsewhere).
   const _deep={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
