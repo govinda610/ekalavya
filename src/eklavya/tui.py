@@ -417,7 +417,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
     Textual approval modal) whether to run it; the interrupt is then resumed with
     the matching decision. When `approve` is None (e.g. tests), commands are
     rejected — nothing runs without consent."""
-    from .agent import approval_is_safe, pending_bash_approval, resume_with
+    from .agent import approval_is_safe, nested_model_output, pending_bash_approval, resume_with
 
     def stream(text: str):
         from .report import with_session_context
@@ -429,7 +429,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
             for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):
                 # Only the tutor's own words: tool results (grader verdicts, query output) are
                 # private to the tutor, as on the web.
-                if getattr(message_chunk, "type", "") == "tool":
+                if getattr(message_chunk, "type", "") == "tool" or nested_model_output(message_chunk, _meta):
                     continue
                 token = _chunk_text(message_chunk)
                 if token:
