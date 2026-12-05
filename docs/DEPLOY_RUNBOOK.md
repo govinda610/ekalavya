@@ -88,6 +88,19 @@ cat ~/eklavya-deploy.env | ssh -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubun
 Or edit in place: `sudo nano /etc/eklavya.env` then `sudo systemctl restart eklavya`.
 (Keep `EKLAVYA_SECRET_KEY` stable — changing it logs everyone out.)
 
+### Review-reminder emails
+Learners who turn on "Review reminders by email" in Settings get one short email on days they
+have spaced reviews due (never twice a day, never if they practised in the last 12 hours). It
+reuses the SMTP settings above plus `EKLAVYA_PUBLIC_URL` (for the links). A daily timer runs it:
+```bash
+sudo cp /opt/eklavya/app/deploy/eklavya-reminders.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload && sudo systemctl enable --now eklavya-reminders.timer
+systemctl list-timers eklavya-reminders.timer          # next run (03:30 UTC = 09:00 IST)
+sudo bash -c 'set -a; . /etc/eklavya.env; cd /opt/eklavya/app; EKLAVYA_DEPLOYED=1 \
+  EKLAVYA_DATA_ROOT=/var/lib/eklavya sudo -E -u eklavya /opt/eklavya/.local/bin/uv run eklavya reminders --dry-run'
+```
+The dry run lists each account (email masked) and what would happen; nothing is sent.
+
 ### TLS
 Auto-renews. Check: `sudo certbot certificates`. Force test: `sudo certbot renew --dry-run`.
 
