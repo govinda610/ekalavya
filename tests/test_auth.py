@@ -7,7 +7,6 @@ context resolves to that user's home (Phase-1 isolation), cross-user thread acce
 the login throttle locks after N failures, and that single-user mode bypasses all of it.
 """
 
-import os
 import tempfile
 from pathlib import Path
 

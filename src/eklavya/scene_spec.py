@@ -1032,7 +1032,7 @@ def _t_array_algorithm(r: dict) -> dict:
                     frames.append(list(a))
                 if len(steps) < MAX_STEPS - 1:
                     steps.append({"caption": f"Compare {_fmt(left)} and {_fmt(right)}"
-                                             + (f": {_fmt(left)} is bigger, so swap them." if swap else f": already in order, leave them."),
+                                             + (f": {_fmt(left)} is bigger, so swap them." if swap else ": already in order, leave them."),
                                   "focus": [f"arr.{j + 1}", f"arr.{j + 2}", "code.4" if swap else "code.3"],
                                   "frame": len(frames) - 1})
         steps.append({"caption": "Sorted. Two nested loops give O(n squared) comparisons.", "frame": len(frames) - 1})

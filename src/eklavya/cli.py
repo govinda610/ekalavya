@@ -144,7 +144,6 @@ def onboard(
     from . import prompts
     from .agent import build_agent
     from .chat import chat_loop
-    from .providers import pick
     from .tools import ONBOARDING_TOOLS
 
     init_db()  # make sure state exists
@@ -181,7 +180,6 @@ def mock(
     from . import progress, prompts
     from .agent import build_agent
     from .chat import chat_loop
-    from .providers import pick
     from .tools import SESSION_TOOLS
 
     init_db()
@@ -233,7 +231,6 @@ def practice(
     from . import prompts
     from .agent import build_agent
     from .chat import chat_loop
-    from .providers import pick
     from .tools import SESSION_TOOLS
 
     init_db()
@@ -334,7 +331,6 @@ def tui(
     from . import progress, prompts
     from .agent import build_agent
     from .chat import new_thread
-    from .providers import pick
     from .tools import SESSION_TOOLS
     from .tui import EklavyaApp, make_responder, make_stream_responder
 
@@ -371,7 +367,6 @@ def takehome(
     from . import progress, prompts
     from .agent import build_agent
     from .chat import chat_loop
-    from .providers import pick
     from .tools import SESSION_TOOLS
 
     init_db()
@@ -535,7 +530,6 @@ def resume(n: int = typer.Argument(1, help="which chat (1 = most recent; see `ek
     from .agent import build_agent
     from .chat import chat_loop
     from .chatstore import list_chats, transcript
-    from .providers import pick
 
     init_db()
     rows = list_chats()

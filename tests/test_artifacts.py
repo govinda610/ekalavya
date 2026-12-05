@@ -204,8 +204,8 @@ def test_save_scenes_ignores_invalid_fence():
 
 
 def test_sort_orders_keep_pinned_first():
-    a = artifacts.create("Banana", "markdown", "x")
-    b = artifacts.create("apple", "markdown", "x")
+    artifacts.create("Banana", "markdown", "x")
+    artifacts.create("apple", "markdown", "x")
     c = artifacts.create("Cherry", "markdown", "x")
     artifacts.pin(c["id"])
     titles = lambda s: [x["title"] for x in artifacts.list_artifacts(sort=s)]  # noqa: E731

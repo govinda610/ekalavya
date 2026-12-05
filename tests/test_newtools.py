@@ -2,7 +2,6 @@
 
 import os
 import tempfile
-from pathlib import Path
 
 _TMP = tempfile.mkdtemp(prefix="eklavya-nt-")
 os.environ["EKLAVYA_HOME"] = _TMP

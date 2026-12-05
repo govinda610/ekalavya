@@ -8,7 +8,6 @@ email) without breaking signup/approval even when the mailer raises.
 """
 
 import logging
-import os
 import tempfile
 from pathlib import Path
 

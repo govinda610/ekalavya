@@ -17,7 +17,7 @@ os.environ["EKLAVYA_PROFILE"] = str(Path(_TMP) / "profile.md")
 
 import pytest  # noqa: E402
 
-from eklavya import overview_view, profileview, tools  # noqa: E402
+from eklavya import overview_view, profileview  # noqa: E402
 from eklavya.db import init_db  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent

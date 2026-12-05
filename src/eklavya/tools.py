@@ -919,7 +919,6 @@ def grade_rubric(
         by_axis.setdefault(ax, []).append((float(c["weight"]), frac))
 
     recorded: list[str] = []
-    first_axis = subjects.remap_axis(axis)
     for ax, parts in by_axis.items():
         w = sum(p[0] for p in parts) or 1.0
         frac = sum(p[0] * p[1] for p in parts) / w

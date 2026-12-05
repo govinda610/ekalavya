@@ -83,7 +83,6 @@ def create_app():
     from . import progress
     from .agent import build_agent
     from .dashboard import render as render_dashboard
-    from .db import init_db
     from . import providers as providers_mod
     from .providers import pick
     from .tools import tools_for
