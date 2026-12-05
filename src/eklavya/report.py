@@ -36,13 +36,22 @@ def grid(subject: str | None = None) -> dict:
                    FROM ratings r JOIN pillars p ON p.id = r.pillar_id
                    ORDER BY p.name"""
             ).fetchall()
+        from .mastery import cell_states
+
+        try:
+            states = cell_states(conn)
+        except Exception:  # an older db without attempt cells: everything reads as untested
+            states = {}
     finally:
         conn.close()
     pillars: dict[str, dict] = {}
     for r in rows:
+        state, n = states.get((r["pillar"], r["axis"]), ("untested", 0))
         pillars.setdefault(r["pillar"], {})[r["axis"]] = {
-            "level": level_of(r["rating"]),
+            "level": level_of(r["rating"]),   # the rating band: picks drill difficulty
             "rating": round(r["rating"]),
+            "state": state,                   # the evidence: what the skill map shows
+            "attempts": n,
         }
     if subject:
         axes = list(subjects.axes_for(subject))

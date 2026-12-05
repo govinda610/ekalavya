@@ -214,6 +214,10 @@ def _migrate(conn: sqlite3.Connection) -> None:
     _add_col(conn, "sessions", "thread_id", "TEXT")
     _add_col(conn, "sessions", "carryover_note", "TEXT")
     _add_col(conn, "sessions", "extracted_at", "TEXT")
+    # The skill-map cell each attempt is evidence for (the map colours cells from attempts).
+    _add_col(conn, "attempts", "pillar", "TEXT")
+    _add_col(conn, "attempts", "axis", "TEXT")
+    _optional_step(conn, "attempt_cells", _backfill_attempt_cells)
     # === Unified Subject Framework (docs/UNIFIED_SUBJECT_FRAMEWORK_PLAN.md) ===
     # Additive + guarded + reversible: create the registry tables, add `subject`/answer_type/
     # score columns (backfilling legacy rows to 'coding'), and rebuild `ratings` (UNIQUE change +
@@ -231,6 +235,25 @@ def _migrate(conn: sqlite3.Connection) -> None:
     # additive/idempotent (see seed_curriculum.py); a hiccup must not lock logins out.
     from .. import seed_curriculum
     _optional_step(conn, "curriculum_seed", seed_curriculum.ensure_curriculum_seeded)
+
+
+def _backfill_attempt_cells(conn: sqlite3.Connection) -> None:
+    """Give older attempts their skill-map cell. record_attempt writes one rating_history row
+    (pillar, axis) and then one attempt in the same transaction, so within one timestamp the
+    n-th history row belongs to the n-th attempt. Only fills a second whose counts match;
+    idempotent (touches rows whose pillar is still NULL)."""
+    stamps = [r[0] for r in conn.execute(
+        "SELECT DISTINCT created_at FROM attempts WHERE pillar IS NULL")]
+    for ts in stamps:
+        atts = [r[0] for r in conn.execute(
+            "SELECT id FROM attempts WHERE created_at = ? ORDER BY id", (ts,))]
+        hist = conn.execute(
+            "SELECT pillar, axis FROM rating_history WHERE created_at = ? ORDER BY id", (ts,)).fetchall()
+        if len(atts) != len(hist):
+            continue  # ambiguous: leave it untested rather than guess
+        for aid, h in zip(atts, hist):
+            conn.execute("UPDATE attempts SET pillar = ?, axis = ? WHERE id = ? AND pillar IS NULL",
+                         (h[0], h[1], aid))
 
 
 def _add_col(conn: sqlite3.Connection, table: str, col: str, decl: str) -> None:

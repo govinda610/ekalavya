@@ -4157,8 +4157,9 @@ if(window.require){
   }, _monacoFail);
 } else { _monacoFail(); }
 
-function rank(l){const R=[[17,'Grandmaster'],[12,'Master'],[8,'Expert'],[5,'Adept'],[3,'Apprentice'],[1,'Novice']];
-  for(const [t,n] of R) if(l>=t) return n; return 'Novice';}
+// Ranks name EFFORT (XP = practice done + days shown up), never skill: that's the skill map's job.
+function rank(l){const R=[[17,'Unwavering'],[12,'Tireless'],[8,'Devoted'],[5,'Committed'],[3,'Regular'],[1,'Seeker']];
+  for(const [t,n] of R) if(l>=t) return n; return 'Seeker';}
 // XP is a continuous rank-ring fill (template's headline: a ring, not an emoji/bar).
 // C = 2πr for r=47 ≈ 295.3; the arc's dash-offset shrinks from C (empty) to (1-p)·C (p full).
 const RING_C=295.3;
@@ -4188,15 +4189,15 @@ function recheckFirstRun(){ if(!window._firstRun) return;
    The app exposes level + streak; we mirror the dashboard's achievement rules client-side
    and fire a moment the first time the level rises or a new achievement is earned. Prior
    state is remembered in localStorage so a moment fires once, not on every refresh. */
-function rankTitle(l){const T=[[17,'Grandmaster of the Forest'],[12,'Master Archer'],[8,'Archer of the Deep Forest'],[5,'Adept of the String'],[3,'Apprentice Archer'],[1,'Novice of the Grove']];
-  for(const [t,n] of T) if(l>=t) return n; return 'Novice of the Grove';}
+function rankTitle(l){const T=[[17,'Unwavering, like Ekalavya'],[12,'Tireless in the forest'],[8,'Devoted to the practice'],[5,'Committed to the bow'],[3,'A regular at the clearing'],[1,'Seeker at the forest\'s edge']];
+  for(const [t,n] of T) if(l>=t) return n; return 'Seeker at the forest\'s edge';}
 function earnedAchievements(s){
   const a=[];
   if(s.streak>=3) a.push(['On Fire','A 3-day streak — the string stays warm.']);
   if(s.streak>=7) a.push(['Week Warrior','Seven days unbroken.']);
   if(s.streak>=30) a.push(['Unbroken','A 30-day streak. The forest remembers.']);
-  if(s.level>=5) a.push(['Adept','Reached level 5.']);
-  if(s.level>=10) a.push(['Master','Reached level 10.']);
+  if(s.level>=5) a.push(['Committed','Reached level 5 through steady practice.']);
+  if(s.level>=10) a.push(['Steadfast','Reached level 10. Showing up is the whole art.']);
   return a;
 }
 function showAchievement(name, desc){

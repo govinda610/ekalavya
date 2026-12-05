@@ -68,6 +68,41 @@ def level_from(rows: list) -> int:
     return level
 
 
+# Skill-map cell states, weakest to strongest. A cell is coloured from evidence (its graded
+# attempts) by the same ladder rules as a concept, never from the Elo rating alone:
+#   untested  no graded attempt yet (an onboarding estimate may exist, shown only as a hint)
+#   learning  attempted, not yet correct unaided on two different days
+#   shaky     the most recent attempt was wrong
+#   solid     correct unaided on 2+ different days (ladder level 2+)
+#   mastered  the top rung: 5 days over 30+ days, no recent confident miss (ladder level 5)
+CELL_STATES = ("untested", "learning", "shaky", "solid", "mastered")
+
+
+def cell_state(rows: list) -> str:
+    """State of one skill-map cell from its attempts (oldest first; same fields as level_from)."""
+    if not rows:
+        return "untested"
+    if not rows[-1]["correct"]:
+        return "shaky"
+    level = level_from(rows)
+    if level >= 5:
+        return "mastered"
+    if level >= LEARNED:
+        return "solid"
+    return "learning"
+
+
+def cell_states(conn) -> dict[tuple[str, str], tuple[str, int]]:
+    """(pillar, axis) -> (state, graded attempts) for every cell that has attempts."""
+    rows = conn.execute(
+        "SELECT pillar, axis, correct, ai_off, confidence, answers_revealed, pasted_solution, "
+        "created_at FROM attempts WHERE pillar IS NOT NULL ORDER BY created_at, id").fetchall()
+    by_cell: dict[tuple[str, str], list] = {}
+    for r in rows:
+        by_cell.setdefault((r["pillar"], r["axis"]), []).append(r)
+    return {k: (cell_state(v), len(v)) for k, v in by_cell.items()}
+
+
 def concept_levels(conn, concepts: list[str]) -> dict[str, int]:
     """Level for each curriculum concept name given, from the attempts table."""
     cols = {r[1] for r in conn.execute("PRAGMA table_info(attempts)")}
