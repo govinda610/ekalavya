@@ -131,3 +131,10 @@ def test_tutor_prompt_has_the_answer_ladder_and_its_exceptions():
     assert "answers_revealed" in text and "ai_off=False" in text     # a reveal is recorded as assisted
     assert "no spoilers" in text and "mock interview" in text        # the exceptions
     assert "benchmark sitting" in text
+
+
+def test_prompts_have_no_quotable_tone_directions():
+    # The model once echoed "(say it warmly, ...)" as "said warmly:" in the learner's chat.
+    from eklavya import prompts
+    assert "say it warmly" not in prompts.ONBOARDING
+    assert "Never narrate your own tone" in prompts.PERSONA
