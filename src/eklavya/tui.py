@@ -22,7 +22,7 @@ from textual.screen import ModalScreen
 from textual.theme import Theme
 from textual.widgets import Button, Footer, Input, Label, RichLog, Static, TextArea
 
-from .commands import EXIT, handle_slash
+from .commands import EXIT, SEND, handle_slash
 
 # One brand theme, shared with the dashboard's palette (centralized theming).
 EKALAVYA_THEME = Theme(
@@ -297,6 +297,8 @@ class EklavyaApp(App):
             return
         self.query_one("#msg", Input).value = ""
         slash = handle_slash(text)
+        if slash is not None and slash.startswith(SEND):
+            text, slash = slash[len(SEND):], None
         if slash is not None:
             if slash == EXIT:
                 self.exit()

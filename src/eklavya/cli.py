@@ -322,6 +322,45 @@ def boss(
 
 
 @app.command()
+def review(
+    provider: str = typer.Option(None, help="glm or minimax (default: glm)"),
+) -> None:
+    """Run the spaced reviews that are due now, most overdue first."""
+    from . import progress, prompts
+    from .agent import build_agent
+    from .chat import chat_loop
+    from .scheduling import review_kickoff, review_queue, session_minutes
+    from .tools import SESSION_TOOLS
+
+    init_db()
+    queue = review_queue()
+    if not queue:
+        console.print("Nothing is due for review right now.")
+        return
+    p = _configured_provider(provider)
+    minutes = session_minutes(len(queue))
+    banner.render(console)
+    console.print(f"\n[dim]{len(queue)} review(s) due · about {minutes} min · teacher: {p.label}[/]\n")
+    agent = build_agent(prompts.SESSION, SESSION_TOOLS, provider=p.key)
+    progress.start_session(minutes, mode="practice")
+    try:
+        chat_loop(agent, kickoff=review_kickoff(queue), console=console, mode="practice")
+    finally:
+        progress.end_session()
+
+
+@app.command()
+def reminders(
+    dry_run: bool = typer.Option(False, "--dry-run", help="show what would be sent; send nothing"),
+) -> None:
+    """Email every learner who opted in and has reviews due (run once a day by a timer)."""
+    from .reminders import send_due_reminders
+
+    for who, outcome in send_due_reminders(dry_run=dry_run):
+        console.print(f"{who}: {outcome}")
+
+
+@app.command()
 def tui(
     minutes: int = typer.Option(30, help="how long you have today"),
     provider: str = typer.Option(None, help="glm or minimax (default: glm)"),

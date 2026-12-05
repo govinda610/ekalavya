@@ -60,3 +60,49 @@ def due_now() -> list[str]:
     finally:
         conn.close()
     return [r["ref"] for r in rows]
+
+
+MINUTES_PER_REVIEW = 2
+SESSION_SIZE = 10   # one review session takes the most overdue ten; the rest wait their turn
+
+
+def session_minutes(n_due: int) -> int:
+    """Rough length of one review session when `n_due` reviews are waiting."""
+    return min(n_due, SESSION_SIZE) * MINUTES_PER_REVIEW
+
+
+def review_queue(limit: int = 500) -> list[dict]:
+    """The reviews due now, most overdue first: concept, due date, days overdue, lapses and
+    the track it was last practised on (empty for a gap logged without a graded drill)."""
+    now = datetime.now(timezone.utc)
+    conn = connect()
+    try:
+        rows = conn.execute(
+            """SELECT c.ref, c.due, c.lapses,
+                      (SELECT a.pillar FROM attempts a WHERE a.detail = c.ref
+                       ORDER BY a.id DESC LIMIT 1) AS pillar
+               FROM cards c WHERE c.due IS NOT NULL AND c.due <= ?
+               ORDER BY c.due ASC LIMIT ?""",
+            (now.isoformat(timespec="seconds"), int(limit)),
+        ).fetchall()
+    finally:
+        conn.close()
+    queue = []
+    for r in rows:
+        due = datetime.fromisoformat(r["due"])
+        if due.tzinfo is None:
+            due = due.replace(tzinfo=timezone.utc)
+        queue.append({"concept": r["ref"], "due": r["due"], "days_overdue": max(0, (now - due).days),
+                      "lapses": r["lapses"] or 0, "pillar": r["pillar"] or ""})
+    return queue
+
+
+def review_kickoff(queue: list[dict]) -> str:
+    """The opening message for a review session over the most overdue part of `queue`."""
+    names = ", ".join(q["concept"] for q in queue[:SESSION_SIZE])
+    rest = len(queue) - SESSION_SIZE
+    more = f" ({rest} more stay queued for next time)" if rest > 0 else ""
+    return (f"Run my spaced-review session. These are due, most overdue first: {names}{more}. "
+            "Take them one at a time: a short question I answer from memory with no hints first, "
+            "ask my confidence, grade and record each one under that exact concept name so its "
+            "next review is rescheduled. Teach only where I miss.")
