@@ -42,11 +42,11 @@ EKALAVYA_THEME = Theme(
 
 
 def _rank(level: int) -> str:
-    for threshold, name in ((17, "Grandmaster"), (12, "Master"), (8, "Expert"),
-                            (5, "Adept"), (3, "Apprentice"), (1, "Novice")):
+    for threshold, name in ((17, "Unwavering"), (12, "Tireless"), (8, "Devoted"),  # effort ranks
+                            (5, "Committed"), (3, "Regular"), (1, "Seeker")):
         if level >= threshold:
             return name
-    return "Novice"
+    return "Seeker"
 
 
 class ApprovalScreen(ModalScreen[bool]):

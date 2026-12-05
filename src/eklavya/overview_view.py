@@ -34,7 +34,7 @@ from datetime import date, timedelta
 
 from . import effectiveness, journey, priorities, report, subjects
 from .dashboard import (
-    AXIS_COLOR, LEVEL_COLOR, _BOW, _CSS, _calibration, _icon,
+    AXIS_COLOR, STATE_COLOR, _BOW, _CSS, _calibration, _icon, cell_tip, state_legend,
     _pct, _rank, _rank_ring,
 )
 from .db import connect
@@ -48,8 +48,8 @@ _TIER = {
     "On Fire":       ("common", "streak"),
     "Week Warrior":  ("rare",   "streak"),
     "Unbroken":      ("epic",   "streak"),
-    "Adept":         ("rare",   "level"),
-    "Master":        ("epic",   "level"),
+    "Committed":     ("rare",   "level"),
+    "Steadfast":     ("epic",   "level"),
     "First Mastery": ("common", "mastery"),
     "Sharpened":     ("epic",   "mastery"),
     "Initiate":      ("common", "session"),
@@ -183,15 +183,15 @@ def _invest(pillars: dict, focus: set[str], skip: set[str] = frozenset(), k: int
 
 
 def _heat_cell(pillar: str, axis: str, cell: dict | None) -> str:
-    """A compact heat square: hue from the level, intensity from the rating (as on the
-    dashboard), the exact numbers in the tooltip — so 19 axes fit without a scrollbar."""
+    """A compact heat square coloured by the cell's evidence state (untested squares stay dim),
+    with the plain-language reason in the tooltip, so 19 axes fit without a scrollbar."""
     if not cell:
         return '<td class="hm-c none"><i></i></td>'
-    col = LEVEL_COLOR.get(cell["level"], "#3a4658")
-    t = max(0.0, min(1.0, (cell["rating"] - 800) / 700))
-    alpha = f"{0x30 + round(t * (0xff - 0x30)):02x}"
-    tip = html.escape(f'{pillar} · {axis.replace("_", " ")} · {cell["level"]} · {cell["rating"]}')
-    return (f'<td class="hm-c" title="{tip}"><i style="background:{col}{alpha};'
+    state = cell.get("state", "untested")
+    col = STATE_COLOR.get(state, STATE_COLOR["untested"])
+    fill = "55" if state == "untested" else "ee"
+    tip = html.escape(cell_tip(pillar, axis, cell))
+    return (f'<td class="hm-c" title="{tip}"><i style="background:{col}{fill};'
             f'border-color:{col}" aria-label="{tip}"></i></td>')
 
 
@@ -217,8 +217,7 @@ def skill_map(grid: dict, title: str = "Skill map") -> str:
                      + "".join(_heat_cell(name, a, shown[name].get(a)) for a in axes) + "</tr>")
     if not rows:
         rows = f'<tr><td colspan="{len(axes) + 1}" class="muted">No skills yet — run onboarding.</td></tr>'
-    legend = "".join(f'<span><i style="background:{LEVEL_COLOR[lv]}"></i>{lv}</span>'
-                     for lv in ("unknown", "gap", "familiar", "strong"))
+    legend = state_legend()
     idle_html = ""
     if idle:
         chips = "".join(f'<span class="ns-chip">{html.escape(n)}</span>' for n in sorted(idle))
@@ -228,8 +227,7 @@ def skill_map(grid: dict, title: str = "Skill map") -> str:
                      f'<div class="ns-list">{chips}</div></details>')
     return f"""
       <section class="card ov-map"><h2>{_icon("grid")} {title}</h2>
-        <div class="legend">{legend}<span class="legend-int"><i class="grad"></i>brighter = higher rating</span>
-          <span class="legend-tip">hover a square for its rating</span></div>
+        <div class="legend">{legend}<span class="legend-tip">coloured by your graded attempts · hover a square for why</span></div>
         <table class="hm{' hm-few' if len(axes) <= 10 else ''}"><thead><tr><th class="hm-p"></th>{head}</tr></thead><tbody>{rows}</tbody></table>
         {idle_html}
       </section>"""

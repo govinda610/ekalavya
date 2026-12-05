@@ -107,7 +107,7 @@ def _metrics_for_current_user() -> dict:
     strong = 0
     for cells in report.grid().get("pillars", {}).values():
         for cell in cells.values():
-            if cell["level"] == "strong":
+            if cell.get("state") in ("solid", "mastered"):   # evidence, not the rating band
                 strong += 1
 
     # unassisted skill = the app's AI-off Elo (mean pillar rating); floor when no attempts yet

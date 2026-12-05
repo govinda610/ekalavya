@@ -14,14 +14,40 @@ import html
 
 from . import report
 
-# Option-E semantic mastery ramp: gold = mastered, teal = unlocked/familiar,
-# vermilion = gap, muted-parch = unknown (the same four hues used everywhere).
-LEVEL_COLOR = {
-    "unknown": "#a89670",
-    "gap": "#ff5a3c",
-    "familiar": "#57d3ce",
-    "strong": "#e7b64b",
+# The skill map colours each cell by EVIDENCE (mastery.cell_state), not by the rating:
+# grey untested, muted learning, vermilion shaky, teal solid, gold mastered.
+STATE_COLOR = {
+    "untested": "#4a5568",
+    "learning": "#a89670",
+    "shaky": "#ff5a3c",
+    "solid": "#57d3ce",
+    "mastered": "#e7b64b",
 }
+STATE_HINT = {
+    "untested": "no graded attempt yet",
+    "learning": "attempted; not yet right unaided on two different days",
+    "shaky": "the last attempt was wrong",
+    "solid": "right unaided on two or more different days",
+    "mastered": "still right after a month of spaced reviews",
+}
+
+
+def cell_tip(pillar: str, axis: str, cell: dict) -> str:
+    """Plain-language tooltip for one skill-map cell."""
+    state = cell.get("state", "untested")
+    n = cell.get("attempts", 0)
+    tip = f'{pillar} · {axis.replace("_", " ")} · {state}: {STATE_HINT.get(state, "")}'
+    if n:
+        tip += f" ({n} graded attempt{'s' if n != 1 else ''})"
+    elif cell.get("level") in ("familiar", "strong", "gap"):
+        tip += f" · onboarding estimate: {cell['level']}"
+    return tip
+
+
+def state_legend() -> str:
+    return "".join(f'<span><i style="background:{STATE_COLOR[s]}"></i>{s}</span>' for s in STATE_COLOR)
+
+
 AXIS_COLOR = {
     "syntax_recall": "#57d3ce",
     "debugging": "#e7b64b",
@@ -29,8 +55,10 @@ AXIS_COLOR = {
     "api_memory": "#f7d98a",
     "decomposition": "#d63b2a",
 }
-_RANKS = [(17, "Grandmaster"), (12, "Master"), (8, "Expert"), (5, "Adept"),
-          (3, "Apprentice"), (1, "Novice")]
+# Levels come from XP, which measures EFFORT (practice done, days shown up), never skill, so the
+# ranks are words for devotion. Skill lives on the skill map and the mastery ladder.
+_RANKS = [(17, "Unwavering"), (12, "Tireless"), (8, "Devoted"), (5, "Committed"),
+          (3, "Regular"), (1, "Seeker")]
 
 # --- line icons -------------------------------------------------------------
 # A tiny Feather/Lucide-style stroke-icon set. Each value is the inner SVG paths;
@@ -73,7 +101,7 @@ def _rank(level: int) -> str:
     for threshold, name in _RANKS:
         if level >= threshold:
             return name
-    return "Novice"
+    return "Seeker"
 
 
 def _rank_ring(level: int, into: int) -> str:
@@ -95,25 +123,16 @@ def _pct(rating: float) -> int:
     return max(4, min(100, round((rating - 800) / (1500 - 800) * 100)))
 
 
-def _cell(cell: dict | None) -> str:
-    """A single mastery-grid cell, colour-GRADED by rating so a wall of same-level cells still
-    reads as a heat-map: dim at the floor, brightening toward gold as the rating climbs. The hue
-    still comes from the level (unknown/gap/familiar/strong); the *intensity* tracks the rating."""
+def _cell(cell: dict | None, pillar: str = "", axis: str = "") -> str:
+    """A single skill-map cell, coloured by its evidence state (untested cells read dim)."""
     if not cell:
         return '<td class="cell empty"></td>'
-    c = LEVEL_COLOR.get(cell["level"], "#3a4658")
-    # 0..1 across the same 800..1500 span the axis bars use, so intensity is comparable everywhere.
-    rating = cell.get("rating", 800)
-    t = max(0.0, min(1.0, (rating - 800) / (1500 - 800)))
-    # hex alpha bytes: fill 0x0e→0x3c, glow 0x14→0x4e, border 0x4d→0xcc — dim floor, vivid peak.
-    fill = f"{0x0e + round(t * (0x3c - 0x0e)):02x}"
-    glow = f"{0x14 + round(t * (0x4e - 0x14)):02x}"
-    edge = f"{0x4d + round(t * (0xcc - 0x4d)):02x}"
-    # the lowest, unlearned cells read as quietly locked (lower text opacity) so the eye skips them.
-    op = 0.55 + 0.45 * t
-    return (f'<td class="cell" style="color:{c};opacity:{op:.2f};border-color:{c}{edge};'
-            f'background:{c}{fill};box-shadow:0 0 12px {c}{glow} inset" '
-            f'title="rating {round(rating)}">{cell["level"]}</td>')
+    state = cell.get("state", "untested")
+    c = STATE_COLOR.get(state, STATE_COLOR["untested"])
+    op = 0.55 if state == "untested" else 1.0
+    tip = html.escape(cell_tip(pillar, axis, cell))
+    return (f'<td class="cell" style="color:{c};opacity:{op:.2f};border-color:{c}aa;'
+            f'background:{c}26;box-shadow:0 0 12px {c}33 inset" title="{tip}">{state}</td>')
 
 
 # Every badge the app can award, as (icon, title, description, predicate). The predicate reads
@@ -124,9 +143,9 @@ _ACHIEVEMENTS = [
     ("flame", "On Fire", "3-day streak", lambda st, strong, sess: st["streak"] >= 3),
     ("calendar", "Week Warrior", "7-day streak", lambda st, strong, sess: st["streak"] >= 7),
     ("infinity", "Unbroken", "30-day streak", lambda st, strong, sess: st["streak"] >= 30),
-    ("star", "Adept", "reached level 5", lambda st, strong, sess: st["level"] >= 5),
-    ("crown", "Master", "reached level 10", lambda st, strong, sess: st["level"] >= 10),
-    ("gem", "First Mastery", "a skill hit strong", lambda st, strong, sess: strong >= 1),
+    ("star", "Committed", "reached level 5", lambda st, strong, sess: st["level"] >= 5),
+    ("crown", "Steadfast", "reached level 10", lambda st, strong, sess: st["level"] >= 10),
+    ("gem", "First Mastery", "a skill turned solid", lambda st, strong, sess: strong >= 1),
     ("sword", "Sharpened", "5 skills at strong", lambda st, strong, sess: strong >= 5),
     ("target", "Initiate", "completed a session", lambda st, strong, sess: sess >= 1),
     ("prayer", "Devoted", "10 sessions", lambda st, strong, sess: sess >= 10),
@@ -213,7 +232,7 @@ def render(ov: dict) -> str:
     strong = 0
     for pillar, cells in g["pillars"].items():
         for axis, cell in cells.items():
-            if cell["level"] == "strong":
+            if cell.get("state") in ("solid", "mastered"):   # evidence, not the rating band
                 strong += 1
             if weakest is None or cell["rating"] < weakest[2]:
                 weakest = (pillar, axis, cell["rating"])
@@ -229,7 +248,7 @@ def render(ov: dict) -> str:
     axis_head = "".join(f'<th class="ax">{a.replace("_", " ")}</th>' for a in axes)
     if g["pillars"]:
         rows = "".join(
-            f"<tr><th class='pillar'>{html.escape(p)}</th>" + "".join(_cell(cells.get(a)) for a in axes) + "</tr>"
+            f"<tr><th class='pillar'>{html.escape(p)}</th>" + "".join(_cell(cells.get(a), p, a) for a in axes) + "</tr>"
             for p, cells in g["pillars"].items()
         )
     else:
@@ -336,11 +355,7 @@ def render(ov: dict) -> str:
       <h2>{_icon("grid")} Skill map</h2>
       <table class="heat"><tr><th class="pillar"></th>{axis_head}</tr>{rows}</table>
       <div class="legend">
-        <span><i style="background:#a89670"></i>unknown</span>
-        <span><i style="background:#ff5a3c"></i>gap</span>
-        <span><i style="background:#57d3ce"></i>familiar</span>
-        <span><i style="background:#e7b64b"></i>strong</span>
-        <span class="legend-int"><i class="grad"></i>brighter = higher rating</span>
+        {state_legend()}
       </div>
     </section>
     <section class="card b-axes">

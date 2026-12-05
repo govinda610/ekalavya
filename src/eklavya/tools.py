@@ -694,11 +694,12 @@ def record_attempt(
         cur = conn.execute(
             """INSERT INTO attempts(item_id, session_id, confidence, correct, seconds, ai_off,
                                     detail, subject, answer_type, score,
-                                    hints_given, answers_revealed, pasted_solution)
-               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                    hints_given, answers_revealed, pasted_solution, pillar, axis)
+               VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
             (item_id, sid, int(confidence), int(correct_bool),
              float(seconds), int(bool(ai_off)), concept, subject, answer_type, frac,
-             max(0, int(hints_given)), max(0, int(answers_revealed)), int(bool(pasted_solution))),
+             max(0, int(hints_given)), max(0, int(answers_revealed)), int(bool(pasted_solution)),
+             pillar.strip(), axis),
         )
         # Close the (teaching move → outcome) pairs: link this session's still-unlinked
         # tutor turns for this concept to the attempt they led to. Scoped by session + concept
@@ -1026,10 +1027,21 @@ def progress_report() -> str:
     """Return the learner's streak, XP, level, and current mastery grid."""
     from . import progress
 
+    from . import report
+    from .mastery import CELL_STATES
+
     s = progress.stats()
+    by_state: dict[str, list[str]] = {}
+    for pillar, cells in report.grid()["pillars"].items():
+        for axis, cell in cells.items():
+            if cell["state"] != "untested":
+                by_state.setdefault(cell["state"], []).append(f"{pillar} / {axis.replace('_', ' ')}")
+    lines = [f"{st} ({len(by_state[st])}): " + ", ".join(sorted(by_state[st]))
+             for st in reversed(CELL_STATES) if st in by_state]
     return (
-        f"🔥 streak {s['streak']} · ⭐ level {s['level']} · {s['xp']} XP\n\n"
-        f"Mastery:\n{mastery_summary()}"
+        f"🔥 streak {s['streak']} · ⭐ level {s['level']} · {s['xp']} XP (effort)\n\n"
+        "Skill map, from your graded attempts:\n"
+        + ("\n".join(lines) if lines else "nothing graded yet")
     )
 
 

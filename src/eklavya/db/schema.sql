@@ -110,7 +110,9 @@ CREATE TABLE IF NOT EXISTS attempts (
     answer_type TEXT NOT NULL DEFAULT 'code',
     score       REAL,            -- partial-credit fraction ∈ [0,1]; correct = score ≥ τ
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    curriculum_concept TEXT      -- the curriculum concept this drill practised (mastery ladder)
+    curriculum_concept TEXT,     -- the curriculum concept this drill practised (mastery ladder)
+    pillar      TEXT,            -- the skill-map cell (track × axis) this attempt is evidence for
+    axis        TEXT
 );
 
 -- Every tutor "turn" — a teaching move, captured so we can later learn WHICH move
