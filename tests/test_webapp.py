@@ -341,3 +341,13 @@ def test_monaco_and_mermaid_are_vendored_locally():
     assert c.get("/static/mermaid.min.js").status_code == 200
     assert c.get("/static/monaco/vs/loader.js").status_code == 200
     assert c.get("/static/monaco/vs/editor/editor.main.js").status_code == 200
+
+
+def test_math_is_set_aside_before_markdown_and_tables_are_styled():
+    """marked used to strip the backslash from \\( \\) before KaTeX ran, so the guru's equations
+    showed as raw text; and its result tables had no styling."""
+    from starlette.testclient import TestClient
+
+    page = TestClient(create_app()).get("/").text
+    assert "EKMATH" in page and "marked.parse(kept)" in page
+    assert ".msg table,.art-md table{" in page

@@ -4295,7 +4295,15 @@ function safeMd(text){
   if(typeof marked==='undefined' || typeof DOMPurify==='undefined'){
     return '<pre class="md-fallback">'+esc(text||'')+'</pre>';
   }
-  try{ return DOMPurify.sanitize(marked.parse(text)); }
+  try{
+    // Set LaTeX aside before markdown runs: marked would eat the backslash in \( \) and \[ \]
+    // and read _ and * inside an equation as emphasis. Code spans and fences are left alone.
+    const math=[];
+    const kept=String(text||'').split(/(```[\s\S]*?```|`[^`\n]*`)/g).map((part,i)=> i%2 ? part :
+      part.replace(/\$\$[\s\S]+?\$\$|\\\[[\s\S]+?\\\]|\\\([\s\S]+?\\\)/g, m=>'EKMATH'+(math.push(m)-1)+'X')).join('');
+    const html=marked.parse(kept).replace(/EKMATH(\d+)X/g, (_,n)=>esc(math[+n]));
+    return DOMPurify.sanitize(html);
+  }
   catch(e){ return '<pre class="md-fallback">'+esc(text||'')+'</pre>'; }
 }
 // ```scene fenced JSON blocks become live interactive scenes (engine loads as a module, so wait for it).
