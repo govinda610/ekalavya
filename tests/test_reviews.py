@@ -1,0 +1,219 @@
+"""The review queue (web, terminal, MCP) and the opt-in review-reminder emails.
+
+Offline: a throwaway data root, a test signing secret, and the SMTP send mounted over, so
+nothing touches the real accounts or the network.
+"""
+
+import tempfile
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+from starlette.testclient import TestClient
+
+NOW = datetime(2026, 12, 6, 4, 0, tzinfo=timezone.utc)
+
+
+@pytest.fixture
+def mu(monkeypatch):
+    from eklavya import auth, config, mailer
+
+    root = Path(tempfile.mkdtemp(prefix="eklavya-rev-"))
+    monkeypatch.setenv("EKLAVYA_DATA_ROOT", str(root))
+    monkeypatch.setenv("EKLAVYA_SECRET_KEY", "test-secret-please-ignore-0123456789abcdef")
+    monkeypatch.setenv("EKLAVYA_INSECURE_COOKIES", "1")
+    monkeypatch.setenv("SMTP_USER", "bot@example.com")
+    monkeypatch.setenv("SMTP_PASS", "dummy-pw-for-tests")
+    monkeypatch.setattr(config, "DEPLOYED", True)
+    monkeypatch.setattr(config, "PUBLIC_URL", "https://tutor.example.com")
+    sent = []
+    monkeypatch.setattr(mailer, "_smtp_send", lambda cfg, msg: sent.append(msg))
+    auth._fails.clear()
+    yield sent
+    auth._fails.clear()
+
+
+def _in_home(uid, fn):
+    from eklavya import config
+    from eklavya.db import init_db
+
+    token = config._current_home.set(config.user_home(uid))
+    try:
+        config.ensure_home()
+        init_db()
+        return fn()
+    finally:
+        config._current_home.reset(token)
+
+
+def _card(concept, due, pillar=""):
+    """A spaced-review card due at `due`, optionally with a graded attempt on `pillar`."""
+    from eklavya.db import connect
+
+    conn = connect()
+    try:
+        conn.execute("INSERT INTO cards(ref, due, lapses) VALUES(?, ?, 0)",
+                     (concept, due.isoformat(timespec="seconds")))
+        if pillar:
+            conn.execute("INSERT INTO attempts(confidence, correct, detail, pillar, axis, created_at) "
+                         "VALUES(2, 1, ?, ?, 'recall', '2026-11-01 10:00:00')", (concept, pillar))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def _user(email, *, opted_in=True, due=("dict ordering",)):
+    from eklavya import auth, settings
+
+    uid = auth.create_user(email, "passwordlong1")
+
+    def seed():
+        settings.update(review_emails=opted_in)
+        for i, concept in enumerate(due):
+            _card(concept, NOW - timedelta(days=3 - i), pillar="Python Fundamentals")
+    _in_home(uid, seed)
+    return uid
+
+
+# --- the queue ------------------------------------------------------------------
+
+
+def test_queue_is_most_overdue_first_with_track_and_kickoff(mu):
+    from eklavya import auth
+    from eklavya.scheduling import review_kickoff, review_queue
+
+    uid = auth.create_user("q@example.com", "passwordlong1")
+
+    def check():
+        _card("later", datetime.now(timezone.utc) + timedelta(days=2))
+        _card("older", datetime.now(timezone.utc) - timedelta(days=4), pillar="DSA")
+        _card("newer", datetime.now(timezone.utc) - timedelta(hours=1))
+        q = review_queue()
+        assert [x["concept"] for x in q] == ["older", "newer"]      # not-yet-due one excluded
+        assert q[0]["pillar"] == "DSA" and q[0]["days_overdue"] >= 3
+        assert q[1]["pillar"] == ""                                  # gap logged without a drill
+        assert "older, newer" in review_kickoff(q) and "exact concept name" in review_kickoff(q)
+    _in_home(uid, check)
+
+
+def test_reviews_slash_lists_and_starts(mu):
+    from eklavya import auth
+    from eklavya.commands import SEND, handle_slash
+
+    uid = auth.create_user("s@example.com", "passwordlong1")
+
+    def check():
+        assert "Nothing is due" in handle_slash("/reviews")
+        _card("list comprehensions", datetime.now(timezone.utc) - timedelta(days=1), pillar="Python")
+        listing = handle_slash("/reviews")
+        assert "list comprehensions (Python)" in listing and "/reviews start" in listing
+        started = handle_slash("/reviews start")
+        assert started.startswith(SEND) and "list comprehensions" in started
+    _in_home(uid, check)
+
+
+async def test_mcp_review_queue_tool(mu):
+    from eklavya import auth
+
+    uid = auth.create_user("m@example.com", "passwordlong1")
+    _in_home(uid, lambda: _card("recursion", datetime.now(timezone.utc) - timedelta(days=1)))
+
+    from eklavya import config
+    from eklavya.mcp_server import build_server
+
+    token = config._current_home.set(config.user_home(uid))
+    try:
+        server = build_server()
+        out = await server.call_tool("review_queue", {})
+        text = str(out)
+        assert "recursion" in text and "kickoff" in text
+    finally:
+        config._current_home.reset(token)
+
+
+def test_api_reviews_and_reminder_setting(mu):
+    from eklavya.webapp import create_app
+
+    client = TestClient(create_app())
+    r = client.post("/signup", data={"email": "w@example.com", "password": "passwordlong1"},
+                    follow_redirects=False)
+    assert r.status_code in (303, 200)
+    from eklavya import auth
+    auth.approve_user("w@example.com")
+    client.post("/login", data={"email": "w@example.com", "password": "passwordlong1"})
+    d = client.get("/api/reviews").json()
+    assert d["count"] == 0 and d["kickoff"] == ""
+    s = client.get("/api/settings").json()
+    assert s["email_available"] is True and s["review_emails"] is False
+    assert client.put("/api/settings", json={"review_emails": True}).json()["review_emails"] is True
+
+
+# --- the reminder emails ----------------------------------------------------------
+
+
+def test_reminders_go_only_to_opted_in_learners_with_reviews_due(mu):
+    from eklavya.reminders import send_due_reminders
+
+    _user("alpha@example.com")
+    _user("bravo@example.com", opted_in=False)
+    _user("charlie@example.com", due=())
+    outcomes = dict(send_due_reminders(now=NOW))
+    assert outcomes["a***@example.com"].startswith("sent")
+    assert outcomes["b***@example.com"] == "skipped: reminders off"
+    assert outcomes["c***@example.com"] == "skipped: nothing due"
+    assert len(mu) == 1
+    msg = mu[0]
+    assert msg["To"] == "alpha@example.com" and "1 review due" in msg["Subject"]
+    body = msg.get_content()
+    assert "dict ordering (Python Fundamentals)" in body
+    assert "https://tutor.example.com/?reviews=1" in body
+    assert "https://tutor.example.com/unsubscribe/reviews?t=" in body
+
+
+def test_at_most_one_a_day_and_not_after_recent_practice(mu):
+    from eklavya.db import connect
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("daily@example.com")
+    send_due_reminders(now=NOW)
+    again = dict(send_due_reminders(now=NOW + timedelta(hours=5)))
+    assert "already reminded today" in again["d***@example.com"]
+    assert len(mu) == 1
+
+    def practise():
+        conn = connect()
+        conn.execute("INSERT INTO attempts(confidence, correct, detail, created_at) VALUES(2, 1, 'x', ?)",
+                     ((NOW + timedelta(hours=23)).strftime("%Y-%m-%d %H:%M:%S"),))
+        conn.commit()
+        conn.close()
+    _in_home(uid, practise)
+    next_day = dict(send_due_reminders(now=NOW + timedelta(hours=26)))
+    assert "practised in the last 12 hours" in next_day["d***@example.com"]
+    assert len(mu) == 1
+
+
+def test_dry_run_sends_nothing(mu):
+    from eklavya.reminders import send_due_reminders
+
+    _user("dry@example.com")
+    out = dict(send_due_reminders(dry_run=True, now=NOW))
+    assert out["d***@example.com"].startswith("would send")
+    assert mu == []
+    assert dict(send_due_reminders(now=NOW))["d***@example.com"].startswith("sent")  # not marked
+
+
+def test_unsubscribe_link_works_signed_out_and_rejects_forgeries(mu):
+    from eklavya import reminders, settings
+    from eklavya.webapp import create_app
+
+    uid = _user("bye@example.com")
+    token = reminders.unsubscribe_token(uid)
+    assert reminders.uid_from_token(token) == uid
+    assert reminders.uid_from_token(token[:-2] + "xx") is None
+    assert reminders.uid_from_token(uid) is None
+
+    client = TestClient(create_app())                      # not signed in
+    assert client.get("/unsubscribe/reviews?t=forged").status_code == 400
+    r = client.get(f"/unsubscribe/reviews?t={token}")
+    assert r.status_code == 200 and "reminders are off" in r.text
+    assert _in_home(uid, settings.get_review_emails) is False

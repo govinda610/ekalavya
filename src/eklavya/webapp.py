@@ -336,7 +336,9 @@ def create_app():
         provs = [{"key": p.key, "label": p.label, "configured": p.is_configured()}
                  for p in providers.all_providers().values()]
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
-        return {**s, "providers": provs, "active_provider": active, **_model_choices(active)}
+        from . import mailer
+        return {**s, "providers": provs, "active_provider": active, **_model_choices(active),
+                "email_available": mailer.email_enabled()}
 
     def _model_choices(active: str) -> dict:
         """The model dropdown for the active provider (none under Auto). Never carries a key."""
@@ -345,6 +347,33 @@ def create_app():
         prov = _active_provider()
         return {"models": providers_mod.list_models(prov),
                 "active_model": _active_model(prov) or prov.default_model}
+
+    @app.get("/api/reviews")
+    def reviews_due() -> dict:
+        """The spaced-review queue: what is due now, most overdue first, plus the opener that
+        starts a review session over it."""
+        from .scheduling import review_kickoff, review_queue, session_minutes
+
+        queue = review_queue()
+        return {"count": len(queue), "minutes": session_minutes(len(queue)), "items": queue,
+                "kickoff": review_kickoff(queue) if queue else ""}
+
+    @app.get("/unsubscribe/reviews", response_class=HTMLResponse)
+    def unsubscribe_reviews(t: str = "") -> HTMLResponse:
+        """The one-click link in a review email: works without signing in."""
+        from . import reminders
+
+        uid = reminders.uid_from_token(t)
+        if uid:
+            reminders.unsubscribe(uid)
+            msg = ("Review reminders are off. You can turn them back on any time in Settings.")
+        else:
+            msg = "This link has expired or is not valid. You can turn reminders off in Settings."
+        page = ("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                "<title>Ekalavya</title><body style='background:#0a0d1c;color:#e9e4d6;font:17px Georgia,serif;"
+                "display:grid;place-items:center;min-height:90vh'><p style='max-width:30em;text-align:center'>"
+                f"{html.escape(msg)}</p></body>")
+        return HTMLResponse(page, status_code=200 if uid else 400)
 
     @app.get("/api/models")
     def models_get(provider: str = "") -> dict:
@@ -370,6 +399,7 @@ def create_app():
             guru_voice=body.get("guru_voice"),
             provider=body.get("provider"),
             model=body.get("model"),
+            review_emails=body.get("review_emails"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
         return {**updated, "active_provider": active, **_model_choices(active)}
@@ -1546,6 +1576,14 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-tt{font-family:var(--f-display);font-size:15px;font-weight:600;color:var(--parch);margin-bottom:5px;letter-spacing:.02em}
 #chooser-ov .ekch-td{font-family:var(--f-body);font-size:12px;line-height:1.42;color:var(--parch-dim)}
 #chooser-ov .ekch-panel:hover{transform:translateY(-6px) scale(1.02);box-shadow:0 0 0 4px rgba(0,0,0,.35),0 22px 50px -12px rgba(0,0,0,.9),0 0 44px -4px var(--acc,var(--gold))}
+#chooser-ov .ekch-reviews{display:flex;align-items:center;gap:12px;margin:4px auto 14px;padding:9px 18px;border-radius:var(--r-pill);border:1px solid var(--peacock-bright);background:rgba(18,77,76,.28);color:var(--parch);font-family:var(--f-body);font-size:14px;cursor:pointer;box-shadow:0 0 22px -8px var(--peacock-bright);transition:.16s}
+#chooser-ov .ekch-reviews[hidden]{display:none}
+#chooser-ov .ekch-reviews:hover{background:rgba(18,77,76,.45)}
+#chooser-ov .ekch-reviews b{color:var(--peacock-bright);font-weight:600}
+#chooser-ov .ekch-rv-g{display:inline-flex;width:18px;height:18px;color:var(--peacock-bright)}
+#chooser-ov .ekch-rv-g svg{width:18px;height:18px}
+#chooser-ov .ekch-rv-go{font-family:var(--f-mono);font-size:12px;color:var(--gold);letter-spacing:.04em}
+.arena-welcome .aw-review{border-color:var(--peacock-bright);color:var(--parch)}
 #chooser-ov .ekch-panel.ekch-pick{border-style:dashed;background:radial-gradient(120% 120% at 50% 0%,rgba(18,22,40,.55),rgba(9,12,24,.5))}
 /* Resume-a-campaign strip — read-only list of living campaigns, themed to the chooser's dark glass. */
 #chooser-ov .ekch-camplist{display:flex;flex-direction:column;gap:9px;width:100%;max-width:560px;margin:0 auto}
@@ -2799,7 +2837,8 @@ body.reduce-motion .atl-glow{animation:none}
         <div class="aw-title">Nock the first arrow</div>
         <div class="aw-sub" id="awsub">Say hello or ask for a drill below, and Ekalavya takes it from there.</div>
         <div class="aw-actions"><button type="button" class="aw-begin" id="awbegin" onclick="beginSession()">Start a session</button>
-        <button type="button" class="aw-begin aw-pick" onclick="pickWeakest()">◎ Ekalavya picks my weakest spot</button></div>
+        <button type="button" class="aw-begin aw-pick" onclick="pickWeakest()">◎ Ekalavya picks my weakest spot</button>
+        <button type="button" class="aw-begin aw-review" onclick="startReviews()" hidden></button></div>
       </div></div>
       <button class="scrolllatest" id="scrolllatest" aria-label="Scroll to latest" onclick="scrollToLatest()" hidden>↓</button>
       <div class="resumebar hidden" id="resumebar">
@@ -2972,6 +3011,7 @@ body.reduce-motion .atl-glow{animation:none}
       <div class="ekch-devnag ekch-dev">धनुर्विद्या · the discipline of the bow</div>
       <div class="ekch-seclbl" id="chooserGrovesLbl">◑&nbsp;&nbsp;CHOOSE A GROVE</div>
       <div class="ekch-pillars" id="chooserGroves"></div>
+      <button type="button" class="ekch-reviews" id="chooserReviews" onclick="startReviews()" hidden></button>
       <div class="ekch-seclbl">◈&nbsp;&nbsp;CHOOSE A MODE</div>
       <div class="ekch-constel" id="chooserModesGrid"></div>
       <div class="ekch-seclbl">◆&nbsp;&nbsp;RESUME A CAMPAIGN</div>
@@ -3189,6 +3229,7 @@ function loadSettings(){
      "<div class='setrow' id='sr-cheat'><div class='si'><div class='st'>Cheat penalty</div><div class='sd'>Paste a full solution and the round is lost — merit drops, the streak breaks. Type it yourself to reclaim.</div></div>"+tog(s.death_on_cheat,true)+"</div>"+
      "<div class='setrow' id='sr-motion'><div class='si'><div class='st'>Reduced motion</div><div class='sd'>Stills the ceremony, bloom, and flame animations. Respects your OS setting by default.</div></div>"+tog(s.reduced_motion,false)+"</div>"+
      "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>Stone guru (stern, epic) vs. plain mentor. Same grading either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
+     (s.email_available?"<div class='setrow' id='sr-remind'><div class='si'><div class='st'>Review reminders by email</div><div class='sd'>One short email on days you have reviews due: at most one a day, none if you already practised that day. Every email has a one-click unsubscribe.</div></div>"+tog(s.review_emails,false)+"</div>":"")+
      "<div class='setrow' id='sr-prov'><div class='si'><div class='st'>Provider</div><div class='sd'>Which model powers the tutor. Only providers with a key set are selectable.</div></div>"+
      "<select id='provselect'>"+provOpts+"</select></div>"+
      "<div class='setrow' id='sr-model'"+(s.active_provider==='auto'?" hidden":"")+"><div class='si'><div class='st'>Model</div><div class='sd'>Listed from the provider when it offers a list, otherwise a built-in set.</div></div>"+
@@ -3208,6 +3249,7 @@ function loadSettings(){
     wire('#sr-cheat','death_on_cheat',on=>{ deathOnCheat=on; updatePenaltyBtn(); });
     wire('#sr-motion','reduced_motion',on=>applyReducedMotion(on));
     wire('#sr-voice','guru_voice');
+    if(s.email_available) wire('#sr-remind','review_emails');
     const modelRow=document.getElementById('sr-model'), modelSel=document.getElementById('modelselect');
     const refreshWho=()=>fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
     document.getElementById('provselect').onchange=e=>{
@@ -4279,6 +4321,9 @@ function showWelcome(sub){ const l=document.getElementById('log'); if(!document.
   if(pk){ pk.disabled=!!window._firstRun;
     pk.textContent='◎ Ekalavya picks my weakest spot'+(window._firstRun?' · after onboarding':'');
     pk.title=window._firstRun?'Unlocks once onboarding is done: Ekalavya has to learn where you stand first.':''; }
+  const rv=document.querySelector('#arenawelcome .aw-review');
+  if(rv){ const n=(window._reviews||{}).count||0; rv.hidden=!n || !!window._firstRun || mode==='onboard';
+    rv.textContent='⟳ '+n+' review'+(n===1?'':'s')+' due · about '+((window._reviews||{}).minutes||0)+' min'; }
   if(mode==='onboard' && !sub){ const s=document.getElementById('awsub');
     if(s) s.textContent='Press Begin onboarding, or just say hello below.'; }
   if(sub){ const s=document.getElementById('awsub'); if(s) s.textContent=sub; } }
@@ -4817,6 +4862,8 @@ const _EKGLYPH={
  takehome:_ekG('<path d="M7 3h7l4 4v14H7z"/><path d="M14 3v4h4"/><line x1="10" y1="12" x2="15" y2="12"/><line x1="10" y1="16" x2="15" y2="16"/>'),
  // war banner on a staff — the interview campaign
  campaign:_ekG('<line x1="6" y1="3" x2="6" y2="21"/><path d="M6 4h11l-2.5 3L17 10H6z"/>'),
+ // circling arrow — spaced reviews due
+ review:_ekG('<path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v5h-5"/>'),
  // aim/target — Ekalavya picks
  pick:_ekG('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="1" x2="12" y2="4"/><line x1="12" y1="20" x2="12" y2="23"/>'),
 };
@@ -4881,6 +4928,12 @@ function showChooser(){
         '<span class="ekch-td">'+(window._firstRun?'Unlocks after onboarding.':'The master finds your weakest spot.')+'</span></button>';
   }
   ov.classList.add('on');
+  var rvb=document.getElementById('chooserReviews'); if(rvb) rvb.hidden=true;
+  if(!window._firstRun) loadReviews().then(function(r){
+    if(!rvb || !r.count) return;
+    rvb.innerHTML='<span class="ekch-rv-g">'+_EKGLYPH.review+'</span><span><b>'+r.count+' review'+(r.count===1?'':'s')+' due</b> · about '+r.minutes+' min</span><span class="ekch-rv-go">Start reviews →</span>';
+    rvb.hidden=false;
+  });
   loadChooserCampaigns();  // populate the "resume a campaign" strip (read-only, best-effort)
   // Hide <main> entirely while the chooser is open. The chooser is an opaque, position:fixed
   // overlay that fully covers <main>, so this is invisible — but it STOPS the animated Forest
@@ -4950,6 +5003,18 @@ function redoOnboarding(){
   }).catch(()=>alert('Could not start the redo. Nothing was changed; please try again.'));
 }
 const PICK_KICKOFF="Pick my weakest spot right now and drill me on it. I have 30 minutes.";
+// Spaced reviews due now (GET /api/reviews): a tile in the chooser, a button on the welcome,
+// and the target of the reminder email's link (/?reviews=1).
+window._reviews={count:0};
+function loadReviews(){
+  return fetch('/api/reviews').then(r=>r.json()).then(d=>{ window._reviews=d||{count:0};
+    if(document.getElementById('arenawelcome')) showWelcome(); return window._reviews; })
+    .catch(()=>window._reviews);
+}
+function startReviews(){
+  const r=window._reviews||{}; if(streaming || !r.count) return;
+  pickChooserMode('practice', r.kickoff);
+}
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
 function pickChooserGrove(p){ closeChooser(); showView('tree'); if(typeof showGrove==='function'){ showGrove(p); } }
 
@@ -5136,6 +5201,13 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   // chooser ("what do you want to do?") on top so it's an explicit choice, not the silent map.
   // Dismiss (click outside) to explore the map instead. First-run onboarding is unaffected;
   // deep-links (URL to a specific view) skip it. try/catch so it can never break the landing.
+  const _wantReviews = new URLSearchParams(location.search).get('reviews')==='1';
+  if(_wantReviews) history.replaceState(history.state, '', location.pathname);
+  if(_wantReviews && !c.first_run){
+    loadReviews().then(r=>{ if(r.count) startReviews(); else { showView('tree'); try{ showChooser(); }catch(e){} } });
+    return;
+  }
+  if(!c.first_run) loadReviews();
   if(_landing==='tree' && !c.first_run){ try{ showChooser(); }catch(e){} }
 });
 // deep-link handling for client-only routes now runs inside the /api/config callback above.

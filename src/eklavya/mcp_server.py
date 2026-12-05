@@ -58,6 +58,18 @@ def build_server():
         return "\n\n".join(p for p in parts if p)
 
     @server.tool()
+    def review_queue() -> dict:
+        """The spaced reviews due now, most overdue first (concept, track, days overdue, lapses),
+        and `kickoff`: how to run them. Quiz each from memory before any hint, then grade it under
+        that exact concept name so its next review is rescheduled."""
+        from .scheduling import review_kickoff, session_minutes
+        from .scheduling import review_queue as _queue
+
+        queue = _queue()
+        return {"count": len(queue), "minutes": session_minutes(len(queue)), "items": queue,
+                "kickoff": review_kickoff(queue) if queue else ""}
+
+    @server.tool()
     def get_priorities() -> list[dict]:
         """The tracks the learner chose to work on: horizon (now, next, later, paused), order,
         the reason for each, and a warning when one sits ahead of its prerequisite."""

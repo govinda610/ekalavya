@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 
-from .commands import EXIT, handle_slash
+from .commands import EXIT, SEND, handle_slash
 
 
 def new_thread() -> dict:
@@ -158,6 +158,8 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
                                 border_style="red", title="⚰  caught", title_align="left"))
             continue
         slash = handle_slash(user)
+        if slash is not None and slash.startswith(SEND):
+            user, slash = slash[len(SEND):], None
         if slash is not None:
             if slash == EXIT:
                 console.print("[dim]session paused. your progress is saved.[/]")

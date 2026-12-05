@@ -3,6 +3,7 @@
 `handle_slash(text)` returns:
   - None              → not a slash command; let the agent handle the message
   - EXIT              → the user asked to leave
+  - SEND + text       → send `text` to the agent as if the user typed it (e.g. `/reviews start`)
   - any other string  → output to display (help, stats, goals, …)
 
 Prefix matching means `/st` resolves to `/stats`, like the agents people know.
@@ -11,6 +12,7 @@ Prefix matching means `/st` resolves to `/stats`, like the agents people know.
 from __future__ import annotations
 
 EXIT = "__exit__"
+SEND = "__send__:"
 
 # name -> one-line description (shown by /help)
 _COMMANDS = {
@@ -20,6 +22,7 @@ _COMMANDS = {
     "priorities": "what you're working on now, next and later, with the reason for each",
     "chats": "your past chats (resume with `eklavya resume <#>`)",
     "penalty": "turn the cheat penalty on or off (`/penalty off`); shared with the web",
+    "reviews": "spaced reviews due now; `/reviews start` runs them",
     "exit": "leave the session (progress is saved)",
 }
 
@@ -85,6 +88,21 @@ def handle_slash(text: str) -> str | None:
                 + ("A pasted full solution costs XP and breaks the streak."
                    if on else "Nothing is checked or penalised.")
                 + ("" if arg in ("on", "off") else " Use `/penalty on` or `/penalty off`."))
+    if name == "reviews":
+        from .scheduling import review_kickoff, review_queue, session_minutes
+
+        queue = review_queue()
+        if not queue:
+            return "Nothing is due for review right now."
+        if len(text.split()) > 1 and text.split()[1].lower() == "start":
+            return SEND + review_kickoff(queue)
+        lines = [f"{len(queue)} review(s) due, most overdue first (a session takes the first ten, about {session_minutes(len(queue))} min):"]
+        for q in queue[:12]:
+            where = f" ({q['pillar']})" if q["pillar"] else ""
+            late = f", {q['days_overdue']}d overdue" if q["days_overdue"] else ""
+            lines.append(f"  • {q['concept']}{where}{late}")
+        lines.append("Type `/reviews start` to run them now.")
+        return "\n".join(lines)
     if name == "chats":
         from .chatstore import list_chats
 
