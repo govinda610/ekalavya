@@ -1364,6 +1364,13 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 .msg.ai a{color:#7a4e10}
 .msg blockquote{border-left:3px solid var(--gold);margin:8px 0;padding:2px 12px;color:#6b4710;font-style:italic}
 .msg.you blockquote{border-left-color:var(--peacock);color:var(--parch-dim)}
+/* markdown tables (the guru's results tables): ruled, and scroll sideways rather than overflow */
+.msg table,.art-md table{border-collapse:collapse;margin:10px 0;display:block;max-width:100%;overflow-x:auto}
+.msg th,.msg td{border:1px solid rgba(120,90,40,.35);padding:5px 10px;text-align:left}
+.msg.ai th{background:rgba(120,90,40,.12);font-weight:600}
+.msg.you th,.msg.you td{border-color:var(--line-soft)}
+.art-md th,.art-md td{border:1px solid var(--line-soft);padding:6px 12px;text-align:left;font-family:var(--f-body);font-size:14px;color:var(--parch-dim)}
+.art-md th{color:var(--parch);background:rgba(231,182,75,.06)}
 .mermaid{background:rgba(6,9,16,.85);border:1px solid var(--line-soft);border-radius:8px;padding:10px;text-align:center}
 .mermaid svg{max-width:100% !important;height:auto}
 #tree .mermaid{background:transparent;border:0}#tree .mermaid svg{max-width:100% !important;height:auto}
