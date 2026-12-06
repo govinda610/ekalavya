@@ -4349,7 +4349,7 @@ function scrollToLatest(){ const l=document.getElementById('log'); l.scrollTo({t
   l.addEventListener('scroll', upd, {passive:true});
   window.addEventListener('resize', upd);
 })();
-// Typeset LaTeX math ($…$ inline, $$…$$ / \[…\] display) with KaTeX — the tutor teaches
+// Typeset LaTeX math (\(…\) inline, $$…$$ / \[…\] display; single $ stays a dollar sign) with KaTeX — the tutor teaches
 // math/stats/ML, so equations must render, not show as raw source. Skips code/pre so a '$'
 // in code isn't mangled. Works on a detached element (KaTeX walks text nodes).
 function typesetMath(el){
