@@ -217,3 +217,20 @@ def test_unsubscribe_link_works_signed_out_and_rejects_forgeries(mu):
     r = client.get(f"/unsubscribe/reviews?t={token}")
     assert r.status_code == 200 and "reminders are off" in r.text
     assert _in_home(uid, settings.get_review_emails) is False
+
+
+def test_reminders_cli_runs_with_several_accounts(mu, monkeypatch):
+    # The timer runs `eklavya reminders` with no account chosen; it must walk all of them,
+    # not stop at "multiple accounts exist and none is designated".
+    from typer.testing import CliRunner
+
+    from eklavya.cli import app
+
+    monkeypatch.delenv("EKLAVYA_USER", raising=False)
+    _user("one@example.com")
+    _user("two@example.com", opted_in=False)
+    out = CliRunner().invoke(app, ["reminders", "--dry-run"])
+    assert out.exit_code == 0, out.output
+    assert "o***@example.com" in out.output and "would send" in out.output
+    assert "t***@example.com" in out.output and "reminders off" in out.output
+    assert mu == []
