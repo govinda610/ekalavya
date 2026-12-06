@@ -5,8 +5,8 @@
 > स्वाध्याय · साधना · सिद्धि — *self-study · devoted practice · mastery*
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" width="94%" alt="Highlights of a real session: choose a mode, submit code to the sandbox and approve the run, the guru shows the code was right only 1 time in 8, the fix is recorded, a lesson opens in the Canvas, the Forest of Mastery, the 'Am I actually getting better?' panel, and the anti-cheat penalty for a pasted answer">
-  <br>A real session on a demo account, 33 seconds of highlights. <a href="docs/screenshots/demo.mp4">Watch the full two minutes</a>.
+  <img src="docs/screenshots/demo.gif" width="94%" alt="Highlights of a real session: choose a mode, submit code to the sandbox and approve the run, the guru shows the code was right only 1 time in 8, the fix is recorded, a lesson opens in the Canvas, the guru draws a 3D loss surface that the learner turns and re-runs with a bigger learning rate, the Forest of Mastery, the 'Am I actually getting better?' panel, and the anti-cheat penalty for a pasted answer">
+  <br>A real session on a demo account, 43 seconds of highlights. <a href="docs/screenshots/demo.mp4">Watch the full two and a half minutes</a>.
 </p>
 
 <p align="center">
@@ -92,6 +92,10 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 <td><a href="docs/screenshots/onboarding.jpg"><img src="docs/screenshots/onboarding.jpg" alt="Onboarding a new learner"></a><br><b>First visit.</b> A short interview about your work and goals; a résumé or LinkedIn PDF is optional.</td>
 </tr>
 <tr>
+<td><a href="docs/screenshots/scene-3d.jpg"><img src="docs/screenshots/scene-3d.jpg" alt="A 3D loss surface the guru drew in chat, turned by hand, with gradient descent crawling to the minimum at learning rate 0.05"></a><br><b>Explainers you can turn.</b> Ask for an idea drawn and the guru writes an interactive scene: drag to orbit, step through it, move its sliders.</td>
+<td><a href="docs/screenshots/scene-3d-lr.jpg"><img src="docs/screenshots/scene-3d-lr.jpg" alt="The same scene with the learning rate raised to 0.4: the descent path zig-zags across the valley"></a><br><b>Change it, see it.</b> The same scene at learning rate 0.4: the path now overshoots and zig-zags across the valley.</td>
+</tr>
+<tr>
 <td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><b>The Canvas.</b> Step-through visualisers the guru writes, kept in your library.</td>
 <td><a href="docs/screenshots/diagram.jpg"><img src="docs/screenshots/diagram.jpg" alt="A flowchart of a Python dict lookup, drawn in chat"></a><br><b>Diagrams in chat.</b> Flowcharts, sequence and state diagrams, and typeset maths, inline.</td>
 </tr>
@@ -148,7 +152,7 @@ I keep coming back to that story because I'm an outsider to this field too — m
 - **Spaced repetition (FSRS)** so concepts come back exactly when you're about to forget them. A review queue shows what's due (web, `/reviews` in the terminal, `review_queue` over MCP), and an opt-in daily email tells you when reviews are waiting.
 - **Calibration scoring** — being confident *and wrong* (the illusion of knowing) costs you far more than an honest "I'm not sure."
 - **Learns from your real code** — point it at a repo (`eklavya scan PATH`) and it tailors your practice to the frameworks you actually use.
-- **Visual explanations** — Mermaid flowcharts/sequence/class/state diagrams and KaTeX maths, rendered inline.
+- **Visual explanations** — interactive 2D and 3D scenes the guru writes on request (orbit them, step through them, drag their sliders), plus Mermaid flowcharts/sequence/class/state diagrams and KaTeX maths, rendered inline.
 
 ## Architecture
 
