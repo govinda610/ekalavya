@@ -5,8 +5,8 @@
 > स्वाध्याय · साधना · सिद्धि — *self-study · devoted practice · mastery*
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" width="94%" alt="Highlights of a real session: choose a mode, submit code to the sandbox and approve the run, the guru shows the code was right only 1 time in 8, the fix is recorded, a lesson opens in the Canvas, the guru draws a 3D loss surface that the learner turns and re-runs with a bigger learning rate, the Forest of Mastery, the 'Am I actually getting better?' panel, and the anti-cheat penalty for a pasted answer">
-  <br>A real session on a demo account, 43 seconds of highlights. <a href="docs/screenshots/demo.mp4">Watch the full two and a half minutes</a>.
+  <img src="docs/screenshots/demo.gif" width="94%" alt="Highlights of a real session: choose a mode, submit code to the sandbox and approve the run, the guru shows the code was right only 1 time in 8, the fix is recorded, a lesson opens in the Canvas, the guru draws a 3D loss surface that the learner turns, re-runs with a bigger learning rate and opens full-size in the Canvas, the Forest of Mastery, the 'Am I actually getting better?' panel, and the anti-cheat penalty for a pasted answer">
+  <br>A real session on a demo account, 48 seconds of highlights. <a href="docs/screenshots/demo.mp4">Watch the full 2 minutes 50 seconds</a>.
 </p>
 
 <p align="center">
