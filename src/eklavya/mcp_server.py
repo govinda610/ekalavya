@@ -84,6 +84,12 @@ def build_server():
         return tools.add_goal(horizon, text, deadline)
 
     @server.tool()
+    def drop_goal(text: str) -> str:
+        """Set aside a goal the learner no longer wants (kept, not deleted). `text` is the goal's
+        exact text from list_goals. To reword a goal, drop the old text, then add_goal the new one."""
+        return tools.save_baseline(drop_goals=[text])
+
+    @server.tool()
     def get_curriculum() -> str:
         """The learner's curriculum: every concept with its track and prerequisites. Use the
         exact concept name as `curriculum_concept` when grading."""
