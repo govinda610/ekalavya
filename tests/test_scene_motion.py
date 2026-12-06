@@ -180,7 +180,7 @@ def test_scene_opens_in_canvas_unless_learner_is_coding(server):
             pytest.skip("chrome not available")
         page = browser.new_page(viewport={"width": 1200, "height": 800})
         page.route("**/api/artifacts", lambda r: r.fulfill(json=library))
-        page.route("**/api/scenes/saved", lambda r: r.fulfill(json={"id": 7}))
+        page.route("**/api/scenes/saved*", lambda r: r.fulfill(json={"id": 7}))
         page.goto(server + "/")
         page.wait_for_function("typeof pingCanvas === 'function' && typeof editor !== 'undefined' && editor")
         canvas_open = "document.querySelector('#practice .col:not(.chat)').classList.contains('canvasmode')"
