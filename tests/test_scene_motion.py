@@ -121,3 +121,29 @@ def test_slider_box_clamps_and_slider_only_scene_hides_transport(server):
         for node in "ABCDE":
             assert node in shown.split("Visited:")[-1], f"visited list missing {node}: {shown!r}"
         browser.close()
+
+
+def test_selfcheck_note_keeps_a_live_scene(server):
+    # The out-of-band self-check note used to re-render the whole reply from markdown, which
+    # wiped a scene that was already drawn (the learner saw it vanish a moment after the reply).
+    spec = urllib.request.urlopen(server + "/api/scenes/examples").read()
+    spec = json.dumps(json.loads(spec)["11_vectors_3d"])
+    buf = "Here it is:\n\n```scene\n" + spec + "\n```\n"
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.route("**/api/selfcheck", lambda r: r.fulfill(json={"note": "\n\n> Self-check: test note."}))
+        page.goto(server + "/")
+        page.wait_for_function("typeof maybeSelfcheck === 'function' && typeof hydrateScenes === 'function'")
+        page.evaluate("""buf => { const m = document.createElement('div'); m.className = 'msg ai';
+            const r = document.createElement('div'); r.className = 'reply'; m.appendChild(r);
+            document.getElementById('log').appendChild(m);
+            r.innerHTML = renderMd(buf); hydrateScenes(r); window._ui = {m, reply: r, buf}; }""", buf)
+        page.wait_for_selector("#log .ek-3d", timeout=20000)
+        page.evaluate("maybeSelfcheck(window._ui)")
+        page.wait_for_function("window._ui.reply.textContent.includes('test note')", timeout=10000)
+        assert page.locator("#log .ek-3d").count() == 1
+        browser.close()

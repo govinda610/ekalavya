@@ -4452,7 +4452,10 @@ function maybeSelfcheck(ui){
     .then(r=>r.json()).then(d=>{
       if(!d || !d.note) return;
       ui.buf += d.note;                                      // keep the bubble's buffer consistent
-      ui.reply.innerHTML = renderMd(ui.buf);                 // re-render with the note appended (feedback row sits on ui.m, survives)
+      // Append only the note: re-rendering the whole reply would wipe a live scene or diagram
+      // (and the learner's rotation/slider state) that is already on screen.
+      const note=document.createElement('div'); note.innerHTML=renderMd(d.note);
+      ui.reply.append(...note.childNodes);
       scroll();
     }).catch(()=>{});                                        // fail-open: no note, never disturb the turn
 }
