@@ -147,3 +147,19 @@ def test_selfcheck_note_keeps_a_live_scene(server):
         page.wait_for_function("window._ui.reply.textContent.includes('test note')", timeout=10000)
         assert page.locator("#log .ek-3d").count() == 1
         browser.close()
+
+
+def test_reopened_chat_shows_its_own_mode(server):
+    # Opening a saved chat restored its mode but left the header label on "Daily practice".
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.route("**/api/chats/t-mock", lambda r: r.fulfill(json={"mode": "mock", "transcript": []}))
+        page.goto(server + "/")
+        page.wait_for_function("typeof openChat === 'function'")
+        page.evaluate("openChat('t-mock')")
+        page.wait_for_function("document.getElementById('modelabel').textContent === 'Mock interview'", timeout=10000)
+        browser.close()

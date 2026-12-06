@@ -5091,7 +5091,7 @@ async function openChat(id){
   if(document.body.dataset.view!=='practice') railGo('practice');  // opened from the rail on another page
   try{
     const c=await (await fetch('/api/chats/'+id)).json();
-    thread=id; mode=c.mode||mode; lastSentCode=''; document.getElementById('mode').value=mode; applyMode();
+    thread=id; mode=c.mode||mode; lastSentCode=''; document.getElementById('mode').value=mode; applyMode(); syncModeLabel();
     const log=document.getElementById('log'); log.innerHTML=''; turns=[];
     for(const m of (c.transcript||[])){
       const b=addMsg(m.role==='you'?'you':'ai',''); b.innerHTML=(m.role==='you'?renderYou(m.text):renderMd(m.text));  // renderMd already highlights
