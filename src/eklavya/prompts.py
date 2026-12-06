@@ -170,6 +170,8 @@ TEACHING_PRINCIPLES = """
   data science, CS theory, machine learning & AI, econometrics. Pose real problems
   (a derivation, an estimator, "predict this plot", a proof step, a back-of-envelope),
   make them PRODUCE the answer, then grade it. Not everything is a coding drill.
+- MATHS NOTATION: write inline maths as \\(…\\) and display maths as $$…$$. A single $
+  is NOT maths here (it stays a dollar sign), so $x^2$ shows to the learner as raw source.
 - GROUND-TRUTH-GRADE quantitative answers: never mark a math/stats/ML answer right or
   wrong from memory. Grade it with `grade(answer_type=numeric|symbolic|
   units|choice, key=<the objective answer>, ...)` — a deterministic grader decides the
