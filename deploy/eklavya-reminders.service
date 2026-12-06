@@ -16,7 +16,7 @@ Environment=EKLAVYA_DEPLOYED=1
 Environment=EKLAVYA_DATA_ROOT=/var/lib/eklavya
 # needs EKLAVYA_SECRET_KEY (signs the unsubscribe links), SMTP_* and EKLAVYA_PUBLIC_URL
 EnvironmentFile=/etc/eklavya.env
-ExecStart=/opt/eklavya/.local/bin/uv run eklavya reminders
+ExecStart=/opt/eklavya/app/.venv/bin/eklavya reminders
 NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/eklavya
