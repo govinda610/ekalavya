@@ -31,9 +31,9 @@ console = Console()
 # verbs (which operate on the shared users.db / migration, not a single bound home), and
 # ``serve`` (the web app binds each request's own account via the auth middleware — a CLI
 # pre-bind would be wrong, and would wrongly refuse to start on an ambiguous multi-account
-# machine).
+# machine). ``reminders`` walks every account itself, each in its own context.
 _NO_BIND = {"scene-verify", "login", "logout", "whoami", "adduser", "listusers", "approve", "migrate",
-            "version", "serve"}
+            "version", "serve", "reminders"}
 
 
 @app.callback(invoke_without_command=True)

@@ -97,7 +97,7 @@ sudo cp /opt/eklavya/app/deploy/eklavya-reminders.{service,timer} /etc/systemd/s
 sudo systemctl daemon-reload && sudo systemctl enable --now eklavya-reminders.timer
 systemctl list-timers eklavya-reminders.timer          # next run (03:30 UTC = 09:00 IST)
 sudo bash -c 'set -a; . /etc/eklavya.env; cd /opt/eklavya/app; EKLAVYA_DEPLOYED=1 \
-  EKLAVYA_DATA_ROOT=/var/lib/eklavya sudo -E -u eklavya /opt/eklavya/.local/bin/uv run eklavya reminders --dry-run'
+  EKLAVYA_DATA_ROOT=/var/lib/eklavya sudo -E -H -u eklavya /opt/eklavya/.local/bin/uv run eklavya reminders --dry-run'
 ```
 The dry run lists each account (email masked) and what would happen; nothing is sent.
 
