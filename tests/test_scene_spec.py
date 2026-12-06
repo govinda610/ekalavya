@@ -123,6 +123,18 @@ def test_every_template_expands_with_defaults(name):
     assert json.dumps(spec)  # serialisable
 
 
+def test_own_steps_keep_the_template_animation():
+    # A model wrote its own steps for loss_landscape_3d and never set "iter", so the descent
+    # path (drawn up to iter) stayed empty and the lr slider changed nothing visible.
+    spec, _ = normalise_scene({"template": "loss_landscape_3d", "steps": [
+        {"caption": "The bowl.", "show": ["loss", "path", "eq"]},
+        {"caption": "Drag lr.", "show": ["loss", "path", "eq"], "set": {"lr": 0.05}}]})
+    assert spec["params"]["iter"]["value"] == 40
+    # the template's own steps still rewind the path and replay it
+    own, _ = normalise_scene({"template": "loss_landscape_3d"})
+    assert [s["set"].get("iter") for s in own["steps"]] == [None, 0, 40]
+
+
 def test_unknown_template_lists_choices():
     with pytest.raises(SceneSpecError) as e:
         normalise_scene({"template": "pizza"})
