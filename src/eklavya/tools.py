@@ -201,19 +201,6 @@ def mastery_summary() -> str:
     return "\n".join(lines)
 
 
-def retire_goals_for_redo() -> int:
-    """Before onboarding is redone: back up, then mark every active goal 'dropped' (kept, not
-    deleted) so the fresh interview's goals don't pile up on top of the old ones."""
-    _guard_destructive("redo onboarding")
-    conn = connect()
-    try:
-        n = conn.execute("UPDATE goals SET status = 'dropped' WHERE status = 'active'").rowcount
-        conn.commit()
-    finally:
-        conn.close()
-    return n
-
-
 def list_goals() -> str:
     """Return the learner's active goals grouped by horizon."""
     conn = connect()
@@ -331,7 +318,8 @@ def _as_list(value, field: str) -> list | None:
 
 def save_baseline(pillars: list | str | None = None, ratings: list | str | None = None,
                   goals: list | str | None = None, curriculum: list | str | None = None,
-                  replace_curriculum: bool = False, priorities: list | str | None = None) -> str:
+                  replace_curriculum: bool = False, priorities: list | str | None = None,
+                  drop_goals: list | str | None = None) -> str:
     """Persist onboarding results (or later edits) in ONE call — upserts any subset.
 
     - pillars:    the pillars in the intended TACKLE ORDER (foundational first). The LIST ORDER
@@ -349,11 +337,15 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     - priorities: list of {"pillar","horizon","rank"?} — horizon now|next|later|paused|none
                   (several pillars can be "now" at once; "none" clears it). Set them with the
                   learner, never on your own.
+    - drop_goals: exact texts of ACTIVE goals the learner no longer wants; they are set aside
+                  (kept, not deleted; a backup is taken first). To reword a goal, drop the old
+                  text and add the new one in `goals` in the same call.
     """
     pillars, ratings = _as_list(pillars, "pillars"), _as_list(ratings, "ratings")
     goals, curriculum = _as_list(goals, "goals"), _as_list(curriculum, "curriculum")
     priorities = _as_list(priorities, "priorities")
     n = {"pillars": 0, "ratings": 0, "goals": 0, "curriculum": 0}
+    dropped, not_found = _drop_goals(_as_list(drop_goals, "drop_goals"))  # before adding, so a reword works
     for i, p in enumerate(pillars or []):
         if isinstance(p, dict):
             add_pillar(p["name"], subject=p.get("subject", DEFAULT_SUBJECT), seq=i,
@@ -379,7 +371,32 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     if priorities:
         from . import priorities as prio
         out += f", {prio.save_priorities(priorities)} priorities"
+    if dropped:
+        out += f", {dropped} goals set aside"
+    if not_found:
+        out += "; no active goal matches " + "; ".join(repr(t) for t in not_found)
     return out
+
+
+def _drop_goals(texts: list | None) -> tuple[int, list[str]]:
+    """Set aside the active goals with these exact texts. Returns (how many, texts not found)."""
+    texts = [str(t).strip() for t in texts or [] if str(t).strip()]
+    if not texts:
+        return 0, []
+    _guard_destructive("drop goals")
+    conn = connect()
+    try:
+        dropped, missing = 0, []
+        for t in texts:
+            hit = conn.execute("UPDATE goals SET status = 'dropped' WHERE status = 'active' AND text = ?",
+                               (t,)).rowcount
+            dropped += hit
+            if not hit:
+                missing.append(t)
+        conn.commit()
+    finally:
+        conn.close()
+    return dropped, missing
 
 
 # The unified toolset is defined once at the bottom of this module — see AGENT_TOOLS.

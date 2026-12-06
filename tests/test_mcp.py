@@ -58,3 +58,11 @@ async def test_numeric_answer_is_graded_through_server():
         "pillar": "Probability", "axis": "recall", "concept": "fair die mean", "subject": "maths",
         "answer_type": "numeric", "answer": "3.5", "key": "3.5", "confidence": 2}))
     assert "PASS" in out.upper() or "correct" in out.lower()
+
+
+async def test_goal_dropped_through_server_leaves_the_list():
+    server = build_server()
+    await server.call_tool("add_goal", {"horizon": "short", "text": "Finish the RAG course"})
+    result = await server.call_tool("drop_goal", {"text": "Finish the RAG course"})
+    assert "1 goals set aside" in str(result)
+    assert "Finish the RAG course" not in str(await server.call_tool("list_goals", {}))
