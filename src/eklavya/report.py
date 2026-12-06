@@ -988,9 +988,41 @@ def carryover_note() -> str:
     return "[carryover — " + note + "]"
 
 
-def with_session_context(text: str) -> str:
+def saved_onboarding_block() -> str:
+    """What onboarding already saved: active goals (exact texts, so the guru can drop or reword
+    them), the map in tackle order, and the set priorities. Empty when nothing is saved yet, so a
+    first-time onboarding sees nothing; an existing learner's onboarding chat updates instead of
+    starting over."""
+    conn = connect()
+    try:
+        goals = conn.execute(
+            "SELECT horizon, text, deadline FROM goals WHERE status = 'active' ORDER BY "
+            "CASE horizon WHEN 'vision' THEN 0 WHEN 'long' THEN 1 WHEN 'medium' THEN 2 "
+            "WHEN 'short' THEN 3 ELSE 4 END, id").fetchall()
+        pillars = [r["name"] for r in conn.execute(
+            "SELECT name FROM pillars ORDER BY seq IS NULL, seq, id")]
+    finally:
+        conn.close()
+    if not goals and not pillars:
+        return ""
+    from . import priorities
+
+    lines = ["[saved onboarding — private, what this learner's onboarding already saved]"]
+    for g in goals:
+        due = f" (by {g['deadline']})" if g["deadline"] else ""
+        lines.append(f"- goal [{g['horizon']}]: \"{g['text']}\"{due}")
+    if pillars:
+        lines.append("- map, in tackle order: " + ", ".join(pillars))
+    set_prios = [f"{p['name']}: {p['horizon']}" for p in priorities.list_priorities() if p['horizon']]
+    if set_prios:
+        lines.append("- priorities: " + ", ".join(set_prios))
+    return "\n".join(lines)
+
+
+def with_session_context(text: str, mode: str | None = None) -> str:
     """Prepend the fresh private session-context briefing (any saved learner preferences, and the
-    previous session's carryover brief) to a user turn (no-op on error).
+    previous session's carryover brief; in onboarding, what onboarding already saved) to a user
+    turn (no-op on error).
 
     Shared by every surface (web/CLI/TUI) so temporal awareness, durable preferences AND the
     carryover from last session are uniform — the same `[session context — …]` line the web
@@ -1008,6 +1040,13 @@ def with_session_context(text: str) -> str:
         carry = carryover_note()
     except Exception:
         carry = ""
+    if mode == "onboard":  # onboarding starts from what is already saved
+        try:
+            saved = saved_onboarding_block()
+        except Exception:
+            saved = ""
+        if saved:
+            line = f"{line}\n{saved}"
     head = line
     if prefs:
         head = f"{head}\n{prefs}"

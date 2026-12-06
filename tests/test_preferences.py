@@ -90,3 +90,15 @@ def test_injected_block_is_stripped_from_transcript_and_titles():
     assert chatstore._strip_ctx(combined) == "Explain closures."
     # prefs-only (no session line) is also stripped
     assert chatstore._strip_ctx(prefs + "\n\nExplain closures.") == "Explain closures."
+
+
+def test_saved_onboarding_note_is_stripped_from_transcript_and_titles():
+    # The onboarding-only note of what is already saved (one line per goal) is for the guru alone.
+    from eklavya import chatstore
+    turn = ("[session context — session #3 · today is Fri 2026-08-01]\n"
+            "[saved onboarding — private, what this learner's onboarding already saved]\n"
+            '- goal [short]: "ship the RAG demo" (by 2027-01)\n'
+            "- map, in tackle order: Python Fundamentals, RAG\n"
+            "[Learner preferences — examples: examples-first]\n\n"
+            "I'd like to update my onboarding: some things have changed.")
+    assert chatstore._strip_ctx(turn) == "I'd like to update my onboarding: some things have changed."

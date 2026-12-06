@@ -552,7 +552,7 @@ def create_app():
         # Temporal awareness: prepend a fresh, private clock/recap line each turn (elapsed,
         # gap since last visit, last-time topics, due reviews, today's date). Also gives the
         # otherwise-dateless onboarding agent today's date. Shared with CLI/TUI for parity.
-        text = report.with_session_context(text)
+        text = report.with_session_context(text, mode)
         if mode == "aiinterview":
             from .assist import mark_interview
 
@@ -701,11 +701,6 @@ def create_app():
     def penalise() -> dict:
         result = progress.penalise("pasted code in the web editor")
         return {"lost": result["lost"], "stats": progress.stats()}
-
-    @app.post("/api/onboarding/redo")
-    def redo_onboarding() -> dict:
-        from .tools import retire_goals_for_redo
-        return {"goals_retired": retire_goals_for_redo()}
 
     @app.post("/api/reclaim")
     def reclaim() -> dict:
@@ -3245,8 +3240,8 @@ function loadSettings(){
      "<select id='provselect'>"+provOpts+"</select></div>"+
      "<div class='setrow' id='sr-model'"+(s.active_provider==='auto'?" hidden":"")+"><div class='si'><div class='st'>Model</div><div class='sd'>Listed from the provider when it offers a list, otherwise a built-in set.</div></div>"+
      "<select id='modelselect'>"+modelOpts(s.models,s.active_model)+"</select></div>"+
-     "<div class='setrow' id='sr-redo'><div class='si'><div class='st'>Redo onboarding</div><div class='sd'>Go through the first-time interview again if your goals or level have changed. Your history, XP and earned skill ratings are kept; old goals are set aside.</div></div>"+
-     "<button type='button' class='ghost' onclick='redoOnboarding()'>Redo onboarding</button></div>"+
+     "<div class='setrow' id='sr-redo'><div class='si'><div class='st'>Update my onboarding</div><div class='sd'>Tell the guru what has changed: goals, deadlines, level, what to focus on. It starts from what it already knows and changes only what you name, or starts over if you ask. Your history, XP and earned skill ratings are kept.</div></div>"+
+     "<button type='button' class='ghost' onclick='updateOnboarding()'>Update my onboarding</button></div>"+
      (_deployed?lbSettingsSection():"")+
      "</div>"+
      "<div class='set-foot' aria-hidden='true'><span class='set-foot-glyph'>✦</span></div>"+
@@ -5029,14 +5024,13 @@ function pickChooserMode(v, kickoff){
 // From the Practice welcome: same as the chooser's "Ekalavya picks" tile, in the current chat.
 function pickWeakest(){ if(streaming) return; document.getElementById('mode').value='practice'; mode='practice';
   applyMode(); syncModeLabel(); stream(PICK_KICKOFF); }
-// Settings → Redo onboarding: back up + retire old goals on the server, then a fresh onboarding chat.
-const REDO_KICKOFF="I'd like to redo my onboarding from the start — my goals or level may have changed. Interview me again, then save my new goals, map and baseline.";
-function redoOnboarding(){
+// Settings → Update my onboarding: an onboarding chat that starts from what is already saved
+// (the server shows the guru the saved goals, map and priorities) and changes only what the
+// learner names. Nothing is set aside up front, so leaving half-way loses nothing.
+const UPDATE_KICKOFF="I'd like to update my onboarding: some things have changed.";
+function updateOnboarding(){
   if(streaming) return;
-  if(!confirm('Redo onboarding? The guru interviews you again and saves new goals and a new map. Your history, XP and earned ratings stay; your current goals are set aside (a backup is taken first).')) return;
-  fetch('/api/onboarding/redo',{method:'POST'}).then(r=>{ if(!r.ok) throw 0;
-    document.getElementById('mode').value='onboard'; newSession(); showView('practice'); stream(REDO_KICKOFF);
-  }).catch(()=>alert('Could not start the redo. Nothing was changed; please try again.'));
+  document.getElementById('mode').value='onboard'; newSession(); showView('practice'); stream(UPDATE_KICKOFF);
 }
 const PICK_KICKOFF="Pick my weakest spot right now and drill me on it. I have 30 minutes.";
 // Spaced reviews due now (GET /api/reviews): a tile in the chooser, a button on the welcome,

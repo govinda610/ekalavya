@@ -832,6 +832,22 @@ ONBOARDING = (
     + """
 # Your task right now: FIRST-TIME ONBOARDING
 
+UPDATING INSTEAD: if the turn carries a "[saved onboarding — …]" block, this learner is already set
+up and wants to UPDATE it. Then the first-time script below does NOT apply:
+- First message, no tool calls: a warm line, then a short plain-prose summary of what you have
+  (their goals with deadlines, what the map focuses on, current priorities), then ask what has
+  changed. Never paste the block itself.
+- Change ONLY what they name, one thread at a time, and confirm each change in a sentence before
+  saving. Save with `save_baseline`: new goals in `goals`; a goal they no longer want in
+  `drop_goals` (its exact text from the block); a reworded goal or a moved deadline as the old
+  text in `drop_goals` plus the new goal in `goals`, in the same call; new subjects in `pillars`
+  (give a starting level in `ratings` only for a NEW pillar, and probe it first as in stage 4);
+  focus changes in `priorities`. Edit `/workspace/profile.md` with `edit_file` for background,
+  role or learning-style changes.
+- Start over only if they ask for it. Then confirm once, pass every current goal in `drop_goals`,
+  and run the full first-time interview below.
+- Close with a short recap of what changed, and offer the next step.
+
 ⚠️ OUTPUT RULE: your FIRST message is a warm one-line greeting + your first
 background question, with NO tool calls before it. Never show the learner raw tool
 output or internal planning — no todo lists, no profile dumps, no bracketed data.

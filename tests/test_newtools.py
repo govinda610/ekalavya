@@ -20,6 +20,8 @@ def fresh_db():
         _cfg.DB_PATH.unlink()
     init_db()
     yield
+    if _cfg.DB_PATH.exists():  # and after: later test files share this home (EKLAVYA_HOME is process-wide)
+        _cfg.DB_PATH.unlink()
 
 
 def test_save_baseline_persists_all_kinds():
@@ -108,7 +110,7 @@ def test_run_bash_python_is_the_apps_own_interpreter(monkeypatch):
     assert out.strip() == str(tuple(__import__("sys").version_info[:2]))
 
 
-def test_redo_onboarding_keeps_earned_ratings_and_retires_goals():
+def test_starting_over_keeps_earned_ratings_and_sets_goals_aside():
     from eklavya.db import connect
     tools.record_attempt(pillar="Python Fundamentals", axis="recall", concept="dicts",
                          correct=True, confidence=3, seconds=30)
@@ -116,11 +118,11 @@ def test_redo_onboarding_keeps_earned_ratings_and_retires_goals():
     earned = c.execute("SELECT rating FROM ratings").fetchone()["rating"]
     c.close()
     tools.save_baseline(goals=[{"horizon": "short", "text": "old goal"}])
-    assert tools.retire_goals_for_redo() == 1
-    # the redo's self-reported baseline must not overwrite the earned cell...
-    tools.save_baseline(ratings=[{"pillar": "Python Fundamentals", "axis": "recall", "level": "gap"},
-                                 {"pillar": "Python Fundamentals", "axis": "debugging", "level": "familiar"}],
-                        goals=[{"horizon": "short", "text": "new goal"}])
+    # starting over: the old goal is dropped; the new self-reported baseline must not overwrite the earned cell...
+    out = tools.save_baseline(ratings=[{"pillar": "Python Fundamentals", "axis": "recall", "level": "gap"},
+                                       {"pillar": "Python Fundamentals", "axis": "debugging", "level": "familiar"}],
+                              goals=[{"horizon": "short", "text": "new goal"}], drop_goals=["old goal"])
+    assert "1 goals set aside" in out
     c = connect()
     try:
         rows = {r["axis"]: r["rating"] for r in c.execute("SELECT axis, rating FROM ratings")}
@@ -130,3 +132,37 @@ def test_redo_onboarding_keeps_earned_ratings_and_retires_goals():
         assert goals == {"old goal": "dropped", "new goal": "active"}  # retired, not deleted
     finally:
         c.close()
+
+
+def test_update_rewords_one_goal_and_reports_a_miss():
+    tools.save_baseline(goals=[{"horizon": "short", "text": "FDE offer by March", "deadline": "2027-03"},
+                               {"horizon": "vision", "text": "AI engineer at a lab"}])
+    # reword in one call: drop the old text, add the new one (same text twice is fine: drop runs first)
+    out = tools.save_baseline(drop_goals=["FDE offer by March", "no such goal"],
+                              goals=[{"horizon": "short", "text": "FDE offer by May", "deadline": "2027-05"}])
+    assert "1 goals set aside" in out and "'no such goal'" in out
+    c = connect()
+    try:
+        active = {r["text"] for r in c.execute("SELECT text FROM goals WHERE status = 'active'")}
+    finally:
+        c.close()
+    assert active == {"AI engineer at a lab", "FDE offer by May"}
+    tools.save_baseline(drop_goals=["AI engineer at a lab"], goals=[{"horizon": "vision", "text": "AI engineer at a lab"}])
+    c = connect()
+    try:
+        assert c.execute("SELECT count(*) FROM goals WHERE status = 'active' AND text = 'AI engineer at a lab'").fetchone()[0] == 1
+    finally:
+        c.close()
+
+
+def test_onboarding_turns_see_what_is_already_saved():
+    from eklavya import report
+    assert "[saved onboarding" not in report.with_session_context("hi", "onboard")   # first time: nothing
+    tools.save_baseline(pillars=["Python Fundamentals"], goals=[{"horizon": "short", "text": "ship the RAG demo",
+                                                                  "deadline": "2027-01"}],
+                        priorities=[{"pillar": "Python Fundamentals", "horizon": "now"}])
+    text = report.with_session_context("hi", "onboard")
+    assert '[short]: "ship the RAG demo" (by 2027-01)' in text
+    assert "map, in tackle order: Python Fundamentals" in text and "Python Fundamentals: now" in text
+    assert "[saved onboarding" not in report.with_session_context("hi", "practice")  # other modes: not added
+

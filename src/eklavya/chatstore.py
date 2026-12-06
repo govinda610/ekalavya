@@ -226,10 +226,13 @@ import re as _re  # noqa: E402  (kept beside the helpers that use it)
 _CTX_RE = _re.compile(r"^\[session context —[^\n]*\]\s*\n+")
 _PREFS_RE = _re.compile(r"^\[Learner preferences —[^\n]*\]\s*\n+")
 _CARRYOVER_RE = _re.compile(r"^\[carryover —[^\n]*\]\s*\n+")
+# In onboarding, "[saved onboarding — …]" plus one "- …" line per saved goal/map/priority item.
+_SAVED_ONB_RE = _re.compile(r"^\[saved onboarding —[^\n]*\]\n(?:- [^\n]*\n)*\s*")
 
 
 def _strip_ctx(text: str) -> str:
     t = _CTX_RE.sub("", text or "", count=1)
+    t = _SAVED_ONB_RE.sub("", t, count=1)
     t = _PREFS_RE.sub("", t, count=1)
     return _CARRYOVER_RE.sub("", t, count=1)
 
