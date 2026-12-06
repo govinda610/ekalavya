@@ -361,7 +361,10 @@ def test_first_run_greys_out_weakest_spot_and_labels_onboarding():
     assert "mode==='onboard' ? 'Onboarding'" in page
 
 
-def test_settings_offers_redo_onboarding():
+def test_settings_offers_update_onboarding():
+    # Updating opens an onboarding chat straight away; nothing is set aside before the learner speaks.
     from starlette.testclient import TestClient
-    page = TestClient(create_app()).get("/").text
-    assert "function redoOnboarding()" in page and "/api/onboarding/redo" in page
+    client = TestClient(create_app())
+    page = client.get("/").text
+    assert "function updateOnboarding()" in page and "Update my onboarding" in page
+    assert "redoOnboarding" not in page and client.post("/api/onboarding/redo").status_code in (404, 405)

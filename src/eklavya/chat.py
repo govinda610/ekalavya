@@ -41,7 +41,7 @@ def _approve_bash(console: Console | None, appr: dict, status=None) -> str:
 
 
 def run_turn(agent, config: dict, user_text: str, console: Console | None = None,
-             status=None) -> str:
+             status=None, mode: str | None = None) -> str:
     """Send one user message, return the agent's final reply text (with a self-check
     correction appended). Pauses for terminal approval when the agent calls run_bash."""
     from .agent import pending_bash_approval, resume_with
@@ -49,7 +49,7 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
     from .verify import selfcheck
 
     # Same fresh temporal-context line the web injects, so CLI turns are time-aware too.
-    inputs = {"messages": [{"role": "user", "content": with_session_context(user_text)}]}
+    inputs = {"messages": [{"role": "user", "content": with_session_context(user_text, mode)}]}
     while True:
         result = agent.invoke(inputs, config=config)
         appr = pending_bash_approval(agent, config)
@@ -132,7 +132,7 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
                 _show(console, m["text"])
     elif kickoff:
         with console.status("[dim]thinking…[/]") as status:
-            reply = run_turn(agent, config, kickoff, console, status)
+            reply = run_turn(agent, config, kickoff, console, status, mode)
         _show(console, reply)
 
     console.print("[dim](type your answer · /help for commands · /exit to leave)[/]\n")
@@ -167,7 +167,7 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
             console.print(Panel(slash, border_style="magenta", title="[magenta]/[/]", padding=(0, 2)))
             continue
         with console.status("[dim]thinking…[/]") as status:
-            reply = run_turn(agent, config, user, console, status)
+            reply = run_turn(agent, config, user, console, status, mode)
         _show(console, reply)
         if mode:
             _autoname(thread_id, kickoff)

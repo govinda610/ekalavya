@@ -140,7 +140,7 @@ def onboard(
     provider: str = typer.Option(None, help="glm or minimax (default: glm)"),
     resume: str = typer.Option(None, "--resume", help="path to a résumé / LinkedIn PDF to ground onboarding in"),
 ) -> None:
-    """First-time onboarding — a Socratic interview that builds your baseline."""
+    """Onboarding: a Socratic interview that builds your baseline. Run it again later to update it."""
     from . import prompts
     from .agent import build_agent
     from .chat import chat_loop
@@ -168,7 +168,10 @@ def onboard(
     banner.render(console)
     console.print(f"\n[dim]teacher: {p.label} · {p.default_model}[/]\n")
     agent = build_agent(prompts.ONBOARDING, ONBOARDING_TOOLS, provider=p.key)
-    chat_loop(agent, kickoff="Begin my first-time onboarding now.", console=console, mode="onboard")
+    from .report import saved_onboarding_block
+    kickoff = ("I'd like to update my onboarding: some things have changed." if saved_onboarding_block()
+               else "Begin my first-time onboarding now.")  # already set up → update, don't start over
+    chat_loop(agent, kickoff=kickoff, console=console, mode="onboard")
 
 
 @app.command()

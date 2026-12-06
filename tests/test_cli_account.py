@@ -105,3 +105,26 @@ def test_a_terminal_command_makes_its_account_the_fallback_for_other_threads(roo
     t = threading.Thread(target=lambda: seen.append(config.paths().home))
     t.start(); t.join()
     assert seen == [config.user_home(uid)]
+
+
+def test_onboard_again_updates_instead_of_starting_over(root, monkeypatch):
+    # Running `eklavya onboard` after setup opens an update, not a second first-time interview.
+    from eklavya import agent, chat, tools
+    from eklavya.db import init_db
+
+    kickoffs = []
+    monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(agent, "build_agent", lambda *a, **k: object())
+    monkeypatch.setattr(chat, "chat_loop", lambda agent, kickoff, **k: kickoffs.append(kickoff))
+    before = config._current_home.get()
+    try:
+        r = runner.invoke(app, ["onboard", "--provider", "glm"])
+        assert r.exit_code == 0, r.output
+        config._current_home.set(config.user_home(config.stored_default_user()))
+        init_db()
+        tools.save_baseline(goals=[{"horizon": "short", "text": "ship the RAG demo"}])
+        assert runner.invoke(app, ["onboard", "--provider", "glm"]).exit_code == 0
+    finally:
+        config._current_home.set(before)
+    assert kickoffs == ["Begin my first-time onboarding now.",
+                        "I'd like to update my onboarding: some things have changed."]
