@@ -1044,7 +1044,9 @@ def _t_array_algorithm(r: dict) -> dict:
 def _t_loss_landscape_3d(r: dict) -> dict:
     expr = str(r.get("expr") or "0.15*x^2 + 0.25*y^2 + 0.08*sin(1.5*x)*sin(1.5*y)")
     lr = _number(r.get("lr"), 0.15)
-    return {"kind": "3d", "params": {"lr": [0.02, 0.5, lr], "iter": [0, 40, 0]},
+    # iter starts at 40 so the descent path is drawn even when an author writes their own
+    # steps (which replace these); the steps below rewind it to 0 and replay it.
+    return {"kind": "3d", "params": {"lr": [0.02, 0.5, lr], "iter": [0, 40, 40]},
             "camera": {"theta": 0.8, "phi": 1.0, "distance": 12},
             "objects": [
                 {"id": "loss", "type": "surface3d", "expr": expr, "color": "violet"},
@@ -1053,7 +1055,7 @@ def _t_loss_landscape_3d(r: dict) -> dict:
             ],
             "steps": [
                 {"caption": "Height is the loss for each pair of weights. Training means finding the lowest point (the valley). Drag to orbit and look at the shape.", "show": ["loss"]},
-                {"caption": "Gradient descent starts at a random point and repeatedly steps in the steepest downhill direction. The update rule is shown: new weights = old weights minus the learning rate times the gradient.", "show": ["path", "eq"]},
+                {"caption": "Gradient descent starts at a random point and repeatedly steps in the steepest downhill direction. The update rule is shown: new weights = old weights minus the learning rate times the gradient.", "show": ["path", "eq"], "set": {"iter": 0}},
                 {"caption": "Watch the path. A large learning rate overshoots and zig-zags; a small one crawls and may stall in a shallow dip (a local minimum). Move the lr slider and replay.", "set": {"iter": 40}, "dur": 6},
             ]}
 
