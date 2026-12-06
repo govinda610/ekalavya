@@ -242,3 +242,31 @@ def test_revised_scene_gets_a_distinct_title():
     titles = sorted(a["title"] for a in artifacts.list_artifacts(kind="scene"))
     assert len(titles) == 2 and len(set(titles)) == 2
     assert titles[1].endswith("(revision 2)")
+
+
+def test_saved_scene_lookup_finds_the_library_copy():
+    from fastapi.testclient import TestClient
+
+    from eklavya import artifact_import
+    from eklavya.webapp import create_app
+
+    raw = (_EXAMPLES / "08_loss_landscape.json").read_text(encoding="utf-8")
+    client = TestClient(create_app())
+    assert client.post("/api/scenes/saved", content=raw).json() == {"id": None}    # not saved yet
+    artifact_import.save_scenes("```scene\n" + raw + "\n```", "t1")
+    saved = artifacts.list_artifacts(kind="scene")[0]
+    assert client.post("/api/scenes/saved", content=raw).json() == {"id": saved["id"]}
+    assert client.post("/api/scenes/saved", content="{not json").json() == {"id": None}
+
+
+def test_saved_scene_lookup_survives_a_normaliser_change():
+    # A scene saved by an older normaliser hashes differently today; the chat it came from still finds it.
+    import json as _json
+    from eklavya import artifact_import
+
+    raw = (_EXAMPLES / "07_bubble_sort.json").read_text(encoding="utf-8")
+    title = _json.loads(raw)["title"]
+    old = artifacts.create(title, "scene", raw, thread_id="t1", content_hash="older-normaliser")
+    assert artifact_import.saved_scene_id(raw, "t1") == old["id"]
+    assert artifact_import.saved_scene_id(raw, "another-chat") is None
+    assert artifact_import.saved_scene_id(raw) is None

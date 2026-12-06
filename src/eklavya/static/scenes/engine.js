@@ -437,6 +437,7 @@ function hydrate(root) {
     const host = document.createElement('div');
     host.className = 'ek-scene-host';
     const raw = code.textContent;
+    host.dataset.raw = raw;   // the chat looks this up to link the scene to its saved library copy
     code.closest('pre').replaceWith(host);
     players.push(mountRaw(host, raw));
   }

@@ -892,6 +892,14 @@ def create_app():
         spec, warnings, errors = scene_spec.validate_scene(await request.body())
         return {"errors": errors} if errors else {"spec": spec, "warnings": warnings}
 
+    @app.post("/api/scenes/saved")
+    async def scenes_saved(request: Request):
+        """The library id of a chat scene (raw fence text), so the chat can offer "Open in Canvas"."""
+        from . import artifact_import
+
+        raw = (await request.body()).decode("utf-8", "replace")
+        return {"id": artifact_import.saved_scene_id(raw, request.query_params.get("thread"))}
+
     @app.get("/api/scenes/examples")
     def scenes_examples() -> dict:
         examples = Path(__file__).resolve().parents[2] / "data" / "scene_examples"
@@ -1459,6 +1467,9 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .msg.you .editbtns button{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;
  border-radius:4px;padding:5px 12px;cursor:pointer;border:1px solid var(--line-gold);background:rgba(6,9,20,.5);color:var(--parch-dim)}
 .msg.you .editbtns button.save{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.1)}
+.ek-saved{font-family:var(--f-mono);font-size:12px;letter-spacing:.03em;color:#5f3d10;margin:8px 2px 12px}
+.ek-saved button{background:none;border:0;padding:0;font:inherit;font-weight:600;color:#7a4e10;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.ek-saved button:hover{color:#4a2f0c}
 .cancelnote{font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--parch-mute);margin-top:8px;opacity:.75}
 .edtoolbar{display:flex;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.5)}
 .edtoolbar select{background:rgba(6,9,20,.7);color:var(--parch);border:1px solid var(--line-gold);border-radius:5px;padding:6px 9px;font-family:var(--f-mono);font-size:11px}
@@ -3632,12 +3643,34 @@ function pingCanvas(){
   fetch('/api/artifacts').then(r=>r.json()).then(list=>{
     const top=list.length?Math.max.apply(null,list.map(a=>a.id)):0;
     if(top>_maxArtId){
-      // A scene is auto-saved but already plays inline in the chat, so it must not hijack the editor.
+      // Lessons always open here. A scene does too, unless the learner has code of their own in the
+      // editor: then it stays in the chat with an "Open in Canvas" link, so their work isn't pushed aside.
       const fresh=list.filter(a=>a.id>_maxArtId);
       _maxArtId=top; _artifacts=list;
-      if(fresh.some(a=>a.kind!=='scene')){ _curArt=top; showPane('canvas'); }
+      const show=fresh.filter(a=>a.kind!=='scene' || !editorCode());
+      if(show.length){ _curArt=Math.max.apply(null,show.map(a=>a.id)); showPane('canvas'); }
     }
+    markSavedScenes(document.getElementById('log'));
   }).catch(()=>{});
+}
+// Under each chat scene that is in the library: "Saved to your library · Open in Canvas".
+// A scene is saved when its turn ends, so this runs after the reply and again when a chat is reopened.
+function markSavedScenes(root){
+  root.querySelectorAll('.ek-scene-host[data-raw]').forEach(h=>{
+    if(!h.closest('#log')) return;   // a scene inside a Canvas lesson is already in the Canvas
+    if(h.nextElementSibling && h.nextElementSibling.classList.contains('ek-saved')) return;
+    fetch('/api/scenes/saved?thread='+encodeURIComponent(thread||''),{method:'POST',headers:{'Content-Type':'text/plain'},body:h.dataset.raw})
+      .then(r=>r.json()).then(d=>{
+        if(!d.id || (h.nextElementSibling && h.nextElementSibling.classList.contains('ek-saved'))) return;
+        const n=el('ek-saved'); n.innerHTML="✓ Saved to your library · <button type='button' onclick='openInCanvas("+d.id+")'>Open in Canvas</button>";
+        h.after(n);
+      }).catch(()=>{});
+  });
+}
+// Show an artifact in the Canvas beside the chat (the editor is one click away on the ▤ Editor tab).
+function openInCanvas(id){
+  if(ekMobile()) document.body.classList.add('ed-open');  // phones: the canvas is a slide-over
+  _curArt=id; showPane('canvas');
 }
 fetch('/api/artifacts').then(r=>r.json()).then(l=>{ _maxArtId=l.length?Math.max.apply(null,l.map(a=>a.id)):0; }).catch(()=>{});
 function showPane(p){
@@ -4380,8 +4413,8 @@ function safeMd(text){
 // ```scene fenced JSON blocks become live interactive scenes (engine loads as a module, so wait for it).
 function hydrateScenes(root){
   if(!root.querySelector('code.language-scene')) return;
-  if(window.EkScene) window.EkScene.hydrate(root);
-  else window.addEventListener('ekscene:loaded',()=>window.EkScene.hydrate(root),{once:true});
+  const run=()=>window.EkScene.hydrate(root).then(()=>markSavedScenes(root));
+  if(window.EkScene) run(); else window.addEventListener('ekscene:loaded',run,{once:true});
 }
 // "✎ Change" on a scene step: compose an ordinary chat message (with the current spec) and send it like any typed turn.
 function registerSceneEdit(){
