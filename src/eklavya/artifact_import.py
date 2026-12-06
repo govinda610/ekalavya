@@ -125,21 +125,50 @@ def import_new() -> int:
 _SCENE_FENCE = re.compile(r"```scene[ \t]*\n(.*?)```", re.DOTALL)
 
 
+def _normalised_scene(raw: str) -> tuple[dict, str, str] | None:
+    """(spec, stored content, content hash) for a valid scene, or None if check_scene rejects it."""
+    from .tools import check_scene
+
+    result = json.loads(check_scene(raw))
+    spec = result["normalised_spec"]
+    if not result["ok"] or spec is None:
+        return None
+    content = json.dumps(spec, sort_keys=True, separators=(",", ":"))
+    return spec, content, hashlib.sha256(content.encode("utf-8")).hexdigest()
+
+
+def saved_scene_id(raw: str, thread_id: str | None = None) -> int | None:
+    """The library id of this chat scene, or None if it isn't saved.
+
+    Exact match on the content hash first. A scene saved before the normaliser changed hashes
+    differently now, so fall back to the newest scene with the same title saved from this chat."""
+    normalised = _normalised_scene(raw)
+    if normalised is None:
+        return None
+    spec, _content, digest = normalised
+    row = artifacts.get_by_hash("scene", digest)
+    if row:
+        return row["id"]
+    if not thread_id:
+        return None
+    title = spec.get("title") or "Untitled scene"
+    same = [a["id"] for a in artifacts.list_artifacts(kind="scene")
+            if a["thread_id"] == thread_id
+            and (a["title"] == title or a["title"].startswith(title + " (revision "))]
+    return max(same) if same else None
+
+
 def save_scenes(reply: str, thread_id: str | None = None) -> int:
     """Save every ```scene fence in a chat reply that passes check_scene into the Scriptorium.
 
     One artifact per distinct normalised spec (deduped by content hash, so a repeated or
     replayed scene never creates a second row). Returns how many were newly saved."""
-    from .tools import check_scene
-
     saved = 0
     for raw in _SCENE_FENCE.findall(reply or ""):
-        result = json.loads(check_scene(raw))
-        spec = result["normalised_spec"]
-        if not result["ok"] or spec is None:
+        normalised = _normalised_scene(raw)
+        if normalised is None:
             continue
-        content = json.dumps(spec, sort_keys=True, separators=(",", ":"))
-        digest = hashlib.sha256(content.encode("utf-8")).hexdigest()
+        spec, content, digest = normalised
         if artifacts.get_by_hash("scene", digest) is None:
             title = spec.get("title") or "Untitled scene"
             same = [a for a in artifacts.list_artifacts(kind="scene")

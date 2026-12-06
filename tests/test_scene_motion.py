@@ -163,3 +163,49 @@ def test_reopened_chat_shows_its_own_mode(server):
         page.evaluate("openChat('t-mock')")
         page.wait_for_function("document.getElementById('modelabel').textContent === 'Mock interview'", timeout=10000)
         browser.close()
+
+
+def test_scene_opens_in_canvas_unless_learner_is_coding(server):
+    # A new scene is saved to the library at the end of its turn. With an untouched editor it opens
+    # in the Canvas like a lesson; with the learner's own code there it stays in the chat. Either way
+    # the chat scene gets "Saved to your library · Open in Canvas".
+    spec = json.dumps(json.loads(urllib.request.urlopen(server + "/api/scenes/examples").read())["11_vectors_3d"])
+    library = []
+    scene = lambda i: {"id": i, "kind": "scene", "title": "Vectors", "content": spec,  # noqa: E731
+                       "thread_id": None, "pinned": False, "dimension": "3D"}
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.route("**/api/artifacts", lambda r: r.fulfill(json=library))
+        page.route("**/api/scenes/saved", lambda r: r.fulfill(json={"id": 7}))
+        page.goto(server + "/")
+        page.wait_for_function("typeof pingCanvas === 'function' && typeof editor !== 'undefined' && editor")
+        canvas_open = "document.querySelector('#practice .col:not(.chat)').classList.contains('canvasmode')"
+
+        # untouched editor: the new scene opens in the Canvas
+        library.append(scene(7))
+        page.evaluate("pingCanvas()")
+        page.wait_for_function(canvas_open, timeout=10000)
+
+        # learner has code in the editor: the next scene stays in the chat
+        page.evaluate("showPane('editor'); editor.setValue('x = 1\\n')")
+        library.append(scene(8))
+        page.evaluate("pingCanvas()")
+        page.wait_for_timeout(1500)
+        assert not page.evaluate(canvas_open)
+
+        # the chat scene links to its saved copy, and the link opens it beside the chat
+        page.evaluate("""spec => { const m = document.createElement('div'); m.className = 'msg ai';
+            const r = document.createElement('div'); r.className = 'reply'; m.appendChild(r);
+            document.getElementById('log').appendChild(m);
+            r.innerHTML = renderMd('```scene\\n' + spec + '\\n```'); hydrateScenes(r); }""", spec)
+        saved = page.locator("#log .ek-saved")
+        saved.wait_for(timeout=20000)
+        assert "Saved to your library" in saved.text_content()
+        saved.locator("button").click()
+        page.wait_for_function(canvas_open, timeout=10000)
+        assert page.evaluate("_curArt") == 7
+        browser.close()
