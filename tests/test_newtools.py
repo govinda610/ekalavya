@@ -135,11 +135,11 @@ def test_starting_over_keeps_earned_ratings_and_sets_goals_aside():
 
 
 def test_update_rewords_one_goal_and_reports_a_miss():
-    tools.save_baseline(goals=[{"horizon": "short", "text": "FDE offer by March", "deadline": "2027-03"},
+    tools.save_baseline(goals=[{"horizon": "short", "text": "FDE offer by March", "deadline": "2099-03"},
                                {"horizon": "vision", "text": "AI engineer at a lab"}])
     # reword in one call: drop the old text, add the new one (same text twice is fine: drop runs first)
     out = tools.save_baseline(drop_goals=["FDE offer by March", "no such goal"],
-                              goals=[{"horizon": "short", "text": "FDE offer by May", "deadline": "2027-05"}])
+                              goals=[{"horizon": "short", "text": "FDE offer by May", "deadline": "2099-05"}])
     assert "1 goals set aside" in out and "'no such goal'" in out
     c = connect()
     try:
@@ -159,10 +159,25 @@ def test_onboarding_turns_see_what_is_already_saved():
     from eklavya import report
     assert "[saved onboarding" not in report.with_session_context("hi", "onboard")   # first time: nothing
     tools.save_baseline(pillars=["Python Fundamentals"], goals=[{"horizon": "short", "text": "ship the RAG demo",
-                                                                  "deadline": "2027-01"}],
+                                                                  "deadline": "2099-01"}],
                         priorities=[{"pillar": "Python Fundamentals", "horizon": "now"}])
     text = report.with_session_context("hi", "onboard")
-    assert '[short]: "ship the RAG demo" (by 2027-01)' in text
+    assert '[short]: "ship the RAG demo" (by 2099-01)' in text
     assert "map, in tackle order: Python Fundamentals" in text and "Python Fundamentals: now" in text
     assert "[saved onboarding" not in report.with_session_context("hi", "practice")  # other modes: not added
 
+    # ...except on a chat's OPENING turn: the first practice after onboarding must know the plan
+    first = report.with_session_context("Start today's practice session.", "practice", first_turn=True)
+    assert "Python Fundamentals: now" in first and '"ship the RAG demo"' in first
+
+
+def test_a_goal_deadline_in_the_past_is_not_saved_and_the_tutor_is_told():
+    out = tools.save_baseline(goals=[{"horizon": "long", "text": "Land a DS role", "deadline": "2020-09-30"},
+                                     {"horizon": "short", "text": "Python basics", "deadline": "2999-01"}])
+    assert "in the past were NOT saved" in out and "Land a DS role" in out
+    c = connect()
+    try:
+        rows = dict(c.execute("SELECT text, deadline FROM goals").fetchall())
+    finally:
+        c.close()
+    assert rows["Land a DS role"] is None and rows["Python basics"] == "2999-01"

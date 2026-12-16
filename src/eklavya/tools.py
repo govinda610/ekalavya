@@ -171,16 +171,30 @@ def add_goal(horizon: str, text: str, deadline: str = "") -> str:
     horizon = horizon.strip().lower()
     if horizon not in ("vision", "long", "medium", "short", "adhoc"):
         return "horizon must be one of: vision, long, medium, short, adhoc"
+    deadline = deadline.strip()
+    note = ""
+    # A dated deadline already in the past is a slip about today's date: keep the goal, drop the
+    # date, and say so, so the tutor asks for a real one instead of planning against a past date.
+    from datetime import date
+
+    try:
+        when = date.fromisoformat(deadline if len(deadline) != 7 else deadline + "-28")
+    except ValueError:
+        when = None
+    if when and when < date.today():
+        note = (f"; deadline {deadline} is in the past (today is {date.today().isoformat()}) "
+                "so it was not saved — ask the learner for a real date")
+        deadline = ""
     conn = connect()
     try:
         conn.execute(
             "INSERT INTO goals(horizon, text, deadline) VALUES(?, ?, ?)",
-            (horizon, text.strip(), deadline.strip() or None),
+            (horizon, text.strip(), deadline or None),
         )
         conn.commit()
     finally:
         conn.close()
-    return f"goal ({horizon}) saved"
+    return f"goal ({horizon}) saved{note}"
 
 
 def mastery_summary() -> str:
@@ -356,8 +370,11 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     for r in ratings or []:
         set_baseline_rating(r["pillar"], r["axis"], r["level"], r.get("subject", DEFAULT_SUBJECT))
         n["ratings"] += 1
+    past_dates = []
     for g in goals or []:
-        add_goal(g["horizon"], g["text"], g.get("deadline", ""))
+        msg = add_goal(g["horizon"], g["text"], g.get("deadline", ""))
+        if "in the past" in msg:
+            past_dates.append(f"{g['text'][:40]!r} ({g.get('deadline')})")
         n["goals"] += 1
     if curriculum is not None:
         if replace_curriculum:
@@ -375,6 +392,11 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
         out += f", {dropped} goals set aside"
     if not_found:
         out += "; no active goal matches " + "; ".join(repr(t) for t in not_found)
+    if past_dates:
+        from datetime import date
+
+        out += (f"; deadlines already in the past were NOT saved (today is {date.today().isoformat()}): "
+                + "; ".join(past_dates) + " — ask the learner for real dates and save them again")
     return out
 
 

@@ -49,7 +49,12 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
     from .verify import selfcheck
 
     # Same fresh temporal-context line the web injects, so CLI turns are time-aware too.
-    inputs = {"messages": [{"role": "user", "content": with_session_context(user_text, mode)}]}
+    try:  # no saved messages yet → the chat's opening turn (gets what onboarding saved)
+        first_turn = not agent.get_state(config).values.get("messages")
+    except Exception:
+        first_turn = False
+    inputs = {"messages": [{"role": "user",
+                            "content": with_session_context(user_text, mode, first_turn=first_turn)}]}
     while True:
         result = agent.invoke(inputs, config=config)
         appr = pending_bash_approval(agent, config)
