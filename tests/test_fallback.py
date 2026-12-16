@@ -406,3 +406,12 @@ def test_explicit_pin_fails_over_and_returns_when_pinned_recovers(monkeypatch):
     assert sticky_chain("qwen", now=10.0)[0] == "kimi"
     # once qwen's cooldown elapses, the PIN reasserts qwen as the lead (unlike auto's no-flap).
     assert sticky_chain("qwen", now=1000.0)[0] == "qwen"
+
+
+def test_served_provider_reports_who_answered_after_a_failover(monkeypatch):
+    """The header badge shows who actually answered, not the exhausted provider in Settings."""
+    _configure(monkeypatch, "glm", "minimax")
+    _inject(monkeypatch, {"glm": _BoomModel("glm", _Transient("quota exhausted")),
+                          "minimax": _OKModel("minimax")})
+    build_fallback_chat_model("glm").invoke("hi")
+    assert fallback.served_provider() == "minimax"

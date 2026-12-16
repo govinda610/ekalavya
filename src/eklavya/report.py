@@ -926,8 +926,8 @@ def session_context_line() -> str:
 
 # Cap the injected preferences block so it can't grow unbounded every turn (context budget):
 # at most this many preferences, each value clipped to this many chars.
-_MAX_PREFS = 12
-_MAX_PREF_VALUE_LEN = 160
+_MAX_PREFS = 16
+_MAX_PREF_VALUE_LEN = 400   # a teaching-style note runs ~300 chars; clipping it mid-sentence lost the instruction
 
 
 def preferences_block() -> str:
@@ -1001,6 +1001,9 @@ def saved_onboarding_block() -> str:
             "WHEN 'short' THEN 3 ELSE 4 END, id").fetchall()
         pillars = [r["name"] for r in conn.execute(
             "SELECT name FROM pillars ORDER BY seq IS NULL, seq, id")]
+        rated = conn.execute(
+            "SELECT p.name, AVG(r.rating) AS avg FROM ratings r JOIN pillars p ON p.id = r.pillar_id "
+            "GROUP BY p.id ORDER BY p.seq IS NULL, p.seq, p.id").fetchall()
     finally:
         conn.close()
     if not goals and not pillars:
@@ -1013,16 +1016,21 @@ def saved_onboarding_block() -> str:
         lines.append(f"- goal [{g['horizon']}]: \"{g['text']}\"{due}")
     if pillars:
         lines.append("- map, in tackle order: " + ", ".join(pillars))
+    if rated:  # so the opening turn knows whether a topic is new to them (teach first) or known
+        from .scoring import level_of
+
+        lines.append("- assessed levels: " + ", ".join(f"{r['name']}: {level_of(r['avg'])}" for r in rated))
     set_prios = [f"{p['name']}: {p['horizon']}" for p in priorities.list_priorities() if p['horizon']]
     if set_prios:
         lines.append("- priorities: " + ", ".join(set_prios))
     return "\n".join(lines)
 
 
-def with_session_context(text: str, mode: str | None = None) -> str:
+def with_session_context(text: str, mode: str | None = None, first_turn: bool = False) -> str:
     """Prepend the fresh private session-context briefing (any saved learner preferences, and the
-    previous session's carryover brief; in onboarding, what onboarding already saved) to a user
-    turn (no-op on error).
+    previous session's carryover brief; what onboarding saved — on every onboarding turn, and on
+    the FIRST turn of any other chat so the tutor knows the learner before its opening line)
+    to a user turn (no-op on error).
 
     Shared by every surface (web/CLI/TUI) so temporal awareness, durable preferences AND the
     carryover from last session are uniform — the same `[session context — …]` line the web
@@ -1040,7 +1048,9 @@ def with_session_context(text: str, mode: str | None = None) -> str:
         carry = carryover_note()
     except Exception:
         carry = ""
-    if mode == "onboard":  # onboarding starts from what is already saved
+    # Onboarding starts from what is already saved; any other chat gets it once, on its opening
+    # turn (the session prompts open before any tool call, so without it the first reply is blind).
+    if mode == "onboard" or first_turn:
         try:
             saved = saved_onboarding_block()
         except Exception:

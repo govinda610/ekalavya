@@ -314,7 +314,7 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
         quest = (f"Sharpen <b>{html.escape(weakest[0])} · "
                  f"{html.escape(weakest[1].replace('_', ' '))}</b> — your weakest skill in focus.")
     else:
-        quest = "Run <code>eklavya onboard</code> to map your skills, then your quests appear here."
+        quest = "Finish your first-time setup with Ekalavya in the Arena to map your skills — then your quests appear here."
     due = (f"<span class='due'>{ov['due']} review(s) due</span>" if ov.get("due")
            else "<span class='muted'>no reviews due — learn something new</span>")
 
@@ -445,8 +445,9 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
         )
     else:
         bm_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
-                   f'<span>No benchmark sittings yet · run <code>eklavya assess</code> '
-                   f'({bm["bank_size"]} frozen, AI-off items) to fix a baseline θ.</span></div>')
+                   f'<span>No skills benchmark yet — a short, no-help test of {bm["bank_size"]} fixed '
+                   f'questions you retake now and then to see real progress (terminal app: '
+                   f'<code>eklavya assess</code>).</span></div>')
 
     # dependency gap
     if u["gap"] is not None:
@@ -523,7 +524,7 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
     else:
         outcomes = ('<div class="ov-empty"><span class="ov-dash">—</span>'
                     '<span>Log real wins as they happen — an interview passed, an offer, a '
-                    'problem solved unaided at work — with <code>eklavya outcome</code>.</span></div>')
+                    'problem solved unaided at work (terminal app: <code>eklavya outcome</code>).</span></div>')
 
     return f"""
   <section class="ov-band">
@@ -598,7 +599,7 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
                       f'<span class="muted ss-theta-s">{bm["n_assessments"]} sittings · {bm["bank_size"]} frozen items</span>')
     else:
         theta_spark = ('<div class="ov-spark-empty muted">no benchmark sittings yet — '
-                       'run <code>eklavya assess</code></div>')
+                       'a short no-help test (terminal app: <code>eklavya assess</code>)</div>')
         theta_head = '<span class="ss-theta muted">θ —</span>'
 
     if u["unaided_n"] and u["unaided_slope"] is not None:

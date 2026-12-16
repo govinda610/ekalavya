@@ -18,6 +18,7 @@ the value we add is the CROSS-provider hop, so we keep this layer thin.
 
 from __future__ import annotations
 
+import logging
 import time
 from typing import Any
 
@@ -25,6 +26,8 @@ from langchain_core.language_models.chat_models import BaseChatModel
 
 from . import config
 from .providers import configured_providers
+
+_log = logging.getLogger(__name__)
 
 
 # --- which providers to try, and in what order -----------------------------
@@ -154,6 +157,26 @@ def mark_cooldown(provider_key: str, now: float | None = None) -> None:
     _cooldowns[provider_key] = now + config.PROVIDER_COOLDOWN
     if _sticky == provider_key:
         _sticky = None
+
+
+# Which provider actually answered each user's latest model call (keyed by their home), so the
+# UI can show it rather than the configured one when that one is exhausted and failed over.
+_served: dict[str, str] = {}
+
+
+def _note_served(provider_key: str) -> None:
+    try:
+        _served[str(config.paths().home)] = provider_key
+    except Exception:  # noqa: BLE001 - display-only bookkeeping must never break a reply
+        pass
+
+
+def served_provider() -> str | None:
+    """The provider that answered this user's latest model call, or None if none yet."""
+    try:
+        return _served.get(str(config.paths().home))
+    except Exception:  # noqa: BLE001
+        return None
 
 
 def _reset_balancer_state() -> None:
@@ -288,6 +311,7 @@ class FallbackChatModel(BaseChatModel):
         """In sticky mode, cool the lead (sticky) provider down when it exhausts, so the next
         request advances off it. Only the current lead triggers a cooldown — a failover
         provider failing on one request shouldn't evict a still-warm lead."""
+        _log.warning("provider %s failed; trying the next one", key)
         if self.sticky and order and key == order[0]:
             mark_cooldown(key)
 
@@ -318,7 +342,9 @@ class FallbackChatModel(BaseChatModel):
         for key in order:
             try:
                 runnable = self._provider_runnable(key)
-                return getattr(runnable, method)(*args, **kwargs)
+                result = getattr(runnable, method)(*args, **kwargs)
+                _note_served(key)
+                return result
             except Exception as exc:  # noqa: BLE001
                 if not is_transient(exc):
                     raise
@@ -332,7 +358,9 @@ class FallbackChatModel(BaseChatModel):
         for key in order:
             try:
                 runnable = self._provider_runnable(key)
-                return await getattr(runnable, method)(*args, **kwargs)
+                result = await getattr(runnable, method)(*args, **kwargs)
+                _note_served(key)
+                return result
             except Exception as exc:  # noqa: BLE001
                 if not is_transient(exc):
                     raise
@@ -360,6 +388,8 @@ class FallbackChatModel(BaseChatModel):
                 errors.append((key, exc))
                 continue
 
+            _note_served(key)
+
             def _drain(first=first, it=it):
                 yield first
                 yield from it
@@ -386,6 +416,8 @@ class FallbackChatModel(BaseChatModel):
                 self._note_failure(key, order)
                 errors.append((key, exc))
                 continue
+
+            _note_served(key)
 
             async def _drain(first=first, agen=agen):
                 yield first

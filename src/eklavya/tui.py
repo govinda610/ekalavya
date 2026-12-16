@@ -422,7 +422,12 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
         from .report import with_session_context
 
         # Same fresh temporal-context line the web/CLI inject, so the TUI is time-aware too.
-        inputs = {"messages": [{"role": "user", "content": with_session_context(text)}]}
+        try:  # no saved messages yet → the chat's opening turn (gets what onboarding saved)
+            first_turn = not agent.get_state(config).values.get("messages")
+        except Exception:
+            first_turn = False
+        inputs = {"messages": [{"role": "user",
+                                "content": with_session_context(text, first_turn=first_turn)}]}
         last_id = None
         while True:
             for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):

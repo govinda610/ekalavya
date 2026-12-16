@@ -310,9 +310,13 @@ def create_app():
     def cfg() -> dict:
         from . import providers, settings
 
+        from .fallback import served_provider
+
+        served = served_provider()  # who actually answered the latest reply (after any failover)
+        serving = providers.PROVIDERS[served].label if served in providers.PROVIDERS else None
         if settings.get_provider() == "auto":
             configured = providers.configured_providers()
-            return {"provider": "Auto (sticky)",
+            return {"provider": "Auto (sticky)", "serving": serving,
                     "model": "stays on one of " + str(len(configured)) +
                              " provider(s), fails over on exhaustion",
                     "kickoff": _KICKOFF, "configured": bool(configured),
@@ -320,7 +324,8 @@ def create_app():
                     "death_on_cheat": settings.get_death_on_cheat(),
                     "deployed": config.DEPLOYED, "is_admin": _is_admin()}
         prov = _active_provider()
-        return {"provider": prov.label, "model": _active_model(prov) or prov.default_model,
+        return {"provider": prov.label, "serving": serving,
+                "model": _active_model(prov) or prov.default_model,
                 "kickoff": _KICKOFF, "configured": prov.is_configured(),
                 "first_run": report.is_first_run(), "email": _current_email(),
                 "death_on_cheat": settings.get_death_on_cheat(),
@@ -552,7 +557,13 @@ def create_app():
         # Temporal awareness: prepend a fresh, private clock/recap line each turn (elapsed,
         # gap since last visit, last-time topics, due reviews, today's date). Also gives the
         # otherwise-dateless onboarding agent today's date. Shared with CLI/TUI for parity.
-        text = report.with_session_context(text, mode)
+        config = {"configurable": {"thread_id": thread}}
+        agent = agent_for(mode)
+        try:  # a thread with no saved messages yet → this is the chat's opening turn
+            first_turn = not agent.get_state(config).values.get("messages")
+        except Exception:
+            first_turn = False
+        text = report.with_session_context(text, mode, first_turn=first_turn)
         if mode == "aiinterview":
             from .assist import mark_interview
 
@@ -560,9 +571,8 @@ def create_app():
         from .chatstore import touch_chat
 
         touch_chat(thread, mode=mode)  # persist/refresh this chat in the history
-        config = {"configurable": {"thread_id": thread}}
         inputs = {"messages": [{"role": "user", "content": text}]}
-        return StreamingResponse(_events(agent_for(mode), config, thread, inputs),
+        return StreamingResponse(_events(agent, config, thread, inputs),
                                  media_type="application/x-ndjson")
 
     @app.post("/api/selfcheck")
@@ -1227,6 +1237,7 @@ _INDEX = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <link rel="stylesheet" href="/static/hljs-github-dark.min.css">
+<link rel="stylesheet" href="/static/driver.css">
 <style>
 /* ===== Option E · cinematic-forest practice arena (product mode) =====
    The full palette + fonts of the shared design system, inlined here (the SPA is a single
@@ -1318,6 +1329,46 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 #prail .rail-item.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;
  background:linear-gradient(180deg,var(--gold-bright),var(--gold-deep));box-shadow:0 0 8px rgba(231,182,75,.5)}
 #prail .rail-item svg{flex:none}
+#prail .rail-item[hidden]{display:none}   /* Admin/Leaderboard stay hidden unless unlocked */
+#prail .rl{display:flex;flex-direction:column;line-height:1.15;min-width:0}
+#prail .rail-sub{font:10px/1.3 var(--f-mono);letter-spacing:.04em;color:var(--parch-dim);opacity:.7;margin-top:2px;text-transform:lowercase}
+.helpbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line-gold);background:rgba(231,182,75,.06);
+ color:var(--gold-bright);font:600 14px/1 var(--f-title);cursor:pointer;padding:0;margin-right:6px}
+.helpbtn:hover{background:rgba(231,182,75,.16)}
+.helpbtn.pulse{animation:ekpulse 1.8s ease-in-out infinite}
+@keyframes ekpulse{0%,100%{box-shadow:0 0 0 0 rgba(231,182,75,.55)}50%{box-shadow:0 0 0 7px rgba(231,182,75,0)}}
+@media (prefers-reduced-motion:reduce){.helpbtn.pulse{animation:none;box-shadow:0 0 0 2px rgba(231,182,75,.5)}}
+.forestready{align-self:stretch;margin:6px 0;padding:16px 18px;border-radius:12px;border:1px solid var(--line-gold);
+ background:linear-gradient(160deg,rgba(42,160,157,.12),rgba(231,182,75,.06))}
+.forestready .fr-t{font:600 17px/1.3 var(--f-title);color:var(--gold-bright)}
+.forestready .fr-d{margin:6px 0 12px;color:var(--parch);font-size:14.5px;line-height:1.55}
+.forestready button{min-height:44px;padding:10px 16px;border-radius:9px;border:1px solid var(--gold);cursor:pointer;
+ background:linear-gradient(180deg,var(--gold-bright),var(--gold));color:#2a1c07;font:600 14.5px var(--f-title)}
+.guide-ov{position:fixed;inset:0;z-index:9000;display:none;align-items:center;justify-content:center;padding:16px;background:rgba(4,6,14,.72)}
+.guide-ov.on{display:flex}
+.guide-card{position:relative;width:min(640px,100%);max-height:min(86dvh,900px);overflow:auto;padding:22px 24px 26px;border-radius:14px;
+ background:#101528;border:1px solid var(--line-gold);box-shadow:0 30px 80px -20px rgba(0,0,0,.9);color:var(--parch)}
+.guide-card h2{margin:0 0 6px;font:600 22px/1.25 var(--f-title);color:var(--gold-bright)}
+.guide-card h3{margin:20px 0 6px;font:11px/1.4 var(--f-mono);letter-spacing:.2em;text-transform:uppercase;color:var(--gold)}
+.guide-card .gd-lead{margin:0 0 12px;color:var(--parch-dim);line-height:1.55}
+.guide-card .gd-row{display:grid;grid-template-columns:minmax(120px,34%) 1fr;gap:12px;padding:7px 0;border-top:1px solid var(--line-soft);font-size:14px;line-height:1.5}
+.guide-card .gd-row b{color:var(--parch);font-weight:600}
+.guide-card .gd-row span{color:var(--parch-dim)}
+.guide-card .gd-x{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;background:none;color:var(--parch-dim);font-size:24px;cursor:pointer}
+.guide-card .gd-tour{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line-gold);background:rgba(231,182,75,.08);
+ color:var(--gold-bright);font:600 14px var(--f-title);cursor:pointer}
+@media (max-width:560px){.guide-card .gd-row{grid-template-columns:1fr;gap:2px}}
+.driver-popover.ek-tour{background:#101528;color:var(--parch);border:1px solid var(--line-gold);border-radius:12px;max-width:320px}
+.driver-popover.ek-tour .driver-popover-title{font:600 17px/1.3 var(--f-title);color:var(--gold-bright)}
+.driver-popover.ek-tour .driver-popover-description{font-family:var(--f-body);font-size:14.5px;line-height:1.55;color:var(--parch)}
+.driver-popover.ek-tour .driver-popover-progress-text{color:var(--parch-dim)}
+.driver-popover.ek-tour .driver-popover-footer button{background:rgba(231,182,75,.1);color:var(--gold-bright);border:1px solid var(--line-gold);
+ text-shadow:none;font:600 13px var(--f-title);padding:6px 12px;border-radius:7px}
+.driver-popover.ek-tour .driver-popover-close-btn{color:var(--parch-dim)}
+.driver-popover.ek-tour .driver-popover-arrow-side-left.driver-popover-arrow{border-left-color:#101528}
+.driver-popover.ek-tour .driver-popover-arrow-side-right.driver-popover-arrow{border-right-color:#101528}
+.driver-popover.ek-tour .driver-popover-arrow-side-top.driver-popover-arrow{border-top-color:#101528}
+.driver-popover.ek-tour .driver-popover-arrow-side-bottom.driver-popover-arrow{border-bottom-color:#101528}
 #prail .rail-mini-hud{margin-top:auto;padding:14px 10px 4px;position:relative;display:flex;align-items:center;gap:9px;cursor:pointer;border-radius:9px;transition:background .15s}
 #prail .rail-mini-hud:hover{background:rgba(231,182,75,.06)}
 #prail .rail-mini-hud::before{content:"";position:absolute;left:12px;right:12px;top:0;height:1px;
@@ -1344,7 +1395,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .acctmenu .am-logout{width:100%;background:rgba(214,59,42,.13);color:var(--vermilion-glow);border:1px solid rgba(214,59,42,.5);border-radius:7px;padding:9px;font-family:var(--f-title);font-size:13px;letter-spacing:.02em;cursor:pointer;transition:background .15s}
 .acctmenu .am-logout:hover{background:rgba(214,59,42,.24)}
 #content{min-height:0;min-width:0;position:relative}
-#practice{display:grid;grid-template-columns:1fr 1fr;height:100%}
+#practice{display:grid;grid-template-columns:var(--chat-share,1fr) 1fr;height:100%}
 /* reading one artifact from the Library: the Canvas takes the whole page */
 body.art-reader #practice{grid-template-columns:1fr}
 body.art-reader #practice.nocode > .col:not(.chat){display:flex}
@@ -1359,6 +1410,14 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 #practice.nocode > .col.chat{border-right:none}
 .col{display:flex;flex-direction:column;min-height:0;min-width:0}
 .col.chat{border-right:1px solid var(--line-soft)}
+/* drag the divider to resize chat vs editor (desktop; phones stack them) */
+.col.chat{position:relative}
+.splitter{position:absolute;top:0;bottom:0;right:-5px;width:10px;cursor:col-resize;z-index:5;touch-action:none}
+.splitter::after{content:"";position:absolute;top:50%;left:3px;width:4px;height:44px;margin-top:-22px;border-radius:3px;
+ background:var(--line-gold);opacity:.35;transition:opacity .15s}
+.splitter:hover::after,.splitter.drag::after{opacity:1;background:var(--gold)}
+#practice.nocode .splitter,body.art-reader .splitter{display:none}
+@media(max-width:900px){.splitter{display:none}}
 .log{flex:1;overflow-y:auto;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
 /* empty/loading state for the chat column — never a blank void before the first drill */
 .arena-welcome{margin:auto;flex-shrink:0;max-width:340px;text-align:center;padding:32px 20px;animation:fadein .6s ease}
@@ -2802,6 +2861,7 @@ body.reduce-motion .atl-glow{animation:none}
   </span>
   <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>Wrap up</button>
   </div>
+  <button class="helpbtn" onclick="openGuide()" title="Guide &amp; tour: what every button does" aria-label="Help: guide and tour">?</button>
   <div class="hud" id="hud"></div>
   <button class="hdr-more" aria-label="Session menu" onclick="toggleHdrMenu(event)">⋯</button>
   <div class="who" id="who"></div>
@@ -2813,16 +2873,16 @@ body.reduce-motion .atl-glow{animation:none}
       <span>New session</span>
     </button>
     <div class="rail-group">Practice</div>
-    <div class="rail-item on" data-rail="practice" onclick="railGo('practice')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg> Arena</div>
+    <div class="rail-item on" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Arena</span><small class="rail-sub">practice</small></span></div>
     <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
-    <div class="rail-item" data-rail="tree" onclick="railGo('tree')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg> Forest Map</div>
-    <div class="rail-item" data-rail="library" onclick="railGo('library')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg> Library</div>
+    <div class="rail-item" data-rail="tree" onclick="railGo('tree')" title="Your skill map: every topic from your setup, growing as you master it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="rl"><span>Forest Map</span><small class="rail-sub">your skill map</small></span></div>
+    <div class="rail-item" data-rail="library" onclick="railGo('library')" title="Everything Ekalavya wrote for you: lessons, code, visuals and scenes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Library</span><small class="rail-sub">saved lessons</small></span></div>
     <div class="rail-group">Progress</div>
-    <div class="rail-item" data-rail="priorities" onclick="railGo('priorities')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></div>
-    <div class="rail-item" data-rail="prog" onclick="railGo('prog')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M3 11 L12 4 L21 11 V21 H3 Z" stroke="currentColor" stroke-width="1.6"/></svg> Overview</div>
+    <div class="rail-item" data-rail="priorities" onclick="railGo('priorities')" title="Choose which topics to work on now, next and later"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></div>
+    <div class="rail-item" data-rail="prog" onclick="railGo('prog')" title="Your level, streak, goals and how much you have improved"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M3 11 L12 4 L21 11 V21 H3 Z" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Overview</span><small class="rail-sub">progress &amp; stats</small></span></div>
     <div class="rail-item rail-lb" data-rail="leaderboard" onclick="railGo('leaderboard')" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg> Leaderboard</div>
-    <div class="rail-item" data-rail="profile" onclick="railGo('profile')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg> Profile</div>
-    <div class="rail-item rail-settings" data-rail="settings" onclick="railGo('settings')"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="1.5"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 00-1.7-1L16.5 2h-9l-.4 2.6a7 7 0 00-1.7 1l-2.3-1-2 3.4 2 1.5a7 7 0 000 2l-2 1.5 2 3.4 2.3-1a7 7 0 001.7 1L7.5 22h9l.4-2.6a7 7 0 001.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z" stroke="currentColor" stroke-width="1.2"/></svg> Settings</div>
+    <div class="rail-item" data-rail="profile" onclick="railGo('profile')" title="What Ekalavya knows about you — view or edit it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg> Profile</div>
+    <div class="rail-item rail-settings" data-rail="settings" onclick="railGo('settings')" title="AI provider, reminders and other preferences"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="1.5"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 00-1.7-1L16.5 2h-9l-.4 2.6a7 7 0 00-1.7 1l-2.3-1-2 3.4 2 1.5a7 7 0 000 2l-2 1.5 2 3.4 2.3-1a7 7 0 001.7 1L7.5 22h9l.4-2.6a7 7 0 001.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z" stroke="currentColor" stroke-width="1.2"/></svg> Settings</div>
     <div class="rail-item rail-admin" data-rail="admin" onclick="railGo('admin')" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg> Admin</div>
     <div class="rail-mini-hud" id="acctbtn" role="button" tabindex="0" title="Account & sign out" onclick="toggleAcct(event)">
       <div class="rmh-meta"><div class="rmh-name" id="railname">Devotee</div><div class="rmh-title" id="railtitle">Vana-Dhanurdhara</div></div>
@@ -2837,6 +2897,7 @@ body.reduce-motion .atl-glow{animation:none}
   <div id="content">
   <div id="practice">
     <div class="col chat">
+      <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Drag to resize the chat and the code editor" title="Drag to resize the chat and the editor"></div>
       <div class="log" id="log"><div class="arena-welcome" id="arenawelcome">
         <div class="aw-mark"><svg width="46" height="58" viewBox="0 0 58 76" aria-hidden="true"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.6"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2.4"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2.4" stroke-linecap="round"/></svg></div>
         <div class="aw-deva">एकलव्य</div>
@@ -3026,10 +3087,10 @@ body.reduce-motion .atl-glow{animation:none}
   </div>
 </div>
 <nav id="mnav" aria-label="Sections">
-  <button class="ni" data-rail="prog" onclick="railGo('prog')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11 L12 4 L21 11 V21 H3 Z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Progress</span></button>
-  <button class="ni" data-rail="tree" onclick="railGo('tree')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Forest</span></button>
-  <button class="ni center" data-rail="practice" onclick="railGo('practice')"><span class="orb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="#2a1c07" stroke-width="2"/><line x1="4" y1="12" x2="20" y2="12" stroke="#2a1c07" stroke-width="2"/></svg></span><span class="nlabel" style="margin-top:2px">Practice</span></button>
-  <button class="ni" data-rail="library" onclick="railGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Library</span></button>
+  <button class="ni" data-rail="prog" onclick="railGo('prog')" title="Your level, streak, goals and progress"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11 L12 4 L21 11 V21 H3 Z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Progress</span></button>
+  <button class="ni" data-rail="tree" onclick="railGo('tree')" title="Your Forest Map: every topic from your setup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Forest</span></button>
+  <button class="ni center" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><span class="orb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="#2a1c07" stroke-width="2"/><line x1="4" y1="12" x2="20" y2="12" stroke="#2a1c07" stroke-width="2"/></svg></span><span class="nlabel" style="margin-top:2px">Practice</span></button>
+  <button class="ni" data-rail="library" onclick="railGo('library')" title="Lessons, code and visuals Ekalavya saved for you"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Library</span></button>
   <button class="ni mnav-more" id="mnavmore" onclick="toggleMoreNav(event)" aria-haspopup="true" aria-expanded="false" aria-controls="mmore"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg><span class="nlabel">More</span></button>
 </nav>
 <!-- phones only: the sections that do not fit the bottom bar. #mnav (and so this sheet) never shows on desktop. -->
@@ -3037,6 +3098,7 @@ body.reduce-motion .atl-glow{animation:none}
   <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
   <button class="mm-item" data-rail="priorities" onclick="moreGo('priorities')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></button>
   <button class="mm-item mnav-lb" data-rail="leaderboard" onclick="moreGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span>Leaderboard</span></button>
+  <button class="mm-item" onclick="closeMoreNav();openGuide()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3M12 17h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Guide &amp; tour</span></button>
   <button class="mm-item" data-rail="settings" onclick="moreGo('settings')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="3" stroke="currentColor" stroke-width="1.5"/><path d="M12 4v3M12 17v3M4 12h3M17 12h3" stroke="currentColor" stroke-width="1.5"/></svg><span>Settings</span></button>
   <button class="mm-item" data-rail="profile" onclick="moreGo('profile')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 12a4 4 0 100-8 4 4 0 000 8z" stroke="currentColor" stroke-width="1.5"/><path d="M5 20c0-3.3 3.1-6 7-6s7 2.7 7 6" stroke="currentColor" stroke-width="1.5"/></svg><span>Profile</span></button>
   <button class="mm-item mnav-admin" data-rail="admin" onclick="moreGo('admin')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg><span>Admin</span></button>
@@ -3092,6 +3154,7 @@ body.reduce-motion .atl-glow{animation:none}
 <!-- mermaid + Monaco are vendored locally (static/) so the app works fully offline /
      air-gapped, exactly like three/chart/katex/highlight/marked/purify. -->
 <script src="/static/mermaid.min.js"></script>
+<script src="/static/driver.js.iife.js"></script>
 <!-- KaTeX must run BEFORE Monaco's AMD loader defines define.amd, or its UMD registers as an
      AMD module instead of setting window.katex — so: no defer, and above the loader. -->
 <script src="/static/katex/katex.min.js"></script>
@@ -3159,7 +3222,7 @@ function showView(v){
   if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); }
   if(v==='prog') document.getElementById('progframe').src='/progress';   // reload → latest metrics
   if(v==='profile') document.getElementById('pframe').src='/profile';  // reload → latest profile/goals
-  if(v==='tree') showMap();
+  if(v==='tree'){ showMap(); maybeStartTour(); }
   if(v==='library') loadLibrary();
   if(v==='settings') loadSettings();
   if(v==='priorities') loadPriorities();
@@ -3167,6 +3230,21 @@ function showView(v){
   if(v==='admin') loadAdmin();
 }
 function railGo(v){ showView(v); }
+// Chat | editor divider: drag to resize (desktop). The chat's share is remembered per browser.
+(function(){
+  const sp=document.getElementById('splitter'), pr=document.getElementById('practice'); if(!sp||!pr) return;
+  const apply=f=>{ if(f) pr.style.setProperty('--chat-share',(f*100).toFixed(1)+'%'); else pr.style.removeProperty('--chat-share'); };
+  try{ const f=parseFloat(localStorage.getItem('ek_chat_share')); if(f>0) apply(f); }catch(e){}
+  sp.addEventListener('pointerdown',e=>{
+    e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add('drag');
+    const box=pr.getBoundingClientRect(); let f=null;
+    const move=ev=>{ f=Math.min(.75,Math.max(.25,(ev.clientX-box.left)/box.width)); apply(f); };
+    const up=()=>{ sp.classList.remove('drag'); sp.removeEventListener('pointermove',move); sp.removeEventListener('pointerup',up);
+      if(f){ try{ localStorage.setItem('ek_chat_share',String(f)); }catch(err){} } };
+    sp.addEventListener('pointermove',move); sp.addEventListener('pointerup',up);
+  });
+  sp.addEventListener('dblclick',()=>{ apply(null); try{ localStorage.removeItem('ek_chat_share'); }catch(e){} });  // reset to 50/50
+})();
 /* Phones: the bottom bar keeps five slots; the other sections (Chats, Priorities, Leaderboard,
    Profile, Settings, Admin, Log out) live in a "More" sheet that opens above the bar. The bar and
    the sheet are display:none on desktop, so none of this is reachable there. */
@@ -3511,7 +3589,7 @@ function loadLibrary(){
     const dimPills=_libFilter!=='scene'?'':['','2D','3D'].map(d=>"<span class='lib-pill"+(d===_libDim?' on':'')+"' role='button' tabindex='0' aria-current='"+(d===_libDim?'true':'false')+"' onclick=\"setLibDim('"+d+"')\">"+(d||'Any')+"</span>").join('');
     const sortPills=[['newest','Newest'],['oldest','Oldest'],['title','A-Z']].map(x=>"<span class='lib-pill"+(x[0]===_libSort?' on':'')+"' role='button' tabindex='0' aria-current='"+(x[0]===_libSort?'true':'false')+"' onclick=\"setLibSort('"+x[0]+"')\">"+x[1]+"</span>").join('');
     let body;
-    if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>The Scriptorium is quiet — the guru hasn't written anything here yet. Ask for a lesson and it'll appear here."+
+    if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>Your Library is empty — Ekalavya hasn't saved anything here yet. Ask for a lesson and it'll appear here."+
       "<div class='empty-cta-wrap'><button class='empty-cta' onclick=\"showView('practice')\">Ask Ekalavya for your first lesson</button></div></div></div>"; }
     else {
       // group by PILLAR or by CHAT (toggle). Unfiled → 'General'/'Unfiled', sorted last.
@@ -3529,7 +3607,7 @@ function loadLibrary(){
       "<span class='lib-pill"+(_libGroup==='chat'?' on':'')+"' role='button' tabindex='0' aria-current='"+(_libGroup==='chat'?'true':'false')+"' onclick=\"setLibGroup('chat')\">By chat</span></div>";
     document.getElementById('library').innerHTML=
      "<div class='lib'><div class='lib-top'>"+
-     "<div><div class='lt-title'>The Scriptorium</div><div class='lt-sub'>Everything you and the guru have written — grouped by "+(_libGroup==='chat'?'chat':'pillar')+", kept for revision.</div></div>"+
+     "<div><div class='lt-title'>Library</div><div class='lt-sub'>Everything you and the guru have written — grouped by "+(_libGroup==='chat'?'chat':'pillar')+", kept for revision.</div></div>"+
      "<span style='flex:1'></span>"+
      "<div class='lib-search'><input id='libsearch' placeholder='Search artifacts — recursion, SQL…'>"+
      "<span class='ls-ic'><svg width='16' height='16' viewBox='0 0 24 24' fill='none'><circle cx='11' cy='11' r='7' stroke='#e7b64b' stroke-width='1.8'/><line x1='16' y1='16' x2='21' y2='21' stroke='#e7b64b' stroke-width='1.8'/></svg></span></div></div>"+
@@ -4174,7 +4252,7 @@ function practisePillar(pillar){
   showView('practice');
   newSession();
   const ta=document.getElementById('chatin');
-  const ask="Let's practise "+pillar+". Give me one drill to start.";
+  const ask="Let's work on "+pillar+". Teach me first if it's new to me, then test me.";
   if(ta){ ta.value=ask; ta.focus(); }
   if(typeof stream==='function') stream(ask);
 }
@@ -4183,7 +4261,7 @@ function diveIntoConcept(concept,pillar){
   showView('practice');
   newSession();            // fresh chat for this topic, not the last-open one
   const ta=document.getElementById('chatin');
-  const ask="Let's practise “"+concept+"” from "+pillar+". Give me one drill to start.";
+  const ask="Let's work on “"+concept+"” from "+pillar+". Teach me first if it's new to me, then test me.";
   if(ta){ ta.value=ask; ta.focus(); }
   if(typeof stream==='function' && !window.__diving){ window.__diving=true;
     try{ stream(ask); } finally { setTimeout(()=>{window.__diving=false;},50); } }
@@ -4253,7 +4331,114 @@ function refreshHud(){ fetch('/api/stats').then(r=>r.json()).then(s=>{ window._l
 // Runs after every turn: once onboarding has really completed, unlock what needs a known level.
 function recheckFirstRun(){ if(!window._firstRun) return;
   fetch('/api/config').then(r=>r.json()).then(c=>{ if(!c.first_run){ window._firstRun=false;
-    if(document.getElementById('arenawelcome')) showWelcome(); } }).catch(()=>{}); }
+    if(document.getElementById('arenawelcome')) showWelcome();
+    addForestReadyCard(); } }).catch(()=>{}); }
+
+/* ===== after setup: point at the Forest Map, then a one-time guided tour =====
+   The card is added by the app the moment onboarding completes, so it never depends on the
+   model remembering to mention the map. Opening the map from it (or from any /forest link in
+   the chat) runs the tour once; the ? button replays it and opens the full guide. */
+function addForestReadyCard(){
+  try{ localStorage.setItem('ek_tour_pending','1'); }catch(e){}
+  const d=el('forestready');
+  d.innerHTML='<div class="fr-t">Your Forest Map is ready</div>'+
+    '<div class="fr-d">Every topic from your setup is now a grove on the map, and it grows as you master each one. '+
+    (ekMobile() ? 'You can always find it under <b>Forest</b> in the bar at the bottom of the screen.'
+                : 'You can always find it under <b>Forest Map</b> in the left sidebar.')+'</div>'+
+    '<button type="button">Open your Forest Map</button>';
+  d.querySelector('button').onclick=()=>showView('tree');
+  document.getElementById('log').appendChild(d); scroll();
+}
+// Links the tutor writes to app pages (e.g. [your Forest Map](/forest)) switch views in place.
+const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities'};
+document.addEventListener('click',function(e){
+  const a=e.target.closest && e.target.closest('#log a[href]'); if(!a) return;
+  const v=_APP_LINKS[a.getAttribute('href')]; if(!v) return;
+  e.preventDefault(); showView(v);
+});
+function _visible(sel){ return [...document.querySelectorAll(sel)].find(x=>x.offsetParent!==null); }
+function maybeStartTour(){
+  let pending=false; try{ pending=localStorage.getItem('ek_tour_pending')==='1'; }catch(e){}
+  if(pending) setTimeout(startTour, 600);   // let the map draw first
+}
+function startTour(){
+  try{ localStorage.removeItem('ek_tour_pending'); localStorage.setItem('ek_tour_seen','1'); }catch(e){}
+  document.querySelectorAll('.helpbtn').forEach(b=>b.classList.remove('pulse'));
+  const nav=r=>'#prail [data-rail="'+r+'"], #mnav [data-rail="'+r+'"]';
+  const S=[
+    ['#tree','Your Forest Map','Each grove is one topic from your setup. Trees grow as you master the concepts in them. Tap a grove to see what is inside and to practise it.'],
+    [nav('practice'),'Arena — practice','Where you train with Ekalavya: you chat, write code in the editor and answer drills. Every session happens here.'],
+    ['#prail .rail-new','New session','Start fresh: pick a topic from your map, or a mode such as Daily practice, a mock interview or rapid recall.'],
+    ['#prail .rail-chats','Chats','Your past sessions. Open one to carry on where you left off.'],
+    [nav('library'),'Library','Lessons, code, diagrams and interactive scenes Ekalavya makes for you are saved here.'],
+    ['#prail [data-rail="priorities"]','Priorities','Choose which topics to work on now, next and later. Ekalavya plans your practice around this.'],
+    [nav('prog'),'Overview — progress','Your level, daily streak, goals, and how much you have actually improved.'],
+  ];
+  const steps=S.map(([sel,title,description])=>({sel,title,description})).filter(x=>_visible(x.sel))
+    .map(x=>({element:_visible(x.sel),popover:{title:x.title,description:x.description}}));
+  // The code editor. Desktop: open the Arena and point at it. Phones (editor is a slide-over): one card.
+  const inArena=sel=>()=>{ if(document.body.dataset.view!=='practice') showView('practice');
+    if(document.getElementById('practice').classList.contains('nocode')) toggleEditor(); return _visible(sel); };
+  if(window.matchMedia('(min-width:901px)').matches){
+    steps.push(
+      {element:inArena('#editor'),popover:{title:'The code editor',description:'Write your code here, not in the chat. It colours the code and keeps the indentation for you. Drag the line between the chat and the editor to make either side bigger.'}},
+      {element:inArena('.edtoolbar .run'),popover:{title:'▶ Run — try it',description:'Runs your code and shows the output, or the error message, just below. Read the error, fix, Run again — that is how everyone codes.'}},
+      {element:inArena('.edtoolbar .submit'),popover:{title:'✓ Submit code',description:'When it works, send it to Ekalavya to be graded. Short answers and questions still go in the chat.'}},
+      {element:inArena('.modelaunch'),popover:{title:'Choose a mode',description:'Daily practice, mock interviews, rapid recall and more. The ? guide explains each one.'}});
+  } else {
+    steps.push({popover:{title:'The code editor',description:'In Practice, tap ▤ Editor at the top to open the code editor. Write your code there, ▶ Run shows its output or the error, ✓ Submit code sends it for grading.'}});
+  }
+  if(_visible('.helpbtn')) steps.push({element:_visible('.helpbtn'),popover:{title:'Help is always here',description:'Press ? any time to replay this tour or read the guide to every button and mode.'}});
+  if(!steps.length) return;
+  window.driver.js.driver({showProgress:true,steps,popoverClass:'ek-tour',
+    nextBtnText:'Next',prevBtnText:'Back',doneBtnText:'Got it'}).drive();
+}
+// The full guide: every section, the Arena controls and the modes, in one panel.
+function openGuide(){
+  document.querySelectorAll('.helpbtn').forEach(b=>b.classList.remove('pulse'));
+  try{ localStorage.setItem('ek_tour_seen','1'); }catch(e){}
+  let ov=document.getElementById('guideov');
+  if(!ov){
+    const row=(t,d)=>'<div class="gd-row"><b>'+t+'</b><span>'+d+'</span></div>';
+    ov=document.createElement('div'); ov.id='guideov'; ov.className='guide-ov';
+    ov.onclick=e=>{ if(e.target===ov) closeGuide(); };
+    ov.innerHTML='<div class="guide-card" role="dialog" aria-label="How to use Ekalavya">'+
+      '<button class="gd-x" onclick="closeGuide()" aria-label="Close">×</button>'+
+      '<h2>How to use Ekalavya</h2>'+
+      '<p class="gd-lead">Ekalavya is your tutor. It teaches, then tests you, and remembers what you know. '+
+      'You can also just ask it in the chat, for example “what does the Gauntlet do?”</p>'+
+      '<button class="gd-tour" onclick="closeGuide();showView(\'tree\');setTimeout(startTour,400)">▶ Replay the tour</button>'+
+      '<h3>Sections</h3>'+
+      row('Arena (Practice on phones)','Where you train: chat with Ekalavya, write code, answer drills.')+
+      row('New session','Start fresh by picking a topic from your map or a mode.')+
+      row('Chats','Your past sessions; open one to continue.')+
+      row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Switch between Atlas, Pilgrim Trail and Painted map at the top right.')+
+      row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
+      row('Priorities','Which topics to work on now, next and later.')+
+      row('Overview (Progress on phones)','Level, streak, goals and how much you have improved.')+
+      row('Profile','What Ekalavya knows about you. You can edit it.')+
+      row('Settings','AI provider, reminders and other preferences.')+
+      '<h3>In the Arena</h3>'+
+      row('Mode button (◈ Daily practice ▾)','Choose what kind of session to run. The modes are listed below.')+
+      row('Editor / Canvas','Write code in the Editor (on a phone, tap ▤ Editor at the top), not in the chat: it colours the code and keeps the indentation. Drag the line between chat and editor to resize them. The Canvas shows diagrams and interactive scenes.')+
+      row('▶ Run','Runs your code and shows the output or the error just below. Fix and Run again until it works.')+
+      row('✓ Submit code','Sends your code to Ekalavya to be graded.')+
+      row('↻ New','Starts a new session in the same mode.')+
+      row('Timer','An optional focus timer. It never ends the session by itself.')+
+      row('Cheat penalty','When on, pasting a full solution into the chat costs you XP and your streak.')+
+      row('Wrap up','Ends the session. Ekalavya sums up and saves your progress.')+
+      row('↶ Rewind','Removes the last exchange so you can try again.')+
+      '<h3>Modes</h3>'+MODES.map(m=>row(m.t,m.d)).join('')+
+      '<h3>Words you will see</h3>'+
+      row('Grove / pillar','A topic area on your map, such as Python Fundamentals.')+
+      row('XP, level and streak','You earn XP for real practice; the streak counts days in a row.')+
+      row('Reviews due','Things you learned before that are due for a quick refresh, so you don\'t forget them.')+
+      '</div>';
+    document.body.appendChild(ov);
+  }
+  ov.classList.add('on');
+}
+function closeGuide(){ const ov=document.getElementById('guideov'); if(ov) ov.classList.remove('on'); }
 
 /* ===== celebration moments (template §5): level-up ceremony + achievement toast =====
    The app exposes level + streak; we mirror the dashboard's achievement rules client-side
@@ -4597,7 +4782,7 @@ async function stream(text, code){
   if(!ui.buf.trim() && ui.steps===0){                       // the turn produced nothing (e.g. no provider key)
     ui.m.remove(); showWelcome('Nothing came back — check that a provider key is set, then hit ↻ New.');
   } else { ui.m.style.display=''; finalizeMsg(ui); maybeSelfcheck(ui); }
-  refreshHud(); recheckFirstRun();
+  refreshHud(); recheckFirstRun(); refreshWho();
   pingCanvas();  // if the guru saved a new artifact this turn, surface it in the Canvas
   if(queued){ const q=queued; queued=null;                     // a message typed mid-stream
     turns.push(q); attachEdit(q); renderTurnCtl(); stream(q.text); }
@@ -4835,7 +5020,10 @@ function uploadResume(){
   fetch('/api/upload-resume',{method:'POST',body:fd})
     .then(r=>r.json().then(d=>({ok:r.ok,d})))
     .then(({ok,d})=>{
-      if(ok&&d.ok){ hint.className='resumehint ok'; hint.textContent='✓ résumé read ('+d.chars+' chars) — Ekalavya will use it'; }
+      if(ok&&d.ok){ hint.className='resumehint ok'; hint.textContent='✓ résumé read ('+d.chars+' chars) — Ekalavya will use it';
+        // The tutor checks for a résumé once, at the start: tell it, so an upload mid-onboarding isn't missed.
+        if(mode==='onboard' && document.querySelector('#log .msg')){
+          const inp2=document.getElementById('chatin'); inp2.value="I've uploaded my résumé — please read it."; sendChat(); } }
       else { hint.className='resumehint bad'; hint.textContent=(d&&d.error)||'could not read that PDF'; }
     })
     .catch(()=>{ hint.className='resumehint bad'; hint.textContent='upload failed — please try again'; })
@@ -5032,7 +5220,7 @@ function updateOnboarding(){
   if(streaming) return;
   document.getElementById('mode').value='onboard'; newSession(); showView('practice'); stream(UPDATE_KICKOFF);
 }
-const PICK_KICKOFF="Pick my weakest spot right now and drill me on it. I have 30 minutes.";
+const PICK_KICKOFF="Pick my weakest spot right now and work on it with me — teach it first if it's new to me.";
 // Spaced reviews due now (GET /api/reviews): a tile in the chooser, a button on the welcome,
 // and the target of the reminder email's link (/?reviews=1).
 window._reviews={count:0};
@@ -5158,9 +5346,17 @@ function setWho(c){
   const ae=document.getElementById('am_email'); if(ae) ae.textContent=c.email||'(local session)';
   const el=document.getElementById('who'); if(!el) return;
   if(!c.configured){ el.textContent='no provider key'; el.title='no provider key set'; return; }
-  const short=(c.provider||'').replace(/\s*\(.*?\)\s*/,'').trim()||'Auto';
+  const nm=x=>(x||'').replace(/\s*\(.*?\)\s*/,'').trim();
+  const short=nm(c.provider)||'Auto', serving=nm(c.serving);
+  if(serving && serving!==short){   // the chosen provider failed over (e.g. out of quota): show who is answering
+    el.textContent=serving;
+    el.title=(short==='Auto' ? 'Auto: answering with '+c.serving
+      : c.provider+' is unavailable right now (out of quota or down), so '+c.serving+' is answering');
+    return;
+  }
   el.textContent=short; el.title=c.provider+' · '+c.model;
 }
+function refreshWho(){ fetch('/api/config').then(r=>r.json()).then(setWho).catch(()=>{}); }
 // bottom-left account menu: who you're signed in as + Log out
 function toggleAcct(e){ if(e) e.stopPropagation(); const m=document.getElementById('acctmenu'); if(m) m.hidden=!m.hidden; }
 document.addEventListener('click', function(e){ const m=document.getElementById('acctmenu'), b=document.getElementById('acctbtn');
@@ -5238,6 +5434,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
     return;
   }
   if(!c.first_run) loadReviews();
+  try{ if(!c.first_run && !localStorage.getItem('ek_tour_seen')) document.querySelectorAll('.helpbtn').forEach(b=>b.classList.add('pulse')); }catch(e){}
   if(_landing==='tree' && !c.first_run){ try{ showChooser(); }catch(e){} }
 });
 // deep-link handling for client-only routes now runs inside the /api/config callback above.

@@ -67,10 +67,10 @@ def test_set_baseline_rating_rejects_bad_axis_and_level():
 
 def test_add_goal_and_list():
     tools.add_goal("long", "Become an AI engineer")
-    tools.add_goal("short", "Master generators this week", deadline="2026-07-16")
+    tools.add_goal("short", "Master generators this week", deadline="2099-07-16")
     listed = tools.list_goals()
     assert "Become an AI engineer" in listed
-    assert "2026-07-16" in listed
+    assert "2099-07-16" in listed
     assert tools.add_goal("someday", "nope").startswith("horizon must be")
 
 
