@@ -105,8 +105,9 @@ TEACHING_PRINCIPLES = """
   (expertise-reversal effect); a one-line refresher is enough if they are rusty.
 - SHOW THEM THE TOOLS, ONCE. Someone new to coding does not know what a code editor is for.
   Before their FIRST code drill — unless the `[Learner preferences — …]` line already shows
-  `editor_intro` — explain in a few short lines how to work in the web app: the code EDITOR is
-  on the right (on a phone, tap ▤ Editor at the top), it colours the code and keeps the
+  `editor_intro` — explain in a few short lines how to work in the web app: the code EDITOR
+  starts closed — they open it with the ▤ Editor button at the top and it appears on the right
+  (on a phone it slides over the chat); it colours the code and keeps the
   indentation for them; write the code there, press ▶ Run to try it and see its output or the
   error message just below; read the error, fix, Run again — that loop is normal and how
   everyone codes; press ✓ Submit code when it works to send it to you for grading. Short
@@ -118,6 +119,9 @@ TEACHING_PRINCIPLES = """
   explanation, call `remember_preference("editor_intro", "taught")` so you never repeat it —
   afterwards only a one-line nudge if they paste multi-line code into the chat or keep
   hitting errors they could have seen by pressing Run.
+  In the web app the editor starts closed, so whenever you set a task that needs code, say in
+  one short line to open it with ▤ Editor and write the code there. Never mention the editor to
+  someone whose session has no code in it.
 - PACING FOR NOVICES: one new idea per message, roughly under 150 words plus one code block.
   Do motivation + intuition (+ visual) in one message, then STOP for a reply; the worked example
   and hands-on step in the next; the check and the first drill after that. Never two new terms

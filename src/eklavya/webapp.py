@@ -1356,9 +1356,9 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .helpbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line-gold);background:rgba(231,182,75,.06);
  color:var(--gold-bright);font:600 14px/1 var(--f-title);cursor:pointer;padding:0;margin-right:6px}
 .helpbtn:hover{background:rgba(231,182,75,.16)}
-.helpbtn.pulse{animation:ekpulse 1.8s ease-in-out infinite}
+.helpbtn.pulse,#edtoggle.pulse{animation:ekpulse 1.8s ease-in-out infinite}
 @keyframes ekpulse{0%,100%{box-shadow:0 0 0 0 rgba(231,182,75,.55)}50%{box-shadow:0 0 0 7px rgba(231,182,75,0)}}
-@media (prefers-reduced-motion:reduce){.helpbtn.pulse{animation:none;box-shadow:0 0 0 2px rgba(231,182,75,.5)}}
+@media (prefers-reduced-motion:reduce){.helpbtn.pulse,#edtoggle.pulse{animation:none;box-shadow:0 0 0 2px rgba(231,182,75,.5)}}
 .forestready{align-self:stretch;margin:6px 0;padding:16px 18px;border-radius:12px;border:1px solid var(--line-gold);
  background:linear-gradient(160deg,rgba(42,160,157,.12),rgba(231,182,75,.06))}
 .forestready .fr-t{font:600 17px/1.3 var(--f-title);color:var(--gold-bright)}
@@ -2848,7 +2848,7 @@ body.reduce-motion .atl-glow{animation:none}
   <!-- .hdr-tray is display:contents on desktop (transparent to layout → desktop pixel-identical);
        on phones it becomes a tap-to-open overflow popover so the slim bar stays chat-first. -->
   <button id="chatsbtn" onclick="openDrawer()">☰ Chats</button>
-  <button class="tab on" id="edtoggle" onclick="toggleEditor()" title="Show or hide the code editor">▤ Editor</button>
+  <button class="tab" id="edtoggle" onclick="toggleEditor()" title="Show or hide the code editor">▤ Editor</button>
   <!-- .hdr-tray is display:contents on desktop (transparent to layout → desktop pixel-identical);
        on phones these three fold into a tap-to-open ⋯ popover so the slim bar stays chat-first. -->
   <div class="hdr-tray">
@@ -2899,7 +2899,7 @@ body.reduce-motion .atl-glow{animation:none}
     </div>
   </nav>
   <div id="content">
-  <div id="practice">
+  <div id="practice" class="nocode">
     <div class="col chat">
       <div class="splitter" id="splitter" role="separator" aria-orientation="vertical" aria-label="Drag to resize the chat and the code editor" title="Drag to resize the chat and the editor"></div>
       <div class="log" id="log"><div class="arena-welcome" id="arenawelcome">
@@ -3706,7 +3706,7 @@ function pingCanvas(){
       const fresh=list.filter(a=>a.id>_maxArtId);
       _maxArtId=top; _artifacts=list;
       const show=fresh.filter(a=>a.kind!=='scene' || !editorCode());
-      if(show.length){ _curArt=Math.max.apply(null,show.map(a=>a.id)); showPane('canvas'); }
+      if(show.length){ _curArt=Math.max.apply(null,show.map(a=>a.id)); revealRightPane(); showPane('canvas'); }
     }
     markSavedScenes(document.getElementById('log'));
   }).catch(()=>{});
@@ -3728,7 +3728,7 @@ function markSavedScenes(root){
 // Show an artifact in the Canvas beside the chat (the editor is one click away on the ▤ Editor tab).
 function openInCanvas(id){
   if(ekMobile()) document.body.classList.add('ed-open');  // phones: the canvas is a slide-over
-  _curArt=id; showPane('canvas');
+  revealRightPane(); _curArt=id; showPane('canvas');
 }
 fetch('/api/artifacts').then(r=>r.json()).then(l=>{ _maxArtId=l.length?Math.max.apply(null,l.map(a=>a.id)):0; }).catch(()=>{});
 function showPane(p){
@@ -3850,6 +3850,7 @@ function askSelection(){
    desktop keeps the untouched split-pane toggle. */
 function ekMobile(){ return window.matchMedia('(max-width:900px)').matches; }
 function toggleEditor(){
+  document.getElementById('edtoggle').classList.remove('pulse');
   if(ekMobile()){
     // slide-over: reveal the near-fullscreen editor/canvas over the conversation
     const open=document.body.classList.toggle('ed-open');
@@ -3936,11 +3937,26 @@ function syncMobilePractice(){
 }
 window.addEventListener('load',syncMobilePractice); window.addEventListener('resize',syncMobilePractice);
 syncMobilePractice(); setTimeout(syncMobilePractice,300);
-// desktop-only: restore the persisted 'hide editor' preference. On phones the editor is a
-// slide-over (hidden by default), so we don't apply the desktop nocode class there.
-if(!ekMobile() && localStorage.getItem('ek_nocode')==='1'){
-  document.getElementById('practice').classList.add('nocode');
-  document.getElementById('edtoggle').classList.remove('on');
+// The editor starts collapsed (Ekalavya is not only for coding). Desktop-only: reopen it if the
+// learner left it open last time. On phones the editor is a slide-over, closed by default.
+if(!ekMobile() && localStorage.getItem('ek_nocode')==='0'){
+  document.getElementById('practice').classList.remove('nocode');
+  document.getElementById('edtoggle').classList.add('on');
+}
+function editorPaneOpen(){
+  return ekMobile() ? document.body.classList.contains('ed-open')
+                    : !document.getElementById('practice').classList.contains('nocode');
+}
+// Desktop: open the right pane for something the tutor just made (Canvas), without changing the
+// learner's saved open/closed choice.
+function revealRightPane(){
+  if(ekMobile() || editorPaneOpen()) return;
+  document.getElementById('practice').classList.remove('nocode');
+  document.getElementById('edtoggle').classList.add('on');
+}
+// After a reply that mentions the editor while it is closed, make ▤ Editor pulse until it is used.
+function nudgeEditor(text){
+  if(!editorPaneOpen() && /\beditor\b/i.test(text||'')) document.getElementById('edtoggle').classList.add('pulse');
 }
 
 /* ===== Forest Map: the Forest Atlas is the one map view ===== */
@@ -4279,7 +4295,7 @@ function startTour(){
     if(document.getElementById('practice').classList.contains('nocode')) toggleEditor(); return _visible(sel); };
   if(window.matchMedia('(min-width:901px)').matches){
     steps.push(
-      {element:inArena('#editor'),popover:{title:'The code editor',description:'Write your code here, not in the chat. It colours the code and keeps the indentation for you. Drag the line between the chat and the editor to make either side bigger.'}},
+      {element:inArena('#editor'),popover:{title:'The code editor',description:'Write your code here, not in the chat. It starts closed: open or close it with ▤ Editor at the top, and Ekalavya tells you when you need it. It colours the code and keeps the indentation for you. Drag the line between the chat and the editor to make either side bigger.'}},
       {element:inArena('.edtoolbar .run'),popover:{title:'▶ Run — try it',description:'Runs your code and shows the output, or the error message, just below. Read the error, fix, Run again — that is how everyone codes.'}},
       {element:inArena('.edtoolbar .submit'),popover:{title:'✓ Submit code',description:'When it works, send it to Ekalavya to be graded. Short answers and questions still go in the chat.'}},
       {element:inArena('.modelaunch'),popover:{title:'Choose a mode',description:'Daily practice, mock interviews, rapid recall and more. The ? guide explains each one.'}});
@@ -4318,7 +4334,7 @@ function openGuide(){
       row('Settings','AI provider, reminders and other preferences.')+
       '<h3>In the Arena</h3>'+
       row('Mode button (◈ Daily practice ▾)','Choose what kind of session to run. The modes are listed below.')+
-      row('Editor / Canvas','Write code in the Editor (on a phone, tap ▤ Editor at the top), not in the chat: it colours the code and keeps the indentation. Drag the line between chat and editor to resize them. The Canvas shows diagrams and interactive scenes.')+
+      row('Editor / Canvas','The Editor starts closed: open it with ▤ Editor at the top when you need to write code. Write code there, not in the chat: it colours the code and keeps the indentation. Drag the line between chat and editor to resize them. The Canvas shows diagrams and interactive scenes.')+
       row('▶ Run','Runs your code and shows the output or the error just below. Fix and Run again until it works.')+
       row('✓ Submit code','Sends your code to Ekalavya to be graded.')+
       row('↻ New','Starts a new session in the same mode.')+
@@ -4679,7 +4695,7 @@ async function stream(text, code){
   }
   if(!ui.buf.trim() && ui.steps===0){                       // the turn produced nothing (e.g. no provider key)
     ui.m.remove(); showWelcome('Nothing came back — check that a provider key is set, then hit ↻ New.');
-  } else { ui.m.style.display=''; finalizeMsg(ui); maybeSelfcheck(ui); }
+  } else { ui.m.style.display=''; finalizeMsg(ui); maybeSelfcheck(ui); nudgeEditor(ui.buf); }
   refreshHud(); recheckFirstRun(); refreshWho();
   pingCanvas();  // if the guru saved a new artifact this turn, surface it in the Canvas
   if(queued){ const q=queued; queued=null;                     // a message typed mid-stream
