@@ -28,13 +28,15 @@ from eklavya.db import connect, init_db  # noqa: E402
 
 
 @contextmanager
-def as_user(home: Path):
+def as_user(home: Path, interviewing: bool = True):
     from eklavya.config import _current_home
 
     token = _current_home.set(home)
     try:
         config.ensure_home()
         init_db()
+        if interviewing:   # the refresh only runs for someone preparing for a named role
+            tools.add_goal("long", "Land a data scientist role")
         yield
     finally:
         _current_home.reset(token)
@@ -207,19 +209,24 @@ def test_background_thread_writes_the_current_users_db():
 
 # --- target derivation -------------------------------------------------------
 
-def test_derive_targets_falls_back_to_generic_when_no_profile(home):
-    targets = questions_refresh.derive_targets()
-    assert targets, "must always yield at least one target"
-    assert len(targets) <= questions_refresh._MAX_TARGETS
-    # generic fallback → an AI-engineer-flavoured pull
-    assert any("engineer" in (t["role"] or "").lower() for t in targets)
+def test_derive_targets_is_empty_for_someone_not_interviewing():
+    h = Path(tempfile.mkdtemp(prefix="eklavya-qa-user-"))
+    with as_user(h, interviewing=False):
+        assert questions_refresh.derive_targets() == []   # no generic "AI engineer" pull
 
 
-def test_derive_targets_picks_up_company_role_and_level(home):
-    tools.save_profile(
-        "# Learner\nTarget: senior AI engineer at Anthropic, also research engineer roles."
-    )
-    targets = questions_refresh.derive_targets()
+def test_derive_targets_follows_the_learners_role(home):
+    roles = " ".join((t["role"] or "").lower() for t in questions_refresh.derive_targets())
+    assert "data scientist" in roles and "engineer" not in roles
+
+
+def test_derive_targets_picks_up_company_role_and_level():
+    h = Path(tempfile.mkdtemp(prefix="eklavya-qa-user-"))
+    with as_user(h, interviewing=False):
+        tools.save_profile(
+            "# Learner\nTarget: senior AI engineer at Anthropic, also research engineer roles."
+        )
+        targets = questions_refresh.derive_targets()
     companies = {(t["company"] or "").lower() for t in targets}
     roles = " ".join((t["role"] or "").lower() for t in targets)
     assert "anthropic" in companies

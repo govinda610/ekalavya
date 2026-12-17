@@ -30,7 +30,7 @@ from __future__ import annotations
 
 import bisect
 import html
-from datetime import date, timedelta
+from datetime import timedelta
 
 from . import effectiveness, journey, priorities, report, subjects
 from .dashboard import (
@@ -762,7 +762,9 @@ def _chronicle(sessions: list[dict]) -> str:
 def _activity_card(acts: dict[str, int]) -> str:
     """The last 12 weeks as a week-by-weekday grid that fills the card, with month marks
     above and the numbers that matter below (active days, longest run, this week)."""
-    today = date.today()
+    from .settings import learner_today
+
+    today = learner_today()
     start = today - timedelta(days=today.weekday() + 7 * 11)  # a Monday, 12 weeks back
     days = [start + timedelta(days=i) for i in range((today - start).days + 1)]
     maxn = max((acts.get(d.isoformat(), 0) for d in days), default=0) or 1
@@ -797,7 +799,9 @@ def _xp_card(curve: list[tuple[str, int]]) -> str:
     if len(curve) < 2:
         return '<div class="ov-spark-empty muted">your XP curve starts with your first graded drill</div>'
     total = curve[-1][1]
-    cutoff = (date.today() - timedelta(days=30)).isoformat()
+    from .settings import learner_today
+
+    cutoff = (learner_today() - timedelta(days=30)).isoformat()
     before = [xp for stamp, xp in curve if stamp[:10] < cutoff]
     gained = total - (before[-1] if before else 0)
     w, h = 300, 120

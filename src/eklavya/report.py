@@ -887,6 +887,9 @@ def session_context() -> dict:
         conn.close()
 
     now = datetime.now(timezone.utc)
+    from .settings import learner_tz
+
+    local = now.astimezone(learner_tz())   # "today" is the learner's day, not the server's
     elapsed = None
     if cur and (st := _parse_ts(cur["started_at"])):
         elapsed = max(0, round((now - st).total_seconds() / 60))
@@ -895,7 +898,7 @@ def session_context() -> dict:
         gap_days = (now - pt).total_seconds() / 86400
     s = stats()
     return {
-        "date": now.strftime("%Y-%m-%d"), "weekday": now.strftime("%a"),
+        "date": local.strftime("%Y-%m-%d"), "weekday": local.strftime("%a"),
         "session_elapsed_min": elapsed,
         "planned_min": cur["planned_min"] if cur else None,
         "gap_days": round(gap_days, 1) if gap_days is not None else None,
@@ -1034,10 +1037,9 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
         line = session_context_line()
     except Exception:
         # Never send a turn without today's date: without it the tutor invents dates.
-        from datetime import datetime, timezone
+        from .settings import learner_now
 
-        now = datetime.now(timezone.utc)
-        line = f"[session context — today is {now.strftime('%a %Y-%m-%d')}]"
+        line = f"[session context — today is {learner_now().strftime('%a %Y-%m-%d')}]"
     if surface and line.endswith("]"):   # which app they are in (the controls differ)
         line = line[:-1] + f" · {surface}]"
     try:

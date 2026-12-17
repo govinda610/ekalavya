@@ -20,6 +20,7 @@ _DEFAULTS = {
     "model": None,               # model id for the chosen provider; None → the provider's default
     "research_consent": False,   # opt-in: use my data for effectiveness research (Tier 2)
     "review_emails": False,      # opt-in: a short email on days spaced reviews are due
+    "timezone": None,            # the learner's IANA zone (the web app sends the browser's)
 }
 
 
@@ -60,8 +61,52 @@ def update(**changes) -> dict:
                 data[key] = str(changes[key]).strip()[:200] or None
             elif key in ("death_on_cheat", "reduced_motion", "guru_voice", "review_emails"):
                 data[key] = bool(changes[key])
+            elif key == "timezone" and _zone(str(changes[key])) is not None:
+                data[key] = str(changes[key])
     _save(data)
     return data
+
+
+def _zone(name: str | None):
+    from zoneinfo import ZoneInfo
+
+    try:
+        return ZoneInfo(name) if name else None
+    except Exception:
+        return None
+
+
+def learner_tz():
+    """The learner's timezone: the one their browser reported, else this machine's own zone
+    (right for the terminal apps, which run on the learner's computer)."""
+    from datetime import datetime
+
+    return _zone(_load().get("timezone")) or datetime.now().astimezone().tzinfo
+
+
+def learner_now():
+    from datetime import datetime
+
+    return datetime.now(learner_tz())
+
+
+def learner_today():
+    """Today's date where the learner is: what "today", deadlines and streaks go by."""
+    return learner_now().date()
+
+
+def learner_day(stamp: str | None) -> str | None:
+    """The learner's calendar day (YYYY-MM-DD) of a stored UTC timestamp."""
+    from datetime import datetime, timezone
+
+    if not stamp:
+        return None
+    try:
+        dt = datetime.fromisoformat(stamp)
+    except ValueError:
+        return stamp[:10]
+    dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+    return dt.astimezone(learner_tz()).date().isoformat()
 
 
 def get_death_on_cheat() -> bool:

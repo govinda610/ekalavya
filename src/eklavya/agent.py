@@ -18,43 +18,12 @@ from .fallback import build_fallback_chat_model
 # each provider's documented maximum (providers.Provider.max_output) rather than a cap of our own.
 from .providers import MAX_OUTPUT as _MAX_TOKENS
 
-# History budget: the checkpointer replays the WHOLE growing thread every turn, so a long
-# session otherwise re-sends an ever-larger transcript (cost + latency + context-window risk).
-# We window the messages the MODEL sees to the most recent N (the system prompt + our injected
-# per-turn context/preferences are always kept), so old turns fall out of the sent history while
-# still living in the checkpoint. The count is generous — recent continuity matters for teaching.
-_HISTORY_MAX_MESSAGES = 40
-
-
-def _build_history_window_middleware():
-    """A middleware that trims the model's message history to the last _HISTORY_MAX_MESSAGES.
-
-    Uses langchain's `trim_messages` (strategy="last"), keeping the system message and starting
-    the kept window on a human turn so tool-call/tool-result pairs stay valid (an orphaned tool
-    message breaks the provider API). token_counter=len budgets by MESSAGE COUNT — simple and
-    tokenizer-free; the real token cap is the provider's, this just bounds unbounded replay.
-    """
-    from langchain.agents.middleware import AgentMiddleware
-    from langchain_core.messages import trim_messages
-
-    class _HistoryWindowMiddleware(AgentMiddleware):
-        def wrap_model_call(self, request, handler):
-            msgs = request.messages
-            if len(msgs) > _HISTORY_MAX_MESSAGES:
-                trimmed = trim_messages(
-                    msgs,
-                    max_tokens=_HISTORY_MAX_MESSAGES,
-                    token_counter=len,  # budget by message count, not tokens
-                    strategy="last",
-                    start_on="human",       # keep tool-call/result pairs intact
-                    include_system=True,    # never drop the system prompt
-                    allow_partial=False,
-                )
-                if trimmed:  # never send an empty history; fall back to the full list if so
-                    request = request.override(messages=trimmed)
-            return handler(request)
-
-    return _HistoryWindowMiddleware()
+# History: the tutor sees the WHOLE chat. Nothing is windowed or dropped. Only when a chat grows
+# past ~255K tokens does deepagents' built-in SummarizationMiddleware compact it: it triggers at
+# 85% of the model profile's `max_input_tokens` and keeps the most recent 10% verbatim. Every
+# model in the chain has a 1M window except Kimi's k3-256k (256K), so 300K keeps compaction
+# (~255K) inside all of them. Our failover model has no profile of its own, so we give it this.
+_CONTEXT_BUDGET_TOKENS = 300_000
 
 
 def _build_tool_log_middleware():
@@ -317,12 +286,12 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
     # provider being down or rate-limited doesn't kill the session. Single-provider
     # setups get a chain of length 1 — identical to before.
     chat = build_fallback_chat_model(provider, model=model, balance=balance, max_tokens=_MAX_TOKENS)
+    chat.profile = {**(chat.profile or {}), "max_input_tokens": _CONTEXT_BUDGET_TOKENS}
     return create_deep_agent(
         model=chat,
         tools=list(tools) + cached_mcp_tools(),  # + web search / docs, when warmed
         system_prompt=system_prompt,
-        middleware=[_build_history_window_middleware(),  # window the replayed history
-                    _build_tool_log_middleware(),         # real-time teaching-move trace
+        middleware=[_build_tool_log_middleware(),         # real-time teaching-move trace
                     _build_cut_off_hint_middleware()],    # explain 'argument missing' as a cut-off reply
         backend=build_backend(),  # read-broad host + write-confined /workspace
         checkpointer=checkpointer,
