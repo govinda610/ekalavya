@@ -187,3 +187,21 @@ def test_the_date_is_sent_even_if_the_session_line_fails(monkeypatch):
 def test_end_command_sends_the_end_session_request():
     from eklavya.commands import END_SESSION_TEXT, SEND, handle_slash
     assert handle_slash("/end") == SEND + END_SESSION_TEXT
+
+
+def test_today_is_the_learners_day_not_the_servers(monkeypatch):
+    from datetime import datetime, timezone
+    from eklavya import settings
+
+    class _Clock(datetime):
+        @classmethod
+        def now(cls, tz=None):   # 20:00 UTC on 16 Dec = 01:30 on 17 Dec in India
+            t = datetime(2026, 12, 16, 20, 0, tzinfo=timezone.utc)
+            return t.astimezone(tz) if tz else t.replace(tzinfo=None)
+    monkeypatch.setattr("datetime.datetime", _Clock)
+    settings.update(timezone="Asia/Kolkata")
+    assert settings.learner_today().isoformat() == "2026-12-17"
+    assert "today is Thu 2026-12-17" in report.with_session_context("hi")
+    assert settings.learner_day("2026-12-16 20:00:00") == "2026-12-17"
+    settings.update(timezone="Not/AZone")                     # ignored, keeps the valid one
+    assert settings.get_all()["timezone"] == "Asia/Kolkata"

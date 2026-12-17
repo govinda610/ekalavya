@@ -7,7 +7,7 @@ reuses the dashboard's palette. Data comes from the history we already log.
 
 from __future__ import annotations
 
-from datetime import date, timedelta
+from datetime import timedelta
 
 from . import progress
 from .db import connect
@@ -61,12 +61,14 @@ def milestones() -> list[tuple[str, str, str]]:
 def activity() -> dict[str, int]:
     """Per day: graded attempts plus sessions opened, so a day spent learning in chat without
     a graded drill still counts as practice."""
+    from .settings import learner_day
+
     out: dict[str, int] = {}
-    for sql in ("SELECT substr(created_at,1,10) AS d, COUNT(*) AS n FROM attempts GROUP BY d",
-                "SELECT substr(started_at,1,10) AS d, COUNT(*) AS n FROM sessions GROUP BY d"):
+    for sql in ("SELECT created_at AS t FROM attempts", "SELECT started_at AS t FROM sessions"):
         for r in _all(sql):
-            if r["d"]:
-                out[r["d"]] = out.get(r["d"], 0) + r["n"]
+            d = learner_day(r["t"])   # the learner's calendar day, not the server's
+            if d:
+                out[d] = out.get(d, 0) + 1
     return out
 
 
@@ -136,7 +138,9 @@ def render() -> str:
                          f'<div class="pbar"><div class="pfill" style="width:{pct}%"></div></div>'
                          f'<span class="muted">{a["cur"]}/{a["goal"]}</span></div></div>')
 
-    today = date.today()
+    from .settings import learner_today
+
+    today = learner_today()
     start = today - timedelta(days=today.weekday() + 7 * 11)  # Monday ~12 weeks back
     maxn = max(acts.values(), default=1)
     heat, d = "", start

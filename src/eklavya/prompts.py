@@ -1117,6 +1117,10 @@ Then PERSIST everything in ONE `save_baseline(...)` call:
   "async and event loops | generators and iterators" — never comma-joined (concept
   names contain commas). Avoid the characters [ ] " inside concept names. It's theirs
   to approve — adjust on feedback (`save_baseline` again with `replace_curriculum=True`).
+- interview_roles: ONLY if they are preparing for job interviews, the roles they are
+  interviewing for (data-scientist / ml-engineer / ai-engineer / software-engineer /
+  forward-deployed-engineer / research). This fills their question bank with real interview
+  questions for those roles. Leave it out for anyone not interviewing.
 - priorities: ASK them which pillars they want to work on NOW (several can run in parallel,
   e.g. Python basics and calculus), which NEXT, which LATER. Save their answer as
   {"pillar","horizon"} items (now|next|later). Tell them they can change it any time, by

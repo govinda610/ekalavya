@@ -132,7 +132,9 @@ def touch_streak(today: str | None = None) -> int:
     """Register activity for `today`; extend the streak if yesterday was active."""
     from .db import connect
 
-    today = today or date.today().isoformat()
+    from .settings import learner_today
+
+    today = today or learner_today().isoformat()
     conn = connect()
     try:
         last = _get(conn, "last_active")
@@ -212,7 +214,9 @@ def stats() -> dict:
     # touch_streak only rewrites the stored value on the next activity. Don't show a stale streak.
     if streak and last:
         try:
-            if (date.today() - date.fromisoformat(last)).days > 1:
+            from .settings import learner_today
+
+            if (learner_today() - date.fromisoformat(last)).days > 1:
                 streak = 0
         except ValueError:
             pass

@@ -1,53 +1,40 @@
-"""History budgeting: the model's replayed transcript is windowed to a bounded size.
+"""The tutor sees the whole chat: no message window. A chat is only compacted (by deepagents'
+SummarizationMiddleware) once it nears the context budget, ~255K tokens."""
 
-The checkpointer replays the whole growing thread every turn; without a window a long
-session re-sends an ever-larger history (cost/latency/context-window risk). The
-history-window middleware trims the messages the MODEL sees to the most recent N, always
-keeping the system prompt and never orphaning a tool message.
-"""
-
+import gc
 import os
 import tempfile
+from pathlib import Path
 
-os.environ["EKLAVYA_HOME"] = tempfile.mkdtemp(prefix="eklavya-hist-")
+_TMP = tempfile.mkdtemp(prefix="eklavya-hist-")
+os.environ["EKLAVYA_HOME"] = _TMP
+os.environ["EKLAVYA_PROFILE"] = str(Path(_TMP) / "profile.md")
 
-from langchain_core.messages import AIMessage, HumanMessage, SystemMessage  # noqa: E402
+from langgraph.checkpoint.memory import InMemorySaver  # noqa: E402
 
 from eklavya import agent as ag  # noqa: E402
 
 
-class _Req:
-    def __init__(self, messages):
-        self.messages = messages
-
-    def override(self, messages):
-        return _Req(messages)
+def _summarizers():
+    from deepagents.middleware.summarization import SummarizationMiddleware
+    return [o for o in gc.get_objects() if isinstance(o, SummarizationMiddleware)]
 
 
-def _run(messages):
-    mw = ag._build_history_window_middleware()
-    captured = {}
+def test_no_message_window_and_compaction_only_near_the_budget():
+    from langchain_core.messages import AIMessage, HumanMessage
 
-    def handler(req):
-        captured["messages"] = req.messages
-        return "ok"
+    before = set(map(id, _summarizers()))
+    ag.build_agent("test prompt", [], checkpointer=InMemorySaver())
+    new = [m for m in _summarizers() if id(m) not in before]
+    assert new, "the tutor agent has no summarization middleware"
+    assert not hasattr(ag, "_HISTORY_MAX_MESSAGES")
+    mw = new[0]
+    assert mw.model.profile["max_input_tokens"] == ag._CONTEXT_BUDGET_TOKENS == 300_000
 
-    assert mw.wrap_model_call(_Req(messages), handler) == "ok"
-    return captured["messages"]
-
-
-def test_long_history_is_windowed_and_keeps_system():
-    msgs = [SystemMessage("sys")]
-    for i in range(60):
-        msgs.append(HumanMessage(f"q{i}"))
-        msgs.append(AIMessage(f"a{i}"))
-    out = _run(msgs)
-    assert len(out) <= ag._HISTORY_MAX_MESSAGES
-    assert isinstance(out[0], SystemMessage)  # system prompt is never dropped
-    assert out[-1].content == "a59"           # most recent turn is retained
-
-
-def test_short_history_is_untouched():
-    msgs = [SystemMessage("sys"), HumanMessage("q0"), AIMessage("a0")]
-    out = _run(msgs)
-    assert [m.content for m in out] == ["sys", "q0", "a0"]
+    # 200 messages of a normal chat: far below the budget, so nothing is compacted.
+    chat = [HumanMessage(content=f"question {i} " * 20) if i % 2 == 0
+            else AIMessage(content=f"answer {i} " * 60) for i in range(200)]
+    assert not mw._should_summarize(chat, mw.token_counter(chat))
+    # ~260K tokens: past 85% of the budget, so it compacts.
+    huge = [HumanMessage(content="x " * 4000) for _ in range(140)]
+    assert mw._should_summarize(huge, mw.token_counter(huge))

@@ -214,15 +214,14 @@ def derive_targets() -> list[dict]:
     """Best-effort list of {company, role, level, topic} targets from the learner's
     stated ambitions (goals + profile) and their weakest topics.
 
-    Each dict drives one targeted `web_search`. The list is small (≤ _MAX_TARGETS) and
-    always non-empty: when nothing specific is found it falls back to a single generic
-    "AI engineer interview questions" pull so the bank still grows toward the field.
+    Each dict drives one targeted `web_search`. The list is small (≤ _MAX_TARGETS) and EMPTY
+    when the learner has named no role they are interviewing for: nothing is fetched for
+    someone who is not preparing for interviews (no generic fallback).
     LEVEL is encoded into the role tag (honest, source-independent) e.g. "ai engineer
     (senior)"; `company` is only a hint here — `refresh` tags it only if the source
     truly attributes it.
     """
     profile, goals = _target_sources()
-    weak = _weak_topics()
 
     companies: list[str] = []
     roles: list[str] = []
@@ -244,13 +243,16 @@ def derive_targets() -> list[dict]:
             if lv:
                 level = lv.group(0).strip()
 
+    if not roles:
+        return []   # not preparing for a named role → nothing to fetch
+    weak = _weak_topics()
+
     def _role_tag(base: str) -> str:
-        base = base or "AI engineer"
         return f"{base} ({level})" if level else base
 
     targets: list[dict] = []
     # Pair each company with the primary role (level-encoded); these are the sharpest pulls.
-    primary_role = roles[0] if roles else "AI engineer"
+    primary_role = roles[0]
     for c in companies[:_MAX_TARGETS]:
         targets.append({"company": c, "role": _role_tag(primary_role),
                         "level": level, "topic": ""})
@@ -267,10 +269,6 @@ def derive_targets() -> list[dict]:
         targets.append({"company": "", "role": _role_tag(primary_role),
                         "level": level, "topic": t})
 
-    if not targets:
-        # No stated ambitions yet — a sensible general pull for the broad field.
-        targets.append({"company": "", "role": _role_tag(primary_role),
-                        "level": level, "topic": ""})
     return targets[:_MAX_TARGETS]
 
 

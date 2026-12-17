@@ -405,6 +405,7 @@ def create_app():
             provider=body.get("provider"),
             model=body.get("model"),
             review_emails=body.get("review_emails"),
+            timezone=body.get("timezone"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
         return {**updated, "active_provider": active, **_model_choices(active)}
@@ -5281,6 +5282,9 @@ document.addEventListener('click', e=>{ const pop=document.getElementById('mpop'
   if(pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#modelpick,#who')) pop.hidden=true; });
 document.addEventListener('keydown', e=>{ const pop=document.getElementById('mpop');
   if(e.key==='Escape' && pop && !pop.hidden) pop.hidden=true; });
+// Tell the server the learner's timezone, so "today", deadlines and streaks are theirs.
+(function(){ let tz=''; try{ tz=Intl.DateTimeFormat().resolvedOptions().timeZone||''; }catch(e){}
+  if(tz) fetch('/api/settings').then(r=>r.json()).then(s=>{ if(s.timezone!==tz) saveSetting({timezone:tz}).catch(()=>{}); }).catch(()=>{}); })();
 function refreshWho(){ fetch('/api/config').then(r=>r.json()).then(setWho).catch(()=>{}); }
 // bottom-left account menu: who you're signed in as + Log out
 function toggleAcct(e){ if(e) e.stopPropagation(); const m=document.getElementById('acctmenu'); if(m) m.hidden=!m.hidden; }

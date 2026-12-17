@@ -181,9 +181,11 @@ def add_goal(horizon: str, text: str, deadline: str = "") -> str:
     note = ""
     # Only a real date that is not in the past is kept. Anything else is a slip (a made-up or
     # free-text date): keep the goal, drop the date, and say so, so the tutor asks for a real one.
-    from datetime import date, datetime, timezone
+    from datetime import date
 
-    today = datetime.now(timezone.utc).date()   # the same "today" the tutor is told
+    from .settings import learner_today
+
+    today = learner_today()   # the same "today" the tutor is told
     if deadline:
         try:
             when = date.fromisoformat(deadline if len(deadline) != 7 else deadline + "-28")
@@ -345,7 +347,8 @@ def _as_list(value, field: str) -> list | None:
 def save_baseline(pillars: list | str | None = None, ratings: list | str | None = None,
                   goals: list | str | None = None, curriculum: list | str | None = None,
                   replace_curriculum: bool = False, priorities: list | str | None = None,
-                  drop_goals: list | str | None = None) -> str:
+                  drop_goals: list | str | None = None,
+                  interview_roles: list | str | None = None) -> str:
     """Persist onboarding results (or later edits) in ONE call — upserts any subset.
 
     - pillars:    the pillars in the intended TACKLE ORDER (foundational first). The LIST ORDER
@@ -366,6 +369,11 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     - drop_goals: exact texts of ACTIVE goals the learner no longer wants; they are set aside
                   (kept, not deleted; a backup is taken first). To reword a goal, drop the old
                   text and add the new one in `goals` in the same call.
+    - interview_roles: ONLY if the learner is preparing for job interviews: the roles they are
+                  interviewing for, from data-scientist / ml-engineer / ai-engineer /
+                  software-engineer / forward-deployed-engineer / research. Adds real interview
+                  questions for those roles (plus behavioral ones) to their bank. Leave it out
+                  for anyone not interviewing.
     """
     pillars, ratings = _as_list(pillars, "pillars"), _as_list(ratings, "ratings")
     goals, curriculum = _as_list(goals, "goals"), _as_list(curriculum, "curriculum")
@@ -402,12 +410,24 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
         out += f", {prio.save_priorities(priorities)} priorities"
     if dropped:
         out += f", {dropped} goals set aside"
+    roles = _as_list(interview_roles, "interview_roles")
+    if roles:
+        from .seed_questions import add_for_roles
+
+        conn = connect()
+        try:
+            added, unknown = add_for_roles(conn, roles)
+        finally:
+            conn.close()
+        out += f", {added} interview questions added"
+        if unknown:
+            out += "; unknown interview roles " + ", ".join(repr(r) for r in unknown)
     if not_found:
         out += "; no active goal matches " + "; ".join(repr(t) for t in not_found)
     if past_dates:
-        from datetime import datetime, timezone
+        from .settings import learner_today
 
-        today = datetime.now(timezone.utc).date().isoformat()
+        today = learner_today().isoformat()
         out += (f"; deadlines in the past or not written as YYYY-MM-DD were NOT saved (today is {today}): "
                 + "; ".join(past_dates) + " — ask the learner for real dates and save them again")
     return out
