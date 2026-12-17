@@ -75,9 +75,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     chat_cols = {r["name"] for r in conn.execute("PRAGMA table_info(chats)")}
     if chat_cols and "user_id" not in chat_cols:
         conn.execute("ALTER TABLE chats ADD COLUMN user_id TEXT")
-    # When the memory sweep last re-read this chat (session_extract.maybe_sweep_memory).
-    if chat_cols and "memory_swept_at" not in chat_cols:
-        conn.execute("ALTER TABLE chats ADD COLUMN memory_swept_at TEXT")
+    # How many turns of each chat the end-of-session review has read (session_extract).
+    if chat_cols and "reviewed_turns" not in chat_cols:
+        conn.execute("ALTER TABLE chats ADD COLUMN reviewed_turns INTEGER NOT NULL DEFAULT 0")
     # Structured bug-catching verdict for AI-enabled interviews (caught|missed|partial).
     assist_cols = {r["name"] for r in conn.execute("PRAGMA table_info(ai_assists)")}
     if assist_cols and "bug_verdict" not in assist_cols:

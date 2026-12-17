@@ -138,3 +138,52 @@ def test_surface_is_named_in_the_session_context():
     turn = report.with_session_context("hi", surface="terminal app: Ctrl+R run")
     first = turn.splitlines()[0]
     assert first.startswith("[session context —") and first.endswith("· terminal app: Ctrl+R run]")
+
+
+def test_private_blocks_are_stripped_even_when_the_turn_text_is_empty():
+    from eklavya import chatstore
+    tools.remember_preference("pace", "slow")
+    tools.schedule_review("closures", "thinks a closure copies the variable")
+    turn = report.with_session_context("", "practice", first_turn=True)
+    assert "[open misconceptions" in turn
+    assert chatstore._strip_ctx(turn).strip() == ""
+
+
+def test_a_misconception_flagged_twice_stays_one_open_row():
+    tools.schedule_review("list comp", "thinks it is lazy")
+    tools.schedule_review("List  Comp", "thinks it returns a generator")
+    c = connect()
+    try:
+        rows = c.execute("SELECT wrong_model FROM misconceptions WHERE resolved IS NULL").fetchall()
+    finally:
+        c.close()
+    assert [r[0] for r in rows] == ["thinks it returns a generator"]
+
+
+def test_clear_matches_the_label_as_the_tutor_sees_it():
+    tools.schedule_review("list\ncomprehension", "thinks it is lazy")
+    assert "cleared" in tools.clear_misconception("List comprehension")
+
+
+def test_free_text_and_past_deadlines_are_not_saved_but_the_goal_is():
+    assert "not a YYYY-MM-DD date" in tools.add_goal("short", "Ship the project", "end of May")
+    assert "in the past" in tools.add_goal("medium", "Pass the exam", "2020-01-31")
+    listed = tools.list_goals()
+    assert "Ship the project" in listed and "Pass the exam" in listed and "(by" not in listed
+    assert "saved" in tools.add_goal("long", "Get the job", "2099-09-30")
+    assert "(by 2099-09-30)" in tools.list_goals()
+
+
+def test_the_date_is_sent_even_if_the_session_line_fails(monkeypatch):
+    def boom():
+        raise RuntimeError("db locked")
+    monkeypatch.setattr(report, "session_context_line", boom)
+    turn = report.with_session_context("hi")
+    assert turn.splitlines()[0].startswith("[session context — today is ")
+    from eklavya import chatstore
+    assert chatstore._strip_ctx(turn) == "hi"
+
+
+def test_end_command_sends_the_end_session_request():
+    from eklavya.commands import END_SESSION_TEXT, SEND, handle_slash
+    assert handle_slash("/end") == SEND + END_SESSION_TEXT

@@ -349,7 +349,13 @@ class EklavyaApp(App):
     def _run_worker(self, code: str) -> None:
         from .sandbox import run_python
 
-        result = run_python(code)
+        try:
+            result = run_python(code)
+        except Exception as exc:  # e.g. code the sandbox cannot start; never crash the app
+            self.call_from_thread(self.query_one("#log", RichLog).write,
+                                  Panel(f"[red]Could not run the code: {exc}[/]", title="Run output",
+                                        border_style="red", title_align="left"))
+            return
         self.call_from_thread(self._show_run_result, result)
 
     def _show_run_result(self, result) -> None:
@@ -463,7 +469,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
         inputs = {"messages": [{"role": "user",
                                 "content": with_session_context(
                                     text, first_turn=first_turn,
-                                    surface="terminal app: Ctrl+E editor, Ctrl+R run, Ctrl+S send code")}]}
+                                    surface="terminal app: Ctrl+E editor, Ctrl+R run, Ctrl+S send code, /end ends the session")}]}
         last_id = None
         while True:
             for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):

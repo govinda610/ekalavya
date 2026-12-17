@@ -119,6 +119,12 @@ def build_server():
         return tools.schedule_review(concept, note)
 
     @server.tool()
+    def remember_preference(key: str, value: str) -> str:
+        """Save how the learner wants to be taught (style, pace, hints, ...). Re-using a key
+        replaces its value: include everything from the old value that is still true."""
+        return tools.remember_preference(key, value)
+
+    @server.tool()
     def clear_misconception(concept: str, evidence: str = "") -> str:
         """Mark a recorded misconception cleared once the learner shows the right idea unaided.
         `evidence` is what they said or did that shows it."""

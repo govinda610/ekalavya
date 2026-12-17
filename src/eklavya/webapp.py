@@ -541,7 +541,7 @@ def create_app():
         code = (body.get("code") or "").strip()  # editor contents, when changed
         if code:  # let the agent see what's in the editor, as labeled context
             text = (f"{text}\n\n(For context — my code editor currently contains:)\n"
-                    f"```python\n{code[:8000]}\n```")
+                    f"```python\n{code}\n```")
         if mode in _SESSION_MODES:
             # A practice session is beginning: kick off a throttled, background,
             # offline-safe refresh of this user's question bank toward their targets.
@@ -671,6 +671,10 @@ def create_app():
             return len(drop)
 
         removed = await run_in_threadpool(_do)
+        if removed:
+            from .session_extract import clamp_reviewed
+
+            await run_in_threadpool(clamp_reviewed, thread)   # rewound turns are reviewed anew
         return {"ok": True, "removed": removed}
 
     @app.post("/api/assist")
@@ -3273,7 +3277,7 @@ function _osReduceMotion(){ return !!(window.matchMedia && window.matchMedia('(p
 function applyReducedMotion(on){ document.body.classList.toggle('reduce-motion', !!on || _osReduceMotion()); }
 function saveSetting(patch){
   return fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(patch)}).then(r=>r.json());
+    body:JSON.stringify(patch)}).then(r=>{ if(!r.ok) throw new Error('save failed'); return r.json(); });
 }
 function modelOpts(models,active){
   return (models||[]).map(m=>"<option value=\""+esc(m)+"\""+(m===active?" selected":"")+">"+esc(m)+"</option>").join('');
@@ -4305,7 +4309,7 @@ function openGuide(){
       row('Arena (Practice on phones)','Where you train: chat with Ekalavya, write code, answer drills.')+
       row('New session','Start fresh by picking a topic from your map or a mode.')+
       row('Chats','Your past sessions; open one to continue.')+
-      row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Switch between Atlas, Pilgrim Trail and Painted map at the top right.')+
+      row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Tap a grove to see what is inside.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+
       row('Overview (Progress on phones)','Level, streak, goals and how much you have improved.')+
@@ -5270,8 +5274,8 @@ async function openModelPicker(e){
   document.getElementById('mpProv').onchange=ev=>{ const key=ev.target.value;
     saveSetting({provider:key}).then(d=>{ row.hidden=(key==='auto');
       if(key!=='auto') msel.innerHTML=modelOpts(d.models,d.active_model);
-      refreshWho(); }); };
-  msel.onchange=ev=>{ saveSetting({model:ev.target.value}).then(refreshWho); };
+      refreshWho(); }).catch(()=>{ pop.hidden=true; refreshWho(); }); };
+  msel.onchange=ev=>{ saveSetting({model:ev.target.value}).then(refreshWho).catch(()=>{ pop.hidden=true; refreshWho(); }); };
 }
 document.addEventListener('click', e=>{ const pop=document.getElementById('mpop');
   if(pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#modelpick,#who')) pop.hidden=true; });
@@ -5308,7 +5312,7 @@ function _timerDone(){
 }
 document.addEventListener('click', function(e){ const m=document.getElementById('timermenu'), w=document.querySelector('.timerwrap');
   if(m && !m.hidden && w && !w.contains(e.target)) m.hidden=true; });
-// ⏹ Wrap up — let the learner end the session on demand; the guru summarizes + saves for next time
+// ⏹ End session — let the learner end the session on demand; the guru summarizes + saves for next time
 function endSession(){
   if(streaming){ return; }
   clearWelcome();

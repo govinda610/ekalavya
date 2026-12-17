@@ -379,7 +379,6 @@ h1.eka{
 /* =========================================================
    SKILL TREE — D's FOREST-MAP overview + C's single track
 ========================================================= */
-.treetabs{display:flex;gap:8px;margin-bottom:16px}
 .ttab{font-family:var(--f-mono);font-size:11px;letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--parch-dim);padding:8px 16px;border:1px solid var(--line-soft);border-radius:3px;background:rgba(6,9,20,.4);cursor:default}
 .ttab.on{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.1)}
 .mapframe{border-radius:6px;overflow:hidden;border:1px solid var(--line-gold);box-shadow:var(--sh-deep);display:flex;min-height:0;background:#101528}
