@@ -25,7 +25,7 @@ from playwright.sync_api import sync_playwright
 
 VIEWS = ["practice", "tree", "library", "priorities", "prog", "leaderboard", "profile", "settings"]
 SIZES = {"desktop": (1440, 900), "laptop": (1280, 800), "tablet": (820, 1180), "phone": (390, 844)}
-SKIP = ("delete", "remove", "log out", "logout", "sign out", "wrap up", "rewind", "×", "✕",
+SKIP = ("delete", "remove", "log out", "logout", "sign out", "wrap up", "end session", "rewind", "×", "✕",
         "reset", "clear", "drop", "submit code", "✓ submit", "penalty")
 CANNED = "\n".join(json.dumps(e) for e in (
     {"t": "Here is a test reply with a list:\n\n- one\n- two\n\n```python\nprint('hi')\n```"},

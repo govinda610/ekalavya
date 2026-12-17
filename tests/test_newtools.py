@@ -174,7 +174,7 @@ def test_onboarding_turns_see_what_is_already_saved():
 def test_a_goal_deadline_in_the_past_is_not_saved_and_the_tutor_is_told():
     out = tools.save_baseline(goals=[{"horizon": "long", "text": "Land a DS role", "deadline": "2020-09-30"},
                                      {"horizon": "short", "text": "Python basics", "deadline": "2999-01"}])
-    assert "in the past were NOT saved" in out and "Land a DS role" in out
+    assert "in the past or not written as YYYY-MM-DD were NOT saved" in out and "Land a DS role" in out
     c = connect()
     try:
         rows = dict(c.execute("SELECT text, deadline FROM goals").fetchall())

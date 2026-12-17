@@ -295,7 +295,7 @@ def render(ov: dict) -> str:
             extra = (f'<div class="agstat"><b>{ag["assisted_rate"]}%</b><span>with AI</span></div>'
                      f'<div class="agstat gap"><b>{ag["gap"]:+d}</b><span>gap to close</span></div>')
         else:
-            extra = '<div class="agnote muted">Do an "AI-on check" sometime to measure your gap.</div>'
+            extra = '<div class="agnote muted">Try a check with AI help sometime to see the gap.</div>'
         inferred = ag.get("unaided_rate_inferred")
         inferred_txt = f"{inferred}%" if inferred is not None else "n/a"
         agree = (f'<div class="muted" style="font-size:11px;margin-top:6px">'

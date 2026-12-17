@@ -14,6 +14,11 @@ from __future__ import annotations
 EXIT = "__exit__"
 SEND = "__send__:"
 
+# Same request the web app's "End session" button sends.
+END_SESSION_TEXT = ("I'm done for today. Please wrap up the session: summarize what we covered and "
+                    "what I learned, note where I struggled, save my progress and a hook for next "
+                    "time, then sign off warmly.")
+
 # name -> one-line description (shown by /help)
 _COMMANDS = {
     "help": "list commands",
@@ -23,6 +28,7 @@ _COMMANDS = {
     "chats": "your past chats (resume with `eklavya resume <#>`)",
     "penalty": "turn the cheat penalty on or off (`/penalty off`); shared with the web",
     "reviews": "spaced reviews due now; `/reviews start` runs them",
+    "end": "end the session: the tutor sums up what you covered and saves it for next time",
     "exit": "leave the session (progress is saved)",
 }
 
@@ -77,6 +83,8 @@ def handle_slash(text: str) -> str | None:
                     lines.append(f"  • {p['name']}" + (f" — {p['note']}" if p["note"] else ""))
                     lines += [f"    ⚠ {w}" for w in p["warnings"]]
         return "\n".join(lines)
+    if name == "end":
+        return SEND + END_SESSION_TEXT
     if name == "penalty":
         from . import settings
 

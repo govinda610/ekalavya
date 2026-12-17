@@ -170,27 +170,33 @@ def add_goal(horizon: str, text: str, deadline: str = "") -> str:
     """Record a goal the learner stated. horizon: vision, long, medium, short, or adhoc.
     "vision" is where they want to end up (the role, the work, the life), with no fixed date.
 
-    deadline is optional: only one the learner gave or agreed to, never a guess. Prefer
-    YYYY-MM-DD worked out from "today is …" in your context (free-form like 'interview in 3
-    days' is accepted too).
+    deadline is optional: only one the learner gave or agreed to, never a guess. Give it as
+    YYYY-MM-DD (or YYYY-MM), worked out from "today is …" in your context: turn "in 3 days" or
+    "end of May" into a date first. Anything else is not saved as a deadline.
     """
     horizon = horizon.strip().lower()
     if horizon not in ("vision", "long", "medium", "short", "adhoc"):
         return "horizon must be one of: vision, long, medium, short, adhoc"
     deadline = deadline.strip()
     note = ""
-    # A dated deadline already in the past is a slip about today's date: keep the goal, drop the
-    # date, and say so, so the tutor asks for a real one instead of planning against a past date.
-    from datetime import date
+    # Only a real date that is not in the past is kept. Anything else is a slip (a made-up or
+    # free-text date): keep the goal, drop the date, and say so, so the tutor asks for a real one.
+    from datetime import date, datetime, timezone
 
-    try:
-        when = date.fromisoformat(deadline if len(deadline) != 7 else deadline + "-28")
-    except ValueError:
-        when = None
-    if when and when < date.today():
-        note = (f"; deadline {deadline} is in the past (today is {date.today().isoformat()}) "
-                "so it was not saved — ask the learner for a real date")
-        deadline = ""
+    today = datetime.now(timezone.utc).date()   # the same "today" the tutor is told
+    if deadline:
+        try:
+            when = date.fromisoformat(deadline if len(deadline) != 7 else deadline + "-28")
+        except ValueError:
+            when = None
+        if when is None:
+            note = (f"; deadline {deadline!r} is not a YYYY-MM-DD date so it was not saved — work "
+                    f"the date out from today ({today.isoformat()}) with the learner")
+            deadline = ""
+        elif when < today:
+            note = (f"; deadline {deadline} is in the past (today is {today.isoformat()}) "
+                    "so it was not saved — ask the learner for a real date")
+            deadline = ""
     conn = connect()
     try:
         conn.execute(
@@ -379,7 +385,7 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     past_dates = []
     for g in goals or []:
         msg = add_goal(g["horizon"], g["text"], g.get("deadline", ""))
-        if "in the past" in msg:
+        if "was not saved" in msg:
             past_dates.append(f"{g['text'][:40]!r} ({g.get('deadline')})")
         n["goals"] += 1
     if curriculum is not None:
@@ -399,9 +405,10 @@ def save_baseline(pillars: list | str | None = None, ratings: list | str | None 
     if not_found:
         out += "; no active goal matches " + "; ".join(repr(t) for t in not_found)
     if past_dates:
-        from datetime import date
+        from datetime import datetime, timezone
 
-        out += (f"; deadlines already in the past were NOT saved (today is {date.today().isoformat()}): "
+        today = datetime.now(timezone.utc).date().isoformat()
+        out += (f"; deadlines in the past or not written as YYYY-MM-DD were NOT saved (today is {today}): "
                 + "; ".join(past_dates) + " — ask the learner for real dates and save them again")
     return out
 
@@ -1344,6 +1351,11 @@ def record_assessment(outcomes: list, context: str = "", subject: str = DEFAULT_
             f"({res['n_correct']}/{res['n_items']} correct on the frozen benchmark)")
 
 
+def _same_label(a: str | None, b: str | None) -> bool:
+    """Two concept labels match ignoring case and spacing (as the tutor is shown them)."""
+    return " ".join((a or "").split()).casefold() == " ".join((b or "").split()).casefold()
+
+
 def schedule_review(concept: str, note: str = "") -> str:
     """Flag a concept the learner is weak on and schedule it for spaced review — even
     when there was NO graded drill (e.g. a fumble surfaced in an interview retro or a
@@ -1358,10 +1370,19 @@ def schedule_review(concept: str, note: str = "") -> str:
         return "schedule_review: empty concept ignored"
     conn = connect()
     try:
-        conn.execute(
-            "INSERT INTO misconceptions(concept, wrong_model, identified) VALUES(?, ?, ?)",
-            (concept, (note or "").strip() or None, _now()),
-        )
+        # One open row per concept: a repeat updates what they believe instead of adding a copy.
+        open_row = next((r["id"] for r in conn.execute(
+            "SELECT id, concept FROM misconceptions WHERE resolved IS NULL")
+            if _same_label(r["concept"], concept)), None)
+        if open_row is not None:
+            if (note or "").strip():
+                conn.execute("UPDATE misconceptions SET wrong_model = ? WHERE id = ?",
+                             (note.strip(), open_row))
+        else:
+            conn.execute(
+                "INSERT INTO misconceptions(concept, wrong_model, identified) VALUES(?, ?, ?)",
+                (concept, (note or "").strip() or None, _now()),
+            )
         conn.commit()
     finally:
         conn.close()
@@ -1379,11 +1400,14 @@ def clear_misconception(concept: str, evidence: str = "") -> str:
         return "clear_misconception: empty concept ignored"
     conn = connect()
     try:
-        cur = conn.execute(
-            "UPDATE misconceptions SET resolved = ? WHERE resolved IS NULL "
-            "AND LOWER(TRIM(concept)) = LOWER(?)", (_now(), concept))
+        ids = [r["id"] for r in conn.execute(
+            "SELECT id, concept FROM misconceptions WHERE resolved IS NULL")
+            if _same_label(r["concept"], concept)]
+        now = _now()
+        for i in ids:
+            conn.execute("UPDATE misconceptions SET resolved = ? WHERE id = ?", (now, i))
         conn.commit()
-        if cur.rowcount:
+        if ids:
             return f"cleared misconception '{concept}'" + (f" ({evidence.strip()})" if evidence.strip() else "")
         open_ = [r[0] for r in conn.execute(
             "SELECT DISTINCT concept FROM misconceptions WHERE resolved IS NULL")]

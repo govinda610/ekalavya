@@ -210,11 +210,15 @@ def _reader_agent():
     return reader
 
 
-def _messages(thread_id: str) -> list:
+def _messages(thread_id: str, strict: bool = False) -> list:
+    """The chat's stored messages. A read error gives [] for display, or raises when `strict`
+    (the extractors pass it, so a failed read is retried instead of marked done)."""
     try:
         state = _reader_agent().get_state({"configurable": {"thread_id": thread_id}})
         return state.values.get("messages", []) or []
     except Exception:
+        if strict:
+            raise
         return []
 
 
@@ -223,13 +227,13 @@ import re as _re  # noqa: E402  (kept beside the helpers that use it)
 # The private "[session context — …]" briefing (and the "[Learner preferences — …]" and
 # "[carryover — …]" blocks that may follow it) the app prepends to each user turn (#59/#88) is
 # for the AGENT only — strip it from anything the learner sees (transcript, chat title).
-_CTX_RE = _re.compile(r"^\[session context —[^\n]*\]\s*\n+")
-_PREFS_RE = _re.compile(r"^\[Learner preferences —[^\n]*\]\s*\n+")
-_CARRYOVER_RE = _re.compile(r"^\[carryover —[^\n]*\]\s*\n+")
+_CTX_RE = _re.compile(r"^\[session context —[^\n]*\]\s*(?:\n+|$)")
+_PREFS_RE = _re.compile(r"^\[Learner preferences —[^\n]*\]\s*(?:\n+|$)")
+_CARRYOVER_RE = _re.compile(r"^\[carryover —[^\n]*\]\s*(?:\n+|$)")
 # In onboarding, "[saved onboarding — …]" plus one "- …" line per saved goal/map/priority item.
-_SAVED_ONB_RE = _re.compile(r"^\[saved onboarding —[^\n]*\]\n(?:- [^\n]*\n)*\s*")
+_SAVED_ONB_RE = _re.compile(r"^\[saved onboarding —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s*")
 # "[open misconceptions — …]" plus one "- …" line per misconception not yet cleared.
-_OPEN_MISC_RE = _re.compile(r"^\[open misconceptions —[^\n]*\]\n(?:- [^\n]*\n)*\s*")
+_OPEN_MISC_RE = _re.compile(r"^\[open misconceptions —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s*")
 
 
 def _strip_ctx(text: str) -> str:
@@ -240,13 +244,14 @@ def _strip_ctx(text: str) -> str:
     return _CARRYOVER_RE.sub("", t, count=1)
 
 
-def transcript(thread_id: str) -> list[dict]:
+def transcript(thread_id: str, strict: bool = False) -> list[dict]:
     """The human + assistant turns of a chat, in order, for display.
 
     Tool calls / tool results are omitted here (they belong in the thinking trace, #22).
+    `strict` raises on a read error instead of returning an empty chat.
     """
     out = []
-    for m in _messages(thread_id):
+    for m in _messages(thread_id, strict):
         role = getattr(m, "type", None)  # 'human' | 'ai' | 'tool' | 'system'
         if role not in ("human", "ai"):
             continue

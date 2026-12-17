@@ -2,7 +2,7 @@
 learner state, so the Forest of Mastery map can be validated at real scale.
 
 ⛔ SAFETY: this writes into whatever EKLAVYA_HOME / data root is currently bound.
-NEVER run it against a real home. The forest2d screenshot harness binds a mktemp
+NEVER run it against a real home. The screenshot harness binds a mktemp
 home before invoking it. It refuses to run unless EKLAVYA_HOME points outside the
 real ~/.eklavya, unless --force is given.
 

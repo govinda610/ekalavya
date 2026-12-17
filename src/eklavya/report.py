@@ -1033,7 +1033,11 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
     try:
         line = session_context_line()
     except Exception:
-        return text
+        # Never send a turn without today's date: without it the tutor invents dates.
+        from datetime import datetime, timezone
+
+        now = datetime.now(timezone.utc)
+        line = f"[session context — today is {now.strftime('%a %Y-%m-%d')}]"
     if surface and line.endswith("]"):   # which app they are in (the controls differ)
         line = line[:-1] + f" · {surface}]"
     try:
