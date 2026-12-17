@@ -7,7 +7,7 @@ without hunting through tabs. Nothing is dropped; where two pages showed the sam
 it is shown once.
 
 Bands, top to bottom (each a symmetric grid; the page scrolls, cards never do):
-  1. HEADLINE — rank + XP ring, streak, groves mastered, and the credibility trio
+  1. HEADLINE — rank + XP ring, streak, topics mastered, and the credibility trio
      (unaided trend, AI-off↔AI-on gap, calibration clarity).
   2. WHAT TO DO NEXT — today's quest, active quests (goals) + due reviews, and an
      "about you" summary of the profile linking to the Profile page.
@@ -34,7 +34,7 @@ from datetime import date, timedelta
 
 from . import effectiveness, journey, priorities, report, subjects
 from .dashboard import (
-    AXIS_COLOR, STATE_COLOR, _BOW, _CSS, _calibration, _icon, cell_tip, state_legend,
+    AXIS_COLOR, STATE_COLOR, _BOW, _CSS, _calibration, _icon, axis_label, cell_tip, state_legend,
     _pct, _rank, _rank_ring,
 )
 from .db import connect
@@ -66,7 +66,7 @@ _TIER_COLOR = {                       # (rim, glow) on-brand: gold=epic, teal=ra
 _MODE_META = {
     "practice":   ("target",  "Practice"),
     "mock":       ("user",    "Mock interview"),
-    "aiinterview": ("scale",  "AI-on interview"),
+    "aiinterview": ("scale",  "Interview with AI help"),
     "gauntlet":   ("sword",   "The Gauntlet"),
     "blitz":      ("flame",   "Blitz"),
     "boss":       ("crown",   "Boss fight"),
@@ -201,7 +201,7 @@ def skill_map(grid: dict, title: str = "Skill map") -> str:
     into one "Not started yet (n)" group."""
     shown, idle, info = track_split(grid)
     axes = [a for a in grid["axes"] if any(a in cells for cells in shown.values())] or grid["axes"]
-    head = "".join(f'<th class="hm-ax" title="{a.replace("_", " ")}"><span>{a.replace("_", " ")}</span></th>'
+    head = "".join(f'<th class="hm-ax" title="{axis_label(a)}"><span>{axis_label(a)}</span></th>'
                    for a in axes)
     by_subject: dict[str, list[str]] = {}
     for name in shown:
@@ -216,18 +216,18 @@ def skill_map(grid: dict, title: str = "Skill map") -> str:
             rows += (f'<tr><th class="hm-p" scope="row">{html.escape(name)}</th>'
                      + "".join(_heat_cell(name, a, shown[name].get(a)) for a in axes) + "</tr>")
     if not rows:
-        rows = f'<tr><td colspan="{len(axes) + 1}" class="muted">No skills yet — run onboarding.</td></tr>'
+        rows = f'<tr><td colspan="{len(axes) + 1}" class="muted">No skills yet — finish the setup chat first.</td></tr>'
     legend = state_legend()
     idle_html = ""
     if idle:
         chips = "".join(f'<span class="ns-chip">{html.escape(n)}</span>' for n in sorted(idle))
         idle_html = (f'<details class="ov-notstarted"><summary>Not started yet <b>({len(idle)})</b>'
-                     f'<span class="muted">seeded tracks with no practice yet; they join the map '
+                     f'<span class="muted">topics with no practice yet; they join the map '
                      f'once you practise them or set them to Now</span></summary>'
                      f'<div class="ns-list">{chips}</div></details>')
     return f"""
       <section class="card ov-map"><h2>{_icon("grid")} {title}</h2>
-        <div class="legend">{legend}<span class="legend-tip">coloured by your graded attempts · hover a square for why</span></div>
+        <div class="legend">{legend}<span class="legend-tip">coloured by your graded answers · hover a square to see why</span></div>
         <table class="hm{' hm-few' if len(axes) <= 10 else ''}"><thead><tr><th class="hm-p"></th>{head}</tr></thead><tbody>{rows}</tbody></table>
         {idle_html}
       </section>"""
@@ -256,7 +256,7 @@ def _headline(ov: dict, eff: dict, strong: int) -> str:
 
     gap_val = f'{u["gap"]:+d}' if u["gap"] is not None else "—"
     gap_sub = (("closing" if u["closing"] else "still open") if u["gap"] is not None
-               else "run an AI-on check")
+               else "try a check with AI help")
 
     # Self-reported unaided rate beside what the chat shows (only attempts logged after the help
     # signal existed carry chat data, so "n/a" is normal for older history).
@@ -268,30 +268,30 @@ def _headline(ov: dict, eff: dict, strong: int) -> str:
         assist_line += f' · {u["mismatch_n"]} to review'
 
     creds = (
-        f'<div class="ov-cred {uv_cls}"><div class="ovc-k">Unaided ability</div>'
+        f'<div class="ov-cred {uv_cls}"><div class="ovc-k">On your own (no AI help)</div>'
         f'<div class="ovc-v">{uv_word}</div><div class="ovc-s">{uv_sub}</div>'
         + (f'<div class="ovc-s">{assist_line}</div>' if assist_line else "") + '</div>'
-        f'<div class="ov-cred"><div class="ovc-k">AI-off vs AI-on</div>'
+        f'<div class="ov-cred"><div class="ovc-k">Own vs with AI help</div>'
         f'<div class="ovc-v">{gap_val}</div><div class="ovc-s">{gap_sub}</div></div>'
-        f'<div class="ov-cred"><div class="ovc-k">Calibration</div>'
+        f'<div class="ov-cred"><div class="ovc-k">Knowing what you know</div>'
         f'<div class="ovc-v">{clarity if clarity is not None else "—"}</div>'
-        f'<div class="ovc-s">{"clarity" if clarity is not None else "add confidence"}</div></div>'
+        f'<div class="ovc-s">{"out of 100" if clarity is not None else "rate your confidence on answers"}</div></div>'
     )
 
     return f"""
   <header class="ov-hero">
     <div class="ov-hero-l">
       <div class="rank-medallion">{_rank_ring(level, into)}
-        <div class="rmlabel"><div class="rmnum">{level}</div><div class="rmtag">RANK</div></div>
+        <div class="rmlabel"><div class="rmnum">{level}</div><div class="rmtag">LEVEL</div></div>
       </div>
       <div class="ov-hero-id">
         <div class="rank">{rank}</div>
-        <div class="prog-line">Lv <b>{level}</b> · <b>{into}%</b> → R{level + 1}
+        <div class="prog-line">Level <b>{level}</b> · <b>{into}%</b> to level {level + 1}
           <span class="prog-xp">{xp:,} total XP</span></div>
         <div class="chips">
           <span class="chip flame">{_icon("flame")} {streak} day streak</span>
-          <span class="chip">{_icon("gem")} {strong} groves mastered</span>
-          <span class="chip">✦ {into} / 100 XP to next</span>
+          <span class="chip">{_icon("gem")} {strong} topics mastered</span>
+          <span class="chip">✦ {into} / 100 XP to next level</span>
         </div>
       </div>
     </div>
@@ -312,9 +312,9 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
                 weakest = (pillar, axis, cell["rating"])
     if weakest:
         quest = (f"Sharpen <b>{html.escape(weakest[0])} · "
-                 f"{html.escape(weakest[1].replace('_', ' '))}</b> — your weakest skill in focus.")
+                 f"{html.escape(axis_label(weakest[1]))}</b> — your weakest skill right now.")
     else:
-        quest = "Finish your first-time setup with Ekalavya in the Arena to map your skills — then your quests appear here."
+        quest = "Finish your first-time setup chat with Ekalavya to map your skills — then your quests appear here."
     due = (f"<span class='due'>{ov['due']} review(s) due</span>" if ov.get("due")
            else "<span class='muted'>no reviews due — learn something new</span>")
 
@@ -378,7 +378,7 @@ def _mastery_band(ov: dict, shown: dict) -> str:
         vals = sums[a]
         avg = sum(vals) / len(vals) if vals else 800
         col = AXIS_COLOR.get(a, "#5ef2b8")
-        bars += (f'<div class="barwrap" title="mean rating {round(avg)}"><div class="barlabel">{a.replace("_", " ")}</div>'
+        bars += (f'<div class="barwrap" title="average skill rating {round(avg)}"><div class="barlabel">{axis_label(a)}</div>'
                  f'<div class="bartrack"><div class="bar" style="width:{_pct(avg)}%;'
                  f'background:linear-gradient(90deg,{col}55,{col});box-shadow:0 0 10px {col}66">'
                  f'</div></div></div>')
@@ -386,12 +386,12 @@ def _mastery_band(ov: dict, shown: dict) -> str:
     return f"""
   <section class="ov-band">
     <div class="ov-band-head"><span class="ov-band-t">{_icon("grid")} Skill mastery</span>
-      <span class="muted ov-band-s">what you know, how well you know you know it</span></div>
+      <span class="muted ov-band-s">what you know, and how well you know what you know</span></div>
     {skill_map(g)}
     <div class="ov-pair">
-      <section class="card b-cal ov-cal"><h2>{_icon("scale")} The illusion of knowing</h2>
+      <section class="card b-cal ov-cal"><h2>{_icon("scale")} Knowing what you know</h2>
         {calibration}</section>
-      <section class="card ov-axes"><h2>{_icon("bars")} Skill axes</h2>
+      <section class="card ov-axes"><h2>{_icon("bars")} Your skills</h2>
         <div class="bars">{bars}</div></section>
     </div>
   </section>"""
@@ -407,19 +407,19 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
     # verdict banner (the guardrail headline)
     if u["unaided_n"] and u["unaided_slope"] is not None:
         if u["rising"]:
-            vcls, vtitle = "rising", "Unaided skill is RISING"
-            vbody = (f"Your AI-off accuracy is trending up ({u['unaided_slope']:+.1f}%/active day). "
-                     "Real ability, not dependency — the guardrail is passing.")
+            vcls, vtitle = "rising", "Your skill on your own is RISING"
+            vbody = (f"Your score without AI help is going up ({u['unaided_slope']:+.1f}% per active day). "
+                     "That is real ability, not leaning on the AI.")
         elif u["unaided_slope"] < 0:
-            vcls, vtitle = "falling", "Unaided skill is slipping"
-            vbody = (f"Your AI-off accuracy is trending down ({u['unaided_slope']:+.1f}%/active day). "
-                     "Practise more with the AI off — this is the number that matters.")
+            vcls, vtitle = "falling", "Your skill on your own is slipping"
+            vbody = (f"Your score without AI help is going down ({u['unaided_slope']:+.1f}% per active day). "
+                     "Practise more without AI help — this is the number that matters.")
         else:
-            vcls, vtitle = "flat", "Unaided skill is holding steady"
-            vbody = "Your AI-off accuracy is flat. Keep the streak — more unaided reps move it."
+            vcls, vtitle = "flat", "Your skill on your own is holding steady"
+            vbody = "Your score without AI help is flat. Keep your streak going — more practice on your own moves it."
     else:
-        vcls, vtitle = "flat", "Not enough unaided data yet"
-        vbody = "Answer a few drills with the AI off and your true, unaided trend appears here."
+        vcls, vtitle = "flat", "Not enough data yet on your own work"
+        vbody = "Answer a few questions without AI help and your real trend appears here."
 
     unaided_spark = _spark([t["rate"] for t in u["trend"]], "#57d3ce")
     elo_spark = _spark([e["rating"] for e in el["series"]], "#e7b64b")
@@ -430,45 +430,45 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
         delta = None
         if bm["baseline_theta"] is not None and bm["n_assessments"] >= 2:
             delta = bm["current_theta"] - bm["baseline_theta"]
-        slope_txt = (f"{bm['slope']:+.2f}/sitting" if bm["slope"] is not None else "one sitting so far")
-        delta_txt = (f' · Δ {delta:+.2f} vs baseline' if delta is not None else "")
+        slope_txt = (f"{bm['slope']:+.2f} per test" if bm["slope"] is not None else "tested once so far")
+        delta_txt = (f' · {delta:+.2f} since your first test' if delta is not None else "")
         bm_html = (
             f'{theta_spark}'
             f'<div class="efrow" style="margin-top:8px">'
-            f'  <div class="efstat"><b>{bm["current_theta"]:+.2f}</b><span>θ ability</span></div>'
-            f'  <div class="efstat"><b>{bm["n_assessments"]}</b><span>sittings</span></div>'
-            f'  <div class="efstat"><b>{bm["bank_size"]}</b><span>frozen items</span></div>'
+            f'  <div class="efstat"><b>{bm["current_theta"]:+.2f}</b><span>ability score</span></div>'
+            f'  <div class="efstat"><b>{bm["n_assessments"]}</b><span>times tested</span></div>'
+            f'  <div class="efstat"><b>{bm["bank_size"]}</b><span>fixed questions</span></div>'
             f'</div>'
             f'<div class="muted" style="font-size:11px;margin-top:6px">'
-            f'Rasch θ on a frozen, AI-off benchmark · {slope_txt}{delta_txt} · '
-            f'the ruler the tutor never teaches from</div>'
+            f'Ability score on a fixed set of questions, answered without AI help · {slope_txt}{delta_txt} · '
+            f'the tutor never teaches these questions, so the score stays fair</div>'
         )
     else:
         bm_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
-                   f'<span>No skills benchmark yet — a short, no-help test of {bm["bank_size"]} fixed '
+                   f'<span>No ability score yet — a short test, with no AI help, of {bm["bank_size"]} fixed '
                    f'questions you retake now and then to see real progress (terminal app: '
                    f'<code>eklavya assess</code>).</span></div>')
 
     # dependency gap
     if u["gap"] is not None:
-        gap_word = "closing" if u["closing"] else ("still open" if u["gap"] > 0 else "no gap")
+        gap_word = "closing" if u["closing"] else ("still open" if u["gap"] > 0 else "no difference")
         gap_html = (
             f'<div class="efrow">'
-            f'  <div class="efstat"><b>{u["unaided_rate"]}%</b><span>unaided</span></div>'
+            f'  <div class="efstat"><b>{u["unaided_rate"]}%</b><span>on your own</span></div>'
             f'  <div class="efstat"><b>{u["assisted_rate"] if u["assisted_rate"] is not None else "—"}%</b>'
             f'    <span>with AI</span></div>'
-            f'  <div class="efstat gap"><b>{u["gap"]:+d}</b><span>gap · {gap_word}</span></div>'
+            f'  <div class="efstat gap"><b>{u["gap"]:+d}</b><span>difference · {gap_word}</span></div>'
             f'</div>'
         )
     else:
         gap_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
-                    '<span>Do an "AI-on check" to measure the gap between your assisted '
-                    'and unaided accuracy.</span></div>')
+                    '<span>Do a check with AI help to see the difference between your score with '
+                    'AI help and on your own.</span></div>')
 
     # strengths / weaknesses (aggregate per-pillar Elo)
     def _pill_rows(items: list[dict], cls: str) -> str:
         if not items:
-            return '<div class="muted">No pillars rated yet.</div>'
+            return '<div class="muted">No topics rated yet.</div>'
         return "".join(
             f'<div class="efpill {cls}"><span class="efpn">{html.escape(p["pillar"])}</span>'
             f'<span class="efpr">{p["rating"]}</span></div>' for p in items
@@ -479,17 +479,17 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
     # retention
     if ret["rate"] is not None:
         ret_html = (f'<div class="efbig">{ret["rate"]}%</div>'
-                    f'<div class="muted">recalled on due reviews · {ret["recalled"]}/{ret["n"]} graduated cards</div>')
+                    f'<div class="muted">remembered when quizzed again · {ret["recalled"]}/{ret["n"]} cards</div>')
     else:
         ret_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
-                    '<span>No cards have survived a review interval yet · keep practising.</span></div>')
+                    '<span>Nothing has been quizzed again after a gap yet · keep practising.</span></div>')
 
     # calibration (clarity headline)
     if cal.get("brier") is not None:
         clarity = max(0, min(100, round((1 - cal["brier"]) * 100)))
         cw = cal.get("confidently_wrong", 0)
         cal_html = (f'<div class="efbig">{clarity}</div>'
-                    f'<div class="muted">clarity · {cw} confidently wrong · Brier {cal["brier"]:.2f}</div>')
+                    f'<div class="muted">out of 100 · {cw} time(s) you were sure, yet wrong</div>')
     else:
         cal_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
                     '<span>Answer drills with a confidence level to see how well you know '
@@ -529,24 +529,24 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
     return f"""
   <section class="ov-band">
     <div class="ov-band-head"><span class="ov-band-t">{_icon("trend")} Am I actually getting better?</span>
-      <span class="muted ov-band-s">the honest mirror · unaided, not assisted</span></div>
+      <span class="muted ov-band-s">an honest look · on your own, not with AI help</span></div>
     <section class="verdict {vcls}">
       <div class="vtitle">{_icon("trend")} {vtitle}</div>
       <div class="vbody">{vbody}</div>
     </section>
     <div class="efgrid">
-      <section class="card ef-bench"><h2>{_icon("trend")} Benchmark ability (θ)</h2>{bm_html}</section>
-      <section class="card ef-unaided"><h2>{_icon("trend")} Unaided accuracy over time</h2>
+      <section class="card ef-bench"><h2>{_icon("trend")} Ability score (fixed questions)</h2>{bm_html}</section>
+      <section class="card ef-unaided"><h2>{_icon("trend")} Score on your own over time</h2>
         {unaided_spark}
-        <div class="muted" style="font-size:11px;margin-top:6px">AI-off success rate · recent active days · {u["unaided_n"]} attempts</div></section>
-      <section class="card ef-gap"><h2>{_icon("scale")} The dependency gap</h2>{gap_html}</section>
-      <section class="card ef-elo"><h2>{_icon("bars")} Ability trajectory (Elo)</h2>
+        <div class="muted" style="font-size:11px;margin-top:6px">right answers without AI help · recent active days · {u["unaided_n"]} attempts</div></section>
+      <section class="card ef-gap"><h2>{_icon("scale")} Own vs with AI help</h2>{gap_html}</section>
+      <section class="card ef-elo"><h2>{_icon("bars")} Skill rating over time</h2>
         {elo_spark}
-        <div class="muted" style="font-size:11px;margin-top:6px">mean rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} pillars</div></section>
+        <div class="muted" style="font-size:11px;margin-top:6px">average rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} topics</div></section>
       <section class="card ef-strong"><h2>{_icon("gem")} Strengths</h2><div class="efpills">{strengths}</div></section>
-      <section class="card ef-weak"><h2>{_icon("target")} Where to invest</h2><div class="efpills">{weaknesses}</div></section>
+      <section class="card ef-weak"><h2>{_icon("target")} Where to focus</h2><div class="efpills">{weaknesses}</div></section>
       <section class="card ef-ret"><h2>{_icon("prayer")} Retention</h2>{ret_html}</section>
-      <section class="card ef-cal"><h2>{_icon("scale")} Calibration</h2>{cal_html}</section>
+      <section class="card ef-cal"><h2>{_icon("scale")} Knowing what you know</h2>{cal_html}</section>
       <section class="card ef-dose"><h2>{_icon("flame")} Effort so far</h2><div class="drow">{dose_html}</div></section>
       <section class="card ef-out"><h2>{_icon("medal")} Real-world outcomes</h2>{outcomes}</section>
     </div>
@@ -569,17 +569,17 @@ def _subjects_band(eff: dict, shown: dict, focus: set[str]) -> str:
         if idle:
             names = "".join(f'<span class="ns-chip">{html.escape(_subject_name(k))}</span>' for k in idle)
             strips += (f'<details class="ov-notstarted"><summary>Not started yet <b>({len(idle)})</b>'
-                       f'<span class="muted">subjects with no practice yet; each gets its own strip '
+                       f'<span class="muted">subjects with no practice yet; each gets its own row '
                        f'after your first attempt</span></summary><div class="ns-list">{names}</div></details>')
         subjects_html = f'<div class="ov-subjects">{strips}</div>'
     else:
         subjects_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
-                         '<span>Practise in a subject with the AI off and its per-subject strip '
-                         '(θ, unaided verdict, strengths &amp; weaknesses) appears here.</span></div>')
+                         '<span>Practise a subject without AI help and its row '
+                         '(ability score, progress on your own, strengths &amp; weak spots) appears here.</span></div>')
     return f"""
   <section class="ov-band">
     <div class="ov-band-head"><span class="ov-band-t">{_icon("layers")} By subject</span>
-      <span class="muted ov-band-s">each subject on its own frozen ruler — never cross-comparable</span></div>
+      <span class="muted ov-band-s">each subject is scored on its own, so don't compare them with each other</span></div>
     {subjects_html}
   </section>"""
 
@@ -594,13 +594,13 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
 
     if bm["n_assessments"] >= 1 and bm["current_theta"] is not None:
         theta_spark = _spark([p["theta"] for p in bm["series"]], "#c9a24b",
-                             empty="one sitting so far")
-        theta_head = (f'<span class="ss-theta">θ {bm["current_theta"]:+.2f}</span>'
-                      f'<span class="muted ss-theta-s">{bm["n_assessments"]} sittings · {bm["bank_size"]} frozen items</span>')
+                             empty="tested once so far")
+        theta_head = (f'<span class="ss-theta">ability score {bm["current_theta"]:+.2f}</span>'
+                      f'<span class="muted ss-theta-s">tested {bm["n_assessments"]}× · {bm["bank_size"]} fixed questions</span>')
     else:
-        theta_spark = ('<div class="ov-spark-empty muted">no benchmark sittings yet — '
-                       'a short no-help test (terminal app: <code>eklavya assess</code>)</div>')
-        theta_head = '<span class="ss-theta muted">θ —</span>'
+        theta_spark = ('<div class="ov-spark-empty muted">no ability score yet — '
+                       'a short test with no AI help (terminal app: <code>eklavya assess</code>)</div>')
+        theta_head = '<span class="ss-theta muted">ability score —</span>'
 
     if u["unaided_n"] and u["unaided_slope"] is not None:
         if u["rising"]:
@@ -609,15 +609,15 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
             v_cls, v_word = "falling", "slipping"
         else:
             v_cls, v_word = "flat", "steady"
-        v_detail = f'{u["unaided_rate"]}% unaided · {u["unaided_slope"]:+.1f}%/day'
+        v_detail = f'{u["unaided_rate"]}% right on your own · {u["unaided_slope"]:+.1f}%/day'
     else:
-        v_cls, v_word, v_detail = "flat", "—", "not enough unaided reps yet"
+        v_cls, v_word, v_detail = "flat", "—", "not enough practice on your own yet"
 
-    gap_txt = (f'{u["gap"]:+d} gap · ' + ("closing" if u["closing"] else "open")
-               if u["gap"] is not None else "gap not measured")
+    gap_txt = (f'{u["gap"]:+d} difference · ' + ("closing" if u["closing"] else "open")
+               if u["gap"] is not None else "difference not measured yet")
     ret_txt = (f'{ret["rate"]}% retained' if ret["rate"] is not None else "retention pending")
-    clar_txt = (f'{clarity} clarity' if clarity is not None else "add confidence")
-    dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]}d'
+    clar_txt = (f'knowing-what-you-know score {clarity}' if clarity is not None else "rate your confidence on answers")
+    dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]} days'
 
     subj_pillars = {n: c for n, c in report.grid(subject)["pillars"].items() if n in shown}
     invest = _invest(subj_pillars, focus, {p["pillar"] for p in el["strengths"]})
@@ -647,8 +647,8 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
       </div>
       <div class="ss-elo-col"><div class="ss-elo-k">{_icon("gem")} Strengths</div>
         <div class="ss-pills">{_pills(strengths, "strong")}</div></div>
-      <div class="ss-elo-col"><div class="ss-elo-k">{_icon("target")} Invest here</div>
-        <div class="ss-pills">{_pills(invest, "weak", "no practised track here yet")}</div></div>
+      <div class="ss-elo-col"><div class="ss-elo-k">{_icon("target")} Work on these</div>
+        <div class="ss-pills">{_pills(invest, "weak", "no practised topic here yet")}</div></div>
     </section>"""
 
 
@@ -717,7 +717,7 @@ def _chronicle(sessions: list[dict]) -> str:
     and how the XP was sourced. XP is taken LIVE from the rewards ledger so open /
     never-wrapped sittings no longer show a false "+0 XP"."""
     if not sessions:
-        return '<div class="chron-empty muted">No sessions yet — your first sitting appears here.</div>'
+        return '<div class="chron-empty muted">No sessions yet — your first session appears here.</div>'
 
     ledger = _session_ledger_xp(sessions)
     rows = ""
@@ -876,7 +876,7 @@ def _journey_band(ov: dict) -> str:
 def render() -> str:
     ov = report.overview()
     eff = effectiveness.summary()
-    # "groves mastered" = the forest's BLOSSOMING grove count (report.mastered_groves),
+    # "topics mastered" = the forest's BLOSSOMING grove count (report.mastered_groves),
     # so the headline can't diverge from the forest map. Previously this counted strong
     # grid CELLS (rating-based, per axis) which is a different aggregation entirely and
     # showed 0 while the forest showed blossoming groves.

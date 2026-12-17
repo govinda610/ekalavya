@@ -458,7 +458,7 @@ def forest_map(pillar: str | None = None) -> dict:
     # Journey order: a TOPOLOGICAL sort of the pillar DAG (a pillar comes after all its
     # prereqs), with the ACTIVE pillar anchored at the entrance (index 0) and ties broken
     # deterministically by (seq hint, structural depth, name). Independent pillars are NOT
-    # forced into a false linear order. forest2d.js renders groves in this array order.
+    # forced into a false linear order. the Forest Atlas renders groves in this array order.
     ordered_pillars = _pillar_dag_order(pillars, dep, pillar_seq, structural_rank, active)
     index_of = {p: i for i, p in enumerate(ordered_pillars)}
 
@@ -924,53 +924,28 @@ def session_context_line() -> str:
     return "[session context — " + " · ".join(parts) + "]"
 
 
-# Cap the injected preferences block so it can't grow unbounded every turn (context budget):
-# at most this many preferences, each value clipped to this many chars.
-_MAX_PREFS = 16
-_MAX_PREF_VALUE_LEN = 400   # a teaching-style note runs ~300 chars; clipping it mid-sentence lost the instruction
-
-
 def preferences_block() -> str:
-    """A compact 'Learner preferences:' block of the durable teaching preferences the learner
-    has saved (via remember_preference), so every session honours them — just as the profile is
-    loaded. Empty string when none are set, so it adds nothing to the turn.
-
-    Bounded on purpose (it rides on EVERY turn): at most `_MAX_PREFS` preferences, each value
-    clipped to `_MAX_PREF_VALUE_LEN` chars, so a pile of long saved preferences can't bloat the
-    per-turn context. Most-recently-updated preferences win the cap."""
+    """A 'Learner preferences:' block of every durable teaching preference the learner has
+    saved (via remember_preference), so every session honours them, just as the profile is
+    loaded. Nothing is clipped or dropped: a cut-off preference loses the instruction. Empty
+    string when none are set, so it adds nothing to the turn."""
     conn = connect()
     try:
-        rows = conn.execute(
-            "SELECT key, value FROM learning_prefs ORDER BY updated_at DESC, key LIMIT ?",
-            (_MAX_PREFS,),
-        ).fetchall()
+        rows = conn.execute("SELECT key, value FROM learning_prefs ORDER BY key").fetchall()
     finally:
         conn.close()
-    if not rows:
-        return ""
-
-    def _clip_value(v: str) -> str:
-        v = (v or "").strip()
-        return v if len(v) <= _MAX_PREF_VALUE_LEN else v[:_MAX_PREF_VALUE_LEN].rstrip() + "…"
-
-    items = "; ".join(f"{r['key']}: {_clip_value(r['value'])}"
-                      for r in sorted(rows, key=lambda r: r["key"]) if (r["value"] or "").strip())
+    # one line (a newline inside a value would break the block apart)
+    items = "; ".join(f"{r['key']}: {' '.join((r['value'] or '').split())}"
+                      for r in rows if (r["value"] or "").strip())
     if not items:
         return ""
     return "[Learner preferences — " + items + "]"
 
 
-# Cap the carryover brief injected each turn (context budget); it already rides on every turn
-# like the preferences block, so it must stay bounded.
-_MAX_CARRYOVER_LEN = 600
-
-
 def carryover_note() -> str:
     """The private carryover brief distilled from the learner's PREVIOUS session (session-close
     extraction, see session_extract.py). Empty string when none — so it adds nothing to the turn.
-
-    Collapsed to one line and clipped so it can't bloat the per-turn context. Rides on every turn
-    (like the preferences block) for simplicity; it's bounded, so the cost stays small."""
+    Collapsed to one line, never clipped."""
     conn = connect()
     try:
         row = conn.execute(
@@ -983,9 +958,27 @@ def carryover_note() -> str:
     note = " ".join(((row["carryover_note"] if row else "") or "").split())
     if not note:
         return ""
-    if len(note) > _MAX_CARRYOVER_LEN:
-        note = note[:_MAX_CARRYOVER_LEN].rstrip() + "…"
     return "[carryover — " + note + "]"
+
+
+def open_misconceptions_block() -> str:
+    """Misconceptions the learner still holds (recorded, not yet cleared), so the tutor clears
+    them instead of building on top of them. Empty string when there are none."""
+    conn = connect()
+    try:
+        rows = conn.execute(
+            "SELECT concept, wrong_model FROM misconceptions WHERE resolved IS NULL "
+            "AND concept IS NOT NULL AND TRIM(concept) <> '' ORDER BY id").fetchall()
+    finally:
+        conn.close()
+    if not rows:
+        return ""
+    lines = ["[open misconceptions — not cleared yet; clear the ones this chat touches, "
+             "then call clear_misconception]"]
+    for r in rows:
+        wrong = f": {r['wrong_model']}" if r["wrong_model"] else ""
+        lines.append(" ".join(f"- {r['concept']}{wrong}".split()))
+    return "\n".join(lines)
 
 
 def saved_onboarding_block() -> str:
@@ -1026,7 +1019,8 @@ def saved_onboarding_block() -> str:
     return "\n".join(lines)
 
 
-def with_session_context(text: str, mode: str | None = None, first_turn: bool = False) -> str:
+def with_session_context(text: str, mode: str | None = None, first_turn: bool = False,
+                         surface: str | None = None) -> str:
     """Prepend the fresh private session-context briefing (any saved learner preferences, and the
     previous session's carryover brief; what onboarding saved — on every onboarding turn, and on
     the FIRST turn of any other chat so the tutor knows the learner before its opening line)
@@ -1040,6 +1034,8 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
         line = session_context_line()
     except Exception:
         return text
+    if surface and line.endswith("]"):   # which app they are in (the controls differ)
+        line = line[:-1] + f" · {surface}]"
     try:
         prefs = preferences_block()
     except Exception:
@@ -1057,6 +1053,12 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
             saved = ""
         if saved:
             line = f"{line}\n{saved}"
+        try:
+            wrong = open_misconceptions_block()
+        except Exception:
+            wrong = ""
+        if wrong:
+            line = f"{line}\n{wrong}"
     head = line
     if prefs:
         head = f"{head}\n{prefs}"

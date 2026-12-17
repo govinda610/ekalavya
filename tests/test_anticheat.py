@@ -22,6 +22,8 @@ def fresh_db():
     if db.exists():
         db.unlink()
     init_db()
+    from eklavya import settings
+    settings.set_death_on_cheat(True)   # these tests exercise the penalty; it is off by default
     yield
 
 

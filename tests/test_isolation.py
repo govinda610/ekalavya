@@ -127,12 +127,12 @@ def test_chats_are_per_user():
 
 def test_settings_are_per_user():
     with as_user(HOME_A):
-        settings.set_death_on_cheat(False)
-    with as_user(HOME_B):
-        assert settings.get_death_on_cheat() is True  # B keeps the default
         settings.set_death_on_cheat(True)
+    with as_user(HOME_B):
+        assert settings.get_death_on_cheat() is False  # B keeps the default (off)
+        settings.set_death_on_cheat(False)
     with as_user(HOME_A):
-        assert settings.get_death_on_cheat() is False
+        assert settings.get_death_on_cheat() is True
     assert (HOME_A / "settings.json").exists()
     assert (HOME_B / "settings.json").exists()
 

@@ -15,6 +15,7 @@ from typing import Callable
 
 from rich.markdown import Markdown
 from rich.panel import Panel
+from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
 from textual.containers import Vertical
@@ -96,6 +97,9 @@ class ApprovalScreen(ModalScreen[bool]):
         self.dismiss(False)
 
 
+MSG_PLACEHOLDER = "type your answer…  (Ctrl+E opens the code editor, Ctrl+R runs it, Ctrl+S sends it to the tutor)"
+
+
 class EklavyaApp(App):
     TITLE = "Ekalavya"
 
@@ -112,6 +116,7 @@ class EklavyaApp(App):
 
     BINDINGS = [
         ("ctrl+e", "toggle_editor", "Code editor"),
+        ("ctrl+r", "run_code", "Run code"),
         ("ctrl+s", "submit_code", "Submit code"),
         ("ctrl+g", "toggle_penalty", "Penalty on/off"),
         ("escape", "cancel", "Cancel reply"),
@@ -142,7 +147,7 @@ class EklavyaApp(App):
             yield RichLog(id="log", wrap=True, markup=True, highlight=False)
             yield Static("", id="streaming")
             yield TextArea.code_editor("", language="python", id="editor")
-            yield Input(placeholder="type your answer…  (Ctrl+E to open the code editor)", id="msg")
+            yield Input(placeholder=MSG_PLACEHOLDER, id="msg")
         yield Footer()
 
     def on_mount(self) -> None:
@@ -265,7 +270,7 @@ class EklavyaApp(App):
         self._refresh_stats()
         msg = self.query_one("#msg", Input)
         msg.disabled = False
-        msg.placeholder = "type your answer…  (Ctrl+E to open the code editor)"
+        msg.placeholder = MSG_PLACEHOLDER
         msg.focus()
 
     def action_cancel(self) -> None:
@@ -286,7 +291,7 @@ class EklavyaApp(App):
         )
         msg = self.query_one("#msg", Input)
         msg.disabled = False
-        msg.placeholder = "type your answer…  (Ctrl+E to open the code editor)"
+        msg.placeholder = MSG_PLACEHOLDER
         msg.focus()
 
     # --- events & actions --------------------------------------------------
@@ -330,6 +335,35 @@ class EklavyaApp(App):
             editor.focus()
         else:
             self.query_one("#msg", Input).focus()
+
+    def action_run_code(self) -> None:
+        editor = self.query_one("#editor", TextArea)
+        if not editor.has_class("on") or not editor.text.strip():
+            self.query_one("#log", RichLog).write(
+                Panel("[dim]Open the editor with Ctrl+E and write some code first.[/]", border_style="yellow", title_align="left")
+            )
+            return
+        self._run_worker(editor.text)
+
+    @work(thread=True)
+    def _run_worker(self, code: str) -> None:
+        from .sandbox import run_python
+
+        result = run_python(code)
+        self.call_from_thread(self._show_run_result, result)
+
+    def _show_run_result(self, result) -> None:
+        body = Text()
+        if result.stdout:
+            body.append(result.stdout.rstrip() + "\n")
+        if result.stderr:
+            body.append(result.stderr.rstrip() + "\n", style="red")
+        if not result.stdout and not result.stderr:
+            body.append("(no output)\n", style="dim")
+        body.append(f"exit code {result.exit_code} · {result.seconds:.2f}s", style="dim")
+        self.query_one("#log", RichLog).write(
+            Panel(body, title="Run output", border_style="red" if result.exit_code else "cyan", title_align="left")
+        )
 
     def action_submit_code(self) -> None:
         from . import progress
@@ -427,7 +461,9 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
         except Exception:
             first_turn = False
         inputs = {"messages": [{"role": "user",
-                                "content": with_session_context(text, first_turn=first_turn)}]}
+                                "content": with_session_context(
+                                    text, first_turn=first_turn,
+                                    surface="terminal app: Ctrl+E editor, Ctrl+R run, Ctrl+S send code")}]}
         last_id = None
         while True:
             for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):

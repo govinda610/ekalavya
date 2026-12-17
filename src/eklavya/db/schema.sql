@@ -311,7 +311,8 @@ CREATE TABLE IF NOT EXISTS chats (
     mode        TEXT,
     user_id     TEXT,   -- owner (multi-user); NULL for single-user/legacy rows
     created_at  TEXT NOT NULL DEFAULT (datetime('now')),
-    updated_at  TEXT NOT NULL DEFAULT (datetime('now'))
+    updated_at  TEXT NOT NULL DEFAULT (datetime('now')),
+    memory_swept_at TEXT  -- last time the memory sweep re-read this chat
 );
 CREATE INDEX IF NOT EXISTS idx_chats_updated ON chats(updated_at DESC);
 

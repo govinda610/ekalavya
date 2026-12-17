@@ -23,11 +23,24 @@ STATE_COLOR = {
     "solid": "#57d3ce",
     "mastered": "#e7b64b",
 }
+AXIS_LABEL = {
+    "syntax_recall": "Remembering syntax",
+    "debugging": "Debugging",
+    "code_reading": "Reading code",
+    "api_memory": "Remembering APIs",
+    "decomposition": "Breaking problems down",
+}
+
+
+def axis_label(axis: str) -> str:
+    return AXIS_LABEL.get(axis, axis.replace("_", " ").capitalize())
+
+
 STATE_HINT = {
     "untested": "no graded attempt yet",
-    "learning": "attempted; not yet right unaided on two different days",
+    "learning": "tried, but not yet right on your own on two different days",
     "shaky": "the last attempt was wrong",
-    "solid": "right unaided on two or more different days",
+    "solid": "right on your own on two or more different days",
     "mastered": "still right after a month of spaced reviews",
 }
 
@@ -36,11 +49,11 @@ def cell_tip(pillar: str, axis: str, cell: dict) -> str:
     """Plain-language tooltip for one skill-map cell."""
     state = cell.get("state", "untested")
     n = cell.get("attempts", 0)
-    tip = f'{pillar} · {axis.replace("_", " ")} · {state}: {STATE_HINT.get(state, "")}'
+    tip = f'{pillar} · {axis_label(axis)} · {state}: {STATE_HINT.get(state, "")}'
     if n:
         tip += f" ({n} graded attempt{'s' if n != 1 else ''})"
     elif cell.get("level") in ("familiar", "strong", "gap"):
-        tip += f" · onboarding estimate: {cell['level']}"
+        tip += f" · your own estimate at setup: {cell['level']}"
     return tip
 
 
@@ -177,7 +190,7 @@ def _calibration(cal: dict) -> str:
     n = cal.get("n") or 0
     if not n or cal.get("brier") is None:
         return ('<div class="cal-empty muted">Answer a few drills with a confidence level and '
-                'your calibration appears here — how well what you <i>think</i> you know matches '
+                'your result appears here — how well what you <i>think</i> you know matches '
                 'what you can <i>actually</i> do.</div>')
     brier = cal["brier"]          # 0 = perfect, 1 = worst
     bias = cal["bias"]            # >0 overconfident, <0 underconfident
@@ -185,7 +198,7 @@ def _calibration(cal: dict) -> str:
     # a friendly 0-100 "clarity" score: lower brier -> higher clarity
     clarity = max(0, min(100, round((1 - brier) * 100)))
     if abs(bias) < 0.08:
-        lean, leancls = "well-calibrated", "ok"
+        lean, leancls = "well matched", "ok"
     elif bias > 0:
         lean, leancls = "overconfident", "warn"
     else:
@@ -205,13 +218,13 @@ def _calibration(cal: dict) -> str:
         f'<div class="cal-guru">“{guru}” <b>— the stone guru</b></div>'
         f'<div class="cal-row">'
         f'  <div class="cal-ring" style="background:{ring}"><div class="cal-ring-in">'
-        f'    <div class="cal-score">{clarity}</div><div class="cal-score-k">clarity</div></div></div>'
+        f'    <div class="cal-score">{clarity}</div><div class="cal-score-k">out of 100</div></div></div>'
         f'  <div class="cal-facts">'
         f'    <div class="cal-fact"><b class="{leancls}">{lean}</b>'
-        f'      <span class="muted">bias {bias:+.2f} · Brier {brier:.2f}</span></div>'
+        f'      <span class="muted">how your confidence compares with your results</span></div>'
         f'    <div class="cal-fact"><b class="{"warn" if cw else "ok"}">{cw}</b>'
-        f'      <span class="muted">confidently wrong — sure, yet wrong</span></div>'
-        f'    <div class="cal-fact"><b>{n}</b><span class="muted">recent graded drills</span></div>'
+        f'      <span class="muted">times you were sure, yet wrong</span></div>'
+        f'    <div class="cal-fact"><b>{n}</b><span class="muted">recent graded questions</span></div>'
         f'  </div>'
         f'</div>'
         f'<div class="cal-caption muted">The gap between what you <i>think</i> you know and what '

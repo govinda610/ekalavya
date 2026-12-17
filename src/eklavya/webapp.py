@@ -198,7 +198,7 @@ def create_app():
             response.headers.setdefault("Access-Control-Allow-Origin", "*")
             # The forest map iterates often; force revalidation so a stale cached copy never
             # makes a fixed bug look unfixed (browsers otherwise heuristically cache /static JS).
-            if str(path).endswith(("forest2d.js", "forest_atlas.js")):
+            if str(path).endswith("forest_atlas.js"):
                 response.headers["Cache-Control"] = "no-cache"
             return response
 
@@ -1310,6 +1310,22 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
  background:rgba(6,9,20,.5);border:1px solid var(--line-gold);border-radius:999px;padding:5px 11px;
  white-space:nowrap;flex:none;cursor:default}
 .who:empty{display:none}
+button.who{cursor:pointer} button.who:hover{color:var(--gold-bright)}
+/* in-chat model picker: a chip by the message box + a small popover above it */
+.modelpick{flex:none;align-self:center;display:flex;align-items:center;gap:4px;max-width:9.5em;font-family:var(--f-mono);
+ font-size:11px;color:var(--parch-dim);background:rgba(6,9,20,.5);border:1px solid var(--line-soft);border-radius:999px;
+ padding:5px 9px;cursor:pointer;white-space:nowrap}
+.modelpick span:first-child{overflow:hidden;text-overflow:ellipsis}
+.modelpick:hover{color:var(--gold-bright);border-color:var(--line-gold)}
+.mpop{position:absolute;left:12px;bottom:72px;z-index:30;width:min(320px,calc(100% - 24px));background:#0d1124;
+ border:1px solid var(--line-gold);border-radius:10px;padding:12px;box-shadow:0 12px 30px -10px rgba(0,0,0,.7);
+ display:flex;flex-direction:column;gap:10px;font-size:13px;color:var(--parch)}
+.mpop[hidden]{display:none}
+.mpop .mp-h{font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--gold-bright)}
+.mpop label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--parch-dim)}
+.mpop label[hidden]{display:none}
+.mpop select{font:inherit;font-size:13px;color:var(--parch);background:#0a0d1c;border:1px solid var(--line-soft);border-radius:6px;padding:7px 8px}
+.mpop .mp-note{font-size:12px;color:var(--parch-mute);line-height:1.45}
 main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 /* ashram left rail — the SINGLE desktop nav (top tabs removed). Warm indigo panel with a
    hairline-gold right edge + faint atmospheric glow, grouped Practice / Progress. */
@@ -2011,25 +2027,9 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .treehead .tsub{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);letter-spacing:.02em}
 .treehead .g{color:transparent;background:linear-gradient(180deg,#fff6df,var(--gold-bright) 45%,var(--gold) 75%,var(--gold-deep));-webkit-background-clip:text;background-clip:text}
 .treehead .grow{flex:1}
-/* two tabs: overview / single track (drill-in) — the template's .treetabs */
-.treetabs{display:flex;gap:6px}
-.ttab{font-family:var(--f-mono);letter-spacing:.06em;font-size:11px;color:var(--parch-dim);
- background:rgba(6,9,20,.5);border:1px solid var(--line-soft);padding:6px 12px;border-radius:5px;cursor:pointer;transition:.16s}
-.ttab:hover{color:var(--gold-bright)} .ttab.on{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.08)}
-.ttab:disabled{opacity:.4;cursor:default}
-/* map-style toggle: Pilgrim Trail (pseudo-3D, default) vs Flat map (2D constellation).
-   Floats on the map canvas top-right (clear of the flat-map minimap, which sits top-left). */
-.mapmode{position:absolute;top:12px;right:12px;z-index:6;display:flex;gap:4px;
- background:rgba(6,9,20,.72);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
- border:1px solid var(--line-soft);border-radius:8px;padding:3px;box-shadow:0 6px 18px -8px rgba(0,0,0,.6)}
-.mapmode .mm{font-family:var(--f-mono);letter-spacing:.04em;font-size:11px;color:var(--parch-dim);
- background:none;border:0;padding:6px 11px;border-radius:5px;cursor:pointer;transition:.16s;white-space:nowrap}
-.mapmode .mm:hover{color:var(--gold-bright)}
-.mapmode .mm.on{color:#1c1407;background:linear-gradient(135deg,var(--gold-bright),var(--gold-deep));box-shadow:0 2px 8px -3px rgba(231,182,75,.6)}
 /* the map is edge-to-edge; the SVG covers the pane (slice) so it always fills, no letterbox */
 .mapframe{flex:1;min-height:0;overflow:hidden;display:flex;background:#141026;position:relative}
 .mapframe svg{display:block;width:100%;height:100%;flex:1;min-height:0}
-.forestroad{position:absolute;inset:0;width:100%;height:100%}
 .road-empty{margin:auto;max-width:420px;padding:40px;text-align:center;font-family:var(--f-mono);
  font-size:13px;line-height:1.6;color:var(--parch-dim)}
 /* ===== Forest Atlas: tracks by stage (static/forest_atlas.js) ===== */
@@ -2255,7 +2255,6 @@ body.reduce-motion .atl-glow{animation:none}
  .atl-legend{bottom:66px;width:min(320px,calc(100vw - 24px));max-height:calc(100% - 84px)}
  .ap-pri button{min-height:44px;flex:1}
  .ap-cgo{min-height:40px}
- .mapmode .mm{padding:6px 8px}
 }
 .grove{transition:filter .2s}
 .grove:not(.locked){cursor:pointer}
@@ -2336,7 +2335,7 @@ body.reduce-motion .atl-glow{animation:none}
 .tmenu .tm-custom:hover{color:var(--parch);border-color:var(--gold-deep)}
 .tmenu .tm-stop{width:100%;font-family:var(--f-mono);font-size:11px;color:var(--vermilion-glow);background:rgba(214,59,42,.1);border:1px solid rgba(214,59,42,.4);border-radius:6px;padding:7px;cursor:pointer}
 .sysline{align-self:center;font-family:var(--f-mono);font-size:11.5px;color:var(--gold-deep);background:rgba(231,182,75,.06);border:1px solid var(--line-soft);border-radius:20px;padding:6px 16px;margin:4px 0}
-#penaltybtn.off{color:var(--vermilion-glow);border-color:rgba(214,59,42,.5)}
+#penaltybtn.armed{color:var(--vermilion-glow);border-color:rgba(214,59,42,.5)}
 #drawerscrim{position:fixed;inset:0;z-index:900;background:rgba(2,6,12,.62);opacity:0;pointer-events:none;transition:opacity .22s;backdrop-filter:blur(1.5px)}
 #drawerscrim.open{opacity:1;pointer-events:auto}
 #drawer{position:fixed;top:0;left:0;bottom:0;width:300px;max-width:88vw;z-index:910;transform:translateX(-105%);
@@ -2517,7 +2516,7 @@ body.reduce-motion .atl-glow{animation:none}
     the map fills the viewport minus the bottom nav so it's actually usable, not a thin strip. */
  body[data-view="tree"] header{padding:8px 14px}
  body[data-view="tree"] #tree{min-height:calc(100dvh - 118px)}
- .mapframe{touch-action:none}            /* let forest2d's pinch/pan own the gesture */
+ .mapframe{touch-action:none}            /* let the map's pinch/pan own the gesture */
 }
 /* #5 — LANDSCAPE phones (short viewport): header + toolbar + input + nav ate the whole height,
    pushing the editor/chat off-screen. Collapse the header to ONE compact row and trim vertical
@@ -2773,8 +2772,8 @@ body.reduce-motion .atl-glow{animation:none}
    invisible 44px hit area (the drawn chip keeps its size). */
 @media(pointer:coarse){
  input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),select,textarea{font-size:16px}
- .lib-pill,.ttab,.mapmode .mm,.fbrow button,.arena-welcome .aw-begin{position:relative}
- .lib-pill::after,.ttab::after,.mapmode .mm::after,.arena-welcome .aw-begin::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+ .lib-pill,.fbrow button,.arena-welcome .aw-begin{position:relative}
+ .lib-pill::after,.arena-welcome .aw-begin::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
  .fbrow button::after{content:"";position:absolute;left:50%;top:50%;width:44px;height:44px;transform:translate(-50%,-50%)}
  table.lb th{padding-top:16px;padding-bottom:16px}
  .resumebar button.ghost,.newchat,.empty-cta{min-height:44px}
@@ -2849,7 +2848,7 @@ body.reduce-motion .atl-glow{animation:none}
        on phones these three fold into a tap-to-open ⋯ popover so the slim bar stays chat-first. -->
   <div class="hdr-tray">
   <button class="hdr-mode" onclick="document.body.classList.remove('hdrmenu');openModes()" title="Choose a mode"><span class="ml-g">◈</span> <span class="hdr-modelabel">Daily practice</span> <span class="ml-caret">▾</span></button>
-  <button id="penaltybtn" onclick="togglePenalty()" title="Turn the cheat penalty on or off">☠ penalty on</button>
+  <button id="penaltybtn" onclick="togglePenalty()" title="When on, pasting in a finished solution costs points and your streak. Click to turn it on or off.">Cheat penalty: off</button>
   <span class="timerwrap">
     <button id="timerbtn" onclick="toggleTimerMenu(event)" title="Optional focus timer — never ends the session on its own">⏱ Timer</button>
     <div id="timermenu" class="tmenu" hidden>
@@ -2859,12 +2858,12 @@ body.reduce-motion .atl-glow{animation:none}
       <button class="tm-stop" onclick="stopTimer()">Stop timer</button>
     </div>
   </span>
-  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>Wrap up</button>
+  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>End session</button>
   </div>
   <button class="helpbtn" onclick="openGuide()" title="Guide &amp; tour: what every button does" aria-label="Help: guide and tour">?</button>
   <div class="hud" id="hud"></div>
   <button class="hdr-more" aria-label="Session menu" onclick="toggleHdrMenu(event)">⋯</button>
-  <div class="who" id="who"></div>
+  <button type="button" class="who" id="who" onclick="openModelPicker(event)" aria-haspopup="dialog" aria-controls="mpop"></button>
 </header>
 <main>
   <nav id="prail" aria-label="Sections">
@@ -2914,10 +2913,12 @@ body.reduce-motion .atl-glow{animation:none}
         <span class="resumehint" id="resumehint">grounds your setup in your real experience · export LinkedIn via “Save to PDF”</span>
       </div>
       <div class="attachrow" id="attachrow" hidden></div>
+      <div class="mpop" id="mpop" role="dialog" aria-label="Choose the AI model" hidden></div>
       <div class="inbar">
         <button class="rewind" id="rewindbtn" title="Rewind — drop the last exchange and try again (its message returns to the box)" onclick="rewind()" hidden>↶ Rewind</button>
         <input type="file" id="attachfile" hidden multiple onchange="attachFiles()" accept=".pdf,.txt,.md,.csv,.json,.py,.ipynb,.tex,.png,.jpg,.jpeg,.webp,.gif">
         <button class="attach" id="attachbtn" title="Attach a file (PDF, text, code, data, image)" aria-label="Attach a file" onclick="document.getElementById('attachfile').click()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button type="button" class="modelpick" id="modelpick" onclick="openModelPicker(event)" aria-haspopup="dialog" aria-controls="mpop" title="Which AI answers: tap to change the provider or model"><span id="modelpicklbl">AI</span><span class="ml-caret">▾</span></button>
         <textarea id="chatin" rows="1" placeholder="type your answer…  (Shift+Enter for a new line)" autocomplete="off"></textarea>
         <button class="send" onclick="sendOrStop()" aria-label="Send">Send</button>
       </div>
@@ -2988,21 +2989,10 @@ body.reduce-motion .atl-glow{animation:none}
     <div class="treehead">
       <span class="ttitle"><span class="g">The Forest of Mastery</span></span>
       <span class="tsub" id="treesub">groves on a winding path · a tap enters a grove</span>
-      <div class="treetabs">
-        <button class="ttab on" id="tabForest" onclick="showForest()">◆ Forest-map overview</button>
-        <button class="ttab" id="tabTrack" onclick="showGrove()" disabled>→ Single track</button>
-      </div>
       <span class="grow"></span>
       <div class="atl-sum" id="atlasSum" aria-live="polite"></div>
     </div>
     <div class="mapframe">
-      <!-- map-style toggle floats on the canvas (top-right), like a map/satellite switch —
-           always one place, never fights the header or the flat-map minimap overlay. -->
-      <div class="mapmode" id="mapmode" role="group" aria-label="Map style">
-        <button class="mm on" id="mmAtlas" onclick="setMapMode('atlas')" title="Every track by stage, with prerequisites and bridges">Atlas</button>
-        <button class="mm" id="mmTrail" onclick="setMapMode('trail')" title="Walk the winding pilgrim trail to the temple">Pilgrim Trail</button>
-        <button class="mm" id="mmFlat" onclick="setMapMode('flat')" title="The painted flat map">Painted map</button>
-      </div>
       <div id="forestatlas" class="forestatlas"></div>
       <div class="atl-ctl" id="atlasCtl" role="toolbar" aria-label="Map controls">
         <button type="button" onclick="ForestAtlas.zoomBy(1.25)" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6v12M6 12h12"/></svg></button>
@@ -3012,7 +3002,6 @@ body.reduce-motion .atl-glow{animation:none}
         <button type="button" id="atlLegendBtn" onclick="toggleAtlasLegend()" aria-expanded="false" aria-controls="atlasLegend" aria-label="Legend" title="What the marks mean"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Legend</span></button>
       </div>
       <div class="atl-legend" id="atlasLegend" role="region" aria-label="Legend" hidden></div>
-      <div id="forestroad" class="forestroad"></div><svg id="forestsvg" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice" role="img" aria-label="Enchanted-forest map of learning groves on a winding path to the temple." style="display:none"></svg>
       <aside class="atl-panel" id="atlasPanel" aria-label="Grove details" hidden></aside></div>
   </div>
   <div id="library"></div>
@@ -3160,15 +3149,6 @@ body.reduce-motion .atl-glow{animation:none}
 <script src="/static/katex/katex.min.js"></script>
 <script src="/static/katex/contrib/auto-render.min.js"></script>
 <script src="/static/monaco/vs/loader.js"></script>
-<!-- Forest map engines. forest2d_proto.js is a SUPERSET of forest2d.js that also exposes the
-     _art/_backdrop billboard library the pseudo-3D Pilgrim Trail needs. Load proto first and
-     snapshot those two internals, then let the canonical forest2d.js own the flat-map API on
-     window.Forest2D (unchanged behaviour), and re-attach the art so the trail renderer finds it. -->
-<script src="/static/forest2d_proto.js"></script>
-<script>window.__roadArt={_art:window.Forest2D._art,_backdrop:window.Forest2D._backdrop};</script>
-<script src="/static/forest2d.js"></script>
-<script>Object.assign(window.Forest2D,window.__roadArt);</script>
-<script src="/static/forest_road.js"></script>
 <script src="/static/forest_atlas.js"></script>
 <script>
 // mermaid is vendored locally; if it somehow failed to load, degrade gracefully rather
@@ -3179,7 +3159,7 @@ else { console.warn('mermaid failed to load — diagrams will show as code'); wi
 let thread = crypto.randomUUID(), mode = 'practice', editor = null, streaming = false;
 let streamAbort = null;   // AbortController for the in-flight /api/stream (Esc cancels)
 let turns = [];           // one entry per user turn: {text, you, ai} DOM handles, for rewind/edit
-let biggestPaste = 0, deathOnCheat = true;   // anti-cheat: size of the largest paste; whether a trigger penalises
+let biggestPaste = 0, deathOnCheat = false;  // anti-cheat: size of the largest paste; whether a trigger penalises
 const STUB = "# write your solution here\n";
 // mirror of progress.looks_pasted — only a big paste dominating a code-like solution counts
 function looksPasted(code, biggest){
@@ -3958,58 +3938,15 @@ if(!ekMobile() && localStorage.getItem('ek_nocode')==='1'){
   document.getElementById('edtoggle').classList.remove('on');
 }
 
-/* ===== Forest of Mastery — 2D painterly MAP (Forest2D, static/forest2d.js) =====
-   The winding-path enchanted-forest map is now rendered by Forest2D, driven from the
-   same /api/forest data. These thin wrappers keep the SPA's showForest()/showGrove()
-   entry points + tab wiring intact. */
-let _curFocus=null;             // active pillar name, for the drill-in default
+/* ===== Forest Map: the Forest Atlas is the one map view ===== */
 function _reducedMotion(){ return document.body.classList.contains('reduce-motion')
   || (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); }
-
-// Detect groves that became MASTERED since the learner last saw the forest (compared against
-// a small localStorage snapshot of previously-mastered pillars) so we can fire a one-time
-// milestone celebration on the newly-blossomed grove. Derived purely from the /api/forest
-// groves already returned — no extra state, no server call.
-function _freshlyMastered(groves){
-  let prev=[]; try{ prev=JSON.parse(localStorage.getItem('forestMastered')||'[]'); }catch(e){}
-  const now=(groves||[]).filter(g=>g.status==='blossoming').map(g=>g.pillar);
-  const fresh=now.filter(p=>!prev.includes(p));
-  try{ localStorage.setItem('forestMastered', JSON.stringify(now)); }catch(e){}
-  return fresh;
-}
-// Map style: 'atlas' = the Forest Atlas (every track by stage, prerequisites + bridges; default),
-// 'trail' = the pseudo-3D Pilgrim Trail (ForestRoad), 'flat' = the painted 2D map (Forest2D).
-// showMap() is the tree-view entry point; it honours the current mode so a return visit re-opens
-// the same style.
-let _mapMode='atlas', _roadMounted=false;
-function showMap(){ setMapMode(_mapMode); }
-function setMapMode(m){
-  _mapMode=m;
-  [['mmAtlas','atlas'],['mmTrail','trail'],['mmFlat','flat']].forEach(([id,v])=>{
-    const b=document.getElementById(id); if(b){ b.classList.toggle('on', m===v); b.setAttribute('aria-pressed', m===v); } });
-  const road=document.getElementById('forestroad'), svg=document.getElementById('forestsvg'),
-        tabs=document.querySelector('#tree .treetabs'), sub=document.getElementById('treesub'),
-        atlas=document.getElementById('forestatlas'), tree=document.getElementById('tree');
-  tree.classList.toggle('atlas-on', m==='atlas');
-  if(m!=='atlas'){ if(window.ForestAtlas) ForestAtlas.destroy(); closeAtlasPanel(); }
-  if(m==='atlas'){
-    if(svg) svg.style.display='none';
-    if(road){ road.style.display='none'; if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false; }
-    if(tabs) tabs.style.display='none';
-    if(sub) sub.textContent='every track by stage · same stage = can run in parallel';
-    mountAtlas();
-  } else if(m==='trail'){
-    if(svg) svg.style.display='none';
-    if(road) road.style.display='';
-    if(tabs) tabs.style.display='none';   // overview/single-track are flat-map concepts
-    if(sub) sub.textContent='the pilgrim trail to the temple · scroll up to walk forward';
-    mountRoad();
-  } else {
-    if(road){ road.style.display='none'; if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false; }
-    if(svg) svg.style.display='';
-    if(tabs) tabs.style.display='';
-    showForest();
-  }
+const _mapMode='atlas';   // the Atlas is the only map view (mountAtlas checks this)
+function showMap(){
+  document.getElementById('tree').classList.add('atlas-on');
+  const sub=document.getElementById('treesub');
+  if(sub) sub.textContent='every track by stage · same stage = can run in parallel';
+  mountAtlas();
 }
 
 /* ===== Forest Atlas (static/forest_atlas.js): tracks by stage, a side panel, a summary strip ===== */
@@ -4198,53 +4135,9 @@ function toggleAtlasLegend(){
   if(!l.childElementCount && window.ForestAtlas) l.innerHTML=ForestAtlas.legendHTML();
   l.hidden=!l.hidden; b.setAttribute('aria-expanded', !l.hidden);
 }
-// Fetch the live forest, map each grove to the trail's {name,pct,state}, and mount/update the Road.
-async function mountRoad(){
-  const el=document.getElementById('forestroad');
-  if(!el || !window.ForestRoad) return;
-  let groves=[], td=0, ta=0;
-  try{
-    const f=await fetch('/api/forest').then(r=>r.json());
-    (f.groves||[]).forEach(g=>{ td+=g.done||0; ta+=g.total||0;
-      groves.push({ name:g.pillar, pct: g.total? Math.round(100*g.done/g.total):0, done:g.done||0, total:g.total||0,
-        state: g.status==='blossoming'?'done':(g.status==='active'?'active':'locked') }); });
-  }catch(e){}
-  if(!groves.length){   // no curriculum yet — don't show the renderer's sample trail as if it were theirs
-    if(window.ForestRoad) ForestRoad.destroy(); _roadMounted=false;
-    el.innerHTML='<div class="road-empty">No forest yet — finish onboarding and Ekalavya will plant your trail to the temple.</div>';
-    return;
-  }
-  const data={groves:groves, progressPct: ta? Math.round(100*td/ta):0};
-  if(_roadMounted){ ForestRoad.update(data); } else { el.innerHTML=''; ForestRoad.mount(el, data); _roadMounted=true; }
-}
-async function showForest(){
-  const svg=document.getElementById('forestsvg');
-  document.getElementById('tabForest').classList.add('on');
-  document.getElementById('tabTrack').classList.remove('on');
-  document.getElementById('treesub').textContent='tap a grove to enter';
-  const c=await Forest2D.showOverview(svg,{reduced:_reducedMotion(),onGrove:(p)=>showGrove(p)});
-  _curFocus = c ? c.active : null;
-  document.getElementById('tabTrack').disabled=!_curFocus;
-  // milestone flourish for any grove freshly mastered since last view (staggered)
-  if(c && c.groves){ const fresh=_freshlyMastered(c.groves);
-    fresh.forEach((p,i)=>setTimeout(()=>Forest2D.celebrate(p,{svg:svg}), 400+i*700)); }
-}
-
-async function showGrove(pillar){
-  if(_mapMode==='atlas'){
-    if(!pillar) return;
-    if(_atlasLoading || !_atlas) _atlasPending=pillar; else openAtlasGrove(pillar);
-    return;
-  }
-  pillar=pillar||_curFocus;
-  if(!pillar) return showForest();
-  const svg=document.getElementById('forestsvg');
-  document.getElementById('tabForest').classList.remove('on');
-  document.getElementById('tabTrack').classList.add('on');
-  document.getElementById('tabTrack').disabled=false;
-  const c=await Forest2D.showGrove(svg,pillar,{reduced:_reducedMotion(),onBack:()=>showForest(),
-    onConcept:(concept)=>diveIntoConcept(concept,pillar)});
-  if(c && c.grove) document.getElementById('treesub').textContent='◆ '+pillar+' · '+c.grove.done+'/'+c.grove.total+' concepts · ← overview to return';
+function showGrove(pillar){
+  if(!pillar) return;
+  if(_atlasLoading || !_atlas) _atlasPending=pillar; else openAtlasGrove(pillar);
 }
 
 // Practise a whole track (used for tracks that have no concept map yet).
@@ -4324,9 +4217,9 @@ function rankRingSVG(level,pct){
 function setHud(s){const pct=(s.xp%100)/100, next=s.level+1;
   document.getElementById('hud').innerHTML =
    rankRingSVG(s.level, pct)+
-   "<span class='flame'><svg width='11' height='14' viewBox='0 0 46 58' style='vertical-align:-2px'><path d='M23 4 C31 18 40 22 38 36 C37 49 30 54 23 54 C16 54 8 48 8 36 C8 27 16 24 18 14 C22 20 20 26 24 30 C28 24 24 16 23 4Z' fill='#e7b64b'/></svg> <b>"+s.streak+"</b>d</span>"+
-   "<span class='rank'>"+rank(s.level)+"</span>"+
-   "<span class='prog'>Lv <b>"+s.level+"</b> · <b>"+Math.round(pct*100)+"%</b> → R"+next+"</span>";}
+   "<span class='flame' title='Streak: days in a row you have practised'><svg width='11' height='14' viewBox='0 0 46 58' style='vertical-align:-2px'><path d='M23 4 C31 18 40 22 38 36 C37 49 30 54 23 54 C16 54 8 48 8 36 C8 27 16 24 18 14 C22 20 20 26 24 30 C28 24 24 16 23 4Z' fill='#e7b64b'/></svg> <b>"+s.streak+"</b>-day streak</span>"+
+   "<span class='rank' title='Your rank'>"+rank(s.level)+"</span>"+
+   "<span class='prog' title='Practice earns points (XP); every 100 XP is a new level'>Level <b>"+s.level+"</b> · <b>"+Math.round(pct*100)+"%</b> to level "+next+"</span>";}
 function refreshHud(){ fetch('/api/stats').then(r=>r.json()).then(s=>{ window._lastStats=s; setHud(s); celebrate(s); }).catch(()=>{}); }
 // Runs after every turn: once onboarding has really completed, unlock what needs a known level.
 function recheckFirstRun(){ if(!window._firstRun) return;
@@ -4426,7 +4319,7 @@ function openGuide(){
       row('↻ New','Starts a new session in the same mode.')+
       row('Timer','An optional focus timer. It never ends the session by itself.')+
       row('Cheat penalty','When on, pasting a full solution into the chat costs you XP and your streak.')+
-      row('Wrap up','Ends the session. Ekalavya sums up and saves your progress.')+
+      row('End session','Ends the session. Ekalavya sums up and saves your progress.')+
       row('↶ Rewind','Removes the last exchange so you can try again.')+
       '<h3>Modes</h3>'+MODES.map(m=>row(m.t,m.d)).join('')+
       '<h3>Words you will see</h3>'+
@@ -4512,7 +4405,7 @@ function flagCheat(reason){
 }
 function dismissDeath(){ document.getElementById('death').classList.remove('on'); }
 function updatePenaltyBtn(){ const b=document.getElementById('penaltybtn');
-  b.textContent = deathOnCheat ? '☠ penalty on' : '☠ penalty off'; b.classList.toggle('off', !deathOnCheat); }
+  b.textContent = deathOnCheat ? 'Cheat penalty: on' : 'Cheat penalty: off'; b.classList.toggle('armed', deathOnCheat); }
 function togglePenalty(){ deathOnCheat=!deathOnCheat; updatePenaltyBtn();
   fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
     body:JSON.stringify({death_on_cheat:deathOnCheat})}).catch(()=>{}); }
@@ -5356,6 +5249,34 @@ function setWho(c){
   }
   el.textContent=short; el.title=c.provider+' · '+c.model;
 }
+// keep the composer chip in step with the header chip
+const _whoObs=new MutationObserver(()=>{ const w=document.getElementById('who'), l=document.getElementById('modelpicklbl');
+  if(w&&l){ l.textContent=w.textContent||'AI'; document.getElementById('modelpick').title=(w.title||'Which AI answers')+' · tap to change'; } });
+document.addEventListener('DOMContentLoaded', ()=>{ const w=document.getElementById('who');
+  if(w) _whoObs.observe(w,{childList:true,characterData:true,subtree:true,attributes:true,attributeFilter:['title']}); });
+// In-chat model picker: the same provider/model choice as Settings, without leaving the chat.
+async function openModelPicker(e){
+  if(e) e.stopPropagation();
+  const pop=document.getElementById('mpop'); if(!pop) return;
+  if(!pop.hidden){ pop.hidden=true; return; }
+  let s; try{ s=await fetch('/api/settings').then(r=>r.json()); }catch(err){ return; }
+  const opts=[["auto","Auto: use whichever is working",true]].concat((s.providers||[]).map(p=>[p.key, p.label+(p.configured?"":" (not set up)"), p.configured]));
+  pop.innerHTML="<div class='mp-h'>Which AI answers</div>"+
+    "<label>Provider<select id='mpProv'>"+opts.map(([k,l,ok])=>"<option value='"+esc(k)+"'"+(k===s.active_provider?" selected":"")+(ok?"":" disabled")+">"+esc(l)+"</option>").join('')+"</select></label>"+
+    "<label id='mpModelRow'"+(s.active_provider==='auto'?" hidden":"")+">Model<select id='mpModel'>"+modelOpts(s.models,s.active_model)+"</select></label>"+
+    "<div class='mp-note'>Takes effect from your next message. If the one you pick is out of quota or down, the next working one answers and the chip shows which.</div>";
+  pop.hidden=false;
+  const row=document.getElementById('mpModelRow'), msel=document.getElementById('mpModel');
+  document.getElementById('mpProv').onchange=ev=>{ const key=ev.target.value;
+    saveSetting({provider:key}).then(d=>{ row.hidden=(key==='auto');
+      if(key!=='auto') msel.innerHTML=modelOpts(d.models,d.active_model);
+      refreshWho(); }); };
+  msel.onchange=ev=>{ saveSetting({model:ev.target.value}).then(refreshWho); };
+}
+document.addEventListener('click', e=>{ const pop=document.getElementById('mpop');
+  if(pop && !pop.hidden && !pop.contains(e.target) && !e.target.closest('#modelpick,#who')) pop.hidden=true; });
+document.addEventListener('keydown', e=>{ const pop=document.getElementById('mpop');
+  if(e.key==='Escape' && pop && !pop.hidden) pop.hidden=true; });
 function refreshWho(){ fetch('/api/config').then(r=>r.json()).then(setWho).catch(()=>{}); }
 // bottom-left account menu: who you're signed in as + Log out
 function toggleAcct(e){ if(e) e.stopPropagation(); const m=document.getElementById('acctmenu'); if(m) m.hidden=!m.hidden; }
@@ -5382,7 +5303,7 @@ function customTimer(){ const v=prompt('Focus timer — how many minutes?','25')
 function _timerDone(){
   const b=document.getElementById('timerbtn'); b.innerHTML='⏱ time’s up'; b.classList.remove('on');
   clearWelcome(); const n=el('sysline');
-  n.textContent='⏱ Your focus timer is up — keep going, or hit ⏹ Wrap up (or say “I’m done”) whenever you’re ready.';
+  n.textContent='⏱ Your focus timer is up — keep going, or hit ⏹ End session (or say “I’m done”) whenever you’re ready.';
   document.getElementById('log').appendChild(n); scroll();
 }
 document.addEventListener('click', function(e){ const m=document.getElementById('timermenu'), w=document.querySelector('.timerwrap');
@@ -5402,7 +5323,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   // after the Settings screen is opened).
   applyReducedMotion(_osReduceMotion());
   fetch('/api/settings').then(r=>r.json()).then(s=>applyReducedMotion(s.reduced_motion)).catch(()=>{});
-  deathOnCheat = c.death_on_cheat !== false; updatePenaltyBtn();
+  deathOnCheat = c.death_on_cheat === true; updatePenaltyBtn();
   // Leaderboard is a DEPLOYED (multi-user) feature — reveal its nav entries + prime the
   // opt-in state so the Settings section renders the right toggle. Local mode hides the board.
   _deployed = !!c.deployed;

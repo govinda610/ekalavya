@@ -1,31 +1,16 @@
-"""Ship the parity curriculum (6 new pillars + concepts) and their baseline ratings so
-every account gets them, not just the one account this was originally hand-seeded onto.
+"""A ready-made curriculum (6 extra tracks, the "Foundations A–L" maths/ML tracks, their
+concepts, cross-track bridges and baseline ratings) that can be added to ONE account on
+purpose: `ensure_curriculum_seeded(conn)`.
 
-Source: the learning-system vault parity work (`scripts/seed_parity_from_vault.py` +
-`scripts/seed_pillar_ratings.py`, recovered from a stale branch) — CS Fundamentals,
-Software Engineering, Computer Vision & Multimodal, Indic & Speech AI, Startup &
-Product, Research & Frontier, plus depth extensions to several existing pillars.
+It was built for the author's own account (from the learning-system vault and the
+Foundations notes). It is NOT applied automatically: a learner's map holds only the tracks
+their own onboarding set, so nothing here is added to anyone unless it is run deliberately.
 
-`ensure_curriculum_seeded(conn)` is additive + idempotent, safe to call on EVERY launch
-(new accounts and existing ones alike, unlike the one-shot `scripts/seed_*.py`):
+`ensure_curriculum_seeded(conn)` is additive + idempotent:
   - pillars:   INSERT OR IGNORE, keyed on the pillars.name UNIQUE constraint.
-  - concepts:  INSERT OR IGNORE, keyed on the curriculum.concept UNIQUE constraint — an
-               existing account's own curriculum (agent-drafted or hand-edited) is never
-               touched, only rows that are still missing get added.
-  - ratings:   INSERT ... ON CONFLICT DO NOTHING, keyed on ratings' (pillar_id, axis,
-               subject) UNIQUE constraint — a baseline is only added where none exists.
-Never raises: seeding is a nicety, not something that may break login.
-
-GATED ON ONBOARDING BEING ALREADY COMPLETE (profile.md exists + at least one rating already
-saved — the same two facts `report.is_first_run()` checks). This is deliberate: `curriculum`/
-`pillars`/`ratings` genuinely start EMPTY for a brand-new account until the learner's own
-onboarding populates them — that emptiness IS the "first run" signal the whole app (and its
-test suite) relies on. Seeding ahead of onboarding would make every new signup look
-"already onboarded" and would resurrect ratings that a deliberate reset just wiped. So: a
-not-yet-onboarded account is left untouched (exactly as before this change), and an
-ALREADY-onboarded account — new or long-existing — gets this enrichment layered on top the
-next time `init_db()` runs for it (next login/session), which is exactly how the one
-manually-seeded account originally got it (onboarded first, enrichment run against it after).
+  - concepts:  INSERT OR IGNORE, keyed on the curriculum.concept UNIQUE constraint.
+  - ratings:   INSERT ... ON CONFLICT DO NOTHING, keyed on (pillar_id, axis, subject).
+It only runs on an account whose onboarding is complete, and never raises.
 """
 
 from __future__ import annotations

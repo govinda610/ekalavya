@@ -47,13 +47,13 @@
      Rule: plain English first. A Sanskrit word only ever appears as a secondary flourish
      (a tooltip or a quiet aria-hidden ornament), never as the only way to read a state. */
   var T = {
-    state: { mastered: 'Mastered', progress: 'Learning', open: 'Open', locked: 'Locked' },
+    state: { mastered: 'Mastered', progress: 'Learning', open: 'Ready to start', locked: 'Locked' },
     practised: 'Practised',
     concept: { done: 'Mastered', avail: 'Ready', lock: 'Locked' },
     priority: { now: 'Now', next: 'Next', later: 'Later', paused: 'Paused', none: 'None' },
     stage: 'Stage', startAnywhere: 'start anywhere', loose: 'Practised outside a track',
     youAreHere: 'You are here',
-    meta: { left: 'left', learned: 'learned', mastered: 'mastered', rating: 'rating', reps: 'reps' },
+    meta: { left: 'left', learned: 'learned', mastered: 'mastered', rating: 'rating', reps: 'tries' },
     aria: { map: 'Forest atlas: your tracks by stage, with prerequisites and bridges',
             looseLeft: 'practised, no track map yet', conceptsLeft: 'concepts left',
             learned: 'concepts learned', priority: 'priority' },
@@ -69,7 +69,7 @@
       title: 'Legend',
       mastered: 'Mastered: every concept done; the grove blossoms gold',
       progress: 'Learning: practised; the ring shows the share learned',
-      open: 'Open: you can start it now',
+      open: 'Ready to start: you can begin it now',
       locked: 'Locked: needs a prerequisite first; shown in mist',
       now: 'Now priority: glows like a lamp',
       here: 'You are here: the lamp marks your current track',

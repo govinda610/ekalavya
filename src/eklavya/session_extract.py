@@ -43,12 +43,6 @@ from . import config
 _inflight_lock = threading.Lock()
 _inflight: set[str] = set()
 
-# Bounds (cost + context window): how much transcript to feed, and how long a carryover may be.
-_MAX_TURNS = 60
-_MAX_TURN_CHARS = 1200
-_MAX_ATTEMPTS = 40
-_CARRYOVER_MAX = 600
-_MAX_EXTRACTED_TURNS = 20
 
 # Teaching-move kinds the extractor may assign (kept aligned with the schema.sql comment).
 _ALLOWED_KINDS = {
@@ -140,7 +134,7 @@ def _run_extract(session_id: int, thread_id: str) -> None:
     try:
         from . import chatstore
 
-        turns = chatstore.transcript(thread_id)[:_MAX_TURNS]
+        turns = chatstore.transcript(thread_id)
         if not turns:
             _stamp_extracted(session_id)  # nothing to read → don't keep retrying this session
             return
@@ -172,8 +166,8 @@ def _session_attempts(session_id: int) -> list[tuple]:
     conn = connect()
     try:
         rows = conn.execute(
-            "SELECT detail, correct FROM attempts WHERE session_id = ? ORDER BY id LIMIT ?",
-            (session_id, _MAX_ATTEMPTS),
+            "SELECT detail, correct FROM attempts WHERE session_id = ? ORDER BY id",
+            (session_id,),
         ).fetchall()
     finally:
         conn.close()
@@ -185,8 +179,6 @@ def _build_prompt(turns: list[dict], attempts: list[tuple]) -> str:
     for t in turns:
         who = "learner" if t.get("role") == "you" else "tutor"
         body = (t.get("text") or "").strip().replace("\n", " ")
-        if len(body) > _MAX_TURN_CHARS:
-            body = body[:_MAX_TURN_CHARS].rstrip() + "…"
         lines.append(f"{who}: {body}")
     transcript_text = "\n".join(lines)
 
@@ -208,10 +200,10 @@ def _build_prompt(turns: list[dict], attempts: list[tuple]) -> str:
         '   {"turn_kind": one of explain|hint|worked_example|socratic|misconception|feedback|question,\n'
         '    "concept": short concept label the move was about,\n'
         '    "detail": <=140 chars on what the move did / what unlocked understanding}.\n'
-        f"   Only moves clearly present in the transcript. Omit chit-chat. Max {_MAX_EXTRACTED_TURNS}.\n"
+        f"   Only moves clearly present in the transcript. Omit chit-chat.\n"
         '2. "carryover_note": 1-3 sentences for the START of the learner\'s NEXT session — what they\n'
         "   were working on, what stalled them, what unlocked it, and the single best next step.\n"
-        f"   <= {_CARRYOVER_MAX} chars. Empty string if there is nothing worth carrying over.\n\n"
+        "   Empty string if there is nothing worth carrying over.\n\n"
         'Output ONLY this JSON: {"turns": [...], "carryover_note": "..."}'
     )
 
@@ -254,12 +246,12 @@ def _write(session_id: int, thread_id: str, data: dict, model_name: str | None) 
     from .db import connect
 
     turns = data.get("turns") or []
-    note = " ".join((data.get("carryover_note") or "").split())[:_CARRYOVER_MAX]
+    note = " ".join((data.get("carryover_note") or "").split())
 
     conn = connect()
     try:
         if isinstance(turns, list):
-            for t in turns[:_MAX_EXTRACTED_TURNS]:
+            for t in turns:
                 if not isinstance(t, dict):
                     continue
                 kind = (t.get("turn_kind") or "").strip().lower()
@@ -291,3 +283,157 @@ def _stamp_extracted(session_id: int) -> None:
         conn.commit()
     finally:
         conn.close()
+
+
+# ── Memory sweep: a backstop so what the learner said is never lost ─────────────────────────
+# The tutor is told to save preferences (remember_preference) and misconceptions
+# (schedule_review) as they come up, but a model can say "locked in" and not call the tool.
+# So every chat that changed since it was last swept (onboarding included, which has no
+# session row) is re-read once, and anything the tutor missed is written. Same rules as above:
+# background, offline-safe, never raises.
+
+_MEM_SYS = (
+    "You read ONE tutoring chat and list what the tutor should have saved about the learner. "
+    "Output STRICT JSON only. Never invent anything the learner did not say or show."
+)
+
+
+def _chats_to_sweep(conn) -> list[str]:
+    try:
+        rows = conn.execute(
+            "SELECT thread_id FROM chats WHERE memory_swept_at IS NULL "
+            "OR memory_swept_at < updated_at ORDER BY updated_at").fetchall()
+    except Exception:
+        return []  # older DB without the column yet
+    return [r["thread_id"] for r in rows if r["thread_id"]]
+
+
+def maybe_sweep_memory() -> bool:
+    """Start a background sweep of every chat changed since its last sweep. True if started."""
+    try:
+        from .providers import configured_providers
+
+        if not configured_providers():
+            return False
+        from .db import connect
+
+        conn = connect()
+        try:
+            threads = _chats_to_sweep(conn)
+        finally:
+            conn.close()
+        if not threads:
+            return False
+        key = "memory:" + _db_key()
+        with _inflight_lock:
+            if key in _inflight:
+                return False
+            _inflight.add(key)
+        ctx = contextvars.copy_context()
+        threading.Thread(target=ctx.run, args=(_sweep, threads, key),
+                         name="eklavya-memory-sweep", daemon=True).start()
+        return True
+    except Exception:
+        return False
+
+
+def _sweep(threads: list[str], key: str) -> None:
+    try:
+        for thread_id in threads:
+            try:
+                sweep_chat(thread_id)
+            except Exception:
+                continue  # one bad chat must not stop the rest
+    finally:
+        with _inflight_lock:
+            _inflight.discard(key)
+
+
+def _memory_prompt(turns: list[dict], prefs: list[tuple], open_wrong: list[str]) -> str:
+    lines = []
+    for t in turns:
+        who = "learner" if t.get("role") == "you" else "tutor"
+        lines.append(f"{who}: " + " ".join((t.get("text") or "").split()))
+    saved = "\n".join(f"- {k}: {v}" for k, v in prefs) or "(none)"
+    wrong = "\n".join(f"- {c}" for c in open_wrong) or "(none)"
+    return (
+        "CHAT:\n" + "\n".join(lines) + "\n\n"
+        "PREFERENCES ALREADY SAVED (key: value):\n" + saved + "\n\n"
+        "MISCONCEPTIONS ALREADY RECORDED AND NOT YET CLEARED:\n" + wrong + "\n\n"
+        "Return JSON with three lists:\n"
+        '1. "preferences": durable things the LEARNER said about how they want to be taught or how '
+        "they learn (style, pace, examples, hints, language, revision, what bores or overwhelms "
+        "them) that the saved list does not already cover. Each {\"key\": short_snake_case, "
+        "\"value\": the preference in plain words}. To extend an existing key, reuse its key and "
+        "give the FULL merged value (keep everything from the old value that is still true).\n"
+        '2. "misconceptions": wrong ideas the learner showed in this chat that are not in the '
+        "recorded list. Each {\"concept\": short label, \"wrong_model\": what they believe, in a "
+        "few words}. Leave out simple slips and things they fixed themselves straight away.\n"
+        '3. "cleared": labels from the recorded list that the learner, in this chat, showed they '
+        "now understand correctly in their own words or work, without being handed the answer.\n"
+        'Output ONLY: {"preferences": [...], "misconceptions": [...], "cleared": [...]}'
+    )
+
+
+def sweep_chat(thread_id: str) -> dict:
+    """Read one chat and save the preferences/misconceptions the tutor missed. Stamps the chat
+    as swept only when the model answered, so a failed sweep is retried next time."""
+    from . import chatstore, tools
+    from .db import connect
+
+    started = _sqlite_now()
+    turns = chatstore.transcript(thread_id)
+    conn = connect()
+    try:
+        prefs = [(r["key"], r["value"]) for r in conn.execute(
+            "SELECT key, value FROM learning_prefs ORDER BY key")]
+        open_wrong = [r["concept"] for r in conn.execute(
+            "SELECT DISTINCT concept FROM misconceptions WHERE resolved IS NULL "
+            "AND concept IS NOT NULL AND TRIM(concept) <> ''")]
+    finally:
+        conn.close()
+    done = {"preferences": 0, "misconceptions": 0, "cleared": 0}
+    if any(t.get("role") == "you" for t in turns):
+        from .fallback import build_fallback_chat_model
+        from langchain_core.messages import HumanMessage, SystemMessage
+
+        resp = build_fallback_chat_model().invoke([
+            SystemMessage(content=_MEM_SYS),
+            HumanMessage(content=_memory_prompt(turns, prefs, open_wrong)),
+        ])
+        data = _parse(_text_of(resp))
+        if data is None:
+            return done  # leave the chat unswept so it is tried again
+        current = dict(prefs)
+        for p in data.get("preferences") or []:
+            if not isinstance(p, dict):
+                continue
+            k, v = str(p.get("key") or "").strip(), str(p.get("value") or "").strip()
+            if k and v and current.get(k, "").strip() != v:
+                tools.remember_preference(k, v)
+                done["preferences"] += 1
+        known = {c.lower().strip() for c in open_wrong}
+        for m in data.get("misconceptions") or []:
+            if not isinstance(m, dict):
+                continue
+            concept = str(m.get("concept") or "").strip()
+            if concept and concept.lower() not in known:
+                tools.schedule_review(concept, str(m.get("wrong_model") or "").strip())
+                known.add(concept.lower())
+                done["misconceptions"] += 1
+        for c in data.get("cleared") or []:
+            if isinstance(c, str) and c.strip().lower() in {w.lower().strip() for w in open_wrong}:
+                tools.clear_misconception(c.strip(), "shown correctly in a later chat")
+                done["cleared"] += 1
+    conn = connect()
+    try:
+        conn.execute("UPDATE chats SET memory_swept_at = ? WHERE thread_id = ?", (started, thread_id))
+        conn.commit()
+    finally:
+        conn.close()
+    return done
+
+
+def _sqlite_now() -> str:
+    """Same format as chats.updated_at (sqlite datetime('now')), so the two compare correctly."""
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S")

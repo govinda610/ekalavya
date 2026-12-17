@@ -75,6 +75,9 @@ def _migrate(conn: sqlite3.Connection) -> None:
     chat_cols = {r["name"] for r in conn.execute("PRAGMA table_info(chats)")}
     if chat_cols and "user_id" not in chat_cols:
         conn.execute("ALTER TABLE chats ADD COLUMN user_id TEXT")
+    # When the memory sweep last re-read this chat (session_extract.maybe_sweep_memory).
+    if chat_cols and "memory_swept_at" not in chat_cols:
+        conn.execute("ALTER TABLE chats ADD COLUMN memory_swept_at TEXT")
     # Structured bug-catching verdict for AI-enabled interviews (caught|missed|partial).
     assist_cols = {r["name"] for r in conn.execute("PRAGMA table_info(ai_assists)")}
     if assist_cols and "bug_verdict" not in assist_cols:
@@ -229,12 +232,7 @@ def _migrate(conn: sqlite3.Connection) -> None:
     from .. import benchmark
     _optional_step(conn, "benchmark_seed", benchmark.seed_items)
 
-    # OPTIONAL: seed the learning-system parity curriculum (6 new pillars + concepts +
-    # baseline ratings). Runs on EVERY init — new accounts and existing ones alike — so
-    # the enrichment reaches everybody, not just a single manually-seeded account. Purely
-    # additive/idempotent (see seed_curriculum.py); a hiccup must not lock logins out.
-    from .. import seed_curriculum
-    _optional_step(conn, "curriculum_seed", seed_curriculum.ensure_curriculum_seeded)
+    # No curriculum is seeded here: a learner's map holds only what their own onboarding set.
 
 
 def _backfill_attempt_cells(conn: sqlite3.Connection) -> None:

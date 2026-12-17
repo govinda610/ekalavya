@@ -54,7 +54,8 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
     except Exception:
         first_turn = False
     inputs = {"messages": [{"role": "user",
-                            "content": with_session_context(user_text, mode, first_turn=first_turn)}]}
+                            "content": with_session_context(user_text, mode, first_turn=first_turn,
+                                                surface="terminal chat: no code editor, code goes in the chat")}]}
     while True:
         result = agent.invoke(inputs, config=config)
         appr = pending_bash_approval(agent, config)

@@ -119,6 +119,12 @@ def build_server():
         return tools.schedule_review(concept, note)
 
     @server.tool()
+    def clear_misconception(concept: str, evidence: str = "") -> str:
+        """Mark a recorded misconception cleared once the learner shows the right idea unaided.
+        `evidence` is what they said or did that shows it."""
+        return tools.clear_misconception(concept, evidence)
+
+    @server.tool()
     def get_questions(topic: str = "", company: str = "", role: str = "", n: int = 5) -> str:
         """Real interview questions from the learner's bank, filtered by topic, company or role."""
         return tools.get_questions(topic=topic, company=company, role=role, n=n)

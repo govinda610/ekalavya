@@ -5,6 +5,7 @@ The model call is stubbed throughout — these tests cover the wiring (thread bi
 idempotency, persistence, offline-safety, and how the carryover surfaces + is hidden), not the LLM.
 """
 
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -195,3 +196,45 @@ def test_carryover_folds_into_context_and_is_stripped_for_display():
 
 def test_carryover_note_empty_when_none():
     assert report.carryover_note() == ""
+
+
+# --- memory sweep: what the tutor forgot to save is caught per chat --------------------------
+
+def _chat(thread_id):
+    c = connect()
+    try:
+        c.execute("INSERT OR IGNORE INTO chats(thread_id, mode) VALUES(?, 'onboard')", (thread_id,))
+        c.commit()
+    finally:
+        c.close()
+
+
+def test_sweep_saves_missed_preferences_and_misconceptions(monkeypatch):
+    from eklavya import tools
+    _chat("onb-1")
+    tools.schedule_review("joins", "thinks LEFT JOIN drops unmatched rows")
+    _stub_llm(monkeypatch,
+              [{"role": "you", "text": "I get bored reading, give me an example then test me"},
+               {"role": "ai", "text": "Locked in."}],
+              json.dumps({"preferences": [{"key": "teaching_style", "value": "example first, then test her"}],
+                          "misconceptions": [{"concept": "p-value", "wrong_model": "level of significance"}],
+                          "cleared": ["joins"]}))
+    done = session_extract.sweep_chat("onb-1")
+    assert done == {"preferences": 1, "misconceptions": 1, "cleared": 1}
+    c = connect()
+    try:
+        assert c.execute("SELECT value FROM learning_prefs WHERE key='teaching_style'").fetchone()[0] \
+            == "example first, then test her"
+        open_ = [r[0] for r in c.execute("SELECT concept FROM misconceptions WHERE resolved IS NULL")]
+        assert open_ == ["p-value"]
+        assert c.execute("SELECT memory_swept_at FROM chats WHERE thread_id='onb-1'").fetchone()[0]
+    finally:
+        c.close()
+    assert session_extract._chats_to_sweep(connect()) == []   # swept, nothing new since
+
+
+def test_sweep_keeps_the_chat_pending_when_the_model_fails(monkeypatch):
+    _chat("onb-2")
+    _stub_llm(monkeypatch, [{"role": "you", "text": "hello"}], payload=None)
+    session_extract.sweep_chat("onb-2")
+    assert "onb-2" in session_extract._chats_to_sweep(connect())

@@ -102,3 +102,39 @@ def test_saved_onboarding_note_is_stripped_from_transcript_and_titles():
             "[Learner preferences — examples: examples-first]\n\n"
             "I'd like to update my onboarding: some things have changed.")
     assert chatstore._strip_ctx(turn) == "I'd like to update my onboarding: some things have changed."
+
+
+def test_preferences_are_never_clipped_or_dropped():
+    long_style = ("Examples first with relatable real-world examples; never long reading blocks; "
+                  "after explaining any concept, test her on it straight away before moving on. ") * 4
+    tools.remember_preference("teaching_style", long_style)
+    for i in range(20):
+        tools.remember_preference(f"pref_{i:02d}", f"value {i}")
+    block = report.preferences_block()
+    assert " ".join(long_style.split()) in block      # whole note, no "…" cut
+    assert all(f"pref_{i:02d}: value {i}" in block for i in range(20))
+
+
+def test_updating_a_preference_shows_what_it_replaced():
+    tools.remember_preference("teaching_style", "examples first")
+    out = tools.remember_preference("teaching_style", "full micro-lesson first, then a test")
+    assert "replaced: examples first" in out
+    assert "remembered preference" in tools.remember_preference("pace", "slow")
+
+
+def test_open_misconceptions_reach_the_first_turn_and_can_be_cleared():
+    from eklavya import chatstore
+    tools.schedule_review("p-value", "thinks 5% is just 'the level of significance'")
+    turn = report.with_session_context("hi", "practice", first_turn=True)
+    assert "[open misconceptions" in turn and "p-value: thinks 5%" in turn
+    assert chatstore._strip_ctx(turn) == "hi"                 # never shown to the learner
+    assert "[open misconceptions" not in report.with_session_context("next", "practice")
+    assert "cleared" in tools.clear_misconception("P-Value", "explained it as the false-positive rate")
+    assert "[open misconceptions" not in report.with_session_context("hi", "practice", first_turn=True)
+    assert "no open misconception" in tools.clear_misconception("recursion")
+
+
+def test_surface_is_named_in_the_session_context():
+    turn = report.with_session_context("hi", surface="terminal app: Ctrl+R run")
+    first = turn.splitlines()[0]
+    assert first.startswith("[session context —") and first.endswith("· terminal app: Ctrl+R run]")
