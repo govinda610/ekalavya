@@ -279,10 +279,9 @@ def start_session(minutes: int, mode: str = "guided") -> int:
     # (see session_extract.maybe_extract). Background, throttled, offline-safe, never-raising —
     # it can't delay or block this session from starting.
     try:
-        from .session_extract import maybe_extract, maybe_sweep_memory
+        from .session_extract import maybe_extract
 
         maybe_extract()
-        maybe_sweep_memory()   # every changed chat, onboarding included: catch what was not saved
     except Exception:
         pass  # an extraction hiccup must never stop a session from starting
     return sid
