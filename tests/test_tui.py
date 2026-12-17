@@ -185,6 +185,42 @@ async def test_code_editor_submit_sends_fenced_code():
         assert not editor.has_class("on")  # editor closes after submitting
 
 
+async def test_run_code_shows_output_and_keeps_editor(monkeypatch):
+    from eklavya import sandbox
+
+    ran = []
+
+    def fake_run(code):
+        ran.append(code)
+        return sandbox.RunResult(ok=False, stdout="hello", stderr="boom", exit_code=1, seconds=0.5)
+
+    monkeypatch.setattr(sandbox, "run_python", fake_run)
+    rec = Recorder()
+    app = EklavyaApp(responder=rec, stats_fn=_stats, use_worker=False)
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+e")
+        editor = app.query_one("#editor")
+        editor.text = "print('hello')"
+        await pilot.press("ctrl+r")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+
+        log = "\n".join(line.text for line in app.query_one("#log").lines)
+        assert ran == ["print('hello')"]
+        assert "Run output" in log and "hello" in log and "boom" in log and "exit code 1" in log
+        assert rec.calls == []  # nothing sent to the tutor
+        assert editor.has_class("on") and editor.text == "print('hello')"
+
+
+async def test_run_code_with_closed_editor_shows_hint():
+    app = EklavyaApp(responder=Recorder(), stats_fn=_stats, use_worker=False)
+    async with app.run_test() as pilot:
+        await pilot.press("ctrl+r")
+        await pilot.pause()
+        log = "\n".join(line.text for line in app.query_one("#log").lines)
+        assert "Ctrl+E" in log
+
+
 def test_stream_shows_only_the_tutors_words_not_tool_output():
     class Msg:
         def __init__(self, text, kind, mid):

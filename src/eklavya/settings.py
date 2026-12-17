@@ -13,7 +13,7 @@ from . import config
 
 # provider defaults to None → "use the env default / auto-pick" (providers.pick).
 _DEFAULTS = {
-    "death_on_cheat": True,
+    "death_on_cheat": False,     # the cheat penalty is opt-in
     "reduced_motion": False,
     "guru_voice": True,
     "provider": None,

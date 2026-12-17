@@ -140,8 +140,8 @@ def remember_preference(key: str, value: str) -> str:
     Use this for stable facts about HOW the learner wants to be taught — not per-drill state.
     Examples: key "teaching_style" value "teach by typing code in, not pasting"; key "examples"
     value "examples-first"; key "spoilers" value "no spoilers — let me struggle"; key "pace"
-    value "fast, one drill after another". Upserts on `key` (re-remembering a key updates it),
-    so the set of preferences stays small and current. These are resurfaced to you automatically
+    value "fast, one drill after another". Upserts on `key` (re-remembering a key REPLACES it,
+    so when you update one, write a value that keeps everything still true from the old one). These are resurfaced to you automatically
     at the top of every session's context — so save the durable ones here rather than hoping
     they survive in the transcript.
     """
@@ -150,6 +150,7 @@ def remember_preference(key: str, value: str) -> str:
         return "remember_preference: empty key ignored"
     conn = connect()
     try:
+        before = conn.execute("SELECT value FROM learning_prefs WHERE key = ?", (key,)).fetchone()
         conn.execute(
             "INSERT INTO learning_prefs(key, value, updated_at) VALUES(?, ?, ?) "
             "ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at",
@@ -158,6 +159,9 @@ def remember_preference(key: str, value: str) -> str:
         conn.commit()
     finally:
         conn.close()
+    if before and (before[0] or "").strip() and before[0].strip() != (value or "").strip():
+        return (f"updated preference: {key} = {value}\n(it replaced: {before[0]}) — if anything in "
+                f"the old value is still true, save it again with both merged.")
     return f"remembered preference: {key} = {value}"
 
 
@@ -166,7 +170,9 @@ def add_goal(horizon: str, text: str, deadline: str = "") -> str:
     """Record a goal the learner stated. horizon: vision, long, medium, short, or adhoc.
     "vision" is where they want to end up (the role, the work, the life), with no fixed date.
 
-    deadline is optional (free-form, e.g. '2026-08-01' or 'interview in 3 days').
+    deadline is optional: only one the learner gave or agreed to, never a guess. Prefer
+    YYYY-MM-DD worked out from "today is …" in your context (free-form like 'interview in 3
+    days' is accepted too).
     """
     horizon = horizon.strip().lower()
     if horizon not in ("vision", "long", "medium", "short", "adhoc"):
@@ -1363,6 +1369,30 @@ def schedule_review(concept: str, note: str = "") -> str:
     return f"flagged '{concept}' and scheduled a review card (due {due[:10]})"
 
 
+def clear_misconception(concept: str, evidence: str = "") -> str:
+    """Mark a recorded misconception as cleared, once the learner has shown the RIGHT idea in
+    their own words or work, without help (not just because you explained it). `concept` is the
+    same label it was recorded under (see the open-misconceptions list in your context);
+    `evidence` is what they said or did that shows it is fixed."""
+    concept = (concept or "").strip()
+    if not concept:
+        return "clear_misconception: empty concept ignored"
+    conn = connect()
+    try:
+        cur = conn.execute(
+            "UPDATE misconceptions SET resolved = ? WHERE resolved IS NULL "
+            "AND LOWER(TRIM(concept)) = LOWER(?)", (_now(), concept))
+        conn.commit()
+        if cur.rowcount:
+            return f"cleared misconception '{concept}'" + (f" ({evidence.strip()})" if evidence.strip() else "")
+        open_ = [r[0] for r in conn.execute(
+            "SELECT DISTINCT concept FROM misconceptions WHERE resolved IS NULL")]
+    finally:
+        conn.close()
+    return (f"no open misconception recorded as '{concept}'. Open ones: "
+            + (", ".join(open_) if open_ else "none"))
+
+
 def check_scene(spec_json: str) -> str:
     """Check a scene spec BEFORE showing it. Pass the JSON you plan to put in a ```scene fence.
     Returns JSON {ok, errors, warnings, repair_hints, normalised_spec}. If ok is false, fix every
@@ -1424,14 +1454,14 @@ from .github import read_github  # noqa: E402
 # path to ratings.
 AGENT_TOOLS = [
     grade, web_search, read_github,
-    get_questions, add_question, save_baseline, suggest_focus, schedule_review,
+    get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
     review_ai_usage, record_bug_verdict, run_bash, remember_preference, check_scene,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
 _BASE_TOOLS = [
     grade, web_search, save_baseline,
-    suggest_focus, schedule_review, run_bash, remember_preference, check_scene,
+    suggest_focus, schedule_review, clear_misconception, run_bash, remember_preference, check_scene,
 ]
 _QUESTION_TOOLS = [get_questions, add_question]
 _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden planted-bug log

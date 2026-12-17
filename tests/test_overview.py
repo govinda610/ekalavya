@@ -42,11 +42,11 @@ def _seed():
 
 
 # -- landmarks that prove each former view's content is present in the one page --
-DASHBOARD_LANDMARKS = ["illusion of knowing", "Skill map", "Skill axes",
-                       "Unaided", "Achievements", "Chronicle", "TODAY'S QUEST", "Active quests"]
+DASHBOARD_LANDMARKS = ["illusion of knowing", "Skill map", "Your skills",
+                       "On your own", "Achievements", "Chronicle", "TODAY'S QUEST", "Active quests"]
 JOURNEY_LANDMARKS = ["Milestones", "Activity", "XP over time", "last 12 weeks"]
-EFFECTIVENESS_LANDMARKS = ["Benchmark ability", "dependency gap", "Ability trajectory",
-                           "Retention", "Calibration", "Effort so far", "Real-world outcomes",
+EFFECTIVENESS_LANDMARKS = ["Ability score", "Own vs with AI help", "Skill rating over time",
+                           "Retention", "Knowing what you know", "Effort so far", "Real-world outcomes",
                            "By subject"]
 
 
@@ -66,7 +66,7 @@ def test_per_subject_strip_appears():
     html = overview_view.render()
     # at least one active subject → at least one per-subject strip with its θ/verdict/strengths
     assert "subject-strip" in html
-    assert "Strengths" in html and "Invest here" in html
+    assert "Strengths" in html and "Work on these" in html
 
 
 def test_badges_and_chronicle_are_richer():

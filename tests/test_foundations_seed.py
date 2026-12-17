@@ -252,3 +252,18 @@ def test_first_eight_bridges_present():
         ("E10", "K2"), ("E10", "F2.1"), ("B3", "K3"), ("C2", "J1.1"),
     }
     assert must <= pairs, must - pairs
+
+
+def test_opening_an_onboarded_account_adds_no_seeded_tracks(onboarded_db):
+    """The ready-made curriculum is never added to a learner's map on its own: only what their
+    own onboarding set is there, however often the account is opened."""
+    onboarded_db.commit()
+    init_db()
+    init_db()
+    c = connect()
+    try:
+        names = {r[0] for r in c.execute("SELECT name FROM pillars")}
+    finally:
+        c.close()
+    seeded = {_pillar_name(p) for p in _seed()["pillars"]}
+    assert not (names & seeded)

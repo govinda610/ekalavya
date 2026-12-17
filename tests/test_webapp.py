@@ -98,10 +98,10 @@ def test_settings_toggle_persists_and_shows_in_config():
     from starlette.testclient import TestClient
 
     c = TestClient(create_app())
-    assert c.get("/api/config").json()["death_on_cheat"] is True  # default on
-    assert c.put("/api/settings", json={"death_on_cheat": False}).json()["death_on_cheat"] is False
-    assert c.get("/api/config").json()["death_on_cheat"] is False  # persisted
-    c.put("/api/settings", json={"death_on_cheat": True})          # restore for other tests
+    assert c.get("/api/config").json()["death_on_cheat"] is False  # default off (opt-in)
+    assert c.put("/api/settings", json={"death_on_cheat": True}).json()["death_on_cheat"] is True
+    assert c.get("/api/config").json()["death_on_cheat"] is True   # persisted
+    c.put("/api/settings", json={"death_on_cheat": False})         # restore for other tests
 
 
 def test_death_and_reclaim_endpoints():
@@ -305,7 +305,7 @@ def test_settings_get_and_put():
     assert r["reduced_motion"] is True and r["guru_voice"] is False
     assert c.get("/api/settings").json()["reduced_motion"] is True   # persisted
     # legacy shape still works
-    c.put("/api/settings", json={"death_on_cheat": True, "reduced_motion": False, "guru_voice": True})
+    c.put("/api/settings", json={"death_on_cheat": False, "reduced_motion": False, "guru_voice": True})
 
 
 def test_malformed_json_body_returns_400_not_500():
