@@ -11,6 +11,8 @@ Prefix matching means `/st` resolves to `/stats`, like the agents people know.
 
 from __future__ import annotations
 
+import re
+
 EXIT = "__exit__"
 SEND = "__send__:"
 
@@ -122,3 +124,12 @@ def handle_slash(text: str) -> str | None:
                   for i, c in enumerate(rows, 1)]
         return "\n".join(lines)
     return _help()
+
+
+_SHOW_ME_RE = re.compile(r"\s?\[\[show:[a-z]+\]\]")
+
+
+def strip_show_me(text: str) -> str:
+    """Drop the web app's [[show:…]] pointer markers, which mean nothing in the terminal."""
+    return _SHOW_ME_RE.sub("", text)
+

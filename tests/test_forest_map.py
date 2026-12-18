@@ -125,6 +125,7 @@ def open_map(browser, server, width, height):
     touch = width <= 1024
     ctx = browser.new_context(viewport={"width": width, "height": height}, has_touch=touch, is_mobile=width < 500)
     page = ctx.new_page()
+    page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
     errors = []
     page.on("pageerror", lambda e: errors.append(str(e)))
     page.route("**/api/stream", lambda r: r.abort())  # never reach a model

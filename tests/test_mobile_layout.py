@@ -57,6 +57,7 @@ def open_app(browser, server, viewport):
     touch = viewport["width"] <= 1024
     ctx = browser.new_context(viewport=viewport, has_touch=touch, is_mobile=viewport["width"] < 900)
     page = ctx.new_page()
+    page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
     page.route("**/api/stream", lambda r: r.abort())  # never reach a model
     page.route("**/api/chats", lambda r: r.fulfill(status=200, content_type="application/json", body=json.dumps(CHATS)))
     page.goto(server + "/")

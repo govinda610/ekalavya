@@ -49,6 +49,7 @@ def crawl(base: str, out: Path) -> dict:
         browser = p.chromium.launch(channel="chrome")
         for size_name, (w, h) in SIZES.items():
             page = browser.new_page(viewport={"width": w, "height": h})
+            page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
             errors: list[str] = []
             page.on("console", lambda m: errors.append(m.text) if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(f"pageerror: {e}"))

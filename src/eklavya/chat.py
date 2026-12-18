@@ -12,7 +12,7 @@ from rich.console import Console
 from rich.markdown import Markdown
 from rich.panel import Panel
 
-from .commands import EXIT, SEND, handle_slash
+from .commands import EXIT, SEND, handle_slash, strip_show_me
 
 
 def new_thread() -> dict:
@@ -69,7 +69,7 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
 
 
 def _show(console: Console, text: str) -> None:
-    console.print(Panel(Markdown(text), border_style="cyan", title="[bold cyan]Ekalavya[/]",
+    console.print(Panel(Markdown(strip_show_me(text)), border_style="cyan", title="[bold cyan]Ekalavya[/]",
                         padding=(1, 2)))
 
 

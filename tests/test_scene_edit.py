@@ -43,6 +43,7 @@ def page(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         pg = browser.new_page(viewport={"width": 900, "height": 700})
+        pg.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         pg.goto(f"{server}/static/scenes/preview.html?still#02_vector_transform")
         pg.wait_for_function("window.player", timeout=15000)
         pg.wait_for_function("window.player.isReady", timeout=15000)

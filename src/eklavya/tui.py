@@ -23,7 +23,7 @@ from textual.screen import ModalScreen
 from textual.theme import Theme
 from textual.widgets import Button, Footer, Input, Label, RichLog, Static, TextArea
 
-from .commands import EXIT, SEND, handle_slash
+from .commands import EXIT, SEND, handle_slash, strip_show_me
 
 # One brand theme, shared with the dashboard's palette (centralized theming).
 EKALAVYA_THEME = Theme(
@@ -177,7 +177,7 @@ class EklavyaApp(App):
 
     def _write_agent(self, text: str) -> None:
         self.query_one("#log", RichLog).write(
-            Panel(Markdown(text), title="Ekalavya", border_style="cyan", title_align="left")
+            Panel(Markdown(strip_show_me(text)), title="Ekalavya", border_style="cyan", title_align="left")
         )
 
     # --- sending -----------------------------------------------------------

@@ -47,6 +47,7 @@ def page(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         pg = browser.new_page(viewport={"width": 1100, "height": 800})
+        pg.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         pg.stream_calls = []
 
         def fake_stream(route):
