@@ -135,6 +135,7 @@ def test_no_nested_scrollers_or_overflow(browser, server, route, width, height):
     ctx = browser.new_context(viewport={"width": width, "height": height},
                               is_mobile=width < 900, has_touch=width < 900)
     page = ctx.new_page()
+    page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
     try:
         page.goto(f"{server}/{route}")
         page.wait_for_timeout(1000)

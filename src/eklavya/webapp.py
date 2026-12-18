@@ -248,6 +248,13 @@ def create_app():
         # Ekalavya story), and how to use it (the loop). Reachable from the landing nav.
         return _ABOUT
 
+    @app.get("/story", response_class=HTMLResponse)
+    def story() -> str:
+        # Public: the Ekalavya story as a short cutscene (the app plays it in a frame on first entry).
+        from .story_page import render
+
+        return render(_hero_scene("xMidYMid meet"), _HERO_JS)
+
     @app.get("/progress", response_class=HTMLResponse)
     def progress_overview() -> str:
         # The unified Overview (#83): a complete superset of Dashboard + Journey +
@@ -1296,11 +1303,15 @@ background:linear-gradient(90deg,transparent,var(--line-gold) 22%,var(--line-gol
   .logo .g,.treehead .g,.cerbox .clvl,.loop .step .n{color:var(--gold-bright);background:none}
   .dbig{color:var(--vermilion-glow);background:none}
 }
-.creed{font-family:var(--f-deva);color:var(--gold-bright);font-size:12px;letter-spacing:.02em;opacity:.85}
+.creed{font-family:var(--f-serif);font-style:italic;color:var(--gold-bright);font-size:12.5px;white-space:nowrap;opacity:.85}
 .tab{font-family:var(--f-mono);letter-spacing:.1em;text-transform:uppercase;font-size:11px;color:var(--parch-dim);
 background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;cursor:pointer;transition:.16s}
 .tab:hover{color:var(--gold-bright)}
 .tab.on{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.08)}
+/* the editor toggle must read as a button even while the editor is closed */
+#edtoggle{color:var(--gold-bright);border-color:var(--line-gold)}
+#edtoggle:hover{background:rgba(231,182,75,.1)}
+#edtoggle.on{background:rgba(231,182,75,.16)}
 .spacer{flex:1}
 /* header overflow menu — desktop-neutral: the tray is display:contents (no box, no layout
    change) and the ⋯ button is hidden. Both only come alive inside the phone media query. */
@@ -1356,6 +1367,12 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .helpbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line-gold);background:rgba(231,182,75,.06);
  color:var(--gold-bright);font:600 14px/1 var(--f-title);cursor:pointer;padding:0;margin-right:6px}
 .helpbtn:hover{background:rgba(231,182,75,.16)}
+.showme{display:inline-flex;align-items:center;gap:4px;margin:2px;padding:3px 10px;border-radius:999px;border:1px solid var(--line-gold);
+ background:rgba(231,182,75,.08);color:var(--gold-bright);font:500 12.5px/1.4 var(--f-mono);cursor:pointer}
+.showme:hover{background:rgba(231,182,75,.18)}
+/* the tutor's reply bubble is parchment: ink text there, gold only as the edge */
+.msg.ai .showme{color:#4a3208;background:rgba(231,182,75,.24);border-color:rgba(140,98,30,.5)}
+.msg.ai .showme:hover{background:rgba(231,182,75,.4)}
 .helpbtn.pulse,#edtoggle.pulse{animation:ekpulse 1.8s ease-in-out infinite}
 @keyframes ekpulse{0%,100%{box-shadow:0 0 0 0 rgba(231,182,75,.55)}50%{box-shadow:0 0 0 7px rgba(231,182,75,0)}}
 @media (prefers-reduced-motion:reduce){.helpbtn.pulse,#edtoggle.pulse{animation:none;box-shadow:0 0 0 2px rgba(231,182,75,.5)}}
@@ -1376,6 +1393,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .guide-card .gd-row b{color:var(--parch);font-weight:600}
 .guide-card .gd-row span{color:var(--parch-dim)}
 .guide-card .gd-x{position:absolute;top:10px;right:12px;width:36px;height:36px;border:0;background:none;color:var(--parch-dim);font-size:24px;cursor:pointer}
+#storyov{position:fixed;inset:0;z-index:10000;background:#0a0d1c}
+#storyov iframe{border:0;width:100%;height:100%;display:block}
 .guide-card .gd-tour{min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line-gold);background:rgba(231,182,75,.08);
  color:var(--gold-bright);font:600 14px var(--f-title);cursor:pointer}
 @media (max-width:560px){.guide-card .gd-row{grid-template-columns:1fr;gap:2px}}
@@ -2843,12 +2862,12 @@ body.reduce-motion .atl-glow{animation:none}
 }
 </style></head><body data-view="practice">
 <header>
-  <div class="brand"><div class="logo"><span class="bowmark"><svg width="18" height="23" viewBox="0 0 58 76" aria-hidden="true"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.6"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2.4"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2.4" stroke-linecap="round"/></svg></span> <span class="g">EKALAVYA</span></div><div class="creed">स्वाध्याय · साधना · सिद्धि</div></div>
+  <div class="brand"><div class="logo"><span class="bowmark"><svg width="18" height="23" viewBox="0 0 58 76" aria-hidden="true"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.6"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2.4"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2.4" stroke-linecap="round"/></svg></span> <span class="g">EKALAVYA</span></div><div class="creed">self-study · practice · mastery</div></div>
   <div class="spacer"></div>
   <!-- .hdr-tray is display:contents on desktop (transparent to layout → desktop pixel-identical);
        on phones it becomes a tap-to-open overflow popover so the slim bar stays chat-first. -->
   <button id="chatsbtn" onclick="openDrawer()">☰ Chats</button>
-  <button class="tab" id="edtoggle" onclick="toggleEditor()" title="Show or hide the code editor">▤ Editor</button>
+  <button class="tab" id="edtoggle" onclick="toggleEditor()" title="Open or close the code editor" aria-pressed="false">▤ Editor</button>
   <!-- .hdr-tray is display:contents on desktop (transparent to layout → desktop pixel-identical);
        on phones these three fold into a tap-to-open ⋯ popover so the slim bar stays chat-first. -->
   <div class="hdr-tray">
@@ -2889,7 +2908,7 @@ body.reduce-motion .atl-glow{animation:none}
     <div class="rail-item rail-settings" data-rail="settings" onclick="railGo('settings')" title="AI provider, reminders and other preferences"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z" stroke="currentColor" stroke-width="1.5"/><path d="M19 12a7 7 0 00-.1-1l2-1.5-2-3.4-2.3 1a7 7 0 00-1.7-1L16.5 2h-9l-.4 2.6a7 7 0 00-1.7 1l-2.3-1-2 3.4 2 1.5a7 7 0 000 2l-2 1.5 2 3.4 2.3-1a7 7 0 001.7 1L7.5 22h9l.4-2.6a7 7 0 001.7-1l2.3 1 2-3.4-2-1.5c.1-.3.1-.7.1-1z" stroke="currentColor" stroke-width="1.2"/></svg> Settings</div>
     <div class="rail-item rail-admin" data-rail="admin" onclick="railGo('admin')" hidden><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 3l7 3v5c0 4.4-3 8.5-7 10-4-1.5-7-5.6-7-10V6z" stroke="currentColor" stroke-width="1.5"/><path d="M9 12l2 2 4-4" stroke="currentColor" stroke-width="1.5"/></svg> Admin</div>
     <div class="rail-mini-hud" id="acctbtn" role="button" tabindex="0" title="Account & sign out" onclick="toggleAcct(event)">
-      <div class="rmh-meta"><div class="rmh-name" id="railname">Devotee</div><div class="rmh-title" id="railtitle">Vana-Dhanurdhara</div></div>
+      <div class="rmh-meta"><div class="rmh-name" id="railname">You</div><div class="rmh-title" id="railtitle">Level 1</div></div>
       <span class="rmh-caret">▴</span>
     </div>
     <div class="acctmenu" id="acctmenu" hidden>
@@ -3113,9 +3132,9 @@ body.reduce-motion .atl-glow{animation:none}
   <div class="dcontent">
     <div class="de">◆ The round is lost</div>
     <div class="dbig">YOUR AIM<br>FALTERED</div>
-    <div class="ddeva">पुण्य क्षीण</div>
+    <div class="ddeva">पुण्य क्षीण · merit lost</div>
     <div class="deathsub" id="deathsub"></div>
-    <div class="lmerit"><span class="deva">पुण्य</span><span class="mn" id="deathmerit">−0 XP</span><span class="ml">merit lost ·<br>every miss teaches</span></div>
+    <div class="lmerit"><span class="deva">Merit</span><span class="mn" id="deathmerit">−0 XP</span><span class="ml">merit lost ·<br>every miss teaches</span></div>
     <div class="dnote">Type your next answer yourself to reclaim your merit.</div>
     <button onclick="dismissDeath()">Continue</button>
   </div>
@@ -3125,9 +3144,9 @@ body.reduce-motion .atl-glow{animation:none}
 <div id="ceremony"><div class="cerbox">
   <svg class="rays" viewBox="0 0 200 200" fill="none"><g id="ceremonyrays" stroke="#f7d98a" stroke-width=".7"></g></svg>
   <div class="ccontent bloom">
-    <div class="ce">◆ Ascension · siddhi</div>
+    <div class="ce">◆ Level up</div>
     <div class="clvl" id="cerlvl">RANK</div>
-    <div class="cdeva">दीप प्रज्वलित — एक और दीया जला</div>
+    <div class="cdeva">दीप प्रज्वलित · another lamp is lit</div>
     <div class="ctitle" id="certitle">You are now <b>—</b></div>
   </div>
   <svg class="diya d1" width="46" height="34" viewBox="0 0 46 34"><path d="M4 20 Q23 34 42 20 L38 24 Q23 30 8 24 Z" fill="#b8862f"/><ellipse cx="23" cy="20" rx="20" ry="6" fill="#3a2f26"/><g class="flick"><path d="M23 4 C27 12 25 17 23 18 C21 17 19 12 23 4Z" fill="#f7d98a"/></g></svg>
@@ -3851,6 +3870,7 @@ function askSelection(){
 function ekMobile(){ return window.matchMedia('(max-width:900px)').matches; }
 function toggleEditor(){
   document.getElementById('edtoggle').classList.remove('pulse');
+  setTimeout(()=>{ const b=document.getElementById('edtoggle'); b.setAttribute('aria-pressed', b.classList.contains('on')?'true':'false'); });
   if(ekMobile()){
     // slide-over: reveal the near-fullscreen editor/canvas over the conversation
     const open=document.body.classList.toggle('ed-open');
@@ -4241,7 +4261,8 @@ function setHud(s){const pct=(s.xp%100)/100, next=s.level+1;
    "<span class='flame' title='Streak: days in a row you have practised'><svg width='11' height='14' viewBox='0 0 46 58' style='vertical-align:-2px'><path d='M23 4 C31 18 40 22 38 36 C37 49 30 54 23 54 C16 54 8 48 8 36 C8 27 16 24 18 14 C22 20 20 26 24 30 C28 24 24 16 23 4Z' fill='#e7b64b'/></svg> <b>"+s.streak+"</b>-day streak</span>"+
    "<span class='rank' title='Your rank'>"+rank(s.level)+"</span>"+
    "<span class='prog' title='Practice earns points (XP); every 100 XP is a new level'>Level <b>"+s.level+"</b> · <b>"+Math.round(pct*100)+"%</b> to level "+next+"</span>";}
-function refreshHud(){ fetch('/api/stats').then(r=>r.json()).then(s=>{ window._lastStats=s; setHud(s); celebrate(s); }).catch(()=>{}); }
+function refreshHud(){ fetch('/api/stats').then(r=>r.json()).then(s=>{ window._lastStats=s; setHud(s); celebrate(s);
+  const rt=document.getElementById('railtitle'); if(rt && s.level) rt.textContent='Level '+s.level+' · '+rank(s.level); }).catch(()=>{}); }
 // Runs after every turn: once onboarding has really completed, unlock what needs a known level.
 function recheckFirstRun(){ if(!window._firstRun) return;
   fetch('/api/config').then(r=>r.json()).then(c=>{ if(!c.first_run){ window._firstRun=false;
@@ -4275,6 +4296,20 @@ function maybeStartTour(){
   let pending=false; try{ pending=localStorage.getItem('ek_tour_pending')==='1'; }catch(e){}
   if(pending) setTimeout(startTour, 600);   // let the map draw first
 }
+// The Ekalavya story (/story) in a full-screen frame: once per browser on first entry, any time from ? Help.
+function playStory(){
+  if(document.getElementById('storyov')) return;
+  const ov=document.createElement('div'); ov.id='storyov';
+  ov.innerHTML='<iframe src="/story?embed=1" aria-label="The story of Ekalavya"></iframe>';
+  document.body.appendChild(ov);
+  const f=ov.querySelector('iframe'); f.onload=()=>{ try{ f.contentWindow.focus(); }catch(_){} };
+}
+window.addEventListener('message',e=>{
+  if(e.origin!==location.origin || !e.data || e.data.ek!=='story-done') return;
+  try{ localStorage.setItem('ek_story_seen','1'); }catch(_){}
+  const ov=document.getElementById('storyov'); if(ov) ov.remove();
+});
+try{ if(localStorage.getItem('ek_story_seen')!=='1') playStory(); }catch(_){}
 function startTour(){
   try{ localStorage.removeItem('ek_tour_pending'); localStorage.setItem('ek_tour_seen','1'); }catch(e){}
   document.querySelectorAll('.helpbtn').forEach(b=>b.classList.remove('pulse'));
@@ -4321,7 +4356,8 @@ function openGuide(){
       '<h2>How to use Ekalavya</h2>'+
       '<p class="gd-lead">Ekalavya is your tutor. It teaches, then tests you, and remembers what you know. '+
       'You can also just ask it in the chat, for example “what does the Gauntlet do?”</p>'+
-      '<button class="gd-tour" onclick="closeGuide();showView(\'tree\');setTimeout(startTour,400)">▶ Replay the tour</button>'+
+      '<button class="gd-tour" onclick="closeGuide();showView(\'tree\');setTimeout(startTour,400)">▶ Replay the tour</button> '+
+      '<button class="gd-tour" onclick="closeGuide();playStory()">◈ The story of Ekalavya</button>'+
       '<h3>Sections</h3>'+
       row('Arena (Practice on phones)','Where you train: chat with Ekalavya, write code, answer drills.')+
       row('New session','Start fresh by picking a topic from your map or a mode.')+
@@ -4533,7 +4569,42 @@ function renderMd(text){
     } else if(!c.className.includes('language-scene')){ try{hljs.highlightElement(c);}catch(e){} }
   });
   typesetMath(tmp);  // render any LaTeX before returning the HTML
-  return tmp.innerHTML;
+  // [[show:editor]] etc. → a "Show me" button that highlights that part of the screen (outside code only)
+  return tmp.innerHTML.split(/(<code[\s\S]*?<\/code>)/).map((part,i)=> i%2 ? part :
+    part.replace(/\[\[show:([a-z]+)\]\]/g,(m,k)=> SHOW_ME[k]
+      ? "<button type='button' class='showme' onclick=\"showMe('"+k+"')\">☞ Show me: "+SHOW_ME[k][1]+"</button>" : '')).join('');
+}
+// Parts of the screen the tutor can point at with [[show:name]]: [selector, label, what it is for].
+const _NAV=r=>'#prail [data-rail="'+r+'"], #mnav [data-rail="'+r+'"]';
+const SHOW_ME={
+  editor:['#editor','the code editor','Write your code here, not in the chat. It colours the code and keeps the indentation.'],
+  run:['.edtoolbar .run','▶ Run','Runs your code and shows the output, or the error, just below. Fix and Run again.'],
+  submit:['.edtoolbar .submit','✓ Submit code','When your code works, this sends it to Ekalavya to be graded.'],
+  mode:['.hdr-mode, .modelaunch','the mode picker','Choose the kind of session: daily practice, a mock interview, rapid recall and more.'],
+  chat:['#chatin','the chat box','Type your answers and questions here.'],
+  attach:['#attachbtn','📎 Attach','Attach a PDF, notes, code, data or a picture for Ekalavya to read.'],
+  newsession:['#prail .rail-new','New session','Start a fresh session on a topic or in a mode.'],
+  chats:['#prail .rail-chats, #chatsbtn','Chats','Your past sessions. Open one to carry on where you left off.'],
+  map:[_NAV('tree'),'the Forest Map','Every topic from your setup. Trees grow as you master them.'],
+  library:[_NAV('library'),'the Library','Lessons, code, diagrams and scenes Ekalavya made for you are saved here.'],
+  priorities:[_NAV('priorities'),'Priorities','Choose which topics to work on now, next and later.'],
+  overview:[_NAV('prog'),'Overview','Your level, streak, goals and how much you have improved.'],
+  settings:[_NAV('settings'),'Settings','AI provider, reminders and other preferences.'],
+  help:['.helpbtn','? Help','Replay the tour or read the guide to every button and mode.'],
+};
+function showMe(k){
+  const t=SHOW_ME[k]; if(!t) return;
+  const inPane=['editor','run','submit'].includes(k);
+  if(inPane){
+    if(ekMobile()){ document.body.classList.add('ed-open'); document.getElementById('edtoggle').classList.add('on'); }
+    else if(document.getElementById('practice').classList.contains('nocode')) toggleEditor();
+    document.getElementById('edtoggle').classList.remove('pulse'); showPane('editor');
+  }
+  setTimeout(()=>{   // after the pane has opened, highlight the element (or show a card if it is off-screen)
+    const node=_visible(t[0]), pop={title:t[1].charAt(0).toUpperCase()+t[1].slice(1),description:t[2]};
+    window.driver.js.driver({popoverClass:'ek-tour',showButtons:['close']})
+      .highlight(node?{element:node,popover:pop}:{popover:pop});
+  }, inPane?350:0);
 }
 
 function prettyTool(name){
@@ -4921,9 +4992,9 @@ function showThreshold(){
   log.insertAdjacentHTML('afterbegin',
     "<div class='onb-threshold' id='onbthreshold'>"+
     "<div class='onb-eye'>◆ Cross the threshold</div>"+
-    "<div class='onb-h'>You stand at the forest's edge, <span class='em'>unnamed</span>.</div>"+
-    "<div class='onb-deva'>प्रवेश · the entering</div>"+
-    "<div class='onb-sub'>Before the guru of stone can teach you, it must learn who you are — your goal, your ground, your honest edge. Answer a few questions. Nothing here is a test.</div>"+
+    "<div class='onb-h'>You stand at the <span class='em'>forest's edge</span>.</div>"+
+    "<div class='onb-deva'>प्रवेश · welcome</div>"+
+    "<div class='onb-sub'>Before Ekalavya can teach you, it needs to know you: your goal, what you already know, and where you get stuck. Answer a few questions. Nothing here is a test.</div>"+
     "<div class='onb-steps'><i class='on'></i><i></i><i></i><i></i><i></i></div></div>");
 }
 function uploadResume(){
@@ -5257,6 +5328,8 @@ function deleteChat(id, title){
 
 // render the provider chip as a compact label (verbose "rotates across N" → tooltip only)
 function setWho(c){
+  const rn=document.getElementById('railname');
+  if(rn){ const local=(c.email||'').split('@')[0]; rn.textContent=local||'You'; rn.title=c.email||''; }
   const ae=document.getElementById('am_email'); if(ae) ae.textContent=c.email||'(local session)';
   const el=document.getElementById('who'); if(!el) return;
   if(!c.configured){ el.textContent='no provider key'; el.title='no provider key set'; return; }
@@ -5885,7 +5958,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
   <!-- thin brand bar; "Log in" scrolls to the auth card over the same scene -->
   <div class="land-nav">
     <div class="brand"><svg width="22" height="26" viewBox="0 0 58 76"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="3.4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.4"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2" stroke-linecap="round"/></svg> EKALAVYA</div>
-    <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a></div>
+    <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a><a href="/story" style="color:inherit;text-decoration:none">The Story</a></div>
     <span style="flex:1"></span>
     <a class="btn btn-ghost" style="padding:9px 18px" href="#auth">Log in</a>
   </div>
@@ -6026,7 +6099,7 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <div class="landing">
   <div class="land-nav">
     <div class="brand"><svg width="22" height="26" viewBox="0 0 58 76"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="3.4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.4"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2" stroke-linecap="round"/></svg> EKALAVYA</div>
-    <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about#loop" style="color:inherit;text-decoration:none">Skill Forest</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a></div>
+    <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about#loop" style="color:inherit;text-decoration:none">Skill Forest</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a><a href="/story" style="color:inherit;text-decoration:none">The Story</a></div>
     <span style="flex:1"></span>
     <a class="btn btn-ghost" style="padding:9px 18px" href="/login">Log in</a>
     <a class="btn btn-stone" style="padding:9px 20px" href="/signup">Begin your svādhyāya</a>

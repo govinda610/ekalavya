@@ -117,6 +117,7 @@ def test_3d_card_with_formula_fits_the_frame_so_the_caption_is_visible():
             pytest.skip("chrome not available")
         try:
             page = browser.new_page(viewport={"width": scene_export.LAYOUT[0], "height": scene_export.LAYOUT[1]})
+            page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
             page.goto(server.url)
             page.wait_for_function("window.__ready === true", timeout=30000)
             page.add_style_tag(content=scene_export.VIDEO_CSS)

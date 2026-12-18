@@ -47,6 +47,7 @@ def test_every_example_moves(server):
             pytest.skip("chrome not available")
         for name in names:
             page = browser.new_page(viewport={"width": 900, "height": 700})
+            page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
             page.goto(f"{server}/static/scenes/preview.html?still#{name}")
             page.wait_for_function("window.player", timeout=15000)
             dur = page.evaluate("window.player.duration")
@@ -70,6 +71,7 @@ def test_3d_labels_follow_shapes_and_pan_is_off(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         page.goto(f"{server}/static/scenes/preview.html?still#11_vectors_3d")
         page.wait_for_function("window.player", timeout=15000)
         page.wait_for_timeout(2500)
@@ -101,6 +103,7 @@ def test_slider_box_clamps_and_slider_only_scene_hides_transport(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         page = browser.new_page(viewport={"width": 1000, "height": 760})
+        page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         page.goto(f"{server}/static/scenes/preview.html?still#12_surface_slider")
         page.wait_for_function("window.player", timeout=15000)
         page.wait_for_timeout(1500)
@@ -112,6 +115,7 @@ def test_slider_box_clamps_and_slider_only_scene_hides_transport(server):
         top = float(page.locator(".ek-slider input[type=range]").first.get_attribute("max"))
         assert float(box.input_value()) == top, "typed value should clamp to the slider max"
         page = browser.new_page(viewport={"width": 1000, "height": 760})
+        page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         page.goto(f"{server}/static/scenes/preview.html?still#06_bfs")
         page.wait_for_function("window.player", timeout=15000)
         assert page.locator(".ek-transport").first.is_visible(), "stepped scene keeps its transport"
@@ -135,6 +139,7 @@ def test_selfcheck_note_keeps_a_live_scene(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         page.route("**/api/selfcheck", lambda r: r.fulfill(json={"note": "\n\n> Self-check: test note."}))
         page.goto(server + "/")
         page.wait_for_function("typeof maybeSelfcheck === 'function' && typeof hydrateScenes === 'function'")
@@ -157,6 +162,7 @@ def test_reopened_chat_shows_its_own_mode(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         page.route("**/api/chats/t-mock", lambda r: r.fulfill(json={"mode": "mock", "transcript": []}))
         page.goto(server + "/")
         page.wait_for_function("typeof openChat === 'function'")
@@ -179,6 +185,7 @@ def test_scene_opens_in_canvas_unless_learner_is_coding(server):
         except Exception:  # noqa: BLE001 - no browser installed
             pytest.skip("chrome not available")
         page = browser.new_page(viewport={"width": 1200, "height": 800})
+        page.add_init_script("localStorage.setItem('ek_story_seen','1')")  # skip the first-visit story cutscene
         page.route("**/api/artifacts", lambda r: r.fulfill(json=library))
         page.route("**/api/scenes/saved*", lambda r: r.fulfill(json={"id": 7}))
         page.goto(server + "/")
