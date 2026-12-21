@@ -140,19 +140,21 @@ def prepare(n: int = 10, mode: str = "mixed", model=None, fetch=None) -> int:
     from .path_rank import ranked
 
     made = tried = 0
-    for it in ranked(limit=n * 3, mode=mode):
+    videos_blocked = False
+    for it in ranked(limit=n * 6, mode=mode):
         if made >= n:
             break
-        if it.get("card"):
+        if it.get("card") or (videos_blocked and it["kind"] == "video"):
             continue
-        if tried and fetch is None:
+        if tried and fetch is None and it["kind"] == "video":
             time.sleep(SPACING)
         tried += 1
         try:
             if make_card(it["id"], model=model, fetch=fetch):
                 made += 1
         except RateLimited:
-            break                                       # the source is blocking us: stop until next run
+            videos_blocked = True       # YouTube is refusing transcripts: skip videos, keep making
+                                        # cards for papers and posts, which carry their own text
     return made
 
 

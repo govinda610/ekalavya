@@ -551,3 +551,25 @@ def test_a_cut_off_answer_keeps_the_items_it_finished(home):
             return SimpleNamespace(content=cut)
     out = path_classify.classify_pending(max_calls=1, model=Truncated())
     assert out["classified"] == 2 and out["pending"] == 1
+
+
+def test_a_youtube_block_still_lets_papers_get_cards(home):
+    from eklavya import path, path_cards
+    from eklavya.db import connect
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [("v", "A video", ["Transformers"], [], {"url": "https://youtu.be/v", "minutes": 5})])
+    psrc = path.add_source("arxiv_query", "looped transformers")
+    path.add_items(psrc["id"], [{"kind": "paper", "external_id": "2604.1", "title": "Looped depth",
+                                 "body": "Looping a transformer's layers lets it think longer. " * 10}])
+    conn = connect()
+    conn.execute("UPDATE path_items SET pillars = ?, classified_at = '2026-12-22' WHERE kind = 'paper'", ('["Transformers"]',))
+    conn.commit()
+    conn.close()
+
+    def blocked(url):
+        raise RuntimeError("YouTube is blocking requests from your IP")
+    card = {"hook": "Think longer by looping", "idea": "Reuse layers.", "clip": None,
+            "check": {"q": "What does looping add?", "options": ["Depth", "Width", "Data", "Heads"], "answer": 0}}
+    assert path_cards.prepare(n=2, model=_card_model(card), fetch=blocked) == 1
