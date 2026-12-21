@@ -363,6 +363,62 @@ def reminders(
         console.print(f"{who}: {outcome}")
 
 
+@app.command("path-import")
+def path_import(
+    youtube: list[Path] = typer.Option([], "--youtube", help="a playlist read with `yt-dlp --flat-playlist -J URL` (repeatable)"),
+    projects: Path = typer.Option(None, "--projects", help="scan.json from the cross-agent project scan"),
+    ranked: str = typer.Option("", "--ranked", help="your projects in priority order, comma-separated"),
+    flag: str = typer.Option("", "--flag", help="channels to flag, comma-separated (e.g. 3Blue1Brown,Andrej Karpathy)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="show what would be imported; change nothing"),
+) -> None:
+    """Load what you already have into your Path: saved YouTube playlists and your projects."""
+    import json as _json
+
+    from . import path
+
+    flagged = {f.strip() for f in flag.split(",") if f.strip()}
+    order = [r.strip() for r in ranked.split(",") if r.strip()]
+    if dry_run:
+        seen = set()
+        for f in youtube:
+            d = _json.loads(f.read_text())
+            ids = {e["id"] for e in d.get("entries") or [] if e and e.get("id")}
+            console.print(f"{d.get('title') or f.name}: {len(ids)} videos, {len(ids - seen)} not in an earlier file")
+            seen |= ids
+        console.print(f"[b]{len(seen)}[/b] unique videos in all")
+        if projects:
+            scan = _json.loads(projects.read_text())
+            keep = [n for n, r in scan.items() if not n.startswith("(") and (n in order or (r.get("d90") or 0) >= 2)]
+            console.print(f"{len(set(keep) | set(order))} projects; ranked: {', '.join(order) or 'none'}")
+        return
+    for f in youtube:
+        src, added = path.import_ytdlp_playlist(_json.loads(f.read_text()), flagged_authors=flagged)
+        console.print(f"{src['label']}: {added} new videos")
+    if projects:
+        n = path.import_project_scan(_json.loads(projects.read_text()), ranked=order)
+        console.print(f"{n} projects saved")
+    c = path.item_counts()
+    console.print(f"Path now holds {c['total']} items; {c['unclassified']} still to classify.")
+
+
+@app.command("path-classify")
+def path_classify_cmd(
+    max_calls: int = typer.Option(None, "--max-calls", help="stop after this many model calls"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="only say how many items and calls it would take"),
+) -> None:
+    """Sort new Path items into your skill map (each item is read once, 25 per model call)."""
+    from . import path_classify
+
+    n, calls = path_classify.pending_count(), path_classify.calls_needed()
+    console.print(f"{n} items to classify: {calls} model call{'s' if calls != 1 else ''}"
+                  + (f" (capped at {max_calls})" if max_calls is not None and max_calls < calls else ""))
+    if dry_run or not n:
+        return
+    out = path_classify.classify_pending(max_calls=max_calls)
+    console.print(f"classified {out['classified']} in {out['calls']} calls; {out['pending']} left"
+                  + (f" ({out['stopped']})" if out["stopped"] else ""))
+
+
 @app.command()
 def tui(
     minutes: int = typer.Option(30, help="how long you have today"),

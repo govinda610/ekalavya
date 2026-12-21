@@ -15,6 +15,8 @@ from . import config
 # whether weekends are skipped.
 EMAIL_FREQUENCIES = {"daily": 1, "weekdays": 1, "every2": 2, "every3": 3, "weekly": 7}
 EMAIL_KINDS = ("reviews", "quiet")
+# need: what my projects need and where I'm weak, first; course: work through series in order.
+LEARNING_MODES = ("need", "course", "mixed")
 
 # provider defaults to None → "use the env default / auto-pick" (providers.pick).
 _DEFAULTS = {
@@ -29,6 +31,7 @@ _DEFAULTS = {
     "email_hour": 9,             # the hour (0-23, the learner's own time) the email goes out
     "email_kinds": {"reviews": True, "quiet": True},  # what the one email may contain
     "email_asked": False,        # the one-time "want a nudge?" question has been answered
+    "learning_mode": "mixed",    # how the Path orders things: one of LEARNING_MODES
     "timezone": None,            # the learner's IANA zone (the web app sends the browser's)
 }
 
@@ -70,6 +73,8 @@ def update(**changes) -> dict:
                 data[key] = str(changes[key]).strip()[:200] or None
             elif key in ("death_on_cheat", "reduced_motion", "guru_voice", "review_emails", "email_asked"):
                 data[key] = bool(changes[key])
+            elif key == "learning_mode" and changes[key] in LEARNING_MODES:
+                data[key] = changes[key]
             elif key == "email_frequency" and changes[key] in EMAIL_FREQUENCIES:
                 data[key] = changes[key]
             elif key == "email_hour" and str(changes[key]).isdigit() and 0 <= int(changes[key]) <= 23:
