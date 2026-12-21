@@ -412,6 +412,10 @@ def create_app():
             provider=body.get("provider"),
             model=body.get("model"),
             review_emails=body.get("review_emails"),
+            email_frequency=body.get("email_frequency"),
+            email_hour=body.get("email_hour"),
+            email_kinds=body.get("email_kinds"),
+            email_asked=body.get("email_asked"),
             timezone=body.get("timezone"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
@@ -3302,6 +3306,47 @@ function saveSetting(patch){
 function modelOpts(models,active){
   return (models||[]).map(m=>"<option value=\""+esc(m)+"\""+(m===active?" selected":"")+">"+esc(m)+"</option>").join('');
 }
+// Reminder emails: one email that bundles what is due, at the learner's own hour and frequency.
+const EMAIL_FREQS=[['daily','Every day'],['weekdays','Weekdays only'],['every2','Every 2 days'],['every3','Every 3 days'],['weekly','Once a week']];
+const EMAIL_KINDS=[['reviews','Reviews due','The concepts you are about to forget, most overdue first.'],
+  ['quiet','Gone quiet','One note if you have not practised for 4 days. Never repeated for the same break.']];
+function hourLabel(h){ return (h%12||12)+':00 '+(h<12?'am':'pm'); }
+function emailSettingsRows(s,tog){
+  const k=s.email_kinds||{}, on=!!s.review_emails;
+  const freq=EMAIL_FREQS.map(f=>"<option value='"+f[0]+"'"+(f[0]===s.email_frequency?" selected":"")+">"+f[1]+"</option>").join('');
+  let hours=''; for(let h=0;h<24;h++) hours+="<option value='"+h+"'"+(h===s.email_hour?" selected":"")+">"+hourLabel(h)+"</option>";
+  return "<div class='setrow' id='sr-remind'><div class='si'><div class='st'>Reminder emails</div><div class='sd'>One short email that bundles what is due. Never more than one a day, none if you already practised that day, and every email has a one-click unsubscribe.</div></div>"+tog(on,false)+"</div>"+
+    "<div class='setrow sr-email-sub'"+(on?"":" hidden")+"><div class='si'><div class='st'>How often</div><div class='sd'>Sent at this hour in your own timezone.</div></div>"+
+    "<span><select id='emailfreq'>"+freq+"</select> <select id='emailhour'>"+hours+"</select></span></div>"+
+    EMAIL_KINDS.map(x=>"<div class='setrow sr-email-sub' id='sr-ek-"+x[0]+"'"+(on?"":" hidden")+"><div class='si'><div class='st'>"+x[1]+"</div><div class='sd'>"+x[2]+"</div></div>"+tog(k[x[0]]!==false,false)+"</div>").join('');
+}
+function wireEmailSettings(wire){
+  const subs=()=>document.querySelectorAll('.sr-email-sub');
+  wire('#sr-remind','review_emails',on=>{ subs().forEach(r=>r.hidden=!on); saveSetting({email_asked:true}); });
+  document.getElementById('emailfreq').onchange=e=>saveSetting({email_frequency:e.target.value});
+  document.getElementById('emailhour').onchange=e=>saveSetting({email_hour:+e.target.value});
+  EMAIL_KINDS.forEach(x=>{ const t=document.querySelector('#sr-ek-'+x[0]+' .toggle');
+    const flip=()=>{ const on=!t.classList.contains('on'); t.classList.toggle('on',on); t.setAttribute('aria-checked',on);
+      saveSetting({email_kinds:{[x[0]]:on}}); };
+    t.onclick=flip; t.onkeydown=e=>{ if(e.key===' '||e.key==='Enter'){e.preventDefault();flip();} }; });
+}
+// Asked once, right after onboarding: "Want a nudge by email? How often?"
+function addEmailAskCard(){
+  fetch('/api/settings').then(r=>r.json()).then(s=>{
+    if(!s.email_available || s.email_asked) return;
+    const d=el('forestready emailask');
+    d.innerHTML='<div class="fr-t">Want a nudge by email?</div>'+
+      '<div class="fr-d">One short email when reviews are due or you have gone quiet, at 9 am your time. Change it or turn it off any time in Settings.</div>'+
+      EMAIL_FREQS.filter(f=>f[0]!=='every2').map(f=>'<button type="button" data-f="'+f[0]+'">'+f[1]+'</button> ').join('')+
+      '<button type="button" class="ghost" data-f="">No thanks</button>';
+    d.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+      const f=b.dataset.f;
+      saveSetting(f?{review_emails:true,email_frequency:f,email_asked:true}:{review_emails:false,email_asked:true}).then(()=>{
+        d.innerHTML='<div class="fr-d">'+(f?'Done: reminder emails are on ('+EMAIL_FREQS.find(x=>x[0]===f)[1].toLowerCase()+').':'No emails. You can turn them on in Settings.')+'</div>'; });
+    });
+    document.getElementById('log').appendChild(d); scroll();
+  }).catch(()=>{});
+}
 function loadSettings(){
   fetch('/api/settings').then(r=>r.json()).then(s=>{
     applyReducedMotion(s.reduced_motion);
@@ -3317,7 +3362,7 @@ function loadSettings(){
      "<div class='setrow' id='sr-cheat'><div class='si'><div class='st'>Cheat penalty</div><div class='sd'>Paste a full solution and the round is lost — merit drops, the streak breaks. Type it yourself to reclaim.</div></div>"+tog(s.death_on_cheat,true)+"</div>"+
      "<div class='setrow' id='sr-motion'><div class='si'><div class='st'>Reduced motion</div><div class='sd'>Stills the ceremony, bloom, and flame animations. Respects your OS setting by default.</div></div>"+tog(s.reduced_motion,false)+"</div>"+
      "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>Stone guru (stern, epic) vs. plain mentor. Same grading either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
-     (s.email_available?"<div class='setrow' id='sr-remind'><div class='si'><div class='st'>Review reminders by email</div><div class='sd'>One short email on days you have reviews due: at most one a day, none if you already practised that day. Every email has a one-click unsubscribe.</div></div>"+tog(s.review_emails,false)+"</div>":"")+
+     (s.email_available?emailSettingsRows(s,tog):"")+
      "<div class='setrow' id='sr-prov'><div class='si'><div class='st'>Provider</div><div class='sd'>Which model powers the tutor. Only providers with a key set are selectable.</div></div>"+
      "<select id='provselect'>"+provOpts+"</select></div>"+
      "<div class='setrow' id='sr-model'"+(s.active_provider==='auto'?" hidden":"")+"><div class='si'><div class='st'>Model</div><div class='sd'>Listed from the provider when it offers a list, otherwise a built-in set.</div></div>"+
@@ -3337,7 +3382,7 @@ function loadSettings(){
     wire('#sr-cheat','death_on_cheat',on=>{ deathOnCheat=on; updatePenaltyBtn(); });
     wire('#sr-motion','reduced_motion',on=>applyReducedMotion(on));
     wire('#sr-voice','guru_voice');
-    if(s.email_available) wire('#sr-remind','review_emails');
+    if(s.email_available) wireEmailSettings(wire);
     const modelRow=document.getElementById('sr-model'), modelSel=document.getElementById('modelselect');
     const refreshWho=()=>fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
     document.getElementById('provselect').onchange=e=>{
@@ -4267,7 +4312,7 @@ function refreshHud(){ fetch('/api/stats').then(r=>r.json()).then(s=>{ window._l
 function recheckFirstRun(){ if(!window._firstRun) return;
   fetch('/api/config').then(r=>r.json()).then(c=>{ if(!c.first_run){ window._firstRun=false;
     if(document.getElementById('arenawelcome')) showWelcome();
-    addForestReadyCard(); } }).catch(()=>{}); }
+    addForestReadyCard(); addEmailAskCard(); } }).catch(()=>{}); }
 
 /* ===== after setup: point at the Forest Map, then a one-time guided tour =====
    The card is added by the app the moment onboarding completes, so it never depends on the

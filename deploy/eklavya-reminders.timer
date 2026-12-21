@@ -1,12 +1,12 @@
-# Daily at 03:30 UTC (09:00 in India). Persistent: a run missed while the box was down
-# happens at the next boot. Each learner still gets at most one email a day.
+# Every hour at :05. Each learner is emailed at their own chosen hour, in their timezone,
+# at their chosen frequency, and never twice a day. Persistent: a missed run happens at boot.
 [Unit]
-Description=Daily Ekalavya review reminders
+Description=Hourly check for Ekalavya reminder emails
 
 [Timer]
-OnCalendar=*-*-* 03:30:00 UTC
+OnCalendar=*-*-* *:05:00 UTC
 Persistent=true
-RandomizedDelaySec=300
+RandomizedDelaySec=120
 
 [Install]
 WantedBy=timers.target
