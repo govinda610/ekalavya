@@ -65,8 +65,9 @@ def _series_next(conn) -> set[int]:
     return nxt
 
 
-def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None) -> list[dict]:
-    """The top `limit` items with their score and the reasons behind it."""
+def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pillar: str | None = None) -> list[dict]:
+    """The top `limit` items with their score and the reasons behind it (only those teaching
+    `pillar`, when given: what a Forest grove shows under "Learn it from what you follow")."""
     w = MODE_WEIGHTS.get(mode, MODE_WEIGHTS["mixed"])
     now = now or datetime.now(timezone.utc)
     conn = _conn()
@@ -84,6 +85,8 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None) ->
     out = []
     for it in rows:
         pillars, projects = json.loads(it["pillars"] or "[]"), json.loads(it["projects"] or "[]")
+        if pillar is not None and pillar not in pillars:
+            continue
         if not pillars and not projects:
             continue                                     # learning, but nothing of yours it serves
         score, why = 0.0, []
@@ -134,3 +137,14 @@ def _varied(items: list[dict], limit: int, same_project: float = 1.5, same_autho
         if best["author"]:
             used_author[best["author"]] = used_author.get(best["author"], 0) + 1
     return picked
+
+
+def pillar_counts(pillar: str) -> dict:
+    """How many Path items teach `pillar`, and how many of those the learner has proved."""
+    conn = _conn()
+    try:
+        rows = conn.execute("SELECT status FROM path_items, json_each(path_items.pillars) j "
+                            "WHERE j.value = ?", (pillar,)).fetchall()
+    finally:
+        conn.close()
+    return {"total": sum(r["status"] != "skipped" for r in rows), "proved": sum(r["status"] == "proved" for r in rows)}

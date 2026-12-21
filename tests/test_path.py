@@ -573,3 +573,64 @@ def test_a_youtube_block_still_lets_papers_get_cards(home):
     card = {"hook": "Think longer by looping", "idea": "Reuse layers.", "clip": None,
             "check": {"q": "What does looping add?", "options": ["Depth", "Width", "Data", "Heads"], "answer": 0}}
     assert path_cards.prepare(n=2, model=_card_model(card), fetch=blocked) == 1
+
+
+def test_a_forest_grove_lists_what_teaches_it(home):
+    from eklavya import path, path_rank
+
+    _pillars("Transformers", "Web Dev")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [("a", "Attention, visually", ["Transformers"], [], {}),
+                            ("b", "CSS tricks", ["Web Dev"], [], {}),
+                            ("c", "MoE explained", ["Transformers", "Web Dev"], [], {})])
+    only = [t["title"] for t in path_rank.ranked(limit=10, pillar="Transformers")]
+    assert sorted(only) == ["Attention, visually", "MoE explained"]
+    from eklavya.db import connect
+    conn = connect()
+    conn.execute("UPDATE path_items SET status = 'proved' WHERE external_id = 'a'")
+    conn.commit()
+    conn.close()
+    assert path_rank.pillar_counts("Transformers") == {"total": 2, "proved": 1}
+
+
+def test_grove_and_feed_api_open_a_chosen_card_first(monkeypatch):
+    import json
+
+    from eklavya import auth, config
+    from eklavya.webapp import create_app
+
+    root = Path(tempfile.mkdtemp(prefix="eklavya-grove-"))
+    monkeypatch.setenv("EKLAVYA_DATA_ROOT", str(root))
+    monkeypatch.setenv("EKLAVYA_SECRET_KEY", "test-secret-please-ignore-0123456789abcdef")
+    monkeypatch.setenv("EKLAVYA_INSECURE_COOKIES", "1")
+    monkeypatch.setattr(config, "DEPLOYED", True)
+    auth._fails.clear()
+    client = TestClient(create_app())
+    client.post("/signup", data={"email": "g@example.com", "password": "passwordlong1"}, follow_redirects=False)
+    auth.approve_user("g@example.com")
+    uid = auth.get_user_by_email("g@example.com")["id"]
+    client.post("/login", data={"email": "g@example.com", "password": "passwordlong1"})
+    token = config._current_home.set(config.user_home(uid))
+    try:
+        from eklavya.db import init_db
+        config.ensure_home()
+        init_db()
+        _pillars("Transformers")
+        from eklavya import path
+        src = path.add_source("youtube_playlist", "PL1")
+        card = json.dumps({"hook": "h", "idea": "i", "clip": None,
+                           "check": {"q": "q", "options": ["a", "b"], "answer": 0, "explain": ""}})
+        _classified(src["id"], [(f"v{i}", f"Video {i}", ["Transformers"], [], {}) for i in range(5)])
+        from eklavya.db import connect
+        conn = connect()
+        conn.execute("UPDATE path_items SET card = ?", (card,))
+        last = conn.execute("SELECT MAX(id) FROM path_items").fetchone()[0]
+        conn.commit()
+        conn.close()
+    finally:
+        config._current_home.reset(token)
+    g = client.get("/api/path/pillar?name=Transformers").json()
+    assert g["total"] == 5 and len(g["items"]) == 4 and g["items"][0]["has_card"]
+    feed = client.get(f"/api/feed?n=3&first={last}").json()
+    assert feed["cards"][0]["id"] == last and "from your Forest" in feed["cards"][0]["why"]
+    auth._fails.clear()
