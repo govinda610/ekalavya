@@ -416,6 +416,7 @@ def create_app():
             email_hour=body.get("email_hour"),
             email_kinds=body.get("email_kinds"),
             email_asked=body.get("email_asked"),
+            learning_mode=body.get("learning_mode"),
             timezone=body.get("timezone"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
@@ -767,6 +768,42 @@ def create_app():
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         return {"pillars": priorities.list_priorities()}
+
+    # --- the Path: sources the learner follows, their items, and the learner's projects ---
+    @app.get("/api/path")
+    def path_get() -> dict:
+        from . import path, settings
+        return {"sources": path.list_sources(), "projects": path.list_projects(),
+                "items": path.item_counts(), "mode": settings.get_all()["learning_mode"],
+                "source_kinds": list(path.SOURCE_KINDS)}
+
+    @app.post("/api/path/sources")
+    def path_add_source(payload: dict) -> dict:
+        from fastapi import HTTPException
+
+        from . import path
+        try:
+            return path.add_source(str(payload.get("kind") or ""), str(payload.get("ref") or ""),
+                                   str(payload.get("label") or ""), flagged=bool(payload.get("flagged")))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.post("/api/path/sources/{source_id}/active")
+    def path_source_active(source_id: int, payload: dict) -> dict:
+        from . import path
+        path.set_source_active(source_id, bool(payload.get("active")))
+        return {"ok": True}
+
+    @app.post("/api/path/projects")
+    def path_save_projects(payload: dict) -> dict:
+        from fastapi import HTTPException
+
+        from . import path
+        try:
+            path.save_projects(list(payload.get("projects") or []))
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
+        return {"projects": path.list_projects()}
 
     @app.get("/api/leaderboard")
     def leaderboard_get(sort: str = "score", dir: str = "desc") -> dict:
