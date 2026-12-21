@@ -314,4 +314,38 @@ def test_settings_reject_bad_email_values(mu):
     out = _in_home(uid, lambda: settings.update(email_frequency="hourly", email_hour=40,
                                                 email_kinds={"spam": True, "quiet": False}))
     assert out["email_frequency"] == "daily" and out["email_hour"] == 9
-    assert out["email_kinds"] == {"reviews": True, "quiet": False}
+    assert out["email_kinds"] == {"reviews": True, "quiet": False, "next": True, "digest": True}
+
+
+
+def test_the_email_carries_the_path_and_a_weekly_digest(mu):
+    import json
+
+    from eklavya import path, settings
+    from eklavya.db import connect
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("pathy@example.com", due=())
+
+    def seed():
+        conn = connect()
+        conn.execute("INSERT OR IGNORE INTO pillars(name, seq) VALUES('Transformers', 0)")
+        conn.commit()
+        conn.close()
+        path.save_projects([{"name": "full_control", "rank": 1, "horizon": "now"}])
+        src = path.add_source("youtube_playlist", "PL1")
+        path.add_items(src["id"], [{"kind": "video", "external_id": "v1", "title": "Looped transformers", "minutes": 20}])
+        conn = connect()
+        conn.execute("UPDATE path_items SET pillars = ?, projects = ?, classified_at = '2026-12-05 00:00:00', "
+                     "created_at = '2026-12-05 00:00:00'", (json.dumps(["Transformers"]), json.dumps(["full_control"])))
+        conn.commit()
+        conn.close()
+        settings.update(email_kinds={"quiet": False})
+    _in_home(uid, seed)
+    out = dict(send_due_reminders(now=NOW))["p***@example.com"]
+    assert out.startswith("sent: Next on your Path: Looped transformers")
+    body = mu[-1].get_content()
+    assert "Next on your Path:" in body and "for full_control" in body and "/feed" in body
+    assert "Your week in the field" in body                                   # first digest goes out
+    later = dict(send_due_reminders(now=NOW + timedelta(days=1)))["p***@example.com"]
+    assert later.startswith("sent") and "week in the field" not in mu[-1].get_content()   # weekly, not daily

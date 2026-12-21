@@ -7,6 +7,8 @@ frequency (daily, weekdays, every 2 or 3 days, weekly), and never twice in a day
 out if they practised in the last 12 hours. What one email can carry, each with its own switch:
   - reviews: spaced reviews that are due
   - quiet:   "you haven't practised in N days" — once per lapse, never repeated
+  - next:    the next few things on their Path, and why each is there
+  - digest:  once a week, the best new items from what they follow, and what they proved
 Every email carries a one-click unsubscribe link that works without signing in.
 """
 
@@ -22,6 +24,7 @@ UNSUB_MAX_AGE = 60 * 24 * 3600   # links in old emails keep working for 60 days
 MIN_GAP = timedelta(hours=20)    # at most one reminder per day, with slack for timer drift
 RECENT_PRACTICE = timedelta(hours=12)
 QUIET_AFTER = timedelta(days=4)  # this long without practice earns one "gone quiet" note
+DIGEST_EVERY = timedelta(days=7)
 
 
 def _signer():
@@ -77,20 +80,78 @@ def _quiet_section(days: int) -> list[str]:
             f"Pick up where you left off: {_base_url()}/"]
 
 
-def compose(uid: str, queue: list[dict], quiet_days: int | None = None) -> tuple[str, str]:
-    """(subject, plain-text body) for one email: the due reviews and/or a gone-quiet note."""
+def _item_line(it: dict) -> str:
+    extra = ", ".join(x for x in (it.get("author"), f"{it['minutes']} min" if it.get("minutes") else "") if x)
+    why = f" — {', '.join(it['why'])}" if it.get("why") else ""
+    return f"  - {it['title']}" + (f" ({extra})" if extra else "") + why
+
+
+def _next_section(items: list[dict]) -> list[str]:
+    return (["Next on your Path:"] + [_item_line(i) for i in items] +
+            ["", f"Watch, then prove it in a tap: {_base_url()}/feed"])
+
+
+def _digest_section(digest: dict) -> list[str]:
+    lines = ["Your week in the field:"]
+    if digest["proved"]:
+        lines.append(f"  You proved {digest['proved']} idea{'s' if digest['proved'] != 1 else ''} this week.")
+    if digest["new"]:
+        lines.append("  Best new from what you follow:")
+        lines += ["  " + _item_line(i) for i in digest["new"]]
+    return lines + ["", f"All of it, as cards: {_base_url()}/feed"]
+
+
+def _path_next(n: int = 3) -> list[dict]:
+    """The top of the learner's Path; [] when they have none (never breaks the email)."""
+    try:
+        from . import path_rank, settings
+        return path_rank.ranked(limit=n, mode=settings.get_all()["learning_mode"])
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _week_digest(now: datetime) -> dict:
+    """What arrived in the last week (best first) and how many card checks were passed."""
+    try:
+        from . import path_rank, settings
+        from .db import connect
+        since = (now - DIGEST_EVERY).strftime("%Y-%m-%d %H:%M:%S")
+        ranked = path_rank.ranked(limit=200, mode=settings.get_all()["learning_mode"])
+        new = [i for i in ranked if (i.get("created_at") or "") >= since][:5]
+        conn = connect()
+        try:
+            proved = conn.execute("SELECT COUNT(*) FROM attempts WHERE answer_type = 'choice' AND correct = 1 "
+                                  "AND created_at >= ?", (since,)).fetchone()[0]
+        finally:
+            conn.close()
+        return {"new": new, "proved": proved}
+    except Exception:  # noqa: BLE001
+        return {"new": [], "proved": 0}
+
+
+def compose(uid: str, queue: list[dict], quiet_days: int | None = None,
+            next_items: list[dict] | None = None, digest: dict | None = None) -> tuple[str, str]:
+    """(subject, plain-text body) for one email bundling whatever is due."""
     from .scheduling import session_minutes
 
     n = len(queue)
     if n:
         subject = f"{n} review{'s' if n != 1 else ''} due on Ekalavya (about {session_minutes(n)} minutes)"
-    else:
+    elif quiet_days:
         subject = f"It's been {quiet_days} days: 10 minutes on Ekalavya?"
+    elif next_items:
+        subject = f"Next on your Path: {next_items[0]['title'][:70]}"
+    else:
+        subject = "Your week in the field, from Ekalavya"
     lines = ["Namaste,", ""]
     if quiet_days:
         lines += _quiet_section(quiet_days) + [""]
     if n:
         lines += _reviews_section(queue) + [""]
+    if next_items:
+        lines += _next_section(next_items) + [""]
+    if digest and (digest["new"] or digest["proved"]):
+        lines += _digest_section(digest) + [""]
     lines += [
         "You get this because you turned on reminder emails. Change how often in Settings.",
         f"Stop these emails: {_base_url()}/unsubscribe/reviews?t={unsubscribe_token(uid)}",
@@ -153,14 +214,25 @@ def _for_user(uid: str, email: str, now: datetime, dry_run: bool) -> str:
     if plan["kinds"]["quiet"] and last_practice and now - last_practice >= QUIET_AFTER \
             and plan["last_quiet_for"] != last_practice.isoformat():
         quiet_days = (now - last_practice).days
-    if not queue and not quiet_days:
+    next_items = _path_next() if plan["kinds"]["next"] else []
+    digest = None
+    if plan["kinds"]["digest"]:
+        last = plan["last_digest"]
+        last_dt = datetime.fromisoformat(last) if last else None
+        if last_dt is not None and last_dt.tzinfo is None:
+            last_dt = last_dt.replace(tzinfo=timezone.utc)
+        if last_dt is None or now - last_dt >= DIGEST_EVERY - timedelta(hours=2):
+            digest = _week_digest(now)
+            if not (digest["new"] or digest["proved"]):
+                digest = None
+    if not queue and not quiet_days and not next_items and not digest:
         return "skipped: nothing due"
     why_not = _not_due_yet(now, plan)
     if why_not:
         return why_not
     if last_practice and now - last_practice < RECENT_PRACTICE:
         return "skipped: practised in the last 12 hours"
-    subject, body = compose(uid, queue, quiet_days)
+    subject, body = compose(uid, queue, quiet_days, next_items, digest)
     if dry_run:
         return f"would send: {subject}"
     if not mailer.send_email(email, subject, body):
@@ -168,6 +240,8 @@ def _for_user(uid: str, email: str, now: datetime, dry_run: bool) -> str:
     settings.mark_review_email_sent(now.isoformat(timespec="seconds"))
     if quiet_days:
         settings.mark_quiet_email_sent(last_practice.isoformat())
+    if digest:
+        settings.mark_digest_sent(now.isoformat(timespec="seconds"))
     return f"sent: {subject}"
 
 

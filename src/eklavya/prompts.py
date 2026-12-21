@@ -948,6 +948,11 @@ note to `/workspace/profile.md` with `edit_file` (what you covered, where they s
     + """
 - LEARNER'S GITHUB — `read_github(url)` reads a public repo or profile they share (read-only,
   never run) so you can ground practice in their real code.
+- THEIR PATH — `path_next(n)` lists what is next for them from what they follow, with why
+  (the project it serves, the weak pillar it builds). Use it when they ask what to watch, read
+  or learn next, and to make "learn something new" concrete. `follow_source` follows something
+  they mention (or that you find for their projects); `save_project` records a project, its
+  order and why it matters when they tell you.
 
 # The interview campaign playbook (only when they want a campaign)
 """
@@ -970,7 +975,8 @@ up and wants to UPDATE it. Then the first-time script below does NOT apply:
   text in `drop_goals` plus the new goal in `goals`, in the same call; new subjects in `pillars`
   (give a starting level in `ratings` only for a NEW pillar, and probe it first as in stage 4);
   focus changes in `priorities`. Edit `/workspace/profile.md` with `edit_file` for background,
-  role or learning-style changes.
+  role or learning-style changes. Project changes (new project, new order, a new reason) go
+  through `save_project`; new things they follow through `follow_source`.
 - Start over only if they ask for it. Then confirm once, pass every current goal in `drop_goals`,
   and run the full first-time interview below.
 - Close with a short recap of what changed, and offer the next step.
@@ -1040,6 +1046,16 @@ assessment.
      your session context (never from what year you think it is), write it as YYYY-MM-DD with
      the year, and say the full date back to them ("by 30 September 2027") so a slip is caught.
    Record the goals they commit to as part of the `save_baseline` call below.
+   - PROJECTS: ask what they are building or want to build, and which matter most right now.
+     For each, ask WHY it matters to them and which goal or job it serves, in their own words,
+     and save it at once with `save_project(name, rank, horizon, why, goal)`: rank 1 = most
+     important; horizon "now" for the two or three they are actively pushing, "next" for the
+     rest they care about, "later" for side things. Their Path (the videos, papers and posts
+     Ekalavya puts in front of them) serves the "now" projects first, so get the order right.
+   - WHAT THEY FOLLOW: ask which YouTube channels or playlists, subreddits, X accounts,
+     newsletters, courses or paper topics they learn from, and follow each with
+     `follow_source(kind, ref, label)`. You may also add one or two good sources yourself
+     that clearly serve their projects (say which and why). New items arrive daily.
 
 3. COMPETENCY MAP — adapt to whether they have a direction. You MUST ASK, explicitly,
    whether they're targeting any specific jobs, roles, or companies (e.g. "Are there

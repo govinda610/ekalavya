@@ -78,6 +78,41 @@ def build_server():
         return [p for p in priorities.list_priorities() if p["horizon"]]
 
     @server.tool()
+    def path_next(n: int = 5) -> str:
+        """What is next on the learner's Path, in order, with why each item is there."""
+        from . import tools
+
+        return tools.path_next(n)
+
+    @server.tool()
+    def follow_source(kind: str, ref: str, label: str = "") -> str:
+        """Follow a source for the learner's Path (youtube_playlist id, youtube_channel @handle,
+        reddit r/name, x @handle, arxiv_query topic, substack/rss/course URL, local_folder path)."""
+        from . import tools
+
+        return tools.follow_source(kind, ref, label)
+
+    @server.tool()
+    def list_projects() -> list[dict]:
+        """The learner's projects in priority order, with why each matters and recent activity."""
+        from . import path
+
+        return [{k: p[k] for k in ("name", "rank", "horizon", "why", "goal", "sessions_30d", "last_active")}
+                for p in path.list_projects()]
+
+    @server.tool()
+    def save_projects(projects: list[dict]) -> str:
+        """Add or update the learner's projects. Each: name, and optionally rank (1 = most
+        important), horizon (now, next, later, paused), why (why it matters to them), goal (the
+        job or end goal it serves), path. Fields left out keep their saved value."""
+        from . import path
+
+        try:
+            return f"saved {path.save_projects(projects)} projects"
+        except ValueError as e:
+            return f"not saved: {e}"
+
+    @server.tool()
     def add_goal(horizon: str, text: str, deadline: str = "") -> str:
         """Save a goal the learner states. horizon: vision (where they want to end up, no
         deadline), long, medium, short or adhoc. deadline: YYYY-MM or YYYY-MM-DD."""

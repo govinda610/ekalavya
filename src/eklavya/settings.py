@@ -14,7 +14,7 @@ from . import config
 # How often the reminder email may go out: the fewest days between two emails, and
 # whether weekends are skipped.
 EMAIL_FREQUENCIES = {"daily": 1, "weekdays": 1, "every2": 2, "every3": 3, "weekly": 7}
-EMAIL_KINDS = ("reviews", "quiet")
+EMAIL_KINDS = ("reviews", "quiet", "next", "digest")
 # need: what my projects need and where I'm weak, first; course: work through series in order.
 LEARNING_MODES = ("need", "course", "mixed")
 
@@ -29,7 +29,7 @@ _DEFAULTS = {
     "review_emails": False,      # opt-in: the reminder email (master switch for every kind below)
     "email_frequency": "daily",  # one of EMAIL_FREQUENCIES
     "email_hour": 9,             # the hour (0-23, the learner's own time) the email goes out
-    "email_kinds": {"reviews": True, "quiet": True},  # what the one email may contain
+    "email_kinds": {"reviews": True, "quiet": True, "next": True, "digest": True},  # what the one email may carry
     "email_asked": False,        # the one-time "want a nudge?" question has been answered
     "learning_mode": "mixed",    # how the Path orders things: one of LEARNING_MODES
     "timezone": None,            # the learner's IANA zone (the web app sends the browser's)
@@ -168,13 +168,30 @@ def email_plan() -> dict:
     data = _load()
     kinds = {**_DEFAULTS["email_kinds"], **(data.get("email_kinds") or {})}
     return {"frequency": data.get("email_frequency") or "daily", "hour": int(data.get("email_hour", 9)),
-            "kinds": kinds, "last_quiet_for": data.get("last_quiet_for")}
+            "kinds": kinds, "last_quiet_for": data.get("last_quiet_for"), "last_digest": data.get("last_digest")}
+
+
+def mark_digest_sent(when: str) -> None:
+    data = _load()
+    data["last_digest"] = when
+    _save(data)
 
 
 def mark_quiet_email_sent(last_practice: str) -> None:
     """The gone-quiet note went out for the lapse that started at `last_practice`: never again for it."""
     data = _load()
     data["last_quiet_for"] = last_practice
+    _save(data)
+
+
+def last_collect() -> str | None:
+    """The learner's local date (YYYY-MM-DD) of the last daily source refresh, or None."""
+    return _load().get("last_collect")
+
+
+def mark_collected(day: str) -> None:
+    data = _load()
+    data["last_collect"] = day
     _save(data)
 
 

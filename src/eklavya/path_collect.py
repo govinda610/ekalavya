@@ -1,0 +1,216 @@
+"""The daily refresh: pull what is new from every source a learner follows, through their own
+web-search profile (`ws`), then sort the new items into the skill map and make a few cards.
+
+Each source kind maps to one `ws` call whose plain-text output is parsed here. A source that
+fails (a site blocking reads, a deleted account) records its error and the rest carry on. Items
+already known are skipped by id, so a refresh never resets progress.
+"""
+
+from __future__ import annotations
+
+import re
+from datetime import datetime, timezone
+
+from . import wsclient
+from .path import _conn, add_items
+
+# kind -> how many entries to ask for per refresh
+FETCH_N = {"youtube_playlist": 30, "youtube_channel": 20, "reddit": 15, "x": 15, "arxiv_query": 10,
+           "papers_trending": 10}
+NOT_YET = {"substack": "Substack and RSS feeds are not read yet", "rss": "RSS feeds are not read yet",
+           "instagram": "Instagram is not read yet", "local_folder": "local folders are read by `eklavya sync-local` on your computer",
+           "course": "courses are added by the tutor", "link": "single links are added once, not refreshed"}
+
+_YT_LINE = re.compile(r"^- (https?://\S*youtube\.com/watch\?v=([\w-]{11})\S*) · (.+?) · (.*?) · ([\d:]+)\s*$")
+_YT_ID = re.compile(r"[?&]v=([\w-]{11})")
+
+
+def _minutes(clock: str) -> int | None:
+    parts = [int(x) for x in clock.split(":") if x.isdigit()]
+    if not parts:
+        return None
+    secs = 0
+    for x in parts:
+        secs = secs * 60 + x
+    return max(1, round(secs / 60))
+
+
+def parse_youtube(text: str) -> list[dict]:
+    """`ws social <playlist or channel>`: lines "- URL · title · channel · m:ss"."""
+    out = []
+    for line in text.splitlines():
+        m = _YT_LINE.match(line.strip())
+        if m:
+            out.append({"kind": "video", "external_id": m.group(2), "title": m.group(3).strip(),
+                        "url": f"https://www.youtube.com/watch?v={m.group(2)}", "author": m.group(4).strip(),
+                        "minutes": _minutes(m.group(5))})
+    return out
+
+
+def parse_posts(text: str) -> list[dict]:
+    """`ws social r/sub` or `@handle`: blocks of "- title", an indented URL, then "(u/x, score, …, date)"."""
+    out, cur = [], None
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if line.startswith("- "):
+            if cur and cur.get("url"):
+                out.append(cur)
+            cur = {"kind": "post", "title": line[2:].strip(), "body": ""}
+        elif cur is not None and line.strip().startswith("http") and "url" not in cur:
+            cur["url"] = line.strip()
+            cur["external_id"] = cur["url"].split("?")[0].rstrip("/")
+        elif cur is not None and line.strip().startswith("(") and "author" not in cur:
+            meta = line.strip().strip("()")
+            cur["author"] = meta.split(",")[0].strip()
+            date = re.search(r"\d{4}-\d{2}-\d{2}", meta)
+            cur["published"] = date.group(0) if date else None
+        elif cur is not None and line.strip():
+            cur["body"] = (cur["body"] + " " + line.strip()).strip()[:4000]
+    if cur and cur.get("url"):
+        out.append(cur)
+    return out
+
+
+def parse_papers(text: str) -> list[dict]:
+    """`ws knowledge Q --sites huggingface_papers`: title, URL, "date | arXiv id …", abstract."""
+    out, cur = [], None
+    for raw in text.splitlines():
+        if not raw.strip() or raw.startswith("==") or raw.startswith("sources:"):
+            continue
+        if not raw.startswith(" "):
+            if cur and cur.get("url"):
+                out.append(cur)
+            cur = {"kind": "paper", "title": raw.strip(), "body": ""}
+            continue
+        line = raw.strip()
+        if cur is None:
+            continue
+        if line.startswith("http") and "url" not in cur:
+            cur["url"] = line.split()[0]
+            cur["external_id"] = cur["url"].rstrip("/").rsplit("/", 1)[-1]
+        elif re.match(r"\d{4}-\d{2}-\d{2} \|", line):
+            cur["published"] = line[:10]
+        else:
+            cur["body"] = (cur["body"] + " " + line).strip()[:4000]
+    if cur and cur.get("url"):
+        out.append(cur)
+    return out
+
+
+def _target(src: dict) -> list[str] | None:
+    """The `ws` arguments that read a source, or None when the source can't be read this way."""
+    kind, ref, n = src["kind"], src["ref"], str(FETCH_N.get(src["kind"], 10))
+    if kind == "youtube_playlist":
+        return ["social", f"https://www.youtube.com/playlist?list={ref}", "-n", n]
+    if kind == "youtube_channel":
+        if ref.startswith("UC"):
+            return ["social", f"https://www.youtube.com/channel/{ref}/videos", "-n", n]
+        if ref.startswith("@"):
+            return ["social", f"https://www.youtube.com/{ref}/videos", "-n", n]
+        return None                      # followed by name only (a flag): no handle to read
+    if kind == "reddit":
+        return ["social", ref if ref.startswith("r/") else f"r/{ref}", "-n", n]
+    if kind == "x":
+        return ["social", ref if ref.startswith("@") else f"@{ref}", "-n", n]
+    if kind in ("arxiv_query", "papers_trending"):
+        return ["knowledge", ref, "--sites", "huggingface_papers"]
+    return None
+
+
+def _parse(kind: str, text: str) -> list[dict]:
+    if kind.startswith("youtube"):
+        return parse_youtube(text)
+    if kind in ("reddit", "x"):
+        return parse_posts(text)
+    return parse_papers(text)
+
+
+def _mark(source_id: int, error: str | None) -> None:
+    conn = _conn()
+    try:
+        conn.execute("UPDATE sources SET last_checked = ?, last_error = ? WHERE id = ?",
+                     (datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S"), error, source_id))
+        conn.commit()
+    finally:
+        conn.close()
+
+
+def refresh_sources(run=None) -> list[dict]:
+    """Read every active source once. Returns one {source, new, error} per source."""
+    run = run or wsclient.run
+    conn = _conn()
+    try:
+        sources = [dict(r) for r in conn.execute("SELECT * FROM sources WHERE active = 1 ORDER BY flagged DESC, id")]
+    finally:
+        conn.close()
+    report = []
+    for src in sources:
+        label = src["label"] or src["ref"]
+        args = _target(src)
+        if args is None:
+            why = NOT_YET.get(src["kind"]) if src["kind"] in NOT_YET else (
+                "followed by name: add its @handle to fetch new videos" if src["kind"] == "youtube_channel" else "not readable")
+            report.append({"source": label, "new": 0, "error": None, "skipped": why})
+            continue
+        try:
+            items = _parse(src["kind"], run(*args))
+            new = add_items(src["id"], [i for i in items if i.get("external_id") and i.get("title")])
+            _mark(src["id"], None)
+            report.append({"source": label, "new": new, "error": None})
+        except Exception as exc:  # noqa: BLE001 — one failing source never stops the rest
+            _mark(src["id"], str(exc)[:300])
+            report.append({"source": label, "new": 0, "error": str(exc)[:160]})
+    return report
+
+
+CLASSIFY_CALLS_PER_DAY = 10   # about 250 new items a day; the rest wait for tomorrow
+CARDS_PER_DAY = 10
+
+
+def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
+    from . import config, path_cards, path_classify, settings
+
+    home = config.user_home(uid)
+    if not (home / "workspace").exists():
+        return "skipped: no data yet"
+    config.set_current_home(home)
+    if not wsclient.available():
+        return "skipped: no web-search profile set up"
+    today = now.astimezone(settings.learner_tz()).date().isoformat()
+    if settings.last_collect() == today and not force:
+        return "skipped: already refreshed today"
+    if dry_run:
+        conn = _conn()
+        try:
+            n = conn.execute("SELECT COUNT(*) FROM sources WHERE active = 1").fetchone()[0]
+        finally:
+            conn.close()
+        return f"would refresh {n} sources"
+    report = refresh_sources()
+    new = sum(r["new"] for r in report)
+    errors = [f"{r['source']}: {r['error']}" for r in report if r.get("error")]
+    sorted_out = path_classify.classify_pending(max_calls=CLASSIFY_CALLS_PER_DAY)
+    cards = path_cards.prepare(n=CARDS_PER_DAY, mode=settings.get_all()["learning_mode"])
+    settings.mark_collected(today)
+    return (f"{new} new items from {len(report)} sources; sorted {sorted_out['classified']}; {cards} new cards"
+            + (f"; {len(errors)} source errors ({'; '.join(errors)[:300]})" if errors else ""))
+
+
+def collect_all(dry_run: bool = False, force: bool = False, now: datetime | None = None) -> list[tuple[str, str]]:
+    """Refresh every active learner once (each in their own context). (masked email, outcome)."""
+    import contextvars
+
+    from . import auth
+    from .reminders import _mask
+
+    now = now or datetime.now(timezone.utc)
+    results = []
+    for user in auth.list_users():
+        if user.get("status", "active") != "active":
+            continue
+        try:
+            outcome = contextvars.copy_context().run(_for_user, user["id"], now, dry_run, force)
+        except Exception as exc:  # noqa: BLE001 — one broken account must not stop the rest
+            outcome = f"error: {type(exc).__name__}"
+        results.append((_mask(user.get("email") or ""), outcome))
+    return results

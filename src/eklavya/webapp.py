@@ -227,6 +227,7 @@ def create_app():
     @app.get("/overview", response_class=HTMLResponse)
     @app.get("/leaderboard", response_class=HTMLResponse)
     @app.get("/admin", response_class=HTMLResponse)
+    @app.get("/feed", response_class=HTMLResponse)
     def spa_view() -> str:
         return _INDEX
 
@@ -776,6 +777,92 @@ def create_app():
         return {"sources": path.list_sources(), "projects": path.list_projects(),
                 "items": path.item_counts(), "mode": settings.get_all()["learning_mode"],
                 "source_kinds": list(path.SOURCE_KINDS)}
+
+    @app.get("/api/path/next")
+    def path_next(n: int = 30) -> dict:
+        """The Path in order, with the reasons for each place."""
+        from . import path_rank, settings
+        mode = settings.get_all()["learning_mode"]
+        items = path_rank.ranked(limit=max(1, min(n, 100)), mode=mode)
+        return {"mode": mode, "items": [{k: it[k] for k in ("id", "title", "author", "minutes", "url", "series",
+                                                             "pillars", "projects", "why", "status")} for it in items]}
+
+    @app.get("/api/feed")
+    def feed_get(n: int = 10) -> dict:
+        """The feed: the top of the Path that has cards ready, plus what's due for review. When
+        fewer cards are ready than asked for, more are made in the background."""
+        import json as _json
+
+        from . import path_rank, settings, wsclient
+        from .scheduling import review_queue
+
+        mode = settings.get_all()["learning_mode"]
+        n = max(1, min(n, 30))
+        top = path_rank.ranked(limit=n * 4, mode=mode)
+        cards = []
+        for it in top:
+            if not it.get("card"):
+                continue
+            card = _json.loads(it["card"])
+            cards.append({"id": it["id"], "kind": it["kind"], "external_id": it["external_id"], "url": it["url"],
+                          "title": it["title"], "author": it["author"], "minutes": it["minutes"],
+                          "pillars": it["pillars"], "why": it["why"], "status": it["status"], "card": card})
+            if len(cards) >= n:
+                break
+        cards.sort(key=lambda c: c["card"].get("check") is None)   # stable: provable cards first
+        preparing = False
+        if len(cards) < n and wsclient.available():
+            preparing = _prepare_cards_async(n - len(cards) + 2, mode)
+        return {"mode": mode, "cards": cards, "preparing": preparing, "reviews": len(review_queue())}
+
+    _card_jobs: set = set()
+
+    def _prepare_cards_async(count: int, mode: str) -> bool:
+        """Make cards for the top of this learner's Path on a background thread (one at a time
+        per learner). Returns whether a job is running."""
+        import contextvars
+        import threading
+
+        from . import config as _config
+        key = str(_config.paths().home)
+        if key in _card_jobs:
+            return True
+        _card_jobs.add(key)
+
+        def job():
+            from . import path_cards
+            try:
+                path_cards.prepare(n=count, mode=mode)
+            except Exception:  # noqa: BLE001 — the next feed load tries again
+                pass
+            finally:
+                _card_jobs.discard(key)
+        ctx = contextvars.copy_context()
+        threading.Thread(target=ctx.run, args=(job,), daemon=True, name="eklavya-feed-cards").start()
+        return True
+
+    @app.post("/api/feed/{item_id}/answer")
+    def feed_answer(item_id: int, payload: dict) -> dict:
+        from fastapi import HTTPException
+
+        from . import path_cards
+        try:
+            return path_cards.answer(item_id, int(payload.get("choice", -1)),
+                                     confidence=max(1, min(3, int(payload.get("confidence") or 2))))
+        except (ValueError, TypeError) as e:
+            raise HTTPException(status_code=400, detail=str(e))
+
+    @app.post("/api/feed/{item_id}/status")
+    def feed_status(item_id: int, payload: dict) -> dict:
+        """Save to Path (queued), Not for me (skipped), or watched (seen)."""
+        from fastapi import HTTPException
+
+        from . import path
+        status = str(payload.get("status") or "")
+        if status not in ("queued", "skipped", "seen", "new"):
+            raise HTTPException(status_code=400, detail="status must be queued, skipped, seen or new")
+        path.set_item_status(item_id, status)
+        return {"ok": True}
 
     @app.post("/api/path/sources")
     def path_add_source(payload: dict) -> dict:
@@ -1843,6 +1930,80 @@ button:disabled{opacity:.42;cursor:default}
 #prog,#profile{display:none;height:100%}
 #prog iframe,#profile iframe{width:100%;height:100%;border:0;background:var(--indigo-night)}
 #library,#settings,#leaderboard,#admin,#priorities{display:none;height:100%;overflow-y:auto}
+/* ===== Feed: one idea per screen, swipe up for the next; Path tab = the order behind it ===== */
+#feed{display:none;height:100%;flex-direction:column;min-height:0}
+.fd-tabs{display:flex;gap:4px;justify-content:center;padding:10px 12px 6px;flex:none}
+.fd-tab{min-height:38px;padding:7px 18px;border-radius:var(--r-pill);border:1px solid var(--line-soft);background:none;
+  color:var(--parch-dim);font:500 14px var(--f-title);letter-spacing:.04em;cursor:pointer}
+.fd-tab[aria-selected=true]{border-color:var(--gold);color:var(--gold-bright);background:rgba(231,182,75,.08)}
+.fd-tab:focus-visible,.fd-btn:focus-visible,.fd-opt:focus-visible{outline:2px solid var(--peacock-bright);outline-offset:2px}
+.feedlist{flex:1;min-height:0;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+.feedlist::-webkit-scrollbar{display:none}
+.fcard{height:100%;scroll-snap-align:start;scroll-snap-stop:always;display:flex;align-items:center;justify-content:center;padding:10px 14px}
+.fc-in > *{flex-shrink:0}
+.fc-in{width:min(560px,100%);max-height:100%;display:flex;flex-direction:column;gap:12px;overflow-y:auto;
+  padding:16px 16px 0;border-radius:var(--r-lg);border:1px solid var(--line-gold);
+  background:linear-gradient(180deg,rgba(16,21,40,.92),rgba(10,13,28,.96));box-shadow:0 18px 40px -18px rgba(0,0,0,.75)}
+.fc-media{position:relative;width:100%;aspect-ratio:16/9;max-height:min(34vh,300px);border-radius:var(--r-md);overflow:hidden;background:#000;flex:none}
+.fc-media img,.fc-media iframe{position:absolute;inset:0;width:100%;height:100%;border:0;object-fit:cover}
+.fc-play{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(0deg,rgba(0,0,0,.55),rgba(0,0,0,.05));
+  border:0;cursor:pointer;color:#fff}
+.fc-play span{display:grid;place-items:center;width:64px;height:64px;border-radius:50%;background:rgba(10,13,28,.78);
+  border:1px solid var(--gold);box-shadow:0 8px 24px -8px rgba(0,0,0,.8);transition:transform .25s cubic-bezier(.16,1,.3,1)}
+.fc-play:hover span{transform:scale(1.08)}
+.fc-clip{position:absolute;left:10px;bottom:10px;padding:3px 9px;border-radius:var(--r-pill);background:rgba(10,13,28,.82);
+  color:var(--parch);font:500 12px var(--f-mono);font-variant-numeric:tabular-nums}
+.fc-why{display:flex;flex-wrap:wrap;gap:6px}
+.fc-chip{padding:3px 10px;border-radius:var(--r-pill);font:500 12.5px var(--f-body);color:var(--peacock-bright);
+  border:1px solid rgba(87,211,206,.35);background:rgba(46,163,160,.08)}
+.fc-chip.skill{color:var(--gold-bright);border-color:var(--line-gold);background:rgba(231,182,75,.07)}
+.fc-hook{margin:0;font:600 clamp(20px,2.6vw,25px)/1.25 var(--f-title);color:var(--parch);text-wrap:balance}
+.fc-idea{margin:0;color:var(--parch-dim);font-size:16px;line-height:1.6;max-width:62ch}
+.fc-idea.clamp{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.fc-more{align-self:flex-start;margin-top:-6px;padding:2px 0;border:0;background:none;color:var(--gold);font:500 14px var(--f-body);cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.fc-meta{color:var(--parch-mute);font-size:13.5px}
+.fc-check{display:flex;flex-direction:column;gap:8px;padding-top:4px}
+.fc-q{font:600 16.5px/1.45 var(--f-body);color:var(--parch)}
+.fd-opt{min-height:44px;text-align:left;padding:10px 14px;border-radius:var(--r-md);border:1px solid var(--line-soft);
+  background:rgba(255,255,255,.02);color:var(--parch);font:15px/1.4 var(--f-body);cursor:pointer;transition:border-color .2s,background .2s}
+.fd-opt:hover:not(:disabled){border-color:var(--gold)}
+.fd-opt.right{border-color:var(--forest-lit);background:rgba(82,160,97,.16)}
+.fd-opt.wrong{border-color:var(--vermilion);background:rgba(214,59,42,.12)}
+.fd-opt:disabled{cursor:default;color:var(--parch);opacity:1}
+.fc-check.done .fd-opt:not(.right):not(.wrong){opacity:.5}
+.fc-explain{color:var(--parch-dim);font-size:15px;line-height:1.55}
+.fc-explain b{color:var(--forest-lit)}.fc-explain b.no{color:var(--vermilion-glow)}
+.fc-actions{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;margin-top:auto;padding:10px 0 16px;
+  background:#0b0f20;box-shadow:0 -14px 16px -10px #0b0f20}
+.fd-btn{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:9px 15px;border-radius:var(--r-pill);
+  border:1px solid var(--line-gold);background:none;color:var(--parch);font:500 14.5px var(--f-body);cursor:pointer;text-decoration:none}
+.fd-btn.primary{background:linear-gradient(180deg,var(--gold-bright),var(--gold));color:#2a1c07;border-color:var(--gold);font-weight:600}
+.fd-btn:hover{border-color:var(--gold-bright)}
+.fd-btn.on{color:var(--gold-bright);border-color:var(--gold)}
+.fc-end{text-align:center;align-items:center}
+.fc-end .fc-hook{font-family:var(--f-display);letter-spacing:.03em}
+.fd-empty{margin:auto;max-width:34em;padding:24px;text-align:center;color:var(--parch-dim);line-height:1.6}
+/* Path tab */
+.pathv{flex:1;min-height:0;overflow-y:auto;padding:8px 16px 40px}
+.pathv section{max-width:760px;margin:0 auto 26px}
+.pathv h3{margin:0 0 10px;font:600 18px var(--f-title);color:var(--gold-bright)}
+.pv-sub{margin:-4px 0 12px;color:var(--parch-mute);font-size:14px}
+.pv-row{display:flex;gap:12px;align-items:baseline;padding:10px 0;border-bottom:1px solid var(--line-soft)}
+.pv-rank{flex:none;width:2.2em;color:var(--gold);font:600 14px var(--f-mono);font-variant-numeric:tabular-nums}
+.pv-main{flex:1;min-width:0}
+.pv-name{color:var(--parch);font-weight:600}
+.pv-why{color:var(--parch-dim);font-size:14px;line-height:1.5}
+.pv-side{flex:none;color:var(--parch-mute);font-size:13px;font-variant-numeric:tabular-nums}
+@media (max-width:560px){.pv-row{flex-wrap:wrap}.pv-main{flex-basis:calc(100% - 3em)}.pv-side{margin-left:2.2em;margin-top:-4px}
+  .fd-btn{padding:9px 12px}}
+.pv-modes{display:flex;flex-wrap:wrap;gap:8px}
+.pv-mode{flex:1 1 200px;text-align:left;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--line-soft);background:none;color:var(--parch);cursor:pointer;font:14px/1.45 var(--f-body)}
+.pv-mode b{display:block;font:600 15px var(--f-title);color:var(--parch)}
+.pv-mode[aria-pressed=true]{border-color:var(--gold);background:rgba(231,182,75,.07)}
+.pv-add{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.pv-add select,.pv-add input{min-height:40px;padding:8px 10px;border-radius:var(--r-sm);border:1px solid var(--line-soft);background:rgba(10,13,28,.7);color:var(--parch);font:14px var(--f-body)}
+.pv-add input{flex:1 1 180px}
+.pv-err{color:var(--vermilion-glow);font-size:14px;margin-top:6px}
 .admin-wrap{padding:26px 26px 60px;max-width:820px;margin:0 auto}
 .admin-wrap .stitle{font-family:var(--f-title);font-size:22px;color:var(--gold-bright);margin-bottom:4px}
 .admin-wrap .ssub{font-family:var(--f-body);font-size:13.5px;color:var(--parch-dim);margin-bottom:20px}
@@ -2938,6 +3099,7 @@ body.reduce-motion .atl-glow{animation:none}
     </button>
     <div class="rail-group">Practice</div>
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Arena</span><small class="rail-sub">practice</small></span></div>
+    <div class="rail-item" data-rail="feed" onclick="railGo('feed')" title="Short cards from the videos, papers and posts you follow: watch, prove it, grow your Forest"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="rl"><span>Feed</span><small class="rail-sub">learn from what you follow</small></span></div>
     <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')" title="Your skill map: every topic from your setup, growing as you master it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="rl"><span>Forest Map</span><small class="rail-sub">your skill map</small></span></div>
     <div class="rail-item" data-rail="library" onclick="railGo('library')" title="Everything Ekalavya wrote for you: lessons, code, visuals and scenes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Library</span><small class="rail-sub">saved lessons</small></span></div>
@@ -3084,6 +3246,7 @@ body.reduce-motion .atl-glow{animation:none}
   <input type="file" id="pdfupload" accept="application/pdf,.pdf" hidden onchange="uploadPdf()">
   <div id="settings"></div>
   <div id="priorities"></div>
+  <div id="feed"></div>
   <div id="leaderboard"></div>
   <div id="admin"></div>
   </div>
@@ -3144,12 +3307,13 @@ body.reduce-motion .atl-glow{animation:none}
   <button class="ni" data-rail="prog" onclick="railGo('prog')" title="Your level, streak, goals and progress"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M3 11 L12 4 L21 11 V21 H3 Z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Progress</span></button>
   <button class="ni" data-rail="tree" onclick="railGo('tree')" title="Your Forest Map: every topic from your setup"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="nlabel">Forest</span></button>
   <button class="ni center" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><span class="orb"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="#2a1c07" stroke-width="2"/><line x1="4" y1="12" x2="20" y2="12" stroke="#2a1c07" stroke-width="2"/></svg></span><span class="nlabel" style="margin-top:2px">Practice</span></button>
-  <button class="ni" data-rail="library" onclick="railGo('library')" title="Lessons, code and visuals Ekalavya saved for you"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="nlabel">Library</span></button>
+  <button class="ni" data-rail="feed" onclick="railGo('feed')" title="Short cards from what you follow: watch, prove it, grow your Forest"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="nlabel">Feed</span></button>
   <button class="ni mnav-more" id="mnavmore" onclick="toggleMoreNav(event)" aria-haspopup="true" aria-expanded="false" aria-controls="mmore"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="5" cy="12" r="1.6" fill="currentColor"/><circle cx="12" cy="12" r="1.6" fill="currentColor"/><circle cx="19" cy="12" r="1.6" fill="currentColor"/></svg><span class="nlabel">More</span></button>
 </nav>
 <!-- phones only: the sections that do not fit the bottom bar. #mnav (and so this sheet) never shows on desktop. -->
 <div id="mmore" class="mmore" role="menu" aria-label="More sections">
   <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
+  <button class="mm-item" data-rail="library" onclick="moreGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span>Library</span></button>
   <button class="mm-item" data-rail="priorities" onclick="moreGo('priorities')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></button>
   <button class="mm-item mnav-lb" data-rail="leaderboard" onclick="moreGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span>Leaderboard</span></button>
   <button class="mm-item" onclick="closeMoreNav();openGuide()"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3M12 17h.01" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Guide &amp; tour</span></button>
@@ -3253,7 +3417,7 @@ function beginSession(){
 // The rail carries Practice/Overview(prog)/Forest Map(tree)/Library/Settings.
 // Dashboard+Journey+Effectiveness are now ONE unified Overview.
 function showView(v){
-  const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block'};
+  const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block',feed:'flex'};
   for(const id of Object.keys(DISP)){ const el=document.getElementById(id); if(el) el.style.display = (id===v)?DISP[id]:'none'; }
   // Mark the active rail on <body> so CSS can (on mobile) hide the editor-only header controls
   // + the XP HUD on non-Arena views, reclaiming ~200px, and give the Forest a full-height pane.
@@ -3271,6 +3435,7 @@ function showView(v){
   if(v==='library') loadLibrary();
   if(v==='settings') loadSettings();
   if(v==='priorities') loadPriorities();
+  if(v==='feed') loadFeed();
   if(v==='leaderboard') loadLeaderboard();
   if(v==='admin') loadAdmin();
 }
@@ -3346,7 +3511,9 @@ function modelOpts(models,active){
 // Reminder emails: one email that bundles what is due, at the learner's own hour and frequency.
 const EMAIL_FREQS=[['daily','Every day'],['weekdays','Weekdays only'],['every2','Every 2 days'],['every3','Every 3 days'],['weekly','Once a week']];
 const EMAIL_KINDS=[['reviews','Reviews due','The concepts you are about to forget, most overdue first.'],
-  ['quiet','Gone quiet','One note if you have not practised for 4 days. Never repeated for the same break.']];
+  ['quiet','Gone quiet','One note if you have not practised for 4 days. Never repeated for the same break.'],
+  ['next','Next on your Path','The next few videos, papers or posts worth your time, and why each is there.'],
+  ['digest','Weekly field digest','Once a week: the best new things from what you follow, and what you proved.']];
 function hourLabel(h){ return (h%12||12)+':00 '+(h<12?'am':'pm'); }
 function emailSettingsRows(s,tog){
   const k=s.email_kinds||{}, on=!!s.review_emails;
@@ -3492,6 +3659,159 @@ function prSuggest(){
   showView('practice'); pickMode('chat');
   setTimeout(()=>{ const i=document.getElementById('chatin');
     i.value="Please suggest my priorities (Now / Next / Later) from my vision, goals and profile."; sendChat(); }, 300);
+}
+/* ===== Feed + Path =====
+   Feed: one idea per screen from the top of the Path; swipe up for the next. "Test me" asks the
+   card's quick check; a right answer is recorded like any drill, so the Forest grows. After the
+   day's set, a closing card says what was learned. Path: the order behind the feed, why each
+   item is there, your projects and the sources you follow. */
+const FD_ICON={
+  play:'<svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M8 5.5v13l11-6.5z" fill="currentColor"/></svg>',
+  save:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4h10v16l-5-3.5L7 20z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>',
+  skip:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  open:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  test:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
+const FD_MODES=[['need','Need first','What your projects need now and where you are weak come first. The rest waits in the library.'],
+  ['mixed','Mixed','Your needs first, while keeping series you started moving.'],
+  ['course','Course order','Work through series and courses in order, part by part.']];
+let _fd={tab:'feed',cards:[],proved:0,answered:0,polls:0};
+function fdClock(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
+function loadFeed(){
+  const root=document.getElementById('feed');
+  root.innerHTML='<div class="fd-tabs" role="tablist" aria-label="Feed or Path">'+
+    '<button class="fd-tab" role="tab" data-t="feed">Feed</button><button class="fd-tab" role="tab" data-t="path">Your Path</button></div>'+
+    '<div id="fdbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
+  root.querySelectorAll('.fd-tab').forEach(b=>b.onclick=()=>{ _fd.tab=b.dataset.t; fdTab(); });
+  fdTab();
+}
+function fdTab(){
+  document.querySelectorAll('#feed .fd-tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.t===_fd.tab));
+  if(_fd.tab==='feed') fdLoadCards(); else fdLoadPath();
+}
+function fdLoadCards(){
+  const body=document.getElementById('fdbody');
+  if(!_fd.cards.length) body.innerHTML='<div class="fd-empty">Gathering your cards…</div>';
+  fetch('/api/feed?n=10').then(r=>r.json()).then(d=>{
+    _fd.cards=d.cards||[]; _fd.reviews=d.reviews||0;
+    if(!_fd.cards.length){
+      body.innerHTML='<div class="fd-empty">'+(d.preparing
+        ? 'Ekalavya is reading the top of your Path and making your first cards. This takes a minute or two; this page fills in by itself.'
+        : 'Nothing here yet. Add the playlists, channels or accounts you follow in <b>Your Path</b>, and cards will appear here.')+'</div>';
+      if(d.preparing && _fd.polls++<12) setTimeout(()=>{ if(_fd.tab==='feed' && document.body.dataset.view==='feed') fdLoadCards(); }, 15000);
+      return;
+    }
+    _fd.polls=0;
+    body.innerHTML='<div class="feedlist" id="feedlist">'+_fd.cards.map(fdCard).join('')+fdEndCard()+'</div>';
+    fdWire();
+  }).catch(()=>{ body.innerHTML='<div class="fd-empty">The feed could not load. Check your connection and open it again.</div>'; });
+}
+function fdThumb(c){ return c.kind==='video' && /^[\w-]{11}$/.test(c.external_id) ? 'https://i.ytimg.com/vi/'+c.external_id+'/hqdefault.jpg' : ''; }
+function fdCard(c,i){
+  const k=c.card||{}, thumb=fdThumb(c), clip=k.clip;
+  const media=thumb ? '<div class="fc-media"><img src="'+thumb+'" alt="" loading="'+(i<2?'eager':'lazy')+'">'+
+      '<button class="fc-play" data-play="'+c.id+'" aria-label="Play '+(clip?'the key minute':'the video')+'"><span>'+FD_ICON.play+'</span></button>'+
+      (clip?'<span class="fc-clip">'+fdClock(clip.start)+'–'+fdClock(clip.end)+'</span>':'')+'</div>' : '';
+  const named=(c.why||[]).join(' ');
+  const why=(c.why||[]).map(w=>'<span class="fc-chip">'+esc(w)+'</span>').join('')+
+    (c.pillars||[]).filter(p=>named.indexOf(p)<0).slice(0,1).map(p=>'<span class="fc-chip skill">'+esc(p)+'</span>').join('');
+  const meta=[c.author, c.minutes?c.minutes+' min':''].filter(Boolean).map(esc).join(' · ');
+  return '<section class="fcard" data-id="'+c.id+'"><div class="fc-in">'+media+
+    (why?'<div class="fc-why">'+why+'</div>':'')+
+    '<h3 class="fc-hook">'+esc(k.hook||c.title)+'</h3>'+
+    (k.idea?'<p class="fc-idea clamp">'+esc(k.idea)+'</p>'+(k.idea.length>220?'<button class="fc-more" data-more="1">Read more</button>':''):'')+
+    '<div class="fc-meta">'+esc(c.title)+(meta?' · '+meta:'')+'</div>'+
+    '<div class="fc-check" hidden></div>'+
+    '<div class="fc-actions">'+
+      (k.check?'<button class="fd-btn primary" data-test="'+c.id+'">'+FD_ICON.test+'Test me</button>':'')+
+      '<button class="fd-btn'+(c.status==='queued'?' on':'')+'" data-save="'+c.id+'" aria-pressed="'+(c.status==='queued')+'">'+FD_ICON.save+(c.status==='queued'?'Saved':'Save')+'</button>'+
+      '<button class="fd-btn" data-skip="'+c.id+'">'+FD_ICON.skip+'Not for me</button>'+
+      (c.url?'<a class="fd-btn" href="'+esc(c.url)+'" target="_blank" rel="noopener">'+FD_ICON.open+'Open</a>':'')+
+    '</div></div></section>';
+}
+function fdEndCard(){
+  return '<section class="fcard"><div class="fc-in fc-end" id="fdend"><h3 class="fc-hook">That is today’s set</h3>'+
+    '<p class="fc-idea" id="fdendtxt"></p><div class="fc-actions" style="justify-content:center">'+
+    (_fd.reviews?'<button class="fd-btn primary" onclick="startReviews()">'+FD_ICON.test+'Do '+_fd.reviews+' review'+(_fd.reviews>1?'s':'')+'</button>':'')+
+    '<button class="fd-btn" onclick="_fd.tab=\'path\';fdTab()">See your Path</button></div></div></section>';
+}
+function fdEndText(){
+  const t=document.getElementById('fdendtxt'); if(!t) return;
+  t.textContent=_fd.answered
+    ? 'You proved '+_fd.proved+' of '+_fd.answered+' idea'+(_fd.answered>1?'s':'')+' today. Each one grew its grove in your Forest.'
+    : 'Ten good ideas is a good day. Come back tomorrow for fresh ones from the people you follow.';
+}
+function fdById(id){ return _fd.cards.find(c=>String(c.id)===String(id)); }
+function fdWire(){
+  const list=document.getElementById('feedlist');
+  list.onclick=e=>{
+    const b=e.target.closest('button'); if(!b) return;
+    if(b.dataset.play){ const c=fdById(b.dataset.play), m=b.closest('.fc-media'), clip=(c.card||{}).clip;
+      const q='?autoplay=1&rel=0&modestbranding=1'+(clip?'&start='+clip.start+'&end='+clip.end:'');
+      m.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+c.external_id+q+'" title="'+esc(c.title)+'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
+      fetch('/api/feed/'+c.id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:c.status==='queued'?'queued':'seen'})}); }
+    else if(b.dataset.test) fdAsk(b.dataset.test, b);
+    else if(b.dataset.save){ const c=fdById(b.dataset.save), on=b.getAttribute('aria-pressed')!=='true';
+      fetch('/api/feed/'+c.id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:on?'queued':'new'})});
+      c.status=on?'queued':'new'; b.classList.toggle('on',on); b.setAttribute('aria-pressed',on); b.lastChild.textContent=on?'Saved':'Save'; }
+    else if(b.dataset.skip){ const sec=b.closest('.fcard');
+      fetch('/api/feed/'+b.dataset.skip+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:'skipped'})});
+      const next=sec.nextElementSibling; sec.style.transition='opacity .25s'; sec.style.opacity='0';
+      setTimeout(()=>{ sec.remove(); if(next) next.scrollIntoView({behavior:'smooth'}); },250); }
+    else if(b.dataset.choice!==undefined) fdAnswer(b);
+    else if(b.dataset.more){ const t=b.previousElementSibling; t.classList.toggle('clamp'); b.textContent=t.classList.contains('clamp')?'Read more':'Show less'; }
+  };
+}
+function fdAsk(id, btn){
+  const c=fdById(id), k=c.card.check, box=btn.closest('.fc-in').querySelector('.fc-check');
+  box.hidden=false; btn.remove();
+  box.innerHTML='<div class="fc-q">'+esc(k.q)+'</div>'+k.options.map((o,i)=>'<button class="fd-opt" data-id="'+id+'" data-choice="'+i+'">'+esc(o)+'</button>').join('');
+  box.querySelector('.fd-opt').focus({preventScroll:true});
+  box.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function fdAnswer(b){
+  const id=b.dataset.id, box=b.closest('.fc-check'), opts=box.querySelectorAll('.fd-opt');
+  opts.forEach(o=>o.disabled=true);
+  fetch('/api/feed/'+id+'/answer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({choice:+b.dataset.choice})})
+   .then(r=>r.json()).then(d=>{
+    box.classList.add('done'); opts[d.answer] && opts[d.answer].classList.add('right'); if(!d.correct) b.classList.add('wrong');
+    _fd.answered++; if(d.correct) _fd.proved++; fdEndText();
+    box.insertAdjacentHTML('beforeend','<div class="fc-explain">'+(d.correct?'<b>Proved.</b> ':'<b class="no">Not quite.</b> ')+esc(d.explain||'')+
+      (d.correct?'':' It stays on your Path so you can come back to it.')+'</div>');
+    box.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
+    if(d.correct && typeof refreshHud==='function') refreshHud();
+   }).catch(()=>{ opts.forEach(o=>o.disabled=false); });
+}
+function fdLoadPath(){
+  const body=document.getElementById('fdbody');
+  body.innerHTML='<div class="pathv"><div class="fd-empty">Loading your Path…</div></div>';
+  Promise.all([fetch('/api/path').then(r=>r.json()), fetch('/api/path/next?n=25').then(r=>r.json())]).then(([p,nx])=>{
+    const mode=p.mode;
+    const modes='<div class="pv-modes">'+FD_MODES.map(m=>'<button class="pv-mode" data-mode="'+m[0]+'" aria-pressed="'+(m[0]===mode)+'"><b>'+m[1]+'</b>'+m[2]+'</button>').join('')+'</div>';
+    const proj=(p.projects||[]).filter(x=>x.horizon!=='later'&&x.horizon!=='paused');
+    const projects=proj.length ? proj.map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.rank||'·')+'</span><div class="pv-main"><div class="pv-name">'+esc(x.name)+'</div>'+
+        (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+(x.horizon==='now'?'Now':'Next')+' · '+x.sessions_30d+' sessions this month</span></div>').join('')
+      : '<p class="pv-sub">No projects yet. Tell Ekalavya what you are building in “Update my onboarding”, or run the project scan.</p>';
+    const next=(nx.items||[]).length ? nx.items.map((x,i)=>'<div class="pv-row"><span class="pv-rank">'+(i+1)+'</span><div class="pv-main"><div class="pv-name">'+esc(x.title)+'</div>'+
+        '<div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':''].filter(Boolean).join(' · '))+(x.why.length?' — '+esc(x.why.join(', ')):'')+'</div></div></div>').join('')
+      : '<p class="pv-sub">Nothing ranked yet: new items are being sorted into your skill map.</p>';
+    const kinds=(p.source_kinds||[]).map(k=>'<option value="'+k+'">'+k.replace(/_/g,' ')+'</option>').join('');
+    const sources=(p.sources||[]).map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.flagged?'<svg width="14" height="14" viewBox="0 0 24 24" aria-label="flagged"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="var(--gold)"/></svg>':'')+'</span>'+
+        '<div class="pv-main"><div class="pv-name">'+esc(x.label||x.ref)+'</div><div class="pv-why">'+esc(x.kind.replace(/_/g,' '))+'</div></div><span class="pv-side">'+x.items+' items</span></div>').join('');
+    body.innerHTML='<div class="pathv">'+
+      '<section><h3>How your Path is ordered</h3>'+modes+'</section>'+
+      '<section><h3>Your projects</h3><p class="pv-sub">The Path serves these first, in this order.</p>'+projects+'</section>'+
+      '<section><h3>Next up</h3><p class="pv-sub">'+(p.items.total||0)+' items in all; '+(p.items.unclassified||0)+' still being sorted.</p>'+next+'</section>'+
+      '<section><h3>What you follow</h3>'+sources+
+        '<form class="pv-add" id="pvadd"><select name="kind" aria-label="Kind of source">'+kinds+'</select>'+
+        '<input name="ref" placeholder="Playlist id, @handle, r/subreddit, URL or folder" aria-label="Source" required>'+
+        '<input name="label" placeholder="Name (optional)" aria-label="Name"><button class="fd-btn" type="submit">Follow</button></form><div class="pv-err" id="pverr"></div></section>'+
+      '</div>';
+    body.querySelectorAll('.pv-mode').forEach(b=>b.onclick=()=>saveSetting({learning_mode:b.dataset.mode}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
+    document.getElementById('pvadd').onsubmit=e=>{ e.preventDefault(); const f=new FormData(e.target);
+      fetch('/api/path/sources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(f))})
+       .then(r=>r.ok?r.json():r.json().then(x=>{ throw new Error(x.detail||'Could not follow that.'); }))
+       .then(()=>fdLoadPath()).catch(err=>{ document.getElementById('pverr').textContent=err.message; }); };
+  }).catch(()=>{ body.innerHTML='<div class="fd-empty">Your Path could not load. Check your connection and open it again.</div>'; });
 }
 function loadPriorities(){
   const root=document.getElementById('priorities');
@@ -4367,7 +4687,7 @@ function addForestReadyCard(){
   document.getElementById('log').appendChild(d); scroll();
 }
 // Links the tutor writes to app pages (e.g. [your Forest Map](/forest)) switch views in place.
-const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities'};
+const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed'};
 document.addEventListener('click',function(e){
   const a=e.target.closest && e.target.closest('#log a[href]'); if(!a) return;
   const v=_APP_LINKS[a.getAttribute('href')]; if(!v) return;
@@ -5519,7 +5839,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   if(document.getElementById('arenawelcome')) showWelcome();  // redraw the welcome for this learner's state
   // #78 — default home: a NEW user starts in the onboarding CHAT; an already-onboarded
   // returning user opens on the reworked Forest Map (unless the URL deep-links elsewhere).
-  const _deep={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
+  const _deep={'/feed':'feed','/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
   const _landing = _deep || ((!c.first_run && location.pathname==='/') ? 'tree' : 'practice');
   window._kickoffCfg = c.kickoff;   // the opener the welcome button sends
   if(_landing!=='practice') showView(_landing);

@@ -16,7 +16,7 @@ from .db import connect
 from .path import _conn
 from .session_extract import _parse, _text_of
 
-BATCH = 25
+BATCH = 20
 
 _SYS = """You sort a learner's saved videos, papers and posts into their skill map.
 For each item decide:
@@ -28,6 +28,22 @@ For each item decide:
   "Give me N minutes", "Tonbi"), else null; position: its part number if shown, else null.
 Answer with JSON only: {"items": [{"id": 1, "learning": true, "pillars": [...], "projects": [...],
 "series": null, "position": null}, ...]} with one entry per item, same ids."""
+
+
+def _salvage(raw: str) -> dict | None:
+    """The complete item answers from an answer that was cut off (a model that thinks first can
+    run out of room mid-list). Items it never reached stay pending for the next batch."""
+    import re
+
+    dec, items = json.JSONDecoder(), []
+    for m in re.finditer(r'\{\s*"id"\s*:', raw or ""):
+        try:
+            obj, _ = dec.raw_decode(raw, m.start())
+        except ValueError:
+            continue
+        if isinstance(obj, dict) and isinstance(obj.get("id"), int):
+            items.append(obj)
+    return {"items": items} if items else None
 
 
 def _now() -> str:
@@ -74,18 +90,24 @@ def _save(batch: list[dict], data: dict, pillars: list[str], projects: list[dict
     now, done = _now(), 0
     conn = connect()
     try:
+        # one spelling per series: "Give me N minutes" and "Give Me N Minutes" are the same series
+        series_names = {r["series"].lower(): r["series"] for r in conn.execute(
+            "SELECT DISTINCT series FROM path_items WHERE series IS NOT NULL")}
         for it in batch:
             a = answers.get(it["id"])
             if a is None:
                 continue   # the model skipped it: it stays pending for the next run
             pos = a.get("position")
+            series = " ".join(a["series"].split()) if isinstance(a.get("series"), str) and a["series"].strip() else None
+            if series:
+                series = series_names.setdefault(series.lower(), series)
             conn.execute(
                 "UPDATE path_items SET pillars = ?, projects = ?, series = COALESCE(series, ?), "
                 "position = COALESCE(position, ?), status = CASE WHEN ? THEN status ELSE 'skipped' END, "
                 "classified_at = ? WHERE id = ?",
                 (json.dumps([p for p in a.get("pillars") or [] if p in known_p][:3]),
                  json.dumps([p for p in a.get("projects") or [] if p in known_proj]),
-                 (a.get("series") or None) if isinstance(a.get("series"), str) else None,
+                 series,
                  pos if isinstance(pos, int) else None,
                  bool(a.get("learning", True)), now, it["id"]))
             done += 1
@@ -104,7 +126,7 @@ def classify_pending(max_calls: int | None = None, model=None) -> dict:
         return {"calls": 0, "classified": 0, "stopped": "no skill map yet (finish onboarding first)"}
     if model is None:
         from .fallback import build_fallback_chat_model
-        model = build_fallback_chat_model()
+        model = build_fallback_chat_model(max_tokens=16_000)  # room to think, then answer in full
     calls = classified = 0
     stopped = ""
     while max_calls is None or calls < max_calls:
@@ -121,7 +143,8 @@ def classify_pending(max_calls: int | None = None, model=None) -> dict:
         try:
             resp = model.invoke([SystemMessage(content=_SYS),
                                  HumanMessage(content=_prompt(batch, pillars, projects))])
-            data = _parse(_text_of(resp))
+            raw = _text_of(resp)
+            data = _parse(raw) or _salvage(raw)
         except Exception as exc:  # noqa: BLE001 — a failed call leaves the batch for next time
             stopped = f"model call failed: {type(exc).__name__}"
             break
