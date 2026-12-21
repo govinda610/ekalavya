@@ -787,8 +787,19 @@ def create_app():
         return {"mode": mode, "items": [{k: it[k] for k in ("id", "title", "author", "minutes", "url", "series",
                                                              "pillars", "projects", "why", "status")} for it in items]}
 
+    @app.get("/api/path/pillar")
+    def path_pillar(name: str, n: int = 4) -> dict:
+        """What teaches one Forest grove: its best items from the learner's Path, plus counts."""
+        from . import path_rank, settings
+        items = path_rank.ranked(limit=max(1, min(n, 20)), mode=settings.get_all()["learning_mode"], pillar=name)
+        items.sort(key=lambda it: not it.get("card"))           # ones you can prove in the feed first
+        return {"pillar": name, **path_rank.pillar_counts(name),
+                "items": [{"id": it["id"], "title": it["title"], "author": it["author"], "minutes": it["minutes"],
+                           "url": it["url"], "kind": it["kind"], "why": [w for w in it["why"] if not w.startswith("builds ")],
+                           "has_card": bool(it.get("card"))} for it in items]}
+
     @app.get("/api/feed")
-    def feed_get(n: int = 10) -> dict:
+    def feed_get(n: int = 10, first: int = 0) -> dict:
         """The feed: the top of the Path that has cards ready, plus what's due for review. When
         fewer cards are ready than asked for, more are made in the background."""
         import json as _json
@@ -799,6 +810,16 @@ def create_app():
         mode = settings.get_all()["learning_mode"]
         n = max(1, min(n, 30))
         top = path_rank.ranked(limit=n * 4, mode=mode)
+        if first:   # opened from a Forest grove: that item's card leads, even if it ranks lower
+            from .path import _conn
+            conn = _conn()
+            try:
+                row = conn.execute("SELECT * FROM path_items WHERE id = ? AND card IS NOT NULL", (first,)).fetchone()
+            finally:
+                conn.close()
+            if row:
+                lead = {**dict(row), "pillars": _json.loads(row["pillars"] or "[]"), "why": ["from your Forest"]}
+                top = [lead] + [t for t in top if t["id"] != first]
         cards = []
         for it in top:
             if not it.get("card"):
@@ -809,7 +830,11 @@ def create_app():
                           "pillars": it["pillars"], "why": it["why"], "status": it["status"], "card": card})
             if len(cards) >= n:
                 break
+        lead_card = cards[0] if first and cards and cards[0]["id"] == first else None
         cards.sort(key=lambda c: c["card"].get("check") is None)   # stable: provable cards first
+        if lead_card:
+            cards.remove(lead_card)
+            cards.insert(0, lead_card)
         preparing = False
         if len(cards) < n and wsclient.available():
             preparing = _prepare_cards_async(n - len(cards) + 2, mode)
@@ -2415,6 +2440,15 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .ap-mono{font:12.5px/1.5 var(--f-mono)}
 .ap-warn{font:13px/1.45 var(--f-body);color:#ffb59f;background:rgba(214,59,42,.1);border:1px solid rgba(255,90,60,.3);border-radius:8px;padding:7px 10px;margin:8px 0 0}
 .ap-pri{display:flex;gap:4px;flex-wrap:wrap}
+.ap-learn{display:flex;flex-direction:column;gap:2px}
+.ap-li{display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line-soft)}
+.ap-li a{color:var(--parch);font:14px/1.4 var(--f-body);text-decoration:none}
+.ap-li a:hover{color:var(--gold-bright);text-decoration:underline;text-underline-offset:3px}
+.ap-lm{grid-column:1;color:var(--parch-mute);font-size:12.5px}
+.ap-lt{grid-row:1/3;grid-column:2;min-height:34px;padding:0 12px;border-radius:var(--r-pill);border:1px solid var(--gold);
+  background:none;color:var(--gold-bright);font:500 12.5px var(--f-body);cursor:pointer;white-space:nowrap}
+.ap-lt:hover{background:rgba(231,182,75,.1)}
+.ap-lc{color:var(--parch-mute);font-size:12.5px;margin:6px 0 0}
 .ap-pri button{min-height:34px;padding:0 12px;border-radius:8px;border:1px solid var(--line-soft);background:rgba(6,9,20,.5);color:var(--parch-dim);font:500 12px var(--f-mono);cursor:pointer}
 .ap-pri button:hover{color:var(--parch);border-color:var(--line-gold)}
 .ap-pri button[aria-pressed="true"]{color:#1c1407;background:var(--gold);border-color:var(--gold);font-weight:700}
@@ -3674,7 +3708,7 @@ const FD_ICON={
 const FD_MODES=[['need','Need first','What your projects need now and where you are weak come first. The rest waits in the library.'],
   ['mixed','Mixed','Your needs first, while keeping series you started moving.'],
   ['course','Course order','Work through series and courses in order, part by part.']];
-let _fd={tab:'feed',cards:[],proved:0,answered:0,polls:0};
+let _fd={tab:'feed',cards:[],proved:0,answered:0,polls:0,first:0};
 function fdClock(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function loadFeed(){
   const root=document.getElementById('feed');
@@ -3691,7 +3725,7 @@ function fdTab(){
 function fdLoadCards(){
   const body=document.getElementById('fdbody');
   if(!_fd.cards.length) body.innerHTML='<div class="fd-empty">Gathering your cards…</div>';
-  fetch('/api/feed?n=10').then(r=>r.json()).then(d=>{
+  fetch('/api/feed?n=10'+(_fd.first?'&first='+_fd.first:'')).then(r=>r.json()).then(d=>{ _fd.first=0;
     _fd.cards=d.cards||[]; _fd.reviews=d.reviews||0;
     if(!_fd.cards.length){
       body.innerHTML='<div class="fd-empty">'+(d.preparing
@@ -3780,6 +3814,19 @@ function fdAnswer(b){
     box.lastElementChild.scrollIntoView({block:'nearest',behavior:'smooth'});
     if(d.correct && typeof refreshHud==='function') refreshHud();
    }).catch(()=>{ opts.forEach(o=>o.disabled=false); });
+}
+// Forest grove → "Learn it from what you follow": the best Path items for that skill area.
+function loadGroveLearn(pillar){
+  fetch('/api/path/pillar?n=4&name='+encodeURIComponent(pillar)).then(r=>r.json()).then(d=>{
+    const box=document.getElementById('apLearn'); const panel=document.getElementById('atlasPanel');
+    if(!box || !panel || panel.dataset.pillar!==pillar) return;          // the learner moved on
+    if(!d.items.length){ box.innerHTML='<p class="ap-p">Nothing from what you follow teaches this yet. Follow a channel, playlist or paper topic for it in <b>Feed → Your Path</b>.</p>'; return; }
+    box.innerHTML=d.items.map(x=>'<div class="ap-li">'+
+        (x.url && !x.url.startsWith('file:')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':'<span class="ap-p" style="margin:0">'+esc(x.title)+'</span>')+
+        (x.has_card?'<button class="ap-lt" data-act="feedcard" data-id="'+x.id+'">Test me</button>':'')+
+        '<span class="ap-lm">'+esc([x.author, x.minutes?x.minutes+' min':'', x.kind==='paper'?'paper':''].concat(x.why).filter(Boolean).join(' · '))+'</span></div>').join('')+
+      '<p class="ap-lc">'+d.total+' item'+(d.total===1?'':'s')+' in your library teach this'+(d.proved?'; you have proved '+d.proved:'')+'.</p>';
+  }).catch(()=>{ const box=document.getElementById('apLearn'); if(box) box.innerHTML=''; });
 }
 function fdLoadPath(){
   const body=document.getElementById('fdbody');
@@ -4519,6 +4566,7 @@ function renderAtlasPanel(){
   const nextC=key? key.concept : (g.next || (g.concepts.find(c=>c.status!=='done')||{}).name);
   const label=key? 'Practise what opens it: <b>'+_ekEsc(key.concept)+'</b>' : 'Practise this'+(g.next?': <b>'+_ekEsc(g.next)+'</b>':'');
   h+='<button class="ap-go" data-act="practise">'+_atlIcon('<path d="M5 12h12M13 7l5 5-5 5"/>')+'<span>'+label+'</span></button>';
+  h+='<div class="ap-sec">Learn it from what you follow</div><div class="ap-learn" id="apLearn"><p class="ap-p">Looking through your Path…</p></div>';
   h+='<div class="ap-sec">To reach the next level</div>';
   if(st==='mastered'){ h+='<p class="ap-p">Every concept here is mastered.'+(after.length?' It feeds the tracks below.':'')+'</p>'; }
   else if(st==='locked' && g.unlock_by.length){
@@ -4548,6 +4596,7 @@ function renderAtlasPanel(){
   }
   box.innerHTML=h; box.hidden=false; box.scrollTop=0;
   box.dataset.pillar=g.pillar;
+  loadGroveLearn(g.pillar);
   box._next=nextC; box._nextPillar=key? (key.pillar||g.pillar) : g.pillar;
 }
 document.addEventListener('click', e=>{
@@ -4558,6 +4607,7 @@ document.addEventListener('click', e=>{
   else if(act==='dive') diveIntoConcept(b.dataset.c, p);
   else if(act==='practise'){ if(box._next) diveIntoConcept(box._next, box._nextPillar||p); else practisePillar(p); }
   else if(act==='pri') setAtlasPriority(p, b.dataset.z, b);
+  else if(act==='feedcard'){ _fd.first=+b.dataset.id; _fd.cards=[]; _fd.tab='feed'; showView('feed'); }
 });
 async function setAtlasPriority(p, z, btn){
   const grp=btn.parentNode; grp.querySelectorAll('button').forEach(x=>x.disabled=true);
