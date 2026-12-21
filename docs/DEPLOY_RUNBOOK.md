@@ -88,14 +88,17 @@ cat ~/eklavya-deploy.env | ssh -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubun
 Or edit in place: `sudo nano /etc/eklavya.env` then `sudo systemctl restart eklavya`.
 (Keep `EKLAVYA_SECRET_KEY` stable — changing it logs everyone out.)
 
-### Review-reminder emails
-Learners who turn on "Review reminders by email" in Settings get one short email on days they
-have spaced reviews due (never twice a day, never if they practised in the last 12 hours). It
-reuses the SMTP settings above plus `EKLAVYA_PUBLIC_URL` (for the links). A daily timer runs it:
+### Reminder emails
+Learners who turn on "Reminder emails" (in Settings, or when asked right after onboarding) get one
+short email that bundles what is due: spaced reviews, and a one-time note if they have gone quiet
+for 4 days. They pick the frequency (daily, weekdays, every 2 or 3 days, weekly) and the hour, in
+their own timezone; never twice a day, never if they practised in the last 12 hours. It reuses
+the SMTP settings above plus `EKLAVYA_PUBLIC_URL` (for the links). An hourly timer runs it (after
+changing the timer file, re-copy it and `daemon-reload`):
 ```bash
 sudo cp /opt/eklavya/app/deploy/eklavya-reminders.{service,timer} /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now eklavya-reminders.timer
-systemctl list-timers eklavya-reminders.timer          # next run (03:30 UTC = 09:00 IST)
+systemctl list-timers eklavya-reminders.timer          # next run (every hour at :05 UTC)
 sudo bash -c 'set -a; . /etc/eklavya.env; cd /opt/eklavya/app; EKLAVYA_DEPLOYED=1 \
   EKLAVYA_DATA_ROOT=/var/lib/eklavya sudo -E -H -u eklavya /opt/eklavya/.local/bin/uv run eklavya reminders --dry-run'
 ```

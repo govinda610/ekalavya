@@ -68,7 +68,7 @@ def _user(email, *, opted_in=True, due=("dict ordering",)):
     uid = auth.create_user(email, "passwordlong1")
 
     def seed():
-        settings.update(review_emails=opted_in)
+        settings.update(review_emails=opted_in, timezone="Asia/Kolkata")
         for i, concept in enumerate(due):
             _card(concept, NOW - timedelta(days=3 - i), pillar="Python Fundamentals")
     _in_home(uid, seed)
@@ -227,10 +227,91 @@ def test_reminders_cli_runs_with_several_accounts(mu, monkeypatch):
     from eklavya.cli import app
 
     monkeypatch.delenv("EKLAVYA_USER", raising=False)
-    _user("one@example.com")
+    from eklavya import settings
+
+    one = _user("one@example.com")
+    _in_home(one, lambda: settings.update(email_hour=0))   # the real clock: any hour of day is fine
     _user("two@example.com", opted_in=False)
     out = CliRunner().invoke(app, ["reminders", "--dry-run"])
     assert out.exit_code == 0, out.output
     assert "o***@example.com" in out.output and "would send" in out.output
     assert "t***@example.com" in out.output and "reminders off" in out.output
     assert mu == []
+
+
+# --- frequency, hour and the gone-quiet note -------------------------------------------
+
+
+def _practised(uid, when):
+    from eklavya.db import connect
+
+    def go():
+        conn = connect()
+        conn.execute("INSERT INTO attempts(confidence, correct, detail, created_at) VALUES(2, 1, 'x', ?)",
+                     (when.strftime("%Y-%m-%d %H:%M:%S"),))
+        conn.commit()
+        conn.close()
+    _in_home(uid, go)
+
+
+def test_email_waits_for_the_learners_own_hour(mu):
+    from eklavya import settings
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("hour@example.com")
+    _in_home(uid, lambda: settings.update(email_hour=18))        # 18:00 in India = 12:30 UTC
+    assert "before 18:00" in dict(send_due_reminders(now=NOW))["h***@example.com"]
+    assert dict(send_due_reminders(now=NOW + timedelta(hours=9)))["h***@example.com"].startswith("sent")
+
+
+def test_weekly_and_weekday_frequencies(mu):
+    from eklavya import settings
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("week@example.com")
+    _in_home(uid, lambda: settings.update(email_frequency="weekly"))
+    send_due_reminders(now=NOW)
+    assert "not due yet" in dict(send_due_reminders(now=NOW + timedelta(days=3)))["w***@example.com"]
+    assert dict(send_due_reminders(now=NOW + timedelta(days=7)))["w***@example.com"].startswith("sent")
+
+    _in_home(uid, lambda: settings.update(email_frequency="weekdays"))
+    saturday = datetime(2026, 12, 19, 5, 0, tzinfo=timezone.utc)
+    assert "weekend" in dict(send_due_reminders(now=saturday))["w***@example.com"]
+
+
+def test_gone_quiet_note_goes_once_per_lapse(mu):
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("quiet@example.com", due=())
+    _practised(uid, NOW - timedelta(days=5))
+    first = dict(send_due_reminders(now=NOW))["q***@example.com"]
+    assert first.startswith("sent") and "5 days" in first
+    assert "haven't practised in 5 days" in mu[-1].get_content()
+    later = dict(send_due_reminders(now=NOW + timedelta(days=2)))["q***@example.com"]
+    assert later == "skipped: nothing due"                       # same lapse: never repeated
+    assert len(mu) == 1
+
+
+def test_one_email_carries_reviews_and_quiet_and_kinds_switch_off(mu):
+    from eklavya import settings
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("both@example.com")
+    _practised(uid, NOW - timedelta(days=6))
+    send_due_reminders(now=NOW)
+    body = mu[-1].get_content()
+    assert "haven't practised in 6 days" in body and "ready for review" in body and len(mu) == 1
+
+    uid2 = _user("off@example.com")
+    _in_home(uid2, lambda: settings.update(email_kinds={"reviews": False, "quiet": False}))
+    assert dict(send_due_reminders(now=NOW))["o***@example.com"] == "skipped: nothing due"
+
+
+def test_settings_reject_bad_email_values(mu):
+    from eklavya import settings
+
+    uid = _user("bad@example.com")
+    out = _in_home(uid, lambda: settings.update(email_frequency="hourly", email_hour=40,
+                                                email_kinds={"spam": True, "quiet": False}))
+    assert out["email_frequency"] == "daily" and out["email_hour"] == 9
+    assert out["email_kinds"] == {"reviews": True, "quiet": False}

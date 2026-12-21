@@ -11,6 +11,11 @@ import json
 
 from . import config
 
+# How often the reminder email may go out: the fewest days between two emails, and
+# whether weekends are skipped.
+EMAIL_FREQUENCIES = {"daily": 1, "weekdays": 1, "every2": 2, "every3": 3, "weekly": 7}
+EMAIL_KINDS = ("reviews", "quiet")
+
 # provider defaults to None → "use the env default / auto-pick" (providers.pick).
 _DEFAULTS = {
     "death_on_cheat": False,     # the cheat penalty is opt-in
@@ -19,7 +24,11 @@ _DEFAULTS = {
     "provider": None,
     "model": None,               # model id for the chosen provider; None → the provider's default
     "research_consent": False,   # opt-in: use my data for effectiveness research (Tier 2)
-    "review_emails": False,      # opt-in: a short email on days spaced reviews are due
+    "review_emails": False,      # opt-in: the reminder email (master switch for every kind below)
+    "email_frequency": "daily",  # one of EMAIL_FREQUENCIES
+    "email_hour": 9,             # the hour (0-23, the learner's own time) the email goes out
+    "email_kinds": {"reviews": True, "quiet": True},  # what the one email may contain
+    "email_asked": False,        # the one-time "want a nudge?" question has been answered
     "timezone": None,            # the learner's IANA zone (the web app sends the browser's)
 }
 
@@ -59,8 +68,16 @@ def update(**changes) -> dict:
                 data[key] = new
             elif key == "model":
                 data[key] = str(changes[key]).strip()[:200] or None
-            elif key in ("death_on_cheat", "reduced_motion", "guru_voice", "review_emails"):
+            elif key in ("death_on_cheat", "reduced_motion", "guru_voice", "review_emails", "email_asked"):
                 data[key] = bool(changes[key])
+            elif key == "email_frequency" and changes[key] in EMAIL_FREQUENCIES:
+                data[key] = changes[key]
+            elif key == "email_hour" and str(changes[key]).isdigit() and 0 <= int(changes[key]) <= 23:
+                data[key] = int(changes[key])
+            elif key == "email_kinds" and isinstance(changes[key], dict):
+                kinds = dict(data.get("email_kinds") or _DEFAULTS["email_kinds"])
+                kinds.update({k: bool(v) for k, v in changes[key].items() if k in EMAIL_KINDS})
+                data[key] = kinds
             elif key == "timezone" and _zone(str(changes[key])) is not None:
                 data[key] = str(changes[key])
     _save(data)
@@ -139,6 +156,21 @@ def get_model() -> str | None:
 
 def get_review_emails() -> bool:
     return bool(_load().get("review_emails", False))
+
+
+def email_plan() -> dict:
+    """How this learner wants the reminder email: frequency, hour, and which kinds it carries."""
+    data = _load()
+    kinds = {**_DEFAULTS["email_kinds"], **(data.get("email_kinds") or {})}
+    return {"frequency": data.get("email_frequency") or "daily", "hour": int(data.get("email_hour", 9)),
+            "kinds": kinds, "last_quiet_for": data.get("last_quiet_for")}
+
+
+def mark_quiet_email_sent(last_practice: str) -> None:
+    """The gone-quiet note went out for the lapse that started at `last_practice`: never again for it."""
+    data = _load()
+    data["last_quiet_for"] = last_practice
+    _save(data)
 
 
 def last_review_email() -> str | None:
