@@ -83,6 +83,9 @@ def _conn():
     conn = connect()
     for table in _TABLES:
         conn.execute(table)
+    cols = {r["name"] for r in conn.execute("PRAGMA table_info(path_items)")}
+    if "body" not in cols:   # added later: a paper's abstract or a post's text, for its card
+        conn.execute("ALTER TABLE path_items ADD COLUMN body TEXT")
     return conn
 
 
@@ -105,8 +108,21 @@ def add_source(kind: str, ref: str, label: str = "", *, flagged: bool = False, a
             "ON CONFLICT(kind, ref) DO UPDATE SET active = 1, flagged = MAX(sources.flagged, excluded.flagged), "
             "label = CASE WHEN excluded.label <> '' THEN excluded.label ELSE sources.label END",
             (kind, ref, label.strip(), int(flagged), added_by, _now()))
-        conn.commit()
         row = conn.execute("SELECT * FROM sources WHERE kind = ? AND ref = ?", (kind, ref)).fetchone()
+        if kind == "youtube_channel" and ref[:1] in ("@", "U") and row["label"]:
+            # A channel first known only by name (a flag from an import) is now followed by its
+            # handle or id: the name-only entry is retired and its flag carried over.
+            name = row["label"].lower()
+            olds = conn.execute(
+                "SELECT id, flagged FROM sources WHERE kind = 'youtube_channel' AND active = 1 AND id <> ? "
+                "AND substr(ref, 1, 1) NOT IN ('@', 'U') AND (lower(ref) = ? OR ? LIKE lower(ref) || '%')",
+                (row["id"], name, name)).fetchall()
+            for old in olds:
+                conn.execute("UPDATE sources SET active = 0 WHERE id = ?", (old["id"],))
+                if old["flagged"] and not row["flagged"]:
+                    conn.execute("UPDATE sources SET flagged = 1 WHERE id = ?", (row["id"],))
+            row = conn.execute("SELECT * FROM sources WHERE id = ?", (row["id"],)).fetchone()
+        conn.commit()
     finally:
         conn.close()
     return dict(row)
@@ -153,10 +169,10 @@ def add_items(source_id: int | None, items: list[dict]) -> int:
                 raise ValueError("an item needs an external_id and a title")
             added += conn.execute(
                 "INSERT OR IGNORE INTO path_items(source_id, kind, external_id, title, url, author, published, "
-                "minutes, series, position, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "minutes, series, position, body, created_at) VALUES(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (source_id, kind, str(it["external_id"]), str(it["title"])[:300], it.get("url") or "",
                  it.get("author") or "", it.get("published"), it.get("minutes"), it.get("series"),
-                 it.get("position"), now)).rowcount
+                 it.get("position"), (it.get("body") or None), now)).rowcount
         conn.commit()
     finally:
         conn.close()
@@ -267,9 +283,10 @@ def import_ytdlp_playlist(data: dict, *, label: str = "", flagged_authors: set[s
 def import_project_scan(scan: dict, *, ranked: list[str] = (), min_sessions_90d: int = 2) -> int:
     """Import activity from the cross-agent project scan (scan.json: name -> {d30, d90, last,
     path}). `ranked` is the learner's own priority order: those become "now"/"next" with that rank;
-    other projects keep any rank they have. Projects with fewer than `min_sessions_90d` sessions
+    other projects keep any rank they have, and ones seen for the first time go to "later". Projects with fewer than `min_sessions_90d` sessions
     in 90 days are left out unless ranked. Returns how many were saved."""
     order = {name: i + 1 for i, name in enumerate(ranked)}
+    known = {p["name"] for p in list_projects()}
     rows = []
     for name, r in scan.items():
         if name.startswith("(") or (name not in order and (r.get("d90") or 0) < min_sessions_90d):
@@ -278,6 +295,8 @@ def import_project_scan(scan: dict, *, ranked: list[str] = (), min_sessions_90d:
                "sessions_30d": int(r.get("d30") or 0)}
         if name in order:
             row["rank"], row["horizon"] = order[name], ("now" if order[name] <= 3 else "next")
+        elif name not in known:
+            row["horizon"] = "later"   # found by the scan, not chosen by the learner: out of the way
         rows.append(row)
     for name in ranked:
         if name not in scan:

@@ -135,6 +135,7 @@ def test_project_scan_import_applies_the_learners_order(home):
     assert set(got) == {"full_control", "ai_shayar", "claudepi", "web-search-mcp"}   # quiet + general left out
     assert got["full_control"]["rank"] == 1 and got["full_control"]["horizon"] == "now"
     assert got["claudepi"]["rank"] == 3 and got["web-search-mcp"]["rank"] is None
+    assert got["web-search-mcp"]["horizon"] == "later"          # the scan found it; the learner didn't rank it
     assert [p["name"] for p in path.list_projects()][:3] == ["full_control", "ai_shayar", "claudepi"]
 
 
@@ -171,14 +172,15 @@ def test_classifier_reads_each_item_once_and_keeps_only_known_names(home):
     path.save_projects([{"name": "ai_shayar", "rank": 1, "horizon": "now"}])
     src = path.add_source("youtube_playlist", "PL1")
     path.add_items(src["id"], [{"kind": "video", "external_id": f"v{i}", "title": f"Video {i}"} for i in range(30)])
-    assert path_classify.calls_needed() == 2
+    assert path_classify.calls_needed() == 2       # 30 items, 20 per call
 
     def answer(i):
         return {"id": i, "learning": i % 10 != 0, "pillars": ["Transformers", "Made Up Pillar"],
-                "projects": ["ai_shayar", "not_a_project"], "series": "Zero to Hero", "position": i}
+                "projects": ["ai_shayar", "not_a_project"], "series": "Zero to Hero" if i % 2 else "zero  to hero",
+                "position": i}
     model = _FakeModel(answer)
     out = path_classify.classify_pending(max_calls=1, model=model)
-    assert out["calls"] == 1 and out["classified"] == 25 and out["pending"] == 5
+    assert out["calls"] == 1 and out["classified"] == 20 and out["pending"] == 10
     out = path_classify.classify_pending(model=model)
     assert out["calls"] == 1 and out["pending"] == 0 and model.calls == 2
     assert path_classify.classify_pending(model=model)["calls"] == 0          # nothing re-read
@@ -190,6 +192,10 @@ def test_classifier_reads_each_item_once_and_keeps_only_known_names(home):
     conn.close()
     assert row["pillars"] == '["Transformers"]' and row["projects"] == '["ai_shayar"]'
     assert row["series"] == "Zero to Hero" and row["status"] == "new" and skipped == 3   # v0, v10, v20
+    conn = connect()
+    spellings = conn.execute("SELECT COUNT(DISTINCT series) FROM path_items").fetchone()[0]
+    conn.close()
+    assert spellings == 1                                                     # one spelling per series
 
 
 def test_classifier_stops_cleanly_on_a_bad_answer(home):
@@ -212,3 +218,336 @@ def test_classifier_waits_for_a_skill_map(home):
     from eklavya import path_classify
 
     assert "onboarding" in path_classify.classify_pending(model=object())["stopped"]
+
+
+def _classified(source_id, rows):
+    """Add items already classified: rows of (external_id, title, pillars, projects, extra)."""
+    import json
+
+    from eklavya import path
+    from eklavya.db import connect
+
+    path.add_items(source_id, [{"kind": "video", "external_id": e, "title": t, **x} for e, t, _, _, x in rows])
+    conn = connect()
+    for e, _, pil, proj, x in rows:
+        conn.execute("UPDATE path_items SET pillars = ?, projects = ?, classified_at = '2026-12-22 00:00:00' "
+                     "WHERE external_id = ?", (json.dumps(pil), json.dumps(proj), e))
+    conn.commit()
+    conn.close()
+
+
+def test_ranking_puts_your_projects_and_weak_spots_first_and_says_why(home):
+    from eklavya import path, path_rank
+    from eklavya.db import connect
+
+    _pillars("Transformers", "Web Dev")
+    conn = connect()
+    conn.execute("INSERT INTO ratings(pillar_id, axis, rating) SELECT id, 'recall', 1400 FROM pillars WHERE name='Web Dev'")
+    conn.commit()
+    conn.close()
+    path.save_projects([{"name": "full_control", "rank": 1, "horizon": "now"},
+                        {"name": "kindle_mods", "horizon": "later"}])
+    src = path.add_source("youtube_playlist", "PL1")
+    path.add_source("youtube_channel", "Andrej Karpathy", "Andrej Karpathy", flagged=True)
+    _classified(src["id"], [
+        ("a", "CSS tricks", ["Web Dev"], [], {}),
+        ("b", "Looped transformers", ["Transformers"], ["full_control"], {}),
+        ("c", "Kindle hacking", ["Web Dev"], ["kindle_mods"], {}),
+        ("d", "Let's build GPT", ["Transformers"], [], {"author": "Andrej Karpathy"}),
+        ("e", "Unrelated but learning", [], [], {}),
+    ])
+    top = path_rank.ranked(mode="need")
+    titles = [t["title"] for t in top]
+    assert titles[0] == "Looped transformers" and "for full_control" in top[0]["why"]
+    assert titles.index("Let's build GPT") < titles.index("CSS tricks")        # weak spot + flagged beat strong pillar
+    assert any(w.startswith("from Andrej") for w in top[titles.index("Let's build GPT")]["why"])
+    assert "Unrelated but learning" not in titles                               # serves nothing of yours
+
+
+def test_course_mode_follows_a_started_series(home):
+    from eklavya import path, path_rank
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [(f"z{i}", f"Zero to Hero {i}", ["Transformers"], [],
+                             {"series": "Zero to Hero", "position": i}) for i in (1, 2, 3)]
+                + [("x", "Other transformer talk", ["Transformers"], [], {})])
+    from eklavya.db import connect
+    conn = connect()
+    item = conn.execute("SELECT id FROM path_items WHERE external_id = 'z1'").fetchone()["id"]
+    conn.close()
+    path.set_item_status(item, "proved")
+    top = path_rank.ranked(mode="course")
+    assert top[0]["title"] == "Zero to Hero 2" and "next in Zero to Hero" in top[0]["why"]
+    assert "Zero to Hero 1" not in [t["title"] for t in top]                   # proved: done
+
+
+_TRANSCRIPT = "[0:00] Attention lets every token look at every other token. " * 20
+
+
+def _card_model(card):
+    import json
+    from types import SimpleNamespace
+
+    class M:
+        calls = 0
+
+        def invoke(self, messages):
+            M.calls += 1
+            assert "TRANSCRIPT" in messages[-1].content or "CONTENT" in messages[-1].content  # never the title alone
+            return SimpleNamespace(content=json.dumps(card))
+    return M()
+
+
+def test_cards_come_from_the_transcript_and_a_right_answer_grows_the_forest(home):
+    from eklavya import path, path_cards
+    from eklavya.db import connect
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [("a", "Attention, visually", ["Transformers"], [], {"url": "https://youtu.be/a"})])
+    good = {"hook": "Why attention works", "idea": "Every token looks at every other.",
+            "check": {"q": "What does attention let a token do?", "options": ["Look at others", "Sleep", "Sort", "Hash"],
+                      "answer": 0, "explain": "It weighs every other token."},
+            "clip": {"start": "1:05", "end": "2:10"}}
+    model = _card_model(good)
+    assert path_cards.prepare(n=5, model=model, fetch=lambda url: _TRANSCRIPT) == 1
+    assert path_cards.prepare(n=5, model=model, fetch=lambda url: _TRANSCRIPT) == 0   # made once
+    item = path_rank_top()
+    chk = item["card"]["check"]
+    assert item["card"]["clip"] == {"start": 65, "end": 130} and chk["options"][chk["answer"]] == "Look at others"
+
+    out = path_cards.answer(item["id"], chk["answer"], confidence=3)
+    assert out["correct"] is True and "weighs" in out["explain"]
+    conn = connect()
+    status = conn.execute("SELECT status FROM path_items WHERE id = ?", (item["id"],)).fetchone()[0]
+    att = conn.execute("SELECT pillar, axis, correct, answer_type FROM attempts").fetchone()
+    rating = conn.execute("SELECT rating FROM ratings").fetchone()[0]
+    conn.close()
+    assert status == "proved" and tuple(att) == ("Transformers", "recall", 1, "choice") and rating > 1000
+
+
+def path_rank_top():
+    import json
+
+    from eklavya.path import _conn
+    conn = _conn()
+    row = dict(conn.execute("SELECT * FROM path_items ORDER BY id LIMIT 1").fetchone())
+    conn.close()
+    row["card"] = json.loads(row["card"] or "{}")
+    return row
+
+
+def test_no_content_means_no_check_and_bad_cards_are_rejected(home):
+    from eklavya import path, path_cards
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [("a", "Mystery video", ["Transformers"], [], {"url": "https://youtu.be/a"})])
+    item_id = path_rank_top()["id"]
+
+    def no_transcript(url):
+        raise RuntimeError("no captions")
+    card = path_cards.make_card(item_id, model=object(), fetch=no_transcript)
+    assert card["from"] == "title" and card["check"] is None
+    with pytest.raises(ValueError):
+        path_cards.answer(item_id, 0)                                       # nothing to prove against
+    bad = {"hook": "x", "check": {"q": "?", "options": ["only one"], "answer": 3}}
+    assert path_cards._valid(bad)["check"] is None                          # unusable check dropped
+
+
+def test_one_project_or_channel_does_not_fill_the_feed(home):
+    from eklavya import path, path_rank
+
+    _pillars("Transformers")
+    path.save_projects([{"name": "full_control", "rank": 1, "horizon": "now"},
+                        {"name": "ai_shayar", "rank": 3, "horizon": "now"}])
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [(f"f{i}", f"FC {i}", ["Transformers"], ["full_control"], {"author": "Zachary Huang"})
+                            for i in range(6)] + [("s1", "Shayar 1", ["Transformers"], ["ai_shayar"], {"author": "Other"})])
+    top = [t["title"] for t in path_rank.ranked(limit=4, mode="need")]
+    assert top[0].startswith("FC") and "Shayar 1" in top[:3]                  # the second project gets a turn
+
+
+def test_the_right_answer_moves_around(home):
+    from eklavya import path_cards
+
+    seats = {path_cards._shuffle({"check": {"options": ["right", "b", "c", "d"], "answer": 0}}, seed)["check"]["answer"]
+             for seed in range(12)}
+    assert len(seats) > 1
+    card = path_cards._shuffle({"check": {"options": ["right", "b", "c", "d"], "answer": 0}}, 7)["check"]
+    assert card["options"][card["answer"]] == "right"
+
+
+def test_a_blocked_transcript_source_leaves_items_for_later(home):
+    from eklavya import path, path_cards
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [(c, f"Video {c}", ["Transformers"], [], {"url": f"https://youtu.be/{c}"}) for c in "abc"])
+    calls = []
+
+    def blocked(url):
+        calls.append(url)
+        raise RuntimeError("YouTube is blocking requests from your IP")
+    assert path_cards.prepare(n=3, model=object(), fetch=blocked) == 0
+    assert len(calls) == 1                                                # stopped at the first refusal
+    assert all(not path_rank_top()["card"] for _ in range(1))             # nothing stored: retried later
+
+
+# --- the daily refresh (real `ws` output shapes, no network) -------------------------------
+
+_YT_OUT = """YouTube Coding: 3 items (the first 3; ask for a larger num_results for more)
+- https://www.youtube.com/watch?v=Q8T9lvtGFNw · Building a Video RAG with EmbeddingGemma2 · Sam Witteveen Experiments · 15:49
+- https://www.youtube.com/watch?v=Kk25mhGvTsU · JEPA Is this the End of LLMs? · Kai · 22:36
+- https://www.youtube.com/watch?v=7xTGNNLPyMI · Deep Dive into LLMs like ChatGPT · Andrej Karpathy · 3:31:24"""
+
+_REDDIT_OUT = """(via agent Chrome)
+- Open Source is Actively Under Attack - Do Not Fall for It
+  https://www.reddit.com/r/LocalLLaMA/comments/1yqcz5a/open_source_is_actively_under_attack_do_not_fall/
+  (u/Immediate_Theory_467, score 1318, 102 comments, 2026-12-21 17:44 UTC)
+- Even more reasons for open weights models to succeed
+  https://www.reddit.com/r/LocalLLaMA/comments/1yqg92t/even_more_reasons_for_open_weights_models_to/
+  (u/dieSpaghettiCarbona, score 314, 34 comments, 2026-12-21 19:56 UTC)"""
+
+_PAPERS_OUT = """sources: huggingface_papers: 2
+
+== huggingface_papers ==
+Paper Espresso: From Paper Overload to Research Insight
+  https://huggingface.co/papers/2604.04562
+  2026-04-06 | arXiv 2604.04562 · 7 upvotes
+  The accelerating pace of scientific publishing makes it increasingly difficult for researchers to stay current.
+D3: A Massive Dataset of Scholarly Metadata
+  https://huggingface.co/papers/2204.13384
+  2022-04-28 | arXiv 2204.13384 · 8 upvotes · code https://github.com/gipplab/d3-dataset
+  DBLP is the largest open-access repository of scientific articles on computer science."""
+
+
+def test_parsers_read_real_ws_output():
+    from eklavya import path_collect
+
+    vids = path_collect.parse_youtube(_YT_OUT)
+    assert [v["external_id"] for v in vids] == ["Q8T9lvtGFNw", "Kk25mhGvTsU", "7xTGNNLPyMI"]
+    assert vids[0]["minutes"] == 16 and vids[2]["minutes"] == 211 and vids[2]["author"] == "Andrej Karpathy"
+    posts = path_collect.parse_posts(_REDDIT_OUT)
+    assert len(posts) == 2 and posts[0]["author"] == "u/Immediate_Theory_467" and posts[0]["published"] == "2026-12-21"
+    assert posts[0]["external_id"].endswith("open_source_is_actively_under_attack_do_not_fall")
+    papers = path_collect.parse_papers(_PAPERS_OUT)
+    assert [p["external_id"] for p in papers] == ["2604.04562", "2204.13384"]
+    assert papers[0]["published"] == "2026-04-06" and "scientific publishing" in papers[0]["body"]
+
+
+def test_refresh_reads_each_source_and_a_failing_one_does_not_stop_the_rest(home):
+    from eklavya import path, path_collect
+
+    path.add_source("youtube_playlist", "PLcode", "Coding")
+    path.add_source("reddit", "r/LocalLLaMA")
+    path.add_source("x", "@karpathy")
+    path.add_source("arxiv_query", "looped transformers")
+    path.add_source("youtube_channel", "3Blue1Brown", "3Blue1Brown", flagged=True)     # a flag, no handle
+    path.add_source("substack", "https://example.substack.com")
+    calls = []
+
+    def fake_ws(*args):
+        calls.append(args)
+        if args[1].startswith("@"):
+            raise RuntimeError("fxtwitter: HTTP 429")
+        return {"social": _REDDIT_OUT if args[1].startswith("r/") else _YT_OUT, "knowledge": _PAPERS_OUT}[args[0]]
+    report = {r["source"]: r for r in path_collect.refresh_sources(run=fake_ws)}
+    assert report["Coding"]["new"] == 3 and report["r/LocalLLaMA"]["new"] == 2
+    assert report["looped transformers"]["new"] == 2 and "429" in report["@karpathy"]["error"]
+    assert "handle" in report["3Blue1Brown"]["skipped"] and "not read yet" in report["https://example.substack.com"]["skipped"]
+    assert len(calls) == 4
+    again = {r["source"]: r for r in path_collect.refresh_sources(run=fake_ws)}
+    assert again["Coding"]["new"] == 0                                       # known items never re-added
+    errs = {s["ref"]: s["last_error"] for s in path.list_sources()}
+    assert errs["@karpathy"] and errs["PLcode"] is None
+
+
+def test_following_a_channel_by_handle_retires_its_name_only_flag(home):
+    from eklavya import path
+
+    path.add_source("youtube_channel", "Neural Breakdown", "Neural Breakdown", flagged=True, added_by="import")
+    path.add_source("youtube_channel", "Zachary Huang", "Zachary Huang", flagged=True, added_by="import")
+    path.add_source("youtube_channel", "@avb_fj", "Neural Breakdown with AVB")
+    refs = {s["ref"]: s["flagged"] for s in path.list_sources()}
+    assert refs == {"@avb_fj": 1, "Zachary Huang": 1}                     # flag carried over; Zachary untouched
+
+
+def test_local_paper_folders_become_paper_items(home, tmp_path):
+    from pypdf import PdfWriter
+
+    from eklavya import path, path_local
+
+    folder = tmp_path / "papers"
+    folder.mkdir()
+    for name, title in (("2402.17764v1.pdf", "The Era of 1-bit LLMs"), ("A Survey On In Context Learning.pdf", "")):
+        w = PdfWriter()
+        w.add_blank_page(width=200, height=200)
+        if title:
+            w.add_metadata({"/Title": title})
+        with open(folder / name, "wb") as f:
+            w.write(f)
+    (folder / "broken.pdf").write_bytes(b"not a pdf")
+    path.add_source("local_folder", str(folder), "papers")
+    report = path_local.sync_folders()
+    assert report == [(str(folder), 2, 2)]                                   # the broken one is skipped
+    titles = sorted(i["title"] for i in path_local.scan_folder(folder))
+    assert titles == ["A Survey On In Context Learning", "The Era of 1-bit LLMs"]
+    assert path_local.sync_folders() == [(str(folder), 2, 0)]                # no duplicates on re-run
+
+
+def test_tutor_and_mcp_can_read_the_path_and_follow_sources(home):
+    from eklavya import tools
+
+    assert "empty" in tools.path_next()
+    assert "following r/LocalLLaMA" in tools.follow_source("reddit", "r/LocalLLaMA")
+    assert tools.follow_source("myspace", "x").startswith("not followed")
+    assert tools.path_next in tools.tools_for("chat") and tools.follow_source in tools.tools_for("onboard")
+    assert tools.path_next not in tools.tools_for("practice")                # other modes stay lean
+
+
+def test_tutor_records_projects_with_their_reasons(home):
+    from eklavya import path, prompts, tools
+
+    assert tools.save_project("full_control", rank=1, horizon="now", why="LLM training; a paper") == "saved project full_control"
+    tools.save_project("full_control", goal="applied scientist")               # later: only the goal changes
+    p = path.list_projects()[0]
+    assert (p["rank"], p["horizon"], p["why"], p["goal"]) == (1, "now", "LLM training; a paper", "applied scientist")
+    assert tools.save_project("x", horizon="someday").startswith("not saved")
+    assert "save_project(name, rank, horizon, why, goal)" in prompts.ONBOARDING and "path_next(n)" in prompts.CHAT
+
+
+def test_web_search_profile_is_private_to_the_learner(home):
+    import os
+    import stat
+
+    from eklavya import config, wsclient
+
+    with pytest.raises(ValueError):
+        wsclient.save_profile("http://evil.example/mcp", "x" * 20)               # https only
+    with pytest.raises(ValueError):
+        wsclient.save_profile("https://search.example.org/mcp", "short")
+    wsclient.save_profile("https://search.example.org/mcp", "tok_" + "a" * 30)
+    f = config.paths().home / "ws.env"
+    assert stat.S_IMODE(os.stat(f).st_mode) == 0o600
+    from eklavya import settings
+    assert "tok_" not in str(settings.get_all())                              # never reaches the browser
+
+
+def test_a_cut_off_answer_keeps_the_items_it_finished(home):
+    from types import SimpleNamespace
+
+    from eklavya import path, path_classify
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    path.add_items(src["id"], [{"kind": "video", "external_id": f"v{i}", "title": f"Video {i}"} for i in range(3)])
+    cut = ('{"items": [\\n {"id": 1, "learning": true, "pillars": ["Transformers"], "projects": []},\\n'
+           ' {"id": 2, "learning": false, "pillars": [], "projects": []},\\n {"id": 3, "learning": tr')
+
+    class Truncated:
+        def invoke(self, messages):
+            return SimpleNamespace(content=cut)
+    out = path_classify.classify_pending(max_calls=1, model=Truncated())
+    assert out["classified"] == 2 and out["pending"] == 1

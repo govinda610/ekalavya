@@ -146,10 +146,10 @@ def test_phone_mode_picker_opens_on_screen(browser, server):
 def test_phone_bottom_nav_reaches_every_section(browser, server):
     ctx, page = open_app(browser, server, PHONE)
     try:
-        for view in ["prog", "tree", "practice", "library"]:
+        for view in ["prog", "tree", "practice", "feed"]:
             page.locator(f"#mnav .ni[data-rail='{view}']").click()
             assert page.evaluate("document.body.dataset.view") == view
-        for view in ["priorities", "settings", "profile"]:
+        for view in ["library", "priorities", "settings", "profile"]:
             page.locator("#mnavmore").click()
             page.locator(f"#mmore .mm-item[data-rail='{view}']").click()
             assert page.evaluate("document.body.dataset.view") == view

@@ -1496,10 +1496,60 @@ from .github import read_github  # noqa: E402
 # stays an INTERNAL function the graders call. `grade` (which only dispatches to
 # grade_and_record / grade_and_record_subject / grade_rubric) is the ONLY agent-facing write
 # path to ratings.
+def path_next(n: int = 5) -> str:
+    """What is next on the learner's Path (videos, papers, posts from what they follow), in
+    order, with why each is there (which project it serves, which weak pillar it builds, which
+    series it continues). Use it to suggest what to watch or read next, or to pick a topic."""
+    from . import path_rank, settings
+
+    items = path_rank.ranked(limit=max(1, min(int(n), 20)), mode=settings.get_all()["learning_mode"])
+    if not items:
+        return "The Path is empty or still being sorted. Suggest following a few sources (follow_source)."
+    lines = []
+    for i, it in enumerate(items, 1):
+        extra = ", ".join(x for x in (it["author"], f"{it['minutes']} min" if it["minutes"] else "") if x)
+        lines.append(f"{i}. {it['title']}" + (f" ({extra})" if extra else "") +
+                     (f" — {', '.join(it['why'])}" if it["why"] else "") + (f" {it['url']}" if it["url"] else ""))
+    return "\n".join(lines)
+
+
+def follow_source(kind: str, ref: str, label: str = "") -> str:
+    """Start following a source for the learner's Path; it refreshes daily from then on.
+    kind: youtube_playlist (ref = playlist id), youtube_channel (ref = @handle), reddit (r/name),
+    x (@handle), arxiv_query (ref = a topic to search papers for), substack or rss (URL),
+    course (URL), local_folder (a folder path on the learner's computer).
+    Use it when the learner names something they follow or want to learn from, or when you find
+    a source that serves their projects: you may add sources yourself."""
+    from . import path
+
+    try:
+        src = path.add_source(kind, ref, label, added_by="tutor")
+    except ValueError as e:
+        return f"not followed: {e}"
+    return f"following {src['label'] or src['ref']} ({src['kind']}); new items arrive with the daily refresh"
+
+
+def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goal: str = "") -> str:
+    """Save one of the learner's own projects for their Path, or update it. name: the project
+    (its folder name if they gave one). rank: 1 = most important (0 = leave as is). horizon:
+    now, next, later or paused ("" = leave as is). why: why it matters to them, in their words.
+    goal: the job, role or end goal it serves. Fields left empty keep their saved value. The
+    Path then ranks videos and papers that serve "now" projects first."""
+    from . import path
+
+    try:
+        path.save_projects([{"name": name, "rank": int(rank) or None, "horizon": horizon or None,
+                             "why": why or None, "goal": goal or None}])
+    except ValueError as e:
+        return f"not saved: {e}"
+    return f"saved project {name}"
+
+
 AGENT_TOOLS = [
     grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
     review_ai_usage, record_bug_verdict, run_bash, remember_preference, check_scene,
+    path_next, follow_source, save_project,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
@@ -1510,11 +1560,13 @@ _BASE_TOOLS = [
 _QUESTION_TOOLS = [get_questions, add_question]
 _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden planted-bug log
 
+_PATH_TOOLS = [path_next, follow_source, save_project]  # the learner's Path: next, sources, projects
+
 _MODE_EXTRAS = {
-    "onboard": [read_github],
+    "onboard": [read_github] + _PATH_TOOLS,
     "campaign": _QUESTION_TOOLS + [read_github],
     "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS,
-    "chat": _QUESTION_TOOLS + [read_github],
+    "chat": _QUESTION_TOOLS + [read_github] + _PATH_TOOLS,
 }
 
 

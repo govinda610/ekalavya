@@ -1,0 +1,136 @@
+"""The Path's order: which items to look at next, and why.
+
+Every candidate item (new or saved, classified as learning material) gets a score from parts
+that each come with a plain-English reason, so the feed can say *why* a card is in front of you:
+
+  project   the item helps one of your projects; "now" projects count most, by rank
+  gap       it teaches a pillar where your Forest rating is low (or not yet measured)
+  series    it is the next unseen part of a series you have started
+  flagged   it comes from a channel or account you flagged
+  saved     you saved it to your Path yourself
+  fresh     it was published in the last two weeks
+
+The learning mode sets the weights: "need" puts projects and gaps first, "course" puts series
+first, "mixed" balances them.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timedelta, timezone
+
+from .path import _conn
+
+HORIZON_WEIGHT = {"now": 3.0, "next": 1.5, "later": 0.3, "paused": 0.0}
+MODE_WEIGHTS = {
+    "need":   {"project": 2.0, "gap": 1.5, "series": 0.6, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
+    "course": {"project": 0.6, "gap": 0.6, "series": 3.0, "flagged": 0.8, "saved": 1.0, "fresh": 0.3},
+    "mixed":  {"project": 1.2, "gap": 1.0, "series": 1.5, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
+}
+STRONG_RATING, WEAK_RATING = 1300, 900   # Forest ratings between these map to a gap of 0..1
+
+
+def _project_weights(conn) -> dict[str, float]:
+    weights = {}
+    for r in conn.execute("SELECT name, rank, horizon FROM projects"):
+        base = HORIZON_WEIGHT.get(r["horizon"], 0.0)
+        weights[r["name"]] = base * (1.0 + 1.0 / r["rank"]) if r["rank"] else base
+    return weights
+
+
+def _pillar_gaps(conn) -> dict[str, float]:
+    """1.0 = weak or untested, 0.0 = strong, from the learner's average rating per pillar."""
+    gaps = {}
+    rows = conn.execute("SELECT p.name, AVG(r.rating) AS rating FROM pillars p "
+                        "LEFT JOIN ratings r ON r.pillar_id = p.id GROUP BY p.id")
+    for r in rows:
+        if r["rating"] is None:
+            gaps[r["name"]] = 0.7          # never measured: probably worth a look, not top priority
+        else:
+            gaps[r["name"]] = min(1.0, max(0.0, (STRONG_RATING - r["rating"]) / (STRONG_RATING - WEAK_RATING)))
+    return gaps
+
+
+def _series_next(conn) -> set[int]:
+    """Ids of the next unseen part of every series the learner has started."""
+    started = {r["series"] for r in conn.execute(
+        "SELECT DISTINCT series FROM path_items WHERE series IS NOT NULL AND status IN ('seen', 'proved')")}
+    nxt = set()
+    for series in started:
+        row = conn.execute(
+            "SELECT id FROM path_items WHERE series = ? AND status IN ('new', 'queued') "
+            "ORDER BY position IS NULL, position, id LIMIT 1", (series,)).fetchone()
+        if row:
+            nxt.add(row["id"])
+    return nxt
+
+
+def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None) -> list[dict]:
+    """The top `limit` items with their score and the reasons behind it."""
+    w = MODE_WEIGHTS.get(mode, MODE_WEIGHTS["mixed"])
+    now = now or datetime.now(timezone.utc)
+    conn = _conn()
+    try:
+        project_w = _project_weights(conn)
+        gaps = _pillar_gaps(conn)
+        series_next = _series_next(conn)
+        flagged = [s["label"].lower() for s in conn.execute(
+            "SELECT label FROM sources WHERE flagged = 1 AND label <> ''")]
+        rows = [dict(r) for r in conn.execute(
+            "SELECT * FROM path_items WHERE status IN ('new', 'queued') AND classified_at IS NOT NULL")]
+    finally:
+        conn.close()
+    fresh_after = (now - timedelta(days=14)).strftime("%Y-%m-%d")
+    out = []
+    for it in rows:
+        pillars, projects = json.loads(it["pillars"] or "[]"), json.loads(it["projects"] or "[]")
+        if not pillars and not projects:
+            continue                                     # learning, but nothing of yours it serves
+        score, why = 0.0, []
+        best = max(projects, key=lambda p: project_w.get(p, 0.0), default=None)
+        if best and project_w.get(best, 0.0) > 0:
+            score += w["project"] * project_w[best]
+            why.append(f"for {best}")
+        if pillars:
+            gap = max(gaps.get(p, 0.0) for p in pillars)
+            weakest = max(pillars, key=lambda p: gaps.get(p, 0.0))
+            score += w["gap"] * gap * 2
+            if gap >= 0.5:
+                why.append(f"builds {weakest}")
+        if it["id"] in series_next:
+            score += w["series"] * 2
+            why.append(f"next in {it['series']}")
+        author = (it["author"] or "").lower()
+        if author and any(f in author or author in f for f in flagged):
+            score += w["flagged"] * 2
+            why.append(f"from {it['author']}")
+        if it["status"] == "queued":
+            score += w["saved"] * 2
+            why.append("you saved it")
+        if it["published"] and it["published"] >= fresh_after:
+            score += w["fresh"] * 2
+            why.append("new this fortnight")
+        out.append({**it, "pillars": pillars, "projects": projects, "score": round(score, 3), "why": why})
+    out.sort(key=lambda x: (-x["score"], x["minutes"] or 999, x["id"]))
+    return _varied(out, limit)
+
+
+def _varied(items: list[dict], limit: int, same_project: float = 1.5, same_author: float = 1.2) -> list[dict]:
+    """Pick the top `limit` greedily, docking points each time a project or channel repeats, so
+    one project or one favourite channel never fills the whole feed."""
+    pool, picked = items[: max(limit * 8, 50)], []
+    used_project: dict[str, int] = {}
+    used_author: dict[str, int] = {}
+    while pool and len(picked) < limit:
+        def adjusted(it):
+            proj = next((p for p in it["projects"]), None)
+            return (it["score"] - same_project * used_project.get(proj, 0) * (proj is not None)
+                    - same_author * used_author.get(it["author"] or "", 0) * bool(it["author"]))
+        best = max(pool, key=adjusted)
+        pool.remove(best)
+        picked.append(best)
+        if best["projects"]:
+            used_project[best["projects"][0]] = used_project.get(best["projects"][0], 0) + 1
+        if best["author"]:
+            used_author[best["author"]] = used_author.get(best["author"], 0) + 1
+    return picked

@@ -33,7 +33,7 @@ console = Console()
 # pre-bind would be wrong, and would wrongly refuse to start on an ambiguous multi-account
 # machine). ``reminders`` walks every account itself, each in its own context.
 _NO_BIND = {"scene-verify", "login", "logout", "whoami", "adduser", "listusers", "approve", "migrate",
-            "version", "serve", "reminders"}
+            "version", "serve", "reminders", "collect"}
 
 
 @app.callback(invoke_without_command=True)
@@ -417,6 +417,80 @@ def path_classify_cmd(
     out = path_classify.classify_pending(max_calls=max_calls)
     console.print(f"classified {out['classified']} in {out['calls']} calls; {out['pending']} left"
                   + (f" ({out['stopped']})" if out["stopped"] else ""))
+
+
+@app.command()
+def collect(
+    dry_run: bool = typer.Option(False, "--dry-run", help="say what would be refreshed; change nothing"),
+    force: bool = typer.Option(False, "--force", help="refresh even if already done today"),
+) -> None:
+    """Daily refresh for every learner: new items from the sources they follow, sorted into their
+    skill map, with a few new feed cards (run by a timer; each learner once a day)."""
+    from .path_collect import collect_all
+
+    for who, outcome in collect_all(dry_run=dry_run, force=force):
+        console.print(f"{who}: {outcome}")
+
+
+@app.command("sync-local")
+def sync_local(
+    folder: list[Path] = typer.Option([], "--folder", help="a folder of paper PDFs to follow (repeatable)"),
+    projects: Path = typer.Option(None, "--projects", help="scan.json from the cross-agent project scan"),
+    limit: int = typer.Option(None, "--limit", help="read at most this many PDFs per folder (newest first)"),
+    dry_run: bool = typer.Option(False, "--dry-run", help="say what would be added; store nothing"),
+) -> None:
+    """Bring in what only this computer can see: your paper folders and your project activity."""
+    import json as _json
+
+    from . import path, path_local
+
+    for f in folder:
+        if not f.expanduser().is_dir():
+            console.print(f"[red]not a folder:[/red] {f}")
+            raise typer.Exit(1)
+        if not dry_run:
+            path.add_source("local_folder", str(f.expanduser()), f.name)
+    if dry_run:
+        for f in folder:
+            items = path_local.scan_folder(f, limit=limit)
+            console.print(f"{f}: {len(items)} readable PDFs, e.g. " + "; ".join(i["title"][:50] for i in items[:3]))
+    else:
+        for ref, read, new in path_local.sync_folders(limit=limit):
+            console.print(f"{ref}: {read} PDFs read, {new} new")
+    if projects:
+        scan = _json.loads(projects.read_text())
+        if dry_run:
+            console.print(f"{len(scan)} projects in the scan (activity only; your ranking and reasons are kept)")
+        else:
+            console.print(f"{path.import_project_scan(scan)} projects updated")
+
+
+@app.command("ws-profile")
+def ws_profile(
+    url: str = typer.Option(..., "--url", help="your web-search server, e.g. https://search.example.org/mcp"),
+) -> None:
+    """Connect your own web-search profile (your own site logins) for the daily refresh. The
+    token is asked for without echoing and stored readable by you only, never in settings."""
+    from . import wsclient
+
+    token = typer.prompt("Profile token", hide_input=True)
+    try:
+        wsclient.save_profile(url, token)
+    except ValueError as e:
+        console.print(f"[red]{e}[/red]")
+        raise typer.Exit(1)
+    console.print("Saved. The daily refresh will use your profile.")
+
+
+@app.command("path-cards")
+def path_cards_cmd(
+    n: int = typer.Option(10, "--n", help="how many cards to make from the top of your Path"),
+) -> None:
+    """Make feed cards (one idea and a quick check each) for the top of your Path, from each video's transcript."""
+    from . import path_cards, settings
+
+    made = path_cards.prepare(n=n, mode=settings.get_all()["learning_mode"])
+    console.print(f"made {made} card{'s' if made != 1 else ''}")
 
 
 @app.command()
