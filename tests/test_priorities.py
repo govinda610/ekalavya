@@ -207,3 +207,9 @@ def test_summary_line_names_todays_focus():
     line = priorities.summary_line()
     assert "Today's focus" in line and all(t in line for t in priorities.todays_focus())
     assert "Today's focus" in tools.suggest_focus(30)
+
+
+def test_summary_line_lists_each_horizon_in_the_learners_order():
+    priorities.save_priorities([{"pillar": "Probability", "horizon": "now", "rank": 0},
+                                {"pillar": "Python Fundamentals", "horizon": "now", "rank": 1}])
+    assert "Now: Probability, Python Fundamentals" in priorities.summary_line()

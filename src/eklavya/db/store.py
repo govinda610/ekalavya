@@ -364,6 +364,16 @@ def _migrate_subject_framework(conn: sqlite3.Connection) -> None:
     # OPTIONAL: the backfill reads the curriculum-derived order; a failure there degrades the
     # pillar ordering (legacy structural order) but must not fail the login.
     _optional_step(conn, "pillar_order", _migrate_pillar_order)
+    # One review card per curriculum concept (22 Dec 2026): merge drill-named duplicates once.
+    _optional_step(conn, "cards_by_concept", _merge_drill_cards_once)
+
+
+def _merge_drill_cards_once(conn: sqlite3.Connection) -> None:
+    if conn.execute("SELECT 1 FROM meta WHERE key = 'cards_by_concept_v1'").fetchone():
+        return
+    from ..scheduling import merge_cards_by_concept
+    merge_cards_by_concept(conn)
+    conn.execute("INSERT OR REPLACE INTO meta(key, value) VALUES('cards_by_concept_v1', datetime('now'))")
 
 
 def _migrate_pillar_order(conn: sqlite3.Connection) -> None:

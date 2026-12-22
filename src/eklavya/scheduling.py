@@ -27,10 +27,58 @@ def _rating(correct: bool, confidence: int) -> Rating:
     return Rating.Hard
 
 
+def label_key(concept: str) -> str:
+    """A concept label reduced to what matters for "is this the same card": case, spaces,
+    underscores and hyphens ignored ("first_duplicate_char" = "First-duplicate char")."""
+    import re
+
+    return " ".join(re.sub(r"[_\-]+", " ", concept or "").split()).casefold()
+
+
+def existing_ref(conn, concept: str) -> str:
+    """The card this concept label belongs to: an existing card with the same label key, else
+    the label itself (so the same idea written two ways never becomes two cards)."""
+    key = label_key(concept)
+    for r in conn.execute("SELECT ref FROM cards"):
+        if label_key(r["ref"]) == key:
+            return r["ref"]
+    return concept
+
+
+def curriculum_names(conn) -> list[str]:
+    try:
+        return [r["concept"] for r in conn.execute("SELECT concept FROM curriculum")]
+    except Exception:
+        return []
+
+
+def resolve_review_ref(conn, label: str, curriculum_concept: str = "") -> tuple[str | None, list[str]]:
+    """The ONE card a review belongs to. Cards are filed under the learner's curriculum concepts
+    (a fixed list), never under a name made up for a single drill, so the same idea can't become
+    several cards. Returns (ref, suggestions): ref is None when the learner has a curriculum but
+    neither `curriculum_concept` nor `label` names one of its concepts (or an existing card), and
+    suggestions are the closest curriculum concepts to choose from. With no curriculum yet (a
+    brand-new account) the label itself is used."""
+    names = curriculum_names(conn)
+    by_key = {label_key(n): n for n in names}
+    for cand in (curriculum_concept, label):
+        if cand and label_key(cand) in by_key:
+            return by_key[label_key(cand)], []
+    for r in conn.execute("SELECT ref FROM cards"):
+        if label_key(r["ref"]) == label_key(label):
+            return r["ref"], []
+    if not names:
+        return label, []
+    words = set(label_key(f"{label} {curriculum_concept}").split())
+    ranked = sorted(names, key=lambda n: -len(words & set(label_key(n).split())))
+    return None, ranked[:5]
+
+
 def schedule(concept: str, correct: bool, confidence: int = 2) -> str:
     """Review the concept's card and persist it. Returns the next due date (ISO)."""
     conn = connect()
     try:
+        concept = existing_ref(conn, concept)
         row = conn.execute("SELECT state_json FROM cards WHERE ref = ?", (concept,)).fetchone()
         card = Card.from_json(row["state_json"]) if row and row["state_json"] else Card()
         card, _ = _scheduler.review_card(card, _rating(correct, confidence))
@@ -51,6 +99,44 @@ def schedule(concept: str, correct: bool, confidence: int = 2) -> str:
     return due
 
 
+def merge_cards_by_concept(conn) -> int:
+    """One-time tidy-up of cards made BEFORE reviews were filed by curriculum concept: cards named after single drills whose attempts all practise the same
+    curriculum concept become ONE card named after that concept, keeping the most recently
+    reviewed state (the freshest evidence) and the summed lapses. Returns how many cards went."""
+    import json
+
+    by_concept: dict[str, list] = {}
+    for c in conn.execute("SELECT ref, stability, difficulty, due, lapses, state_json, subject FROM cards"):
+        tags = {r[0] for r in conn.execute(
+            "SELECT DISTINCT curriculum_concept FROM attempts WHERE detail = ? AND curriculum_concept IS NOT NULL",
+            (c["ref"],))}
+        if len(tags) == 1:
+            by_concept.setdefault(tags.pop(), []).append(dict(c))
+    removed = 0
+    for concept, cards in by_concept.items():
+        own = conn.execute("SELECT ref, stability, difficulty, due, lapses, state_json, subject FROM cards "
+                           "WHERE ref = ?", (concept,)).fetchone()
+        if own and all(c["ref"] != concept for c in cards):
+            cards.append(dict(own))
+        if len(cards) < 2 and all(c["ref"] == concept for c in cards):
+            continue
+
+        def last_review(c):
+            try:
+                return json.loads(c["state_json"] or "{}").get("last_review") or ""
+            except ValueError:
+                return ""
+        keep = max(cards, key=last_review)
+        for c in cards:
+            conn.execute("DELETE FROM cards WHERE ref = ?", (c["ref"],))
+        conn.execute("INSERT INTO cards(ref, stability, difficulty, due, lapses, state_json, subject) "
+                     "VALUES(?, ?, ?, ?, ?, ?, ?)",
+                     (concept, keep["stability"], keep["difficulty"], keep["due"],
+                      sum(c["lapses"] or 0 for c in cards), keep["state_json"], keep["subject"] or "coding"))
+        removed += len(cards) - 1
+    return removed
+
+
 def due_now() -> list[str]:
     """Concept refs whose review is due (or overdue) as of now."""
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -63,7 +149,8 @@ def due_now() -> list[str]:
 
 
 MINUTES_PER_REVIEW = 2
-SESSION_SIZE = 10   # one review session takes the most overdue ten; the rest wait their turn
+SESSION_SIZE = 5    # one review session takes the most overdue five (about 10 minutes), then new
+                    # material; the rest wait their turn, so coming back never means an hour of revision
 
 
 def session_minutes(n_due: int) -> int:
@@ -105,4 +192,6 @@ def review_kickoff(queue: list[dict]) -> str:
     return (f"Run my spaced-review session. These are due, most overdue first: {names}{more}. "
             "Take them one at a time: a short question I answer from memory with no hints first, "
             "ask my confidence, grade and record each one under that exact concept name so its "
-            "next review is rescheduled. Teach only where I miss.")
+            "next review is rescheduled. Teach only where I miss. Treat items that are really the "
+            "same idea as one question. When these are done, move on to something NEW from my Now "
+            "topics; leave the rest of the queue for later sessions.")

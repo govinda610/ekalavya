@@ -666,7 +666,9 @@ def test_todays_leading_topic_comes_first(home):
     src = path.add_source("youtube_playlist", "PL1")
     _classified(src["id"], [(f"i{i}", f"About {n}", [n], [], {}) for i, n in enumerate(names)])
     top = path_rank.ranked(limit=4, mode="need")
-    assert top[0]["title"] == f"About {lead}" and f"{lead} leads today" in top[0]["why"]
+    assert top[0]["title"] == f"About {lead}"
+    assert any(r.startswith(f"{lead} leads today") for r in top[0]["why"])
+    assert sum(lead in r for r in top[0]["why"]) == 1        # each topic is named once on a card
     settings.update(daily_topics=2)
 
 

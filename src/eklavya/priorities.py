@@ -150,7 +150,8 @@ def todays_focus(today=None) -> list[str]:
 def summary_line() -> str:
     """One line for the tutor's per-session context; empty when no priorities are set."""
     groups: dict[str, list[str]] = {}
-    for p in list_priorities():
+    ranked = sorted(list_priorities(), key=lambda p: (p["rank"] is None, p["rank"] or 0))   # the learner's order
+    for p in ranked:
         if p["horizon"]:
             groups.setdefault(p["horizon"], []).append(p["name"])
     if not groups:

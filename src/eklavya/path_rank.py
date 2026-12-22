@@ -122,7 +122,10 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         lead = next((p for p in pillars if p in today), None)
         if lead:
             score += w["priority"] * TODAY_BONUS
-            why.append(f"{lead} leads today")
+            if lead == top and why and why[-1] == f"{top} is on your Now list":
+                why[-1] = f"{lead} leads today (a Now topic)"     # one reason, not two, for the same topic
+            else:
+                why.append(f"{lead} leads today")
         best = max(projects, key=lambda p: project_w.get(p, 0.0), default=None)
         if best and project_w.get(best, 0.0) > 0:
             score += w["project"] * project_w[best]
@@ -131,8 +134,8 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
             gap = max(gaps.get(p, 0.0) for p in pillars)
             weakest = max(pillars, key=lambda p: gaps.get(p, 0.0))
             score += w["gap"] * gap * 2
-            if gap >= 0.5:
-                why.append(f"builds {weakest}")
+            if gap >= 0.5 and not any(weakest in reason for reason in why):
+                why.append(f"builds {weakest}")              # unless that topic is already named
         if it["id"] in series_next:
             score += w["series"] * 2
             why.append(f"next in {it['series']}")

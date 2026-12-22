@@ -104,7 +104,14 @@ def render() -> str:
     <div id="psaved" class="saved hidden">saved ✓</div>
   </section>
 
-  <section class="card"><h2>{_icon("target")} Goals</h2><div class="quests pquests">{goal_html}</div></section>
+  <section class="card"><h2>{_icon("target")} Goals
+      <span class="grow"></span>
+      <button class="pbtn" onclick="goalForm(null)">+ Add a goal</button></h2>
+    <p class="muted gnote">Your goals steer what Ekalavya suggests. Change them any time: edit the words or the date,
+      mark one done, or set it aside (it is kept, just no longer planned for).</p>
+    <div id="gform"></div>
+    <div id="glist" class="quests pquests">{goal_html}</div>
+    <div id="gmsg" class="saved hidden" role="status"></div></section>
   {mastery}
 </div>
 <script>
@@ -186,6 +193,63 @@ function stopEdit(){{
   document.getElementById('pcancel').classList.add('hidden');
 }}
 function cancelProfile(){{ location.reload(); }}
+// --- goals: edit, mark done, set aside, add (all saved straight away) ---
+const HZ={{vision:'Vision: where you want to end up',long:'Long term',medium:'Medium term',short:'Short term',adhoc:'Other'}};
+const glist=document.getElementById('glist'), gform=document.getElementById('gform');
+let GOALS=[];
+function gsay(t,bad){{const m=document.getElementById('gmsg'); m.textContent=t; m.classList.toggle('bad',!!bad);
+  m.classList.remove('hidden'); clearTimeout(gsay.t); gsay.t=setTimeout(()=>m.classList.add('hidden'),3500);}}
+function el(tag,cls,text){{const e=document.createElement(tag); if(cls) e.className=cls; if(text!=null) e.textContent=text; return e;}}
+function gbtn(label,fn,cls){{const b=el('button','pbtn'+(cls?' '+cls:''),label); b.type='button'; b.onclick=fn; return b;}}
+async function loadGoals(){{
+  try{{ const r=await fetch('/api/goals'); if(!r.ok) return; GOALS=(await r.json()).goals; }}catch(e){{ return; }}
+  glist.innerHTML='';
+  if(!GOALS.length){{ glist.appendChild(el('span','muted','No goals yet. Add one here, or tell Ekalavya in “Update my onboarding”.')); return; }}
+  GOALS.forEach(g=>{{
+    const row=el('div','quest '+g.horizon+' gedit');
+    row.appendChild(el('span','hz '+g.horizon,g.horizon==='adhoc'?'other':g.horizon));
+    const body=el('div','gbody'); body.appendChild(el('span','qtext',g.text));
+    if(g.deadline){{ const d=el('span','muted qd','by '+g.deadline); body.appendChild(d);
+      if(g.passed) body.appendChild(el('span','gpassed','date passed: done, a new date, or set it aside?')); }}
+    const acts=el('div','gacts');
+    acts.appendChild(gbtn('Edit',()=>goalForm(g)));
+    if(g.horizon!=='vision') acts.appendChild(gbtn('Done',()=>goalStatus(g,'met')));
+    acts.appendChild(gbtn('Set aside',()=>goalStatus(g,'dropped')));
+    body.appendChild(acts); row.appendChild(body); glist.appendChild(row);
+  }});
+}}
+function goalForm(g){{
+  gform.innerHTML='';
+  const f=el('form','gform'); f.onsubmit=e=>{{e.preventDefault(); saveGoal(g,f);}};
+  const hz=el('select'); hz.name='horizon'; hz.setAttribute('aria-label','How far ahead');
+  Object.entries(HZ).forEach(([k,v])=>{{const o=el('option',null,v); o.value=k; if((g?g.horizon:'short')===k) o.selected=true; hz.appendChild(o);}});
+  const tx=el('textarea'); tx.name='text'; tx.rows=3; tx.required=true; tx.value=g?g.text:''; tx.setAttribute('aria-label','The goal');
+  tx.placeholder='What do you want to be able to do, or where do you want to be?';
+  const dl=el('input'); dl.name='deadline'; dl.value=g&&g.deadline?g.deadline:''; dl.placeholder='By when? e.g. 2027-03-31 (optional)';
+  dl.setAttribute('aria-label','Deadline, optional');
+  const row=el('div','grow2'); row.appendChild(hz); row.appendChild(dl);
+  const acts=el('div','gacts'); const sv=gbtn(g?'Save changes':'Add goal',null,'ok'); sv.type='submit';
+  acts.appendChild(sv); acts.appendChild(gbtn('Cancel',()=>{{gform.innerHTML='';}}));
+  f.appendChild(el('div','gftitle',g?'Edit this goal':'Add a goal')); f.appendChild(tx); f.appendChild(row); f.appendChild(acts);
+  gform.appendChild(f); tx.focus(); f.scrollIntoView({{block:'nearest'}});
+}}
+async function saveGoal(g,f){{
+  const data={{horizon:f.horizon.value, text:f.text.value, deadline:f.deadline.value}};
+  try{{
+    const r=await fetch(g?'/api/goals/'+g.id:'/api/goals',{{method:g?'PUT':'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify(data)}});
+    const res=await r.json(); gsay(res.message,!res.ok);
+    if(res.ok){{ gform.innerHTML=''; loadGoals(); }}
+  }}catch(e){{ gsay('Could not save the goal. Check your connection and try again.',true); }}
+}}
+async function goalStatus(g,status){{
+  const ask=status==='met'?'Mark this goal as done?':'Set this goal aside? It is kept, just no longer planned for.';
+  if(!confirm(ask)) return;
+  try{{
+    const r=await fetch('/api/goals/'+g.id+'/status',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{status}})}});
+    const res=await r.json(); gsay(res.ok?(status==='met'?'Marked done.':'Set aside.'):res.message,!res.ok); loadGoals();
+  }}catch(e){{ gsay('Could not change the goal. Check your connection and try again.',true); }}
+}}
+loadGoals();
 async function saveProfile(){{
   try{{
     const r=await fetch('/api/profile',{{method:'PUT',headers:{{'Content-Type':'application/json'}},
@@ -207,6 +271,16 @@ _PCSS = """
 .pquests{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .pquests .quest.vision{grid-column:1/-1}   /* where it all leads: its own full row */
 h2 .grow{flex:1}
+.gnote{font-size:13px;margin:-4px 0 12px;line-height:1.5}
+.gedit{cursor:default}
+.gbody{display:flex;flex-direction:column;gap:6px;min-width:0;flex:1}
+.gpassed{font-size:12.5px;color:var(--vermilion-glow)}
+.gacts{display:flex;flex-wrap:wrap;gap:6px}
+.gform{display:flex;flex-direction:column;gap:8px;padding:12px;margin-bottom:12px;border:1px solid var(--gold-deep);border-radius:10px;background:rgba(6,9,20,.5)}
+.gform textarea,.gform input,.gform select{font:14px/1.45 var(--f-body);color:var(--parch);background:rgba(10,13,28,.7);border:1px solid var(--line-soft);border-radius:8px;padding:8px 10px;min-height:40px}
+.gform .grow2{display:flex;flex-wrap:wrap;gap:8px}.gform .grow2>*{flex:1 1 220px}
+.gftitle{font:600 14px var(--f-title);color:var(--gold-bright)}
+#gmsg.bad{color:var(--vermilion-glow)}
 .pbtn{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);background:rgba(6,9,20,.5);border:1px solid var(--line-soft);
   border-radius:6px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}
 .pbtn:hover{color:var(--gold-bright);border-color:var(--gold-deep)}

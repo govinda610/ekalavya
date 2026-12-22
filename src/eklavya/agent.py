@@ -18,6 +18,8 @@ from .fallback import build_fallback_chat_model
 # each provider's documented maximum (providers.Provider.max_output) rather than a cap of our own.
 from .providers import MAX_OUTPUT as _MAX_TOKENS
 
+STREAM_STALL_SECONDS = 150   # build_agent: switch provider after this long with no new output
+
 # History: the tutor sees the WHOLE chat. Nothing is windowed or dropped. Only when a chat grows
 # past ~255K tokens does deepagents' built-in SummarizationMiddleware compact it: it triggers at
 # 85% of the model profile's `max_input_tokens` and keeps the most recent 10% verbatim. Every
@@ -139,9 +141,11 @@ _SAFE_BASH_CMDS = frozenset({
     "which", "basename", "dirname", "realpath", "sort", "uniq", "diff", "cmp",
     "cat", "head", "tail", "nl", "cut", "grep", "find",
 })
-# Reject the whole command if it contains any shell metacharacter that could chain, redirect,
-# substitute, or escape into something unsafe (so "ls; rm -rf" or "cat $(…)" is never auto-run).
-_UNSAFE_BASH = re.compile(r"[;&|<>`$\\]|\n|--?exec|-delete|-fdelete|-fprint|-fls")
+# Reject the whole command if it contains anything that could substitute or escape (so
+# "cat $(…)" or a backtick is never auto-run), wherever it appears. Chaining and redirection
+# (; & < >) are judged on the shell's own tokens instead, so a ";" or "|" INSIDE a quoted SQL
+# query is fine; a pipe between two safe commands is fine; any other operator still asks.
+_UNSAFE_BASH = re.compile(r"[`$\\]|\n|--?exec|-delete|-fdelete|-fprint|-fls")
 
 # A token looks like a path target (as opposed to a flag) if it isn't a bare `-x`/`--flag`.
 # We treat every non-flag argument as a path that MUST resolve inside the tenant workspace.
@@ -176,9 +180,10 @@ def _args_confined_to_workspace(args: list[str]) -> bool:
 
 
 def is_safe_bash(command: str) -> bool:
-    """True only for a single, simple, read-only command that (a) has a whitelisted verb,
-    (b) has no chaining/redirection/substitution, and (c) whose every path argument resolves
-    INSIDE the tenant workspace — safe to run without asking the learner.
+    """True only for read-only commands that are safe to run without asking the learner:
+    (a) every stage of the pipeline has a whitelisted verb, (b) no substitution and no shell
+    operator other than a pipe between stages (and a harmless `2>/dev/null`), and (c) every path
+    argument resolves INSIDE the tenant workspace.
 
     Target-aware: even a whitelisted verb is refused auto-approval if any argument points
     outside the workspace (absolute path, `..` escape, or `~`), so `ls /`, `stat ../../x`,
@@ -187,12 +192,41 @@ def is_safe_bash(command: str) -> bool:
     cmd = (command or "").strip()
     if not cmd or _UNSAFE_BASH.search(cmd):
         return False
+    stages = _pipeline_stages(cmd)
+    return bool(stages) and all(_is_safe_stage(stage) for stage in stages)
+
+
+def _pipeline_stages(cmd: str) -> list[list[str]] | None:
+    """The command split into pipeline stages by the shell's own rules (quotes respected), with a
+    trailing `2>/dev/null` dropped; None when it uses any other operator (; && || & < > >>)."""
     try:
-        parts = shlex.split(cmd)
+        lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
+        lex.whitespace_split = True
+        tokens = list(lex)
     except ValueError:
-        return False
-    if not parts:
-        return False
+        return None
+    stages, cur, i = [], [], 0
+    while i < len(tokens):
+        t = tokens[i]
+        if t == "|":
+            if not cur:
+                return None
+            stages.append(cur)
+            cur = []
+        elif t == "2" and tokens[i + 1:i + 3] == [">", "/dev/null"]:
+            i += 2                                   # throwing away error output is harmless
+        elif t and all(c in "();<>|&" for c in t):
+            return None                              # chaining, redirection or a subshell: ask
+        else:
+            cur.append(t)
+        i += 1
+    if not cur:
+        return None
+    stages.append(cur)
+    return stages
+
+
+def _is_safe_stage(parts: list[str]) -> bool:
     verb, args = parts[0], parts[1:]
     if verb == "sqlite3":
         return _is_readonly_sqlite(args)
@@ -285,7 +319,11 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
     # hops to the next configured provider on a transient/provider error, so one
     # provider being down or rate-limited doesn't kill the session. Single-provider
     # setups get a chain of length 1 — identical to before.
-    chat = build_fallback_chat_model(provider, model=model, balance=balance, max_tokens=_MAX_TOKENS)
+    # A stalled provider must not leave the learner on "thinking": the reply streams, so this is
+    # the longest wait for the NEXT piece of it; then the next provider takes over (the SDK's own
+    # retries are off because the failover is the retry). Without it the SDK waits 10 min x 3.
+    chat = build_fallback_chat_model(provider, model=model, balance=balance, max_tokens=_MAX_TOKENS,
+                                     timeout=STREAM_STALL_SECONDS, max_retries=0)
     chat.profile = {**(chat.profile or {}), "max_input_tokens": _CONTEXT_BUDGET_TOKENS}
     return create_deep_agent(
         model=chat,
