@@ -270,3 +270,10 @@ def test_saved_scene_lookup_survives_a_normaliser_change():
     assert artifact_import.saved_scene_id(raw, "t1") == old["id"]
     assert artifact_import.saved_scene_id(raw, "another-chat") is None
     assert artifact_import.saved_scene_id(raw) is None
+
+
+def test_html_title_entities_are_decoded():
+    from eklavya.artifact_import import _title_from
+
+    assert _title_from("<title>Negation &amp; MI</title>", "html", "x.html") == "Negation & MI"
+    assert _title_from("<h1>A &lt; B</h1>", "html", "x.html") == "A < B"
