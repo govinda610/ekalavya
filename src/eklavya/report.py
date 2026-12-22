@@ -1006,10 +1006,17 @@ def saved_onboarding_block() -> str:
         return ""
     from . import priorities
 
+    from .settings import learner_today
+
+    today = learner_today().isoformat()
     lines = ["[saved onboarding — private, what this learner's onboarding already saved]"]
     for g in goals:
         due = f" (by {g['deadline']})" if g["deadline"] else ""
+        if g["deadline"] and _deadline_passed(g["deadline"], today):
+            due = f" (by {g['deadline']} — that date has passed)"
         lines.append(f"- goal [{g['horizon']}]: \"{g['text']}\"{due}")
+    if not any(g["horizon"] == "vision" for g in goals):
+        lines.append("- vision: none saved yet")
     if pillars:
         lines.append("- map, in tackle order: " + ", ".join(pillars))
     if rated:  # so the opening turn knows whether a topic is new to them (teach first) or known
@@ -1017,9 +1024,19 @@ def saved_onboarding_block() -> str:
 
         lines.append("- assessed levels: " + ", ".join(f"{r['name']}: {level_of(r['avg'])}" for r in rated))
     set_prios = [f"{p['name']}: {p['horizon']}" for p in priorities.list_priorities() if p['horizon']]
-    if set_prios:
-        lines.append("- priorities: " + ", ".join(set_prios))
+    lines.append("- priorities: " + (", ".join(set_prios) if set_prios else "none set yet"))
     return "\n".join(lines)
+
+
+def _deadline_passed(deadline: str, today: str) -> bool:
+    """True when a goal's YYYY-MM-DD or YYYY-MM date is before `today` (a month counts until its
+    end). Free-text dates like "6 months" can't be checked and count as not passed."""
+    d = deadline.strip()
+    if len(d) == 7 and d[4] == "-" and d[:4].isdigit() and d[5:].isdigit():
+        return d < today[:7]
+    if len(d) == 10 and d[4] == "-" and d[7] == "-":
+        return d < today
+    return False
 
 
 def with_session_context(text: str, mode: str | None = None, first_turn: bool = False,

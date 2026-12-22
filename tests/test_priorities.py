@@ -145,3 +145,28 @@ def test_forest_puts_the_learner_on_their_first_now_grove_not_the_last_touched_o
     priorities.save_priorities([{"pillar": "Python Fundamentals", "horizon": "now"},
                                 {"pillar": "Calculus", "horizon": "later"}])
     assert report.forest_map()["active"] == "Python Fundamentals"
+
+
+def test_saved_block_flags_passed_dates_and_missing_vision_and_priorities():
+    from eklavya import report
+    tools.save_baseline(goals=[{"horizon": "short", "text": "Clear the Python screen", "deadline": "2099-01-31"}])
+    conn = connect()
+    conn.execute("INSERT INTO goals(horizon, text, deadline) VALUES('adhoc', 'Old interview', '2020-10-30')")
+    conn.execute("INSERT INTO goals(horizon, text, deadline) VALUES('short', 'Month goal', '2020-11')")
+    conn.commit()
+    conn.close()
+    block = report.saved_onboarding_block()
+    assert '"Old interview" (by 2020-10-30 — that date has passed)' in block
+    assert '"Month goal" (by 2020-11 — that date has passed)' in block
+    assert '"Clear the Python screen" (by 2099-01-31)' in block
+    assert "- vision: none saved yet" in block
+    assert "- priorities: none set yet" in block
+
+
+def test_saved_block_is_quiet_when_vision_and_priorities_are_set():
+    from eklavya import report
+    tools.save_baseline(goals=[{"horizon": "vision", "text": "Research at a frontier lab"}],
+                        priorities=[{"pillar": "Python Fundamentals", "horizon": "now"}])
+    block = report.saved_onboarding_block()
+    assert "none saved yet" not in block and "none set yet" not in block
+    assert "priorities: Python Fundamentals: now" in block
