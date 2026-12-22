@@ -18,6 +18,7 @@ Pure filesystem + DB; no LLM. Never deletes anything — it only inserts/updates
 from __future__ import annotations
 
 import hashlib
+import html
 import json
 import re
 from pathlib import Path
@@ -50,12 +51,12 @@ def _title_from(content: str, kind: str, filename: str) -> str:
     if kind in ("html", "viz"):
         m = re.search(r"<title[^>]*>(.*?)</title>", content, re.IGNORECASE | re.DOTALL)
         if m and m.group(1).strip():
-            return m.group(1).strip()
+            return html.unescape(m.group(1).strip())  # '&amp;' in a <title> reads as '&'
         m = re.search(r"<h1[^>]*>(.*?)</h1>", content, re.IGNORECASE | re.DOTALL)
         if m:
             text = re.sub(r"<[^>]+>", "", m.group(1)).strip()
             if text:
-                return text
+                return html.unescape(text)
     if kind == "markdown":
         for line in content.splitlines():
             line = line.strip()
