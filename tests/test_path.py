@@ -264,6 +264,25 @@ def test_ranking_puts_your_projects_and_weak_spots_first_and_says_why(home):
     assert "Unrelated but learning" not in titles                               # serves nothing of yours
 
 
+def test_ranking_follows_now_priorities_and_rotates_topics(home):
+    from eklavya import path, path_rank, priorities
+
+    _pillars("Transformers", "Python Basics", "Web Dev")
+    path.save_projects([{"name": "full_control", "rank": 1, "horizon": "now"}])
+    priorities.save_priorities([{"pillar": "Python Basics", "horizon": "now"},
+                                {"pillar": "Transformers", "horizon": "now"}])
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [(f"t{i}", f"Transformer talk {i}", ["Transformers"], ["full_control"], {})
+                            for i in range(6)]
+                + [("p1", "Python closures", ["Python Basics"], [], {}),
+                   ("w1", "CSS tricks", ["Web Dev"], [], {})])
+    top = path_rank.ranked(limit=4, mode="need")
+    titles = [t["title"] for t in top]
+    assert "Python closures" in titles                       # a Now topic is not crowded out by a project
+    assert "Python Basics is on your Now list" in top[titles.index("Python closures")]["why"]
+    assert titles.index("Python closures") < len(titles) and "CSS tricks" not in titles[:2]
+
+
 def test_course_mode_follows_a_started_series(home):
     from eklavya import path, path_rank
 

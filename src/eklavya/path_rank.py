@@ -3,6 +3,7 @@
 Every candidate item (new or saved, classified as learning material) gets a score from parts
 that each come with a plain-English reason, so the feed can say *why* a card is in front of you:
 
+  priority  it teaches a pillar on your Now (or Next) list
   project   the item helps one of your projects; "now" projects count most, by rank
   gap       it teaches a pillar where your Forest rating is low (or not yet measured)
   series    it is the next unseen part of a series you have started
@@ -10,8 +11,8 @@ that each come with a plain-English reason, so the feed can say *why* a card is 
   saved     you saved it to your Path yourself
   fresh     it was published in the last two weeks
 
-The learning mode sets the weights: "need" puts projects and gaps first, "course" puts series
-first, "mixed" balances them.
+The learning mode sets the weights: "need" puts priorities, projects and gaps first, "course"
+puts series first, "mixed" balances them.
 """
 
 from __future__ import annotations
@@ -23,9 +24,9 @@ from .path import _conn
 
 HORIZON_WEIGHT = {"now": 3.0, "next": 1.5, "later": 0.3, "paused": 0.0}
 MODE_WEIGHTS = {
-    "need":   {"project": 2.0, "gap": 1.5, "series": 0.6, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
-    "course": {"project": 0.6, "gap": 0.6, "series": 3.0, "flagged": 0.8, "saved": 1.0, "fresh": 0.3},
-    "mixed":  {"project": 1.2, "gap": 1.0, "series": 1.5, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
+    "need":   {"priority": 2.0, "project": 2.0, "gap": 1.5, "series": 0.6, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
+    "course": {"priority": 0.6, "project": 0.6, "gap": 0.6, "series": 3.0, "flagged": 0.8, "saved": 1.0, "fresh": 0.3},
+    "mixed":  {"priority": 1.2, "project": 1.2, "gap": 1.0, "series": 1.5, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
 }
 STRONG_RATING, WEAK_RATING = 1300, 900   # Forest ratings between these map to a gap of 0..1
 
@@ -36,6 +37,15 @@ def _project_weights(conn) -> dict[str, float]:
         base = HORIZON_WEIGHT.get(r["horizon"], 0.0)
         weights[r["name"]] = base * (1.0 + 1.0 / r["rank"]) if r["rank"] else base
     return weights
+
+
+def _pillar_horizons(conn) -> dict[str, str]:
+    """Pillar name -> the learner's Now / Next / Later / paused choice (none set: empty)."""
+    try:
+        return {r["name"]: r["horizon"] for r in conn.execute(
+            "SELECT p.name, pp.horizon FROM pillar_priorities pp JOIN pillars p ON p.id = pp.pillar_id")}
+    except Exception:   # the priorities table is made on first use; a learner without it has none
+        return {}
 
 
 def _pillar_gaps(conn) -> dict[str, float]:
@@ -73,6 +83,7 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
     conn = _conn()
     try:
         project_w = _project_weights(conn)
+        horizons = _pillar_horizons(conn)
         gaps = _pillar_gaps(conn)
         series_next = _series_next(conn)
         flagged = [s["label"].lower() for s in conn.execute(
@@ -90,6 +101,10 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         if not pillars and not projects:
             continue                                     # learning, but nothing of yours it serves
         score, why = 0.0, []
+        top = max(pillars, key=lambda p: HORIZON_WEIGHT.get(horizons.get(p), 0.0), default=None)
+        if top and horizons.get(top) in ("now", "next"):
+            score += w["priority"] * HORIZON_WEIGHT[horizons[top]]
+            why.append(f"{top} is on your {horizons[top].title()} list")
         best = max(projects, key=lambda p: project_w.get(p, 0.0), default=None)
         if best and project_w.get(best, 0.0) > 0:
             score += w["project"] * project_w[best]
@@ -113,22 +128,29 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         if it["published"] and it["published"] >= fresh_after:
             score += w["fresh"] * 2
             why.append("new this fortnight")
-        out.append({**it, "pillars": pillars, "projects": projects, "score": round(score, 3), "why": why})
+        focus = top if top and horizons.get(top) in ("now", "next") else (pillars[0] if pillars else None)
+        out.append({**it, "pillars": pillars, "projects": projects, "focus": focus,
+                    "score": round(score, 3), "why": why})
     out.sort(key=lambda x: (-x["score"], x["minutes"] or 999, x["id"]))
     return _varied(out, limit)
 
 
-def _varied(items: list[dict], limit: int, same_project: float = 1.5, same_author: float = 1.2) -> list[dict]:
-    """Pick the top `limit` greedily, docking points each time a project or channel repeats, so
-    one project or one favourite channel never fills the whole feed."""
-    pool, picked = items[: max(limit * 8, 50)], []
+def _varied(items: list[dict], limit: int, same_project: float = 1.5, same_author: float = 1.2,
+            same_pillar: float = 3.0) -> list[dict]:
+    """Pick the top `limit` greedily, docking points each time a project, channel or topic
+    repeats, so one project, one favourite channel or one topic never fills the whole feed
+    (an item's topic is the Now / Next pillar that earned its place, else its first pillar)."""
+    pool, picked = _spread_pool(items, limit), []
     used_project: dict[str, int] = {}
     used_author: dict[str, int] = {}
+    used_pillar: dict[str, int] = {}
     while pool and len(picked) < limit:
         def adjusted(it):
             proj = next((p for p in it["projects"]), None)
+            pil = it.get("focus")
             return (it["score"] - same_project * used_project.get(proj, 0) * (proj is not None)
-                    - same_author * used_author.get(it["author"] or "", 0) * bool(it["author"]))
+                    - same_author * used_author.get(it["author"] or "", 0) * bool(it["author"])
+                    - same_pillar * used_pillar.get(pil, 0) * (pil is not None))
         best = max(pool, key=adjusted)
         pool.remove(best)
         picked.append(best)
@@ -136,7 +158,26 @@ def _varied(items: list[dict], limit: int, same_project: float = 1.5, same_autho
             used_project[best["projects"][0]] = used_project.get(best["projects"][0], 0) + 1
         if best["author"]:
             used_author[best["author"]] = used_author.get(best["author"], 0) + 1
+        if best.get("focus"):
+            used_pillar[best["focus"]] = used_pillar.get(best["focus"], 0) + 1
     return picked
+
+
+def _spread_pool(items: list[dict], limit: int) -> list[dict]:
+    """The candidates `_varied` chooses from: the top of the list plus the best few of every
+    pillar, so a topic with fewer, lower-scored items can still win a place."""
+    pool = items[: max(limit * 8, 50)]
+    seen = {id(it) for it in pool}
+    per_pillar: dict[str, int] = {}
+    for it in items:
+        pil = it.get("focus")
+        if pil is None or per_pillar.get(pil, 0) >= 3:
+            continue
+        per_pillar[pil] = per_pillar.get(pil, 0) + 1
+        if id(it) not in seen:
+            pool.append(it)
+            seen.add(id(it))
+    return pool
 
 
 def pillar_counts(pillar: str) -> dict:

@@ -224,6 +224,12 @@ TEACHING_PRINCIPLES = """
   is recorded, ask for it in a sentence or two and save it as a goal with horizon "vision". Keep Now to about three tracks that can
   run in parallel, give one line of reasoning per track, and save with
   `save_baseline(priorities=[...])` only after they agree. Revisit about once a month.
+- KEEP THE PLAN CURRENT: the `[saved onboarding — …]` block marks a goal whose date has passed,
+  and says when no vision or no priorities are saved. Once per chat, after you have answered
+  what they came for (never instead of it), ask briefly about each passed goal: done, no longer
+  wanted, or a new date? Save their answer with `save_baseline(drop_goals=[exact text], goals=[...])`.
+  If no vision or no priorities are saved, offer to set them as described above. If they say
+  not now, leave it for this chat.
 - CLIMB BLOOM: push past recall toward analysis ("what breaks at scale?"),
   evaluation ("which is better, and why?"), and creation ("now adapt it to X").
 - NEVER show raw tool output. Everything a tool returns (suggest_focus, read_file,
