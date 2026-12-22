@@ -668,3 +668,18 @@ def test_todays_leading_topic_comes_first(home):
     top = path_rank.ranked(limit=4, mode="need")
     assert top[0]["title"] == f"About {lead}" and f"{lead} leads today" in top[0]["why"]
     settings.update(daily_topics=2)
+
+
+_YT_CHANNEL_OUT = """YouTube StatQuest with Josh Starmer - Videos: 2 items (the first 2; ask for a larger num_results for more)
+- https://www.youtube.com/watch?v=4XqexiQSx_Y · Reinforcement Learning with GRPO, Clearly Explained!!! · 26:31
+- https://www.youtube.com/watch?v=2FaI2Fen1mQ · The GELU, SiLU and SwiGLU activation functions, clearly explained!!! · 24:18
+"""
+
+
+def test_parse_youtube_reads_channel_pages_without_a_channel_column():
+    from eklavya import path_collect
+
+    vids = path_collect.parse_youtube(_YT_CHANNEL_OUT)
+    assert [v["external_id"] for v in vids] == ["4XqexiQSx_Y", "2FaI2Fen1mQ"]
+    assert vids[0]["title"] == "Reinforcement Learning with GRPO, Clearly Explained!!!"
+    assert vids[0]["author"] == "StatQuest with Josh Starmer" and vids[0]["minutes"] == 27
