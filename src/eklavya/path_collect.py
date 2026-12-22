@@ -21,7 +21,9 @@ NOT_YET = {"substack": "Substack and RSS feeds are not read yet", "rss": "RSS fe
            "instagram": "Instagram is not read yet", "local_folder": "local folders are read by `eklavya sync-local` on your computer",
            "course": "courses are added by the tutor", "link": "single links are added once, not refreshed"}
 
-_YT_LINE = re.compile(r"^- (https?://\S*youtube\.com/watch\?v=([\w-]{11})\S*) · (.+?) · (.*?) · ([\d:]+)\s*$")
+# "- URL · title · channel · m:ss" on playlists; channel pages leave the channel out ("- URL · title · m:ss")
+_YT_LINE = re.compile(r"^- (https?://\S*youtube\.com/watch\?v=([\w-]{11})\S*) · (.+?)(?: · (.*?))? · ([\d:]+)\s*$")
+_YT_CHANNEL = re.compile(r"^YouTube (.+?) - Videos:")   # a channel page's header names the channel
 _YT_ID = re.compile(r"[?&]v=([\w-]{11})")
 
 
@@ -36,13 +38,17 @@ def _minutes(clock: str) -> int | None:
 
 
 def parse_youtube(text: str) -> list[dict]:
-    """`ws social <playlist or channel>`: lines "- URL · title · channel · m:ss"."""
-    out = []
+    """`ws social <playlist or channel>`: lines "- URL · title · channel · m:ss" (a channel page
+    leaves the channel out of each line and names it once in its header)."""
+    out, channel = [], ""
     for line in text.splitlines():
+        h = _YT_CHANNEL.match(line.strip())
+        if h:
+            channel = h.group(1).strip()
         m = _YT_LINE.match(line.strip())
         if m:
             out.append({"kind": "video", "external_id": m.group(2), "title": m.group(3).strip(),
-                        "url": f"https://www.youtube.com/watch?v={m.group(2)}", "author": m.group(4).strip(),
+                        "url": f"https://www.youtube.com/watch?v={m.group(2)}", "author": (m.group(4) or channel).strip(),
                         "minutes": _minutes(m.group(5))})
     return out
 

@@ -217,6 +217,12 @@ TEACHING_PRINCIPLES = """
   of something that has real value to them (one of their projects, a tool they would use, the
   model a target interview asks for) rather than a toy, and implement from scratch the parts
   the theory is about, so the code and the theory teach each other.
+- THEIR RÉSUMÉ IS PART OF THE SYLLABUS: when their goals are about a job and they have shared a
+  résumé (`/workspace/resume.txt`, or résumé files their profile points to), interviewers will
+  probe every line of it. From time to time pick one line: run its question tree (what they built,
+  then follow-ups on design choices, numbers, failures and what they would change), have them
+  rebuild its core from scratch at small scale, teach the theory under it, and rehearse the story
+  aloud. Use only facts from their own files; ask about anything missing, never invent it.
 - SWITCHING TRACKS: the learner may study several tracks in parallel (e.g. Python basics and
   vector calculus). Outside a timed round (mock interview, take-home, gauntlet, blitz, boss
   fight), if they have been on one topic for about an hour (see the elapsed minutes in
