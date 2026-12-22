@@ -1,0 +1,212 @@
+/* Ekalavya artifact kit: the design language every tutor-made visual, deck and page shares.
+   Loaded FIRST into each artifact, so an artifact's own CSS can still override any of it.
+   Tokens are the app's own (indigo night, gold leaf, peacock teal, clay); the components are
+   building blocks, not a template: compose them, restyle them, or ignore them. */
+
+:root{
+  color-scheme:dark;
+  /* grounds */
+  --ek-bg:#0b1122; --ek-bg-deep:#070a16;
+  --ek-surface:#121a31; --ek-surface-2:#19223d; --ek-surface-warm:#231d18;
+  --ek-line:rgba(231,182,75,.20); --ek-line-soft:rgba(231,182,75,.11); --ek-line-strong:rgba(231,182,75,.42);
+  /* text */
+  --ek-text:#ede3c8; --ek-text-dim:#cfc0a0; --ek-text-mute:#a89670;
+  /* accents: gold = the learner's progress and the main action; teal = information; clay = the hand-made */
+  --ek-gold:#e7b64b; --ek-gold-bright:#f7d98a; --ek-gold-deep:#b8862f;
+  --ek-teal:#57d3ce; --ek-teal-dim:#2ea3a0; --ek-teal-deep:#124d4c;
+  --ek-clay:#c98457; --ek-clay-deep:#a8482a;
+  --ek-right:#6cc07c; --ek-right-bg:rgba(82,160,97,.14);
+  --ek-wrong:#ff7a5c; --ek-wrong-bg:rgba(214,59,42,.14);
+  /* type */
+  --ek-f-title:'Marcellus',Georgia,serif;
+  --ek-f-display:'Cinzel',Georgia,serif;
+  --ek-f-body:'Spectral',Georgia,serif;
+  --ek-f-mono:'JetBrains Mono',ui-monospace,Menlo,monospace;
+  --ek-f-deva:'Tiro Devanagari Hindi',serif;
+  /* scale */
+  --ek-s1:6px; --ek-s2:10px; --ek-s3:14px; --ek-s4:20px; --ek-s5:28px; --ek-s6:40px; --ek-s7:56px;
+  --ek-r1:6px; --ek-r2:12px; --ek-r3:20px;
+  /* motion: exponential ease-out; nothing bounces */
+  --ek-ease:cubic-bezier(.22,1,.36,1); --ek-ease-io:cubic-bezier(.65,0,.35,1);
+  --ek-d1:140ms; --ek-d2:280ms; --ek-d3:520ms;
+  --ek-shadow:0 18px 44px -22px rgba(0,0,0,.85), 0 2px 6px -2px rgba(0,0,0,.5);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{overflow-x:clip}
+html{background:var(--ek-bg)}
+body{margin:0;background:
+  radial-gradient(120% 70% at 50% -10%,rgba(231,182,75,.07),transparent 60%),
+  var(--ek-bg);
+  color:var(--ek-text);font-family:var(--ek-f-body);font-size:17px;line-height:1.6;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;min-height:100vh}
+::selection{background:var(--ek-gold);color:var(--ek-bg-deep)}
+*{scrollbar-color:rgba(231,182,75,.3) transparent;scrollbar-width:thin}
+:focus-visible{outline:2px solid var(--ek-gold-bright);outline-offset:3px;border-radius:4px}
+a{color:var(--ek-teal);text-underline-offset:3px}
+
+h1,h2,h3{font-family:var(--ek-f-title);font-weight:400;color:var(--ek-gold-bright);
+  line-height:1.2;letter-spacing:.005em;margin:0 0 .45em;text-wrap:balance;overflow-wrap:break-word}
+h1{font-size:clamp(26px,4.2vw,34px)} h2{font-size:clamp(21px,3vw,25px)} h3{font-size:19px}
+p{margin:0 0 1em;max-width:68ch;text-wrap:pretty}
+b,strong{color:var(--ek-text);font-weight:600}
+small{color:var(--ek-text-mute);font-size:14px}
+
+/* ---------- layout ---------- */
+.ek-page{max-width:780px;margin:0 auto;padding:var(--ek-s6) var(--ek-s4) var(--ek-s7)}
+.ek-lede{color:var(--ek-text-dim);font-size:18px;margin-bottom:var(--ek-s5)}
+.ek-row{display:flex;gap:var(--ek-s3);align-items:center;flex-wrap:wrap}
+.ek-stack>*+*{margin-top:var(--ek-s3)}
+.ek-grid{display:grid;gap:var(--ek-s3);grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+.ek-panel{background:linear-gradient(180deg,var(--ek-surface-2),var(--ek-surface));
+  border:1px solid var(--ek-line);border-radius:var(--ek-r2);padding:var(--ek-s4);box-shadow:var(--ek-shadow)}
+.ek-rule{height:1px;border:0;margin:var(--ek-s5) 0;
+  background:linear-gradient(90deg,transparent,var(--ek-line-strong),transparent)}
+
+/* ---------- code ---------- */
+code{font-family:var(--ek-f-mono);font-size:.86em;color:var(--ek-gold-bright);
+  background:rgba(231,182,75,.08);padding:.1em .38em;border-radius:5px}
+pre{margin:var(--ek-s3) 0;padding:var(--ek-s3) var(--ek-s4);background:var(--ek-bg-deep);
+  border:1px solid var(--ek-line-soft);border-radius:var(--ek-r2);overflow-x:auto;line-height:1.55;font-size:15px}
+pre code{background:none;padding:0;color:#d8d2c2;font-size:inherit}
+.ek-code-line{display:block;margin:0 calc(-1 * var(--ek-s4));padding:0 var(--ek-s4);
+  transition:background var(--ek-d2) var(--ek-ease)}
+.ek-code-line.is-on{background:rgba(87,211,206,.13);box-shadow:inset 2px 0 0 var(--ek-teal)}
+/* highlight.js tokens in the house palette */
+.hljs-keyword,.hljs-built_in,.hljs-literal{color:#e7a65b}
+.hljs-string,.hljs-regexp{color:#9fd58b}
+.hljs-number{color:#f7d98a}
+.hljs-comment{color:#8a8070;font-style:italic}
+.hljs-title,.hljs-title.function_,.hljs-function .hljs-title{color:#79d9d3}
+.hljs-params,.hljs-variable{color:#e8dcc0}
+.hljs-meta,.hljs-attr{color:#d79bc0}
+
+/* ---------- buttons ---------- */
+.ek-btn{appearance:none;font:600 15px/1 var(--ek-f-body);letter-spacing:.01em;cursor:pointer;
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;padding:0 18px;
+  border-radius:999px;border:1px solid var(--ek-line-strong);background:rgba(231,182,75,.07);color:var(--ek-gold-bright);
+  transition:background var(--ek-d1) var(--ek-ease),border-color var(--ek-d1) var(--ek-ease),transform var(--ek-d1) var(--ek-ease)}
+.ek-btn:hover{background:rgba(231,182,75,.15);border-color:var(--ek-gold)}
+.ek-btn:active{transform:translateY(1px)}
+.ek-btn:disabled{opacity:.4;cursor:default;transform:none}
+.ek-btn--primary{background:linear-gradient(180deg,var(--ek-gold-bright),var(--ek-gold));color:#1a1206;border-color:transparent}
+.ek-btn--primary:hover{background:linear-gradient(180deg,#ffe6a3,var(--ek-gold-bright))}
+.ek-btn--quiet{background:transparent;border-color:transparent;color:var(--ek-text-dim)}
+.ek-btn--quiet:hover{color:var(--ek-text);background:rgba(255,255,255,.04);border-color:transparent}
+.ek-btn--right{border-color:rgba(108,192,124,.5);color:var(--ek-right);background:var(--ek-right-bg)}
+.ek-btn--wrong{border-color:rgba(255,122,92,.5);color:var(--ek-wrong);background:var(--ek-wrong-bg)}
+.ek-btn--right:disabled,.ek-btn--wrong:disabled{opacity:1}
+.ek-kbd{font:12px var(--ek-f-mono);color:var(--ek-text-mute);border:1px solid var(--ek-line);border-bottom-width:2px;
+  border-radius:5px;padding:1px 6px}
+
+/* ---------- tags, callouts ---------- */
+.ek-tag{display:inline-block;font-size:13px;color:var(--ek-teal);background:rgba(87,211,206,.09);
+  border:1px solid rgba(87,211,206,.25);border-radius:999px;padding:2px 10px}
+.ek-callout{border:1px solid rgba(87,211,206,.28);background:rgba(18,77,76,.22);border-radius:var(--ek-r2);
+  padding:var(--ek-s3) var(--ek-s4);color:var(--ek-text)}
+.ek-callout--warm{border-color:var(--ek-line-strong);background:rgba(231,182,75,.07)}
+
+/* ---------- reveal: animate height without animating height ---------- */
+.ek-reveal{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows var(--ek-d3) var(--ek-ease),opacity var(--ek-d2) var(--ek-ease)}
+.ek-reveal>*{overflow:hidden;min-height:0}
+.ek-reveal.is-open{grid-template-rows:1fr;opacity:1;margin-top:var(--ek-s3)}
+
+/* ---------- flashcards ---------- */
+.ek-card{perspective:1400px;width:100%;min-height:260px;cursor:pointer;position:relative;outline:none}
+.ek-card__inner{position:relative;width:100%;height:100%;min-height:inherit;display:grid;
+  transform-style:preserve-3d;transition:transform var(--ek-d3) var(--ek-ease)}
+.ek-card.is-flipped .ek-card__inner{transform:rotateY(180deg)}
+.ek-card__face{grid-area:1/1;backface-visibility:hidden;-webkit-backface-visibility:hidden;
+  display:flex;flex-direction:column;justify-content:center;gap:var(--ek-s3);
+  padding:var(--ek-s5) var(--ek-s5) var(--ek-s5);border-radius:var(--ek-r3);
+  background:
+    radial-gradient(90% 60% at 50% 0%,rgba(231,182,75,.10),transparent 70%),
+    linear-gradient(180deg,var(--ek-surface-2),var(--ek-surface));
+  border:1px solid var(--ek-line);box-shadow:var(--ek-shadow),inset 0 1px 0 rgba(247,217,138,.08)}
+/* a thin inner frame, like a carved border: drawn, not an icon */
+.ek-card__face::before{content:"";position:absolute;inset:9px;border-radius:calc(var(--ek-r3) - 6px);
+  border:1px solid var(--ek-line-soft);pointer-events:none}
+.ek-card__face--back{transform:rotateY(180deg);
+  background:radial-gradient(90% 60% at 50% 0%,rgba(87,211,206,.10),transparent 70%),
+    linear-gradient(180deg,#14223a,var(--ek-surface))}
+.ek-card__q{font-family:var(--ek-f-title);font-size:clamp(20px,3vw,25px);line-height:1.3;color:var(--ek-text);text-wrap:balance}
+.ek-card__a{font-size:18px;color:var(--ek-text)}
+.ek-card__hint{font-size:14px;color:var(--ek-text-mute)}
+.ek-card:focus-visible .ek-card__face{outline:2px solid var(--ek-gold-bright);outline-offset:3px}
+
+/* ---------- decks: one item at a time ---------- */
+.ek-deck{position:relative}
+.ek-deck__top{display:flex;align-items:center;justify-content:space-between;gap:var(--ek-s3);margin-bottom:var(--ek-s4)}
+.ek-deck__pips{display:flex;gap:6px;flex-wrap:wrap}
+.ek-deck__pip{width:22px;height:5px;border-radius:3px;background:rgba(231,182,75,.16);transition:background var(--ek-d2) var(--ek-ease)}
+.ek-deck__pip.is-now{background:var(--ek-gold-bright)}
+.ek-deck__pip.is-right{background:var(--ek-right)}
+.ek-deck__pip.is-wrong{background:var(--ek-wrong)}
+.ek-deck__count{font-size:14px;color:var(--ek-text-mute);font-variant-numeric:tabular-nums}
+.ek-deck__item{display:none}
+.ek-deck__item.is-now{display:block;animation:ek-in var(--ek-d3) var(--ek-ease) both}
+.ek-deck__item.is-leaving{display:block;animation:ek-out var(--ek-d2) var(--ek-ease-io) both}
+.ek-deck__nav{display:flex;justify-content:space-between;align-items:center;gap:var(--ek-s3);margin-top:var(--ek-s4)}
+@keyframes ek-in{from{opacity:0;transform:translateX(26px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes ek-out{to{opacity:0;transform:translateX(-26px) scale(.985)}}
+.ek-rate{display:flex;gap:var(--ek-s3);justify-content:center;margin-top:var(--ek-s4)}
+.ek-rate[hidden],.ek-deck__nav[hidden]{display:none}
+
+/* ---------- quiz: multiple choice ---------- */
+.ek-choices{display:grid;gap:var(--ek-s2);margin:var(--ek-s4) 0;padding:0;list-style:none}
+.ek-choice{appearance:none;width:100%;text-align:left;cursor:pointer;display:flex;gap:var(--ek-s3);align-items:flex-start;
+  font:inherit;color:var(--ek-text);background:var(--ek-surface);border:1px solid var(--ek-line);border-radius:var(--ek-r2);
+  padding:var(--ek-s3) var(--ek-s4);transition:border-color var(--ek-d1) var(--ek-ease),background var(--ek-d1) var(--ek-ease),opacity var(--ek-d2) var(--ek-ease)}
+.ek-choice:hover{border-color:var(--ek-line-strong);background:var(--ek-surface-2)}
+.ek-choice__key{flex:0 0 auto;font:13px/24px var(--ek-f-mono);width:26px;height:26px;text-align:center;border-radius:50%;
+  border:1px solid var(--ek-line-strong);color:var(--ek-gold-bright)}
+.ek-choice code{background:none;padding:0;font-size:.92em}
+.ek-choice.is-right{border-color:var(--ek-right);background:var(--ek-right-bg)}
+.ek-choice.is-right .ek-choice__key{background:var(--ek-right);color:#08140b;border-color:transparent}
+.ek-choice.is-wrong{border-color:var(--ek-wrong);background:var(--ek-wrong-bg);animation:ek-nudge var(--ek-d2) var(--ek-ease)}
+.ek-choice.is-wrong .ek-choice__key{background:var(--ek-wrong);color:#1a0703;border-color:transparent}
+.ek-choice.is-dim{opacity:.45}
+.ek-choices.is-done .ek-choice{cursor:default}
+@keyframes ek-nudge{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+
+/* ---------- quiz: predict the output / fill in ---------- */
+.ek-predict{display:grid;gap:var(--ek-s3)}
+.ek-input{font:16px var(--ek-f-mono);color:var(--ek-text);background:var(--ek-bg-deep);border:1px solid var(--ek-line);
+  border-radius:var(--ek-r1);padding:10px 12px;width:100%;transition:border-color var(--ek-d1) var(--ek-ease)}
+.ek-input:focus{border-color:var(--ek-gold);outline:none}
+.ek-input.is-right{border-color:var(--ek-right)} .ek-input.is-wrong{border-color:var(--ek-wrong)}
+.ek-verdict{font-weight:600} .ek-verdict.is-right{color:var(--ek-right)} .ek-verdict.is-wrong{color:var(--ek-wrong)}
+
+/* ---------- steppers / walkthroughs ---------- */
+.ek-stepper{display:flex;align-items:center;gap:var(--ek-s3);flex-wrap:wrap;margin-top:var(--ek-s4)}
+.ek-stepper__count{font-size:14px;color:var(--ek-text-mute);font-variant-numeric:tabular-nums;margin-left:auto}
+.ek-caption{min-height:3.3em;color:var(--ek-text);font-size:17px;max-width:62ch}
+.ek-caption.is-new{animation:ek-fade var(--ek-d3) var(--ek-ease)}
+@keyframes ek-fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ek-stage{position:relative;background:var(--ek-bg-deep);border:1px solid var(--ek-line-soft);border-radius:var(--ek-r2);
+  padding:var(--ek-s4);overflow:hidden}
+.ek-flip-item{will-change:transform}
+.ek-glow{box-shadow:0 0 0 1px var(--ek-gold),0 0 24px -4px rgba(247,217,138,.55)}
+
+/* ---------- end of a deck ---------- */
+.ek-summary{text-align:center;padding:var(--ek-s5) var(--ek-s4)}
+.ek-summary__score{font-family:var(--ek-f-display);font-size:clamp(40px,8vw,64px);color:var(--ek-gold-bright);line-height:1}
+.ek-summary__list{list-style:none;padding:0;margin:var(--ek-s4) auto 0;max-width:480px;text-align:left}
+.ek-summary__list li{padding:8px 0;border-top:1px solid var(--ek-line-soft);color:var(--ek-text-dim)}
+
+/* ---------- the small note the app sends back ("added to your reviews") ---------- */
+.ek-toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-16px);opacity:0;pointer-events:none;z-index:50;
+  background:var(--ek-surface-2);border:1px solid var(--ek-line-strong);color:var(--ek-text);border-radius:999px;
+  padding:9px 16px;font-size:14px;max-width:min(560px,92vw);text-align:center;line-height:1.4;border-radius:14px;box-shadow:var(--ek-shadow);transition:opacity var(--ek-d2) var(--ek-ease),transform var(--ek-d2) var(--ek-ease)}
+.ek-toast.is-on{opacity:1;transform:translate(-50%,0)}
+
+@media (max-width:560px){
+  body{font-size:16px}
+  .ek-page{padding:var(--ek-s5) var(--ek-s3) var(--ek-s6)}
+  .ek-card{min-height:220px}
+  .ek-card__face{padding:var(--ek-s4)}
+}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation-duration:1ms!important;animation-iteration-count:1!important;transition-duration:1ms!important}
+  .ek-card.is-flipped .ek-card__face--front{visibility:hidden}
+}

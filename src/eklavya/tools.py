@@ -1684,11 +1684,38 @@ def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goa
     return f"saved project {name}"
 
 
+EDIT_MARK = "EDIT_PROPOSAL "
+_EDIT_MAX_LINES = 8
+
+
+def propose_edit(find: str, replace: str, why: str) -> str:
+    """Offer the learner ONE small change to the code in THEIR editor. They see the before and
+    after and choose Apply or Not now; nothing changes unless they apply it. `find` is the
+    exact text now in the editor to replace (copy it from the code they sent you; empty =
+    insert `replace` at their cursor). `replace` is the new text. At most 8 lines either side:
+    for anything bigger, teach the step instead. `why` is one plain sentence they read on the
+    card. Use it for scaffolding (a print call, a test, a fixed typo) or a fix they asked for
+    AFTER they tried; never to hand over a drill's solution. After it, ask them to say what
+    the change does."""
+    find, replace, why = find or "", replace or "", (why or "").strip()
+    if not why:
+        return "not proposed: say in `why`, in one sentence, what the change does and why."
+    if not find.strip() and not replace.strip():
+        return "not proposed: nothing to change."
+    longest = max(len(find.splitlines()), len(replace.splitlines()))
+    if longest > _EDIT_MAX_LINES:
+        return (f"not proposed: {longest} lines is too big for one edit (8 at most). Teach the step, "
+                "or propose it in smaller pieces the learner can follow one at a time.")
+    return (EDIT_MARK + json.dumps({"find": find, "replace": replace, "why": why}) + "\n"
+            "Shown to the learner with Apply / Not now; they decide. Don't assume it was applied: "
+            "their next message says if they applied it.")
+
+
 AGENT_TOOLS = [
     grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
     review_ai_usage, record_bug_verdict, run_bash, run_python, remember_preference, check_scene,
-    path_next, follow_source, save_project,
+    path_next, follow_source, save_project, propose_edit,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
@@ -1701,11 +1728,14 @@ _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden p
 
 _PATH_TOOLS = [path_next, follow_source, save_project]  # the learner's Path: next, sources, projects
 
+# propose_edit (a change to the learner's editor) is only for modes that teach; graded rounds
+# (mock, gauntlet, blitz, boss, take-home, AI interview) never get it.
 _MODE_EXTRAS = {
-    "onboard": [read_github] + _PATH_TOOLS,
-    "campaign": _QUESTION_TOOLS + [read_github],
+    "onboard": [read_github] + _PATH_TOOLS + [propose_edit],
+    "campaign": _QUESTION_TOOLS + [read_github, propose_edit],
     "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS,
-    "chat": _QUESTION_TOOLS + [read_github] + _PATH_TOOLS,
+    "chat": _QUESTION_TOOLS + [read_github] + _PATH_TOOLS + [propose_edit],
+    "practice": _QUESTION_TOOLS + [propose_edit],
 }
 
 

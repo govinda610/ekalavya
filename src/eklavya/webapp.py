@@ -85,7 +85,7 @@ def create_app():
     from .dashboard import render as render_dashboard
     from . import providers as providers_mod
     from .providers import pick
-    from .tools import tools_for
+    from .tools import EDIT_MARK, tools_for
     from .tui import _chunk_text
 
     from . import config
@@ -510,6 +510,11 @@ def create_app():
                             judged_this_turn = True
                         if name in _RUN_TOOLS:  # capture what the code actually printed/returned
                             run_outputs.append(f"[{name}] {content[:1000]}")
+                        if name == "propose_edit" and content.startswith(EDIT_MARK):
+                            try:
+                                yield json.dumps({"edit": json.loads(content[len(EDIT_MARK):].split("\n", 1)[0])}) + "\n"
+                            except ValueError:
+                                _log.warning("unreadable edit proposal")
                         yield json.dumps({"result": {"name": name,
                                                      "content": content[:400]}}) + "\n"
                     elif getattr(chunk, "tool_call_chunks", None):
@@ -634,6 +639,18 @@ def create_app():
         inputs = {"messages": [{"role": "user", "content": text}]}
         return StreamingResponse(_events(agent, config, thread, inputs),
                                  media_type="application/x-ndjson")
+
+    @app.post("/api/deck/result")
+    async def deck_result(request: Request):
+        """A flashcard or quiz answer from inside a tutor-made deck (the artifact kit posts it to
+        the page, the page posts it here). "Missed it" schedules a review of that concept."""
+        from . import scheduling
+
+        body = await request.json()
+        concept = str(body.get("concept") or "").strip()[:300]
+        if not concept:
+            return {"ok": False, "note": ""}
+        return scheduling.deck_result(concept, bool(body.get("correct")))
 
     @app.post("/api/selfcheck")
     async def selfcheck_note(request: Request):
@@ -2002,6 +2019,29 @@ button:disabled{opacity:.42;cursor:default}
 .selpop{position:absolute;z-index:5;background:linear-gradient(180deg,var(--stone-warm),var(--stone-dark));border:1px solid var(--gold);border-radius:20px;padding:7px 14px;font-family:var(--f-title);font-size:13px;color:var(--gold-bright);box-shadow:0 10px 26px -8px rgba(0,0,0,.7);display:none;gap:8px;align-items:center;white-space:nowrap;cursor:pointer}
 .selpop.on{display:inline-flex;animation:pop .18s ease}
 .selpop::after{content:"";position:absolute;bottom:-6px;left:26px;width:10px;height:10px;background:var(--stone-dark);border-right:1px solid var(--gold);border-bottom:1px solid var(--gold);transform:rotate(45deg)}
+.art-codewrap{display:flex;align-items:flex-start;font:13.5px/1.65 var(--f-mono);background:#070a16;border:1px solid var(--line-soft);border-radius:10px;overflow:auto;max-height:78vh}
+.art-gutter{position:sticky;left:0;flex:0 0 auto;white-space:pre;text-align:right;padding:16px 12px 16px 14px;color:#5f5a52;background:#070a16;border-right:1px solid rgba(231,182,75,.10);user-select:none}
+.art-codeblock{margin:0;padding:16px 18px;flex:1 1 auto;min-width:0;background:none;border:0;overflow:visible}
+.art-codeblock code,.art-codeblock code.hljs{font:inherit;background:none;padding:0;white-space:pre;color:#ddd6c6;display:block;overflow:visible}
+.art-codehead{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
+.art-codehead .lang{color:var(--peacock-bright)}
+.askpop{position:fixed;z-index:60;background:linear-gradient(180deg,var(--stone-warm),var(--stone-dark));border:1px solid var(--gold);border-radius:20px;padding:7px 14px;font-family:var(--f-title);font-size:13px;color:var(--gold-bright);box-shadow:0 10px 26px -8px rgba(0,0,0,.7);display:none;align-items:center;white-space:nowrap;cursor:pointer}
+.askpop.on{display:inline-flex;animation:pop .18s ease}
+.edprop{margin:12px 0 4px;border:1px solid var(--gold-deep);border-radius:10px;background:#11172a;overflow:hidden;box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
+.edprop .edp-why{padding:10px 14px;font-size:14px;color:var(--parch)}
+.edprop .edp-why b{color:var(--gold-bright);font-weight:600;margin-right:6px}
+.edprop .edp-diff{font:12.5px/1.55 var(--f-mono);border-top:1px solid var(--line-soft);border-bottom:1px solid var(--line-soft);max-height:260px;overflow:auto}
+.edprop .edp-diff div{white-space:pre;padding:0 14px}
+.edprop .edp-diff .del{background:rgba(214,59,42,.13);color:#f0b1a4}
+.edprop .edp-diff .add{background:rgba(82,160,97,.14);color:#b7e3bd}
+.edprop .edp-diff .ctx{color:#8d8778}.edprop .edp-diff .ctx::before{content:"  "}
+.edprop .edp-diff .del::before{content:"- ";opacity:.6}.edprop .edp-diff .add::before{content:"+ ";opacity:.6}
+.edprop .edp-btns{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 14px}
+.edprop button{font-family:var(--f-title);font-size:13px;border-radius:6px;padding:6px 14px;cursor:pointer;border:1px solid var(--gold-deep);background:rgba(231,182,75,.12);color:var(--gold-bright)}
+.edprop button.no{background:transparent;border-color:var(--line-gold);color:var(--parch-dim)}
+.edprop button:disabled{opacity:.45;cursor:default}
+.edprop .edp-state{font-size:13px;color:var(--parch-dim)}
+.ek-applied{background:rgba(82,160,97,.22)}
 .art-code{font-family:var(--f-mono);font-size:13px;line-height:1.7;background:rgba(6,9,16,.85);border:1px solid var(--line-soft);border-radius:8px;padding:16px;white-space:pre-wrap;overflow:auto;color:var(--parch)}
 .art-vizframe{width:100%;min-height:74vh;border:1px solid var(--line-soft);border-radius:8px;background:#0b0f17;display:block}
 .canvas-empty{color:var(--parch-dim);font-family:var(--f-body);text-align:center;padding:50px 20px}
@@ -2775,9 +2815,12 @@ body.reduce-motion .atl-glow{animation:none}
 #ceremony.on{display:grid;animation:fadein .5s ease}
 .cerbox{position:relative;min-height:340px;min-width:min(520px,92vw);border-radius:6px;overflow:hidden;display:flex;align-items:center;justify-content:center;
  background:radial-gradient(circle at center,rgba(34,27,15,.97),rgba(8,6,14,.98) 70%);border:1px solid var(--gold);box-shadow:0 26px 70px -18px rgba(0,0,0,.9)}
-.cerbox .rays{position:absolute;top:50%;left:50%;width:640px;height:640px;transform:translate(-50%,-50%);opacity:.6;animation:slowspin 40s linear infinite}
+.cerbox .rays{position:absolute;top:50%;left:50%;width:640px;height:640px;transform:translate(-50%,-50%);opacity:.55;animation:slowspin 40s linear infinite;
+ -webkit-mask-image:radial-gradient(circle,transparent 0 24%,#000 46%);mask-image:radial-gradient(circle,transparent 0 24%,#000 46%)}
 @keyframes slowspin{to{transform:translate(-50%,-50%) rotate(360deg)}}
-.cerbox .ccontent{position:relative;text-align:center;z-index:2;padding:24px}
+.cerbox .ccontent{position:relative;text-align:center;z-index:2;padding:24px 34px}
+.cerbox .ccontent::before{content:'';position:absolute;inset:-18px -40px;z-index:-1;border-radius:50%;
+ background:radial-gradient(closest-side,rgba(8,6,14,.92),rgba(8,6,14,.7) 60%,transparent)}
 .cerbox .bloom{animation:bloom 1.5s cubic-bezier(.2,.7,.3,1) both}
 @keyframes bloom{from{opacity:0;transform:scale(.6)}to{opacity:1;transform:scale(1)}}
 .cerbox .ce{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--peacock-bright);margin-bottom:8px}
@@ -2790,7 +2833,7 @@ body.reduce-motion .atl-glow{animation:none}
 .cerbox .flick{animation:flick 1.6s ease-in-out infinite;transform-origin:center bottom}
 @keyframes flick{0%,100%{transform:scale(1) rotate(-2deg)}50%{transform:scale(1.08) rotate(2deg)}}
 #ceremony button{position:absolute;bottom:18px;left:50%;transform:translateX(-50%);font-family:var(--f-title);letter-spacing:.04em;
- background:rgba(231,182,75,.1);color:var(--gold-bright);border:1px solid var(--gold-deep);border-radius:4px;padding:9px 22px;cursor:pointer;font-weight:600}
+ background:#1c160d;color:var(--gold-bright);border:1px solid var(--gold-deep);border-radius:4px;padding:9px 22px;cursor:pointer;font-weight:600;z-index:3}
 *:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px;border-radius:3px}
 .sh-deep{--sh-deep:0 24px 60px -20px rgba(0,0,0,.8)}
 :root{--sh-deep:0 24px 60px -20px rgba(0,0,0,.8)}
@@ -3308,6 +3351,7 @@ body.reduce-motion .atl-glow{animation:none}
         <div class="canvas-tabs" id="canvastabs"></div>
         <div class="canvas-body" id="canvasbody"><div class="canvas-empty">No artifact selected. When the guru writes a lesson and you save it to your Canvas, it renders here.</div></div>
         <div class="selpop" id="selpop" onclick="askSelection()">Ask about this ✦</div>
+        <div class="askpop" id="askpop" role="button" tabindex="0" onmousedown="event.preventDefault()" onclick="askPopGo()">Ask about this ✦</div>
       </div>
     </div>
   </div>
@@ -4335,11 +4379,134 @@ function vizShell(bodyHtml){
    +"{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});}catch(e){}});<\/script>"
    +"</body></html>";
 }
+
+// The artifact kit (design tokens, fonts, deck and quiz behaviour) goes FIRST into every HTML
+// artifact, so the artifact's own CSS still wins. Same-origin /static loads are allowed from
+// the opaque-origin sandbox, and /static sends CORS headers for the fonts.
+function withKit(doc){
+  var o=location.origin;
+  var tags="<link rel='stylesheet' href='"+o+"/static/fonts.css'><link rel='stylesheet' href='"+o+"/static/ek-kit/kit.css'>"
+   +"<script src='"+o+"/static/highlight.min.js'><\/script><script src='"+o+"/static/ek-kit/kit.js'><\/script>";
+  // Chart.js and KaTeX are promised to every widget, not only to bare visual fragments
+  if(/new\s+Chart\s*\(/.test(doc) && !/chart\.umd/.test(doc))
+    tags+="<script src='"+o+"/static/chart.umd.min.js'><\/script><script>try{Chart.defaults.color='#cfc0a0';"
+      +"Chart.defaults.borderColor='rgba(231,182,75,.12)';Chart.defaults.font.family=\"'Spectral',serif\";Chart.defaults.maintainAspectRatio=false;}catch(e){}<\/script>";
+  if(/\\\(|\$\$/.test(doc) && !/katex/.test(doc))
+    tags+="<link rel='stylesheet' href='"+o+"/static/katex/katex.min.css'><script defer src='"+o+"/static/katex/katex.min.js'><\/script>"
+      +"<script defer src='"+o+"/static/katex/contrib/auto-render.min.js'><\/script>"
+      +"<script>addEventListener('load',function(){try{renderMathInElement(document.body,{delimiters:[{left:'$$',right:'$$',display:true},{left:'\\\\(',right:'\\\\)',display:false}],throwOnError:false});}catch(e){}});<\/script>";
+  if(/<head[^>]*>/i.test(doc)) return doc.replace(/<head[^>]*>/i, function(m){ return m+tags; });
+  if(/<html[^>]*>/i.test(doc)) return doc.replace(/<html[^>]*>/i, function(m){ return m+"<head>"+tags+"</head>"; });
+  return "<!doctype html><html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>"+tags+"</head><body>"+doc+"</body></html>";
+}
+const CODE_LANG={py:'python',js:'javascript',mjs:'javascript',ts:'typescript',sh:'bash',bash:'bash',zsh:'bash',sql:'sql',
+  json:'json',md:'markdown',html:'xml',xml:'xml',css:'css',yaml:'yaml',yml:'yaml',toml:'ini',rs:'rust',go:'go',java:'java',
+  c:'c',h:'c',cpp:'cpp',cc:'cpp',rb:'ruby',r:'r',jl:'julia',kt:'kotlin',swift:'swift'};
+function codeArtifactHtml(a){
+  const ext=((a.rel_path||a.title||'').split('.').pop()||'').toLowerCase();
+  const lang=CODE_LANG[ext]&&hljs.getLanguage(CODE_LANG[ext])?CODE_LANG[ext]:'';
+  const src=(a.content||'').replace(/\n$/,'');
+  const n=src.split('\n').length;
+  let nums=''; for(let i=1;i<=n;i++) nums+=i+(i<n?'\n':'');
+  return "<div class='art-codehead'><span class='lang'>"+esc(lang||'code')+"</span><span>"+n+" line"+(n===1?'':'s')+"</span></div>"
+    +"<div class='art-codewrap' data-selectable='1'><div class='art-gutter' aria-hidden='true'>"+nums+"</div>"
+    +"<pre class='art-codeblock'><code"+(lang?" class='language-"+lang+"'":"")+">"+esc(src)+"</code></pre></div>";
+}
+// Messages from the kit inside a sandboxed artifact. Only frames this page made are listened to.
+window.addEventListener('message',function(e){
+  const d=e.data||{}; if(d.source!=='ek-kit') return;
+  const f=[...document.querySelectorAll('iframe.art-vizframe')].find(x=>x.contentWindow===e.source); if(!f) return;
+  if(d.type==='result'){
+    fetch('/api/deck/result',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({concept:String(d.concept||'').slice(0,300),correct:!!d.correct,prompt:String(d.prompt||'').slice(0,300)})})
+      .then(r=>r.json()).then(j=>{ if(j&&j.note) e.source.postMessage({source:'ekalavya',type:'result-ack',note:j.note},'*'); }).catch(()=>{});
+  } else if(d.type==='select'){
+    if(!d.text){ if(_ask&&_ask.from==='frame') hideAskPop(); return; }
+    const r=f.getBoundingClientRect(), q=d.rect||{left:0,top:0};
+    showAskPop(d.text,{left:r.left+q.left,top:r.top+q.top},'the canvas artifact "'+(f.dataset.title||'')+'"','frame');
+  }
+});
+// Highlight-to-ask anywhere: a chat reply, the editor, or inside an artifact.
+let _ask=null;
+function showAskPop(text, at, where, from){
+  _ask={text,where,from};
+  const p=document.getElementById('askpop'); if(!p) return;
+  if(p.parentNode!==document.body) document.body.appendChild(p);  // never inside a hidden pane
+  p.style.left=Math.max(8,Math.min(window.innerWidth-180,at.left))+'px';
+  p.style.top=Math.max(8,at.top-44)+'px'; p.classList.add('on');
+}
+function hideAskPop(){ _ask=null; const p=document.getElementById('askpop'); if(p) p.classList.remove('on'); }
+function askPopGo(){ if(!_ask) return; const a=_ask; hideAskPop(); askAbout(a.text,a.where); }
+function askAbout(text, where){
+  if(streaming) return;
+  clearWelcome();
+  const echo=el('art-echo');
+  echo.innerHTML="<div><div class='lbl'>◆ asking about "+esc(where)+"</div><div class='q'>"+esc(text.slice(0,180))+"</div></div>";
+  document.getElementById('log').appendChild(echo); scroll();
+  const sel=window.getSelection(); if(sel) sel.removeAllRanges();
+  stream("About "+where+", I'm asking about this part:\n\n> "+text.slice(0,600).replace(/\n/g,'\n> ')+"\n\nCan you explain it?");
+}
+document.addEventListener('selectionchange',()=>{
+  const sel=window.getSelection(); const log=document.getElementById('log');
+  const inLog=sel&&sel.anchorNode&&log&&log.contains(sel.anchorNode);
+  const txt=(sel&&sel.toString()||'').trim();
+  if(!inLog||txt.length<2){ if(_ask&&_ask.from==='chat') hideAskPop(); return; }
+  if(!sel.anchorNode.parentElement||!sel.anchorNode.parentElement.closest('.reply')) return;  // the tutor's words only
+  const r=sel.getRangeAt(0).getBoundingClientRect();
+  showAskPop(txt.slice(0,1200),{left:r.left,top:r.top},'your last explanation','chat');
+});
+// Tutor-proposed edits: the learner sees before/after and applies it (or not) themselves.
+let _editNotes=[];
+function _editNote(){ if(!_editNotes.length) return ''; const n='\n\n('+_editNotes.join(' ')+')'; _editNotes=[]; return n; }
+function addEditProposal(ui, p){
+  if(!ui.edits){ ui.edits=el('edprops'); ui.m.appendChild(ui.edits); }
+  const card=el('edprop');
+  // a line diff: lines the change keeps show as context; only what differs is red / green
+  const a=(p.find||'').replace(/\n$/,'').split('\n'), b=(p.replace||'').replace(/\n$/,'').split('\n');
+  if(!p.find) a.length=0;
+  let pre=0; while(pre<a.length && pre<b.length && a[pre]===b[pre]) pre++;
+  let suf=0; while(suf<a.length-pre && suf<b.length-pre && a[a.length-1-suf]===b[b.length-1-suf]) suf++;
+  const row=(l,c)=>"<div class='"+c+"'>"+esc(l)+"</div>";
+  const diff=a.slice(0,pre).map(l=>row(l,'ctx')).join('')
+    +a.slice(pre,a.length-suf).map(l=>row(l,'del')).join('')
+    +b.slice(pre,b.length-suf).map(l=>row(l,'add')).join('')
+    +a.slice(a.length-suf).map(l=>row(l,'ctx')).join('');
+  card.innerHTML="<div class='edp-why'><b>Suggested change</b>"+esc(p.why||'')+"</div>"
+    +"<div class='edp-diff'>"+diff+"</div>"
+    +"<div class='edp-btns'><button type='button' class='yes'>"+(p.find?'Apply to my editor':'Insert at my cursor')+"</button>"
+    +"<button type='button' class='no'>Not now</button><span class='edp-state' role='status'></span></div>";
+  const state=card.querySelector('.edp-state'), yes=card.querySelector('.yes'), no=card.querySelector('.no');
+  yes.onclick=()=>{ const r=applyProposal(p); state.textContent=r.msg; if(r.ok){ yes.disabled=no.disabled=true; } };
+  no.onclick=()=>{ yes.disabled=no.disabled=true; state.textContent='Left as it is.'; };
+  ui.edits.appendChild(card); scroll();
+}
+function applyProposal(p){
+  if(!editor) return {ok:false,msg:'The editor is not open yet.'};
+  const model=editor.getModel(); let range;
+  if(p.find){
+    const m=model.findMatches(p.find,false,false,true,null,false,2);
+    if(!m.length) return {ok:false,msg:'Your code has changed since, so this no longer fits. Ask for a fresh suggestion.'};
+    range=m[0].range;
+  } else { range=editor.getSelection(); }
+  revealRightPane(); showPane('editor'); if(ekMobile()) document.body.classList.add('ed-open');
+  editor.pushUndoStop();
+  editor.executeEdits('ekalavya',[{range:range,text:p.replace,forceMoveMarkers:true}]);
+  editor.pushUndoStop();
+  const end=model.getPositionAt(model.getOffsetAt(range.getStartPosition())+p.replace.length);
+  const done=new monaco.Range(range.startLineNumber,1,end.lineNumber,model.getLineMaxColumn(end.lineNumber));
+  const deco=editor.deltaDecorations([],[{range:done,options:{isWholeLine:true,className:'ek-applied'}}]);
+  setTimeout(()=>editor.deltaDecorations(deco,[]),2400);
+  editor.revealRangeInCenter(done);
+  _editNotes.push('I applied your suggested change: '+(p.why||'').slice(0,160));
+  return {ok:true,msg:'Applied. Undo with Cmd/Ctrl+Z.'};
+}
 function renderArtifact(a){
   const body=document.getElementById('canvasbody');
   if(!a){ body.innerHTML="<div class='canvas-empty'>—</div>"; return; }
   if(a.kind==='code'){
-    body.innerHTML="<div class='art-code' data-selectable='1'>"+esc(a.content)+"</div>";
+    body.innerHTML=codeArtifactHtml(a);
+    const c=body.querySelector('code');
+    try{ if(c.className) hljs.highlightElement(c); else { const r=hljs.highlightAuto(a.content||''); c.innerHTML=r.value; c.classList.add('hljs'); } }catch(e){}
   } else if(a.kind==='scene'){
     // interactive scene-engine JSON: the server normalises it, the engine plays it
     body.innerHTML=''; const host=document.createElement('div'); host.className='ek-scene-host'; body.appendChild(host);
@@ -4353,12 +4520,13 @@ function renderArtifact(a){
     // fragment is wrapped in the Chart.js shell.
     var raw=a.content||'';
     var full=/<!doctype|<html[\\s>]/i.test(raw);
-    var doc=(a.kind==='viz' && !full) ? vizShell(raw) : raw;
+    var doc=withKit((a.kind==='viz' && !full) ? vizShell(raw) : raw);
     var f=document.createElement('iframe');
     f.className='art-vizframe'; f.setAttribute('sandbox','allow-scripts');
+    f.dataset.art=a.id; f.dataset.title=a.title||'';
     f.setAttribute('referrerpolicy','no-referrer'); f.setAttribute('loading','lazy');
     body.innerHTML=''; body.appendChild(f); f.srcdoc=doc;
-    return;  // no highlight-to-ask inside the cross-origin frame; keep the popover out
+    return;  // highlight-to-ask inside the frame goes through the kit's postMessage (see the bridge)
   } else {  // markdown lesson
     body.innerHTML="<div class='art-md' data-selectable='1'>"+safeMd(a.content||'')+"</div>";
     body.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(e){}});
@@ -4771,6 +4939,13 @@ if(window.require){
     editor.onDidChangeModelContent(()=>{  // pasted block deleted → forget it (avoids false positives)
       if(editor.getValue().length < biggestPaste) biggestPaste = 0;
     });
+    editor.onDidChangeCursorSelection(()=>{  // highlight-to-ask on code in the editor
+      const sel=editor.getSelection(); const txt=sel?editor.getModel().getValueInRange(sel):'';
+      if(!txt.trim() || txt.trim().length<2){ if(_ask&&_ask.from==='editor') hideAskPop(); return; }
+      const pos=editor.getScrolledVisiblePosition(sel.getStartPosition()); const r=editor.getDomNode().getBoundingClientRect();
+      if(pos) showAskPop(txt.slice(0,1200),{left:r.left+pos.left,top:r.top+pos.top},'the code in my editor','editor');
+    });
+    editor.onDidBlurEditorText(()=>{ setTimeout(()=>{ if(_ask&&_ask.from==='editor'&&!document.getElementById('askpop').matches(':hover')) hideAskPop(); },150); });
   }, _monacoFail);
 } else { _monacoFail(); }
 
@@ -5253,6 +5428,7 @@ async function consume(res, ui){
       else if(o.tool){ ui.afterTool=true; clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
         traceLine(ui.tb,'call','→ '+prettyTool(o.tool)); ui.sum.textContent=prettyTool(o.tool)+'…'; scroll(); }
       else if(o.result){ traceLine(ui.tb,'res','✓ '+prettyTool(o.result.name)); }
+      else if(o.edit){ addEditProposal(ui, o.edit); }
       else if(o.autorun){ ui.afterTool=true; clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
         traceLine(ui.tb,'call','⚡ ran (auto) · '+((o.autorun.command||'command').slice(0,80))); ui.sum.textContent='ran a safe command…'; scroll(); }
       else if(o.approval){ await askApproval(ui, o.approval); }
@@ -5393,7 +5569,7 @@ function _attachNote(){
 function sendChat(){
   const inp=document.getElementById('chatin');
   if(_attached.some(a=>a.busy)) return;  // wait for uploads to finish
-  const note=_attachNote(); const t=(inp.value.trim()||(note?'Please look at the attached file.':''))+note; if(!t.trim())return;
+  const note=_attachNote()+_editNote(); const t=(inp.value.trim()||(note?'Please look at the attached file.':''))+note; if(!t.trim())return;
   if(deathOnCheat && CHAT_GUARDED.has(mode) && looksChatPasted(inp.value, biggestChatPaste)){
     flagCheat('A full solution was pasted into the chat'); return;   // the text stays in the box
   }
