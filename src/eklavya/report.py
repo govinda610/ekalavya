@@ -73,7 +73,7 @@ def goals() -> list[dict]:
     conn = connect()
     try:
         rows = conn.execute(
-            "SELECT horizon, text, deadline FROM goals WHERE status='active' "
+            "SELECT id, horizon, text, deadline FROM goals WHERE status='active' "
             "ORDER BY CASE horizon WHEN 'vision' THEN -1 WHEN 'long' THEN 0 WHEN 'medium' THEN 1 "
             "WHEN 'short' THEN 2 ELSE 3 END"
         ).fetchall()
@@ -907,6 +907,45 @@ def session_context() -> dict:
     }
 
 
+def recent_variety(last_sessions: int = 3) -> dict:
+    """How much of the learner's recent practice was new versus repeat: over their last few
+    sessions that had graded drills, the concepts drilled for the first time ever vs again."""
+    from .scheduling import label_key
+
+    conn = connect()
+    try:
+        rows = conn.execute("SELECT session_id, detail, curriculum_concept FROM attempts ORDER BY id").fetchall()
+        # a session opened with the review button is revision, whatever its drills are called
+        review_sessions = {r["id"] for r in conn.execute(
+            "SELECT s.id FROM sessions s JOIN chats c ON c.thread_id = s.thread_id "
+            "WHERE c.title LIKE 'Run my spaced-review session%'")}
+    except Exception:   # an older database without these columns
+        review_sessions = set()
+    finally:
+        conn.close()
+    def key(r):   # the curriculum concept groups differently named drills of one idea
+        return label_key(r["curriculum_concept"] or r["detail"] or "")
+
+    first_seen: dict[str, int | None] = {}
+    for r in rows:
+        first_seen.setdefault(key(r), r["session_id"])
+    recent = []
+    for r in reversed(rows):
+        if r["session_id"] is None:
+            continue
+        if r["session_id"] not in recent:
+            if len(recent) == last_sessions:
+                break
+            recent.append(r["session_id"])
+    seen_new, seen_old = set(), set()
+    for r in rows:
+        if r["session_id"] in recent:
+            k = key(r)
+            is_new = first_seen[k] == r["session_id"] and r["session_id"] not in review_sessions
+            (seen_new if is_new else seen_old).add(k)
+    return {"sessions": len(recent), "new": len(seen_new), "repeat": len(seen_old - seen_new)}
+
+
 def session_context_line() -> str:
     """A compact one-line temporal briefing to prepend to the tutor's turn context."""
     c = session_context()
@@ -923,6 +962,10 @@ def session_context_line() -> str:
         parts.append("last time: " + ", ".join(c["last_topics"][:5])[:160])
     if c["due_count"]:
         parts.append(f"{c['due_count']} review(s) due")
+    v = recent_variety()
+    if v["sessions"] and v["repeat"] > v["new"]:
+        parts.append(f"last {v['sessions']} session(s) drilled {v['new']} new concept(s) and {v['repeat']} "
+                     "repeat(s): mostly revision, so lead with something NEW today")
     parts.append(f"today is {c['weekday']} {c['date']}")
     return "[session context — " + " · ".join(parts) + "]"
 
@@ -1023,7 +1066,10 @@ def saved_onboarding_block() -> str:
         from .scoring import level_of
 
         lines.append("- assessed levels: " + ", ".join(f"{r['name']}: {level_of(r['avg'])}" for r in rated))
-    set_prios = [f"{p['name']}: {p['horizon']}" for p in priorities.list_priorities() if p['horizon']]
+    order = {h: i for i, h in enumerate(priorities.HORIZONS)}
+    set_prios = [f"{p['name']}: {p['horizon']}" for p in sorted(
+        (p for p in priorities.list_priorities() if p["horizon"]),
+        key=lambda p: (order[p["horizon"]], p["rank"] is None, p["rank"] or 0))]   # Now first, in their order
     lines.append("- priorities: " + (", ".join(set_prios) if set_prios else "none set yet"))
     return "\n".join(lines)
 

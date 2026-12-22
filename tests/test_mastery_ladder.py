@@ -75,9 +75,11 @@ def test_unknown_curriculum_concept_is_reported_not_stored(db):
                         curriculum=[{"concept": "Functions and scopes", "pillar": "Python Fundamentals"}])
     out = tools.grade("Python Fundamentals", "application", "d", "code", GOOD, 2,
                       tests="assert f(2) == 4", reference=GOOD, curriculum_concept="Nope")
-    assert "not found" in out
+    # refused before grading: nothing recorded, and the tutor is shown the real concept names
+    assert out.startswith("Not graded yet") and "Functions and scopes" in out
     conn = connect()
-    assert conn.execute("SELECT curriculum_concept FROM attempts").fetchone()[0] is None
+    assert conn.execute("SELECT COUNT(*) FROM attempts").fetchone()[0] == 0
+    assert conn.execute("SELECT COUNT(*) FROM cards").fetchone()[0] == 0
     conn.close()
 
 

@@ -415,3 +415,30 @@ def test_served_provider_reports_who_answered_after_a_failover(monkeypatch):
                           "minimax": _OKModel("minimax")})
     build_fallback_chat_model("glm").invoke("hi")
     assert fallback.served_provider() == "minimax"
+
+
+def test_tutor_model_gives_up_on_a_stalled_provider_instead_of_hanging(monkeypatch):
+    from eklavya import providers
+    from eklavya.agent import STREAM_STALL_SECONDS
+
+    monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "test-key-not-real")
+    m = providers.build_chat_model("glm", max_tokens=100, timeout=STREAM_STALL_SECONDS, max_retries=0)
+    assert m.default_request_timeout == STREAM_STALL_SECONDS and m.max_retries == 0
+
+
+def test_build_agent_passes_the_stall_timeout(monkeypatch):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from eklavya import agent
+
+    seen = {}
+    real = agent.build_fallback_chat_model
+
+    def spy(*a, **kw):
+        seen.update(kw)
+        return real(*a, **kw)
+
+    monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "test-key-not-real")
+    monkeypatch.setattr(agent, "build_fallback_chat_model", spy)
+    agent.build_agent("system", [], provider="glm", checkpointer=InMemorySaver())
+    assert seen["timeout"] == agent.STREAM_STALL_SECONDS and seen["max_retries"] == 0

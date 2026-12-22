@@ -42,7 +42,22 @@ def test_workspace_local_read_only_commands_still_auto_approve():
 def test_metacharacters_still_blocked():
     assert ag.is_safe_bash("ls; rm -rf /") is False
     assert ag.is_safe_bash("cat $(echo x)") is False
-    assert ag.is_safe_bash("ls | grep x") is False
+    assert ag.is_safe_bash("cat `echo x`") is False
+    assert ag.is_safe_bash("ls > out.txt") is False                 # redirect writes a file
+    assert ag.is_safe_bash("ls && rm x") is False
+    assert ag.is_safe_bash("ls | sh") is False                      # piping into a non-read verb
+    assert ag.is_safe_bash("cat sol.py | python3") is False
+    assert ag.is_safe_bash("ls | head ../../etc") is False          # every stage stays in the workspace
+
+
+def test_pipes_between_reads_and_quoted_operators_run_without_asking():
+    workspace_dir()
+    assert ag.is_safe_bash("ls | grep x") is True
+    assert ag.is_safe_bash("ls -la | head -30") is True
+    assert ag.is_safe_bash("ls -la 2>/dev/null | head") is True
+    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "SELECT name FROM sqlite_master WHERE type=\'table\' LIMIT 40;"') is True
+    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "SELECT a || b FROM t"') is True
+    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "DELETE FROM goals;"') is False
 
 
 def test_workspace_reads_and_read_only_sql_auto_approve():
@@ -64,5 +79,36 @@ def test_writes_scripts_and_non_readonly_sql_still_ask():
     assert ag.is_safe_bash("uniq in.txt out.txt") is False        # uniq can write
     assert ag.is_safe_bash("cat a > b") is False
     assert ag.is_safe_bash('sqlite3 eklavya.db "SELECT 1"') is False        # no -readonly
-    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "DELETE FROM goals"') is False
+    assert ag.is_safe_bash('sqlite3 -readonly eklavya.db "DELETE FROM goals;"') is False
     assert ag.is_safe_bash('sqlite3 -readonly /etc/x.db "SELECT 1"') is False  # outside workspace
+
+
+def test_readonly_sqlite_works_when_the_app_has_no_connection_open():
+    # eklavya.db runs in WAL mode; with no open connection its -shm file is gone and a plain
+    # `sqlite3 -readonly` cannot open it ("unable to open database file (14)"). run_bash must
+    # keep it readable, since that is how the tutor is told to read the learner's state.
+    import sqlite3
+
+    from eklavya import tools
+
+    db = workspace_dir() / "eklavya.db"
+    db.unlink(missing_ok=True)
+    conn = sqlite3.connect(db)
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("CREATE TABLE goals(text TEXT)")
+    conn.execute("INSERT INTO goals VALUES ('learn python')")
+    conn.commit()
+    conn.close()
+    assert not (workspace_dir() / "eklavya.db-shm").exists()
+    out = tools.run_bash('sqlite3 -readonly eklavya.db "SELECT text FROM goals"', "read goals")
+    assert out.strip() == "learn python", out
+
+
+def test_tutor_runs_python_in_the_editor_sandbox_without_approval():
+    from eklavya import tools
+
+    out = tools.run_python('def f(s):\n    return s * 2\nprint(f("ab"))\n')
+    assert out.startswith("abab") and "[exit 0" in out
+    leak = tools.run_python("import os\nprint(sorted(k for k in os.environ if 'KEY' in k))")
+    assert leak.startswith("[]")                                 # no API keys inside the sandbox
+    assert "run_python" in [t.__name__ for t in tools.tools_for("practice")]

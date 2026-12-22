@@ -228,6 +228,7 @@ def create_app():
     @app.get("/leaderboard", response_class=HTMLResponse)
     @app.get("/admin", response_class=HTMLResponse)
     @app.get("/feed", response_class=HTMLResponse)
+    @app.get("/path", response_class=HTMLResponse)
     def spa_view() -> str:
         return _INDEX
 
@@ -305,6 +306,46 @@ def create_app():
         body = await request.json()
         write_profile(body.get("text", ""))
         return {"ok": True}
+
+    # --- goals, edited by the learner on their profile page (the tutor uses the same functions) ---
+    def _goal_reply(msg: str) -> dict:
+        ok = msg.startswith(("goal (", "goal updated", "goal marked"))
+        bad_date = "deadline" in msg and "not saved" in msg
+        return {"ok": ok, "message": ("Saved, but the date was not: use a real date like 2027-03-31 "
+                                      "that is not in the past." if ok and bad_date else
+                                      "Saved." if ok else msg[:1].upper() + msg[1:] + ".")}
+
+    @app.get("/api/goals")
+    def goals_get() -> dict:
+        from .settings import learner_today
+        today = learner_today().isoformat()
+        out = []
+        for g in report.goals():
+            d = g.get("deadline") or ""
+            out.append({**g, "passed": bool(d) and report._deadline_passed(d, today)})
+        return {"goals": out}
+
+    @app.post("/api/goals")
+    async def goals_add(request: Request) -> dict:
+        from . import tools
+        body = await request.json()
+        if not str(body.get("text") or "").strip():
+            return {"ok": False, "message": "Write the goal first."}
+        return _goal_reply(tools.add_goal(str(body.get("horizon") or "short"), str(body["text"]),
+                                          str(body.get("deadline") or "")))
+
+    @app.put("/api/goals/{goal_id}")
+    async def goals_edit(goal_id: int, request: Request) -> dict:
+        from . import tools
+        body = await request.json()
+        return _goal_reply(tools.edit_goal(goal_id, text=body.get("text"), deadline=body.get("deadline"),
+                                           horizon=body.get("horizon")))
+
+    @app.post("/api/goals/{goal_id}/status")
+    async def goals_status(goal_id: int, request: Request) -> dict:
+        from . import tools
+        body = await request.json()
+        return _goal_reply(tools.set_goal_status(goal_id, str(body.get("status") or "")))
 
     @app.get("/api/overview")
     def overview() -> dict:
@@ -428,6 +469,10 @@ def create_app():
     # self-check. Filled at the end of a turn, popped by POST /api/selfcheck. Keeps the
     # second judge model off the turn's critical path so the composer frees immediately.
     _selfcheck_pending: dict = {}
+    # Chats where the learner chose "Allow all in this chat": the tutor's commands there run without
+    # asking (run_bash still refuses its blocked patterns and, when deployed, anything outside the
+    # learner's workspace). Kept in memory: a restart asks again, which errs on the safe side.
+    _trusted_threads: set = set()
 
     def _events(agent, config, thread, inputs):
         """One agent run (a new turn OR a resume): route tool activity to the trace,
@@ -483,7 +528,7 @@ def create_app():
             approval = _pending_approval(agent, config)  # paused for run_bash?
             if not approval:
                 break
-            if approval_is_safe(approval):  # all safe read-only → run without asking
+            if approval_is_safe(approval) or thread in _trusted_threads:  # safe reads, or a chat they trust
                 yield json.dumps({"autorun": approval}) + "\n"  # trace shows it ran, no prompt
                 current = resume_with("approve", approval["count"])
                 continue
@@ -636,7 +681,9 @@ def create_app():
         mode = body.get("mode", "practice")
         thread = body.get("thread") or ""
         _require_owner(thread)
-        decision = "approve" if body.get("decision") == "approve" else "reject"
+        if body.get("decision") == "approve_all":   # approve this one and stop asking in this chat
+            _trusted_threads.add(thread)
+        decision = "approve" if body.get("decision") in ("approve", "approve_all") else "reject"
         config = {"configurable": {"thread_id": thread}}
         agent = agent_for(mode)
         # One decision for every command the tutor is waiting on (it may ask for several at once).
@@ -843,7 +890,8 @@ def create_app():
             cards.remove(lead_card)
             cards.insert(0, lead_card)
         preparing = False
-        if len(cards) < n and wsclient.available():
+        waiting = any(not t.get("card") for t in top)   # ranked items with no card yet
+        if len(cards) < n and waiting and wsclient.available():
             preparing = _prepare_cards_async(n - len(cards) + 2, mode)
         return {"mode": mode, "cards": cards, "preparing": preparing, "reviews": len(review_queue())}
 
@@ -1967,6 +2015,9 @@ button:disabled{opacity:.42;cursor:default}
 /* ===== Feed: one idea per screen, swipe up for the next; Path tab = the order behind it ===== */
 #feed{display:none;height:100%;flex-direction:column;min-height:0}
 .fd-tabs{display:flex;gap:4px;justify-content:center;padding:10px 12px 6px;flex:none}
+.fd-head{flex:none;padding:10px 16px 4px;text-align:center}
+.fd-head p{margin:0 auto;max-width:640px;font:13.5px/1.5 var(--f-body);color:var(--parch-dim)}
+.fd-head a,.fd-empty a{color:var(--gold-bright);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .fd-tab{min-height:38px;padding:7px 18px;border-radius:var(--r-pill);border:1px solid var(--line-soft);background:none;
   color:var(--parch-dim);font:500 14px var(--f-title);letter-spacing:.04em;cursor:pointer}
 .fd-tab[aria-selected=true]{border-color:var(--gold);color:var(--gold-bright);background:rgba(231,182,75,.08)}
@@ -2035,6 +2086,7 @@ button:disabled{opacity:.42;cursor:default}
 .pv-tl{font:14px/1.4 var(--f-body);color:var(--parch-dim);margin-right:4px}
 .pv-topic{min-width:44px;min-height:40px;padding:8px 14px;border-radius:var(--r-md);border:1px solid var(--line-soft);background:none;color:var(--parch);cursor:pointer;font:14px var(--f-body)}
 .pv-topic[aria-pressed="true"]{border-color:var(--gold);color:var(--gold-bright)}
+@media (max-width:520px){.pv-tl{flex-basis:100%;margin-right:0}}   /* phones: label above, the four choices on one row */
 .pv-mode{flex:1 1 200px;text-align:left;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--line-soft);background:none;color:var(--parch);cursor:pointer;font:14px/1.45 var(--f-body)}
 .pv-mode b{display:block;font:600 15px var(--f-title);color:var(--parch)}
 .pv-mode[aria-pressed=true]{border-color:var(--gold);background:rgba(231,182,75,.07)}
@@ -2581,9 +2633,10 @@ body.reduce-motion .atl-glow{animation:none}
 .approve .acmd{font-family:var(--f-mono);font-size:12px;background:rgba(6,9,20,.75);border:1px solid var(--line-soft);border-radius:6px;
  padding:9px 11px;color:var(--peacock-bright);white-space:pre-wrap;word-break:break-all;margin-bottom:8px}
 .approve .awhy{font-family:var(--f-body);font-size:13px;color:var(--parch-dim);margin-bottom:12px}
-.approve .abtns{display:flex;gap:9px}
+.approve .abtns{display:flex;flex-wrap:wrap;gap:9px}
 .approve button{font-family:var(--f-title);letter-spacing:.02em;border-radius:4px;padding:9px 18px;cursor:pointer;font-weight:600;border:1px solid;font-size:13px}
 .approve .ok{background:rgba(231,182,75,.1);color:var(--gold-bright);border-color:var(--gold-deep)}
+.approve .all{background:none;color:var(--parch);border-color:var(--line-soft)}
 .approve .no{background:rgba(143,35,24,.2);color:var(--vermilion-glow);border-color:rgba(214,59,42,.5)}
 /* chats drawer */
 #chatsbtn{font-family:var(--f-mono);letter-spacing:.08em;font-size:11px;text-transform:uppercase;color:var(--parch-dim);background:rgba(6,9,20,.5);
@@ -3147,6 +3200,7 @@ body.reduce-motion .atl-glow{animation:none}
     <div class="rail-group">Practice</div>
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Arena</span><small class="rail-sub">practice</small></span></div>
     <div class="rail-item" data-rail="feed" onclick="railGo('feed')" title="Short cards from the videos, papers and posts you follow: watch, prove it, grow your Forest"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="rl"><span>Feed</span><small class="rail-sub">learn from what you follow</small></span></div>
+    <div class="rail-item" data-rail="path" onclick="railGo('path')" title="What you follow, your projects, and the order the Feed serves it in"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Your Path</span><small class="rail-sub">what you follow, in order</small></span></div>
     <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')" title="Your skill map: every topic from your setup, growing as you master it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="rl"><span>Forest Map</span><small class="rail-sub">your skill map</small></span></div>
     <div class="rail-item" data-rail="library" onclick="railGo('library')" title="Everything Ekalavya wrote for you: lessons, code, visuals and scenes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Library</span><small class="rail-sub">saved lessons</small></span></div>
@@ -3360,6 +3414,7 @@ body.reduce-motion .atl-glow{animation:none}
 <!-- phones only: the sections that do not fit the bottom bar. #mnav (and so this sheet) never shows on desktop. -->
 <div id="mmore" class="mmore" role="menu" aria-label="More sections">
   <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
+  <button class="mm-item" data-rail="path" onclick="moreGo('path')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Your Path</span></button>
   <button class="mm-item" data-rail="library" onclick="moreGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span>Library</span></button>
   <button class="mm-item" data-rail="priorities" onclick="moreGo('priorities')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></button>
   <button class="mm-item mnav-lb" data-rail="leaderboard" onclick="moreGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span>Leaderboard</span></button>
@@ -3464,14 +3519,18 @@ function beginSession(){
 // The rail carries Practice/Overview(prog)/Forest Map(tree)/Library/Settings.
 // Dashboard+Journey+Effectiveness are now ONE unified Overview.
 function showView(v){
+  const rail=v;                               // the nav entry to light up
+  if(v==='path'){ _fd.tab='path'; v='feed'; } // the Path shares the Feed's container
+  else if(v==='feed') _fd.tab='feed';
   const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block',feed:'flex'};
   for(const id of Object.keys(DISP)){ const el=document.getElementById(id); if(el) el.style.display = (id===v)?DISP[id]:'none'; }
   // Mark the active rail on <body> so CSS can (on mobile) hide the editor-only header controls
   // + the XP HUD on non-Arena views, reclaiming ~200px, and give the Forest a full-height pane.
   document.body.setAttribute('data-view', v);
+  document.body.dataset.rail=rail;
   if(v!=='practice' && document.body.classList.contains('art-reader')) closeReader();
   // keep both nav surfaces in sync with the active view
-  document.querySelectorAll('#prail .rail-item,#mnav .ni').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
+  document.querySelectorAll('#prail .rail-item,#mnav .ni').forEach(x=>x.classList.toggle('on', x.dataset.rail===rail));
   syncMoreNav();   // phones: light up "More" when the active view lives in its sheet
   // re-apply the mobile chat-first Practice layout every time Practice is (re-)shown — this setup
   // used to run once at boot, so reaching Practice AFTER landing on the Forest left it broken.
@@ -3507,7 +3566,7 @@ function railGo(v){ showView(v); }
    the sheet are display:none on desktop, so none of this is reachable there. */
 function syncMoreNav(){
   const b=document.getElementById('mnavmore'), sheet=document.getElementById('mmore'); if(!b||!sheet) return;
-  const v=document.body.dataset.view;
+  const v=document.body.dataset.rail||document.body.dataset.view;
   b.classList.toggle('on', !!sheet.querySelector('.mm-item[data-rail="'+v+'"]'));
   sheet.querySelectorAll('.mm-item[data-rail]').forEach(x=>x.classList.toggle('on', x.dataset.rail===v));
 }
@@ -3725,14 +3784,16 @@ let _fd={tab:'feed',cards:[],proved:0,answered:0,polls:0,first:0};
 function fdClock(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function loadFeed(){
   const root=document.getElementById('feed');
-  root.innerHTML='<div class="fd-tabs" role="tablist" aria-label="Feed or Path">'+
-    '<button class="fd-tab" role="tab" data-t="feed">Feed</button><button class="fd-tab" role="tab" data-t="path">Your Path</button></div>'+
+  const isPath=_fd.tab==='path';
+  root.innerHTML='<div class="fd-head"><p>'+(isPath
+      ? 'Everything you follow, in the order the Feed serves it: your Now topics and projects first, then the weak spots in your '
+      : 'Short cards from what you follow. Prove one and its topic grows in your ')+
+    '<a href="/forest" class="fd-forest">Forest Map</a>.'+(isPath?' <a href="/feed" class="fd-forest" data-go="feed">Open the Feed</a>':' <a href="/path" class="fd-forest" data-go="path">See your Path</a>')+'</p></div>'+
     '<div id="fdbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
-  root.querySelectorAll('.fd-tab').forEach(b=>b.onclick=()=>{ _fd.tab=b.dataset.t; fdTab(); });
+  root.querySelectorAll('.fd-forest').forEach(a=>a.onclick=e=>{ e.preventDefault(); railGo(a.dataset.go||'tree'); });
   fdTab();
 }
 function fdTab(){
-  document.querySelectorAll('#feed .fd-tab').forEach(b=>b.setAttribute('aria-selected', b.dataset.t===_fd.tab));
   if(_fd.tab==='feed') fdLoadCards(); else fdLoadPath();
 }
 function fdLoadCards(){
@@ -3743,7 +3804,7 @@ function fdLoadCards(){
     if(!_fd.cards.length){
       body.innerHTML='<div class="fd-empty">'+(d.preparing
         ? 'Ekalavya is reading the top of your Path and making your first cards. This takes a minute or two; this page fills in by itself.'
-        : 'Nothing here yet. Add the playlists, channels or accounts you follow in <b>Your Path</b>, and cards will appear here.')+'</div>';
+        : 'Nothing here yet. Follow the playlists, channels or accounts you learn from in <a href="/path" onclick="event.preventDefault();railGo(\'path\')">Your Path</a>, or ask Ekalavya to suggest some for your goals, and cards will appear here.')+'</div>';
       if(d.preparing && _fd.polls++<12) setTimeout(()=>{ if(_fd.tab==='feed' && document.body.dataset.view==='feed') fdLoadCards(); }, 15000);
       return;
     }
@@ -3779,7 +3840,7 @@ function fdEndCard(){
   return '<section class="fcard"><div class="fc-in fc-end" id="fdend"><h3 class="fc-hook">That is today’s set</h3>'+
     '<p class="fc-idea" id="fdendtxt"></p><div class="fc-actions" style="justify-content:center">'+
     (_fd.reviews?'<button class="fd-btn primary" onclick="startReviews()">'+FD_ICON.test+'Do '+_fd.reviews+' review'+(_fd.reviews>1?'s':'')+'</button>':'')+
-    '<button class="fd-btn" onclick="_fd.tab=\'path\';fdTab()">See your Path</button></div></div></section>';
+    '<button class="fd-btn" onclick="railGo(\'path\')">See your Path</button></div></div></section>';
 }
 function fdEndText(){
   const t=document.getElementById('fdendtxt'); if(!t) return;
@@ -3858,7 +3919,10 @@ function fdLoadPath(){
       : '<p class="pv-sub">No projects yet. Tell Ekalavya what you are building in “Update my onboarding”, or run the project scan.</p>';
     const next=(nx.items||[]).length ? nx.items.map((x,i)=>'<div class="pv-row"><span class="pv-rank">'+(i+1)+'</span><div class="pv-main"><div class="pv-name">'+esc(x.title)+'</div>'+
         '<div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':''].filter(Boolean).join(' · '))+(x.why.length?' — '+esc(x.why.join(', ')):'')+'</div></div></div>').join('')
-      : '<p class="pv-sub">Nothing ranked yet: new items are being sorted into your skill map.</p>';
+      : '<p class="pv-sub">'+(!(p.items.total)
+          ? 'Nothing to rank yet. Follow a playlist, channel, subreddit or account below, or ask Ekalavya to suggest sources for your goals.'
+          : (p.items.unclassified ? 'Nothing ranked yet: new items are being sorted into your skill map.'
+          : 'Nothing ranked right now: what you follow does not match your Now or Next topics yet. Follow something for them below.'))+'</p>';
     const kinds=(p.source_kinds||[]).map(k=>'<option value="'+k+'">'+k.replace(/_/g,' ')+'</option>').join('');
     const sources=(p.sources||[]).map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.flagged?'<svg width="14" height="14" viewBox="0 0 24 24" aria-label="flagged"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="var(--gold)"/></svg>':'')+'</span>'+
         '<div class="pv-main"><div class="pv-name">'+esc(x.label||x.ref)+'</div><div class="pv-why">'+esc(x.kind.replace(/_/g,' '))+'</div></div><span class="pv-side">'+x.items+' items</span></div>').join('');
@@ -4756,7 +4820,7 @@ function addForestReadyCard(){
   document.getElementById('log').appendChild(d); scroll();
 }
 // Links the tutor writes to app pages (e.g. [your Forest Map](/forest)) switch views in place.
-const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed'};
+const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path'};
 document.addEventListener('click',function(e){
   const a=e.target.closest && e.target.closest('#log a[href]'); if(!a) return;
   const v=_APP_LINKS[a.getAttribute('href')]; if(!v) return;
@@ -5153,13 +5217,14 @@ function askApproval(ui, req){
     const card=el('approve');
     card.innerHTML='<div class="ah">⏻ RUN THIS COMMAND?</div><div class="acmd"></div>'+
       '<div class="awhy"></div><div class="abtns">'+
-      '<button class="ok">Approve &amp; run</button><button class="no">Reject</button></div>';
+      '<button class="ok">Approve &amp; run</button><button class="all" title="Run this and every later command in this chat without asking. Blocked commands stay blocked.">Allow all in this chat</button>'+
+      '<button class="no">Reject</button></div>';
     card.querySelector('.acmd').textContent=req.command||'(no command)';
     card.querySelector('.awhy').textContent=req.explanation||'';
     ui.m.insertBefore(card, ui.reply); scroll();
     const finish=async(decision)=>{
       card.remove();
-      traceLine(ui.tb,'res',(decision==='approve'?'✓ approved: ':'✗ rejected: ')+req.command);
+      traceLine(ui.tb,'res',(decision==='reject'?'✗ rejected: ':decision==='approve_all'?'✓ approved (and the rest of this chat): ':'✓ approved: ')+req.command);
       try{
         const res=await fetch('/api/resume',{method:'POST',headers:{'Content-Type':'application/json'},
           body:JSON.stringify({thread,mode,decision})});
@@ -5168,6 +5233,7 @@ function askApproval(ui, req){
       resolve();
     };
     card.querySelector('.ok').onclick=()=>finish('approve');
+    card.querySelector('.all').onclick=()=>finish('approve_all');
     card.querySelector('.no').onclick=()=>finish('reject');
   });
 }
@@ -5926,7 +5992,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   if(document.getElementById('arenawelcome')) showWelcome();  // redraw the welcome for this learner's state
   // #78 — default home: a NEW user starts in the onboarding CHAT; an already-onboarded
   // returning user opens on the reworked Forest Map (unless the URL deep-links elsewhere).
-  const _deep={'/feed':'feed','/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
+  const _deep={'/feed':'feed','/path':'path','/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
   const _landing = _deep || ((!c.first_run && location.pathname==='/') ? 'tree' : 'practice');
   window._kickoffCfg = c.kickoff;   // the opener the welcome button sends
   if(_landing!=='practice') showView(_landing);

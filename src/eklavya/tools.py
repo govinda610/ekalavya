@@ -166,17 +166,9 @@ def remember_preference(key: str, value: str) -> str:
 
 
 
-def add_goal(horizon: str, text: str, deadline: str = "") -> str:
-    """Record a goal the learner stated. horizon: vision, long, medium, short, or adhoc.
-    "vision" is where they want to end up (the role, the work, the life), with no fixed date.
-
-    deadline is optional: only one the learner gave or agreed to, never a guess. Give it as
-    YYYY-MM-DD (or YYYY-MM), worked out from "today is …" in your context: turn "in 3 days" or
-    "end of May" into a date first. Anything else is not saved as a deadline.
-    """
-    horizon = horizon.strip().lower()
-    if horizon not in ("vision", "long", "medium", "short", "adhoc"):
-        return "horizon must be one of: vision, long, medium, short, adhoc"
+def _checked_deadline(deadline: str) -> tuple[str, str]:
+    """A goal deadline kept only when it is a real date (YYYY-MM-DD or YYYY-MM) not in the past.
+    Returns (the deadline to save, or "", and a note saying why a date was not saved)."""
     deadline = deadline.strip()
     note = ""
     # Only a real date that is not in the past is kept. Anything else is a slip (a made-up or
@@ -199,6 +191,21 @@ def add_goal(horizon: str, text: str, deadline: str = "") -> str:
             note = (f"; deadline {deadline} is in the past (today is {today.isoformat()}) "
                     "so it was not saved — ask the learner for a real date")
             deadline = ""
+    return deadline, note
+
+
+def add_goal(horizon: str, text: str, deadline: str = "") -> str:
+    """Record a goal the learner stated. horizon: vision, long, medium, short, or adhoc.
+    "vision" is where they want to end up (the role, the work, the life), with no fixed date.
+
+    deadline is optional: only one the learner gave or agreed to, never a guess. Give it as
+    YYYY-MM-DD (or YYYY-MM), worked out from "today is …" in your context: turn "in 3 days" or
+    "end of May" into a date first. Anything else is not saved as a deadline.
+    """
+    horizon = horizon.strip().lower()
+    if horizon not in ("vision", "long", "medium", "short", "adhoc"):
+        return "horizon must be one of: vision, long, medium, short, adhoc"
+    deadline, note = _checked_deadline(deadline)
     conn = connect()
     try:
         conn.execute(
@@ -454,6 +461,52 @@ def _drop_goals(texts: list | None) -> tuple[int, list[str]]:
     return dropped, missing
 
 
+def edit_goal(goal_id: int, text: str | None = None, deadline: str | None = None,
+              horizon: str | None = None) -> str:
+    """Change an active goal the learner edits on their profile page: its text, deadline (an empty
+    string clears it) or horizon. The deadline gets the same check as add_goal."""
+    note = ""
+    fields: dict = {}
+    if text is not None:
+        if not text.strip():
+            return "a goal needs some text"
+        fields["text"] = text.strip()
+    if horizon is not None:
+        if horizon.strip().lower() not in ("vision", "long", "medium", "short", "adhoc"):
+            return "horizon must be one of: vision, long, medium, short, adhoc"
+        fields["horizon"] = horizon.strip().lower()
+    if deadline is not None:
+        kept, note = _checked_deadline(deadline)
+        if kept or not deadline.strip():
+            fields["deadline"] = kept or None
+    if not fields:
+        return "nothing to change" + note
+    conn = connect()
+    try:
+        sets = ", ".join(f"{k} = ?" for k in fields)
+        hit = conn.execute(f"UPDATE goals SET {sets} WHERE id = ? AND status = 'active'",
+                           (*fields.values(), int(goal_id))).rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    return ("goal updated" if hit else "no active goal with that id") + note
+
+
+def set_goal_status(goal_id: int, status: str) -> str:
+    """Mark an active goal met (done) or dropped (set aside: kept, no longer shown or planned for)."""
+    if status not in ("met", "dropped"):
+        return "status must be met or dropped"
+    _guard_destructive("set a goal aside" if status == "dropped" else "mark a goal met")
+    conn = connect()
+    try:
+        hit = conn.execute("UPDATE goals SET status = ? WHERE id = ? AND status = 'active'",
+                           (status, int(goal_id))).rowcount
+        conn.commit()
+    finally:
+        conn.close()
+    return f"goal marked {status}" if hit else "no active goal with that id"
+
+
 # The unified toolset is defined once at the bottom of this module — see AGENT_TOOLS.
 # (add_pillar/set_baseline_rating/add_goal/add_curriculum/clear_curriculum remain as
 # helpers that save_baseline reuses; list_goals/progress_report back the slash commands.)
@@ -522,7 +575,21 @@ def suggest_focus(minutes: int = 30) -> str:
         lines += [f"  - {r['concept']} (×{r['n']})" for r in recurring]
     due = due_now()
     if due:
-        lines.append("Reviews due (spaced repetition): " + ", ".join(due[:8]))
+        lines.append(f"Reviews due (spaced repetition, {len(due)} in all; weave in 3-5 this session, "
+                     "the same idea counts once): " + ", ".join(due[:8]))
+    from .report import recent_variety
+    v = recent_variety()
+    if v["sessions"]:
+        lines.append(f"Recent mix: last {v['sessions']} session(s) drilled {v['new']} new concept(s) and "
+                     f"{v['repeat']} repeat(s)" + (": mostly revision, so teach something NEW first."
+                                                   if v["repeat"] > v["new"] else "."))
+    conn = connect()
+    try:
+        names = [r["ref"] for r in conn.execute("SELECT ref FROM cards ORDER BY ref")]
+    finally:
+        conn.close()
+    if names:
+        lines.append("Review concepts on file (reuse one of these names for the same idea): " + "; ".join(names)[:1500])
     return "\n".join(lines)
 
 
@@ -555,6 +622,21 @@ def _bash_escapes_workspace(command: str, ws: Path) -> str | None:
         if not resolved.is_relative_to(ws):
             return tok
     return None
+
+
+def run_python(code: str, stdin: str = "") -> str:
+    """Run a Python snippet in the same sandbox as the learner's editor (▶ Run): a separate process
+    with no API keys, a throwaway folder, CPU, time and file-size limits, and on the server a
+    filesystem jail with no network. No approval needed. Use it to check every example, reference
+    solution or claim about what code prints BEFORE you show it. Returns stdout, stderr and the
+    exit code. It cannot see the learner's workspace: pass the whole program as `code`."""
+    from .sandbox import run_python as _run
+
+    r = _run(code, stdin=stdin)
+    out = (r.stdout or "").rstrip()
+    if (r.stderr or "").strip():
+        out += ("\n" if out else "") + "[stderr]\n" + r.stderr.strip()
+    return _clip((out or "(no output)") + f"\n[exit {r.exit_code}, {r.seconds:.2f}s]")
 
 
 def run_bash(command: str, explanation: str) -> str:
@@ -601,11 +683,27 @@ def run_bash(command: str, explanation: str) -> str:
     # whatever older Python happens to sit first on the server's PATH (e.g. a conda 3.9).
     py_dir = os.path.dirname(sys.executable)
     safe_env["PATH"] = py_dir + os.pathsep + safe_env.get("PATH", "/usr/bin:/bin")
+    # eklavya.db runs in WAL mode; when no connection is open its -shm file is gone and the
+    # `sqlite3 -readonly` reads the tutor is told to use fail ("unable to open database file").
+    # Holding one connection open for the length of the command keeps it readable.
+    import sqlite3
+
+    keep = None
+    db = workspace_dir() / "eklavya.db"
+    if db.exists():
+        try:
+            keep = sqlite3.connect(str(db))
+            keep.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchall()
+        except sqlite3.Error:
+            keep = None
     try:
         r = subprocess.run(command, shell=True, cwd=str(workspace_dir()), env=safe_env,
                            capture_output=True, text=True, timeout=60)
     except subprocess.TimeoutExpired:
         return "Command timed out (60s)."
+    finally:
+        if keep is not None:
+            keep.close()
     out = (r.stdout or "").strip()
     if r.stderr.strip():
         out += "\n[stderr]\n" + r.stderr.strip()
@@ -790,7 +888,15 @@ def record_attempt(
         conn.close()
 
     correct = correct_bool
-    due = schedule(concept, bool(correct), int(confidence))
+    review_ref = _REVIEW_REF.get()
+    if review_ref is None:   # a direct caller (MCP, the feed): still one card per idea when it can
+        from .scheduling import resolve_review_ref
+        conn = connect()
+        try:
+            review_ref = resolve_review_ref(conn, concept)[0] or concept
+        finally:
+            conn.close()
+    due = schedule(review_ref, bool(correct), int(confidence))
     xp = (12 if correct else 3) + (5 if ai_off else 0) + (2 if correct and confidence >= 3 else 0)
     total_xp = progress.award_xp(xp, label=concept, cause="attempt")
     streak = progress.touch_streak()
@@ -1013,6 +1119,10 @@ def grade_rubric(
 
 _RUBRIC_TYPES = frozenset({"proof", "interpretation", "explanation", "essay"})
 
+# The review card grade() resolved for the attempt it is recording (see record_attempt).
+import contextvars as _cv
+_REVIEW_REF: "_cv.ContextVar[str | None]" = _cv.ContextVar("review_ref", default=None)
+
 
 def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, confidence: int,
           reference: str = "", tests: str = "", key: str = "", rubric: list | str | None = None,
@@ -1032,17 +1142,34 @@ def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, c
       answer, `rubric` = list of {"id", "description", "weight"?, "axis"?}. A separate judge model
       scores it (partial credit); nothing is recorded if no judge is available.
 
-    concept: a short name for this drill (spaced review is scheduled per drill).
+    concept: a short name for this drill.
     curriculum_concept: the EXACT name of the curriculum concept this drill practises (look it
-      up in the curriculum table). The mastery ladder on the map counts attempts by it.
+      up in the curriculum table). The mastery ladder on the map counts attempts by it, and the
+      spaced review is filed under it (one card per idea, not one per drill), so always pass it.
     confidence: the learner's 1 (guessing) / 2 (pretty sure) / 3 (certain).
     subject: coding, maths, stats, ml, ... ; axis: a core axis or that subject's extension.
     ai_off: False if they used AI or looked the answer up. hints_given / answers_revealed /
     pasted_solution: the help you saw in this chat. These only tag the attempt; no penalty.
     """
-    out = _grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests, key,
-                 rubric, prompt, tolerance, subject, seconds, ai_off, hints_given,
-                 answers_revealed, pasted_solution)
+    from .scheduling import resolve_review_ref
+
+    conn = connect()
+    try:
+        ref, close = resolve_review_ref(conn, concept, curriculum_concept)
+    finally:
+        conn.close()
+    if ref is None:
+        return ("Not graded yet: pass `curriculum_concept`, the exact curriculum concept this drill practises, "
+                "so its review joins that idea's one card instead of starting a new one. Closest: "
+                + "; ".join(close) + ". If none fits, add the concept with save_baseline(curriculum=[...]) "
+                "first, then grade again.")
+    token = _REVIEW_REF.set(ref)
+    try:
+        out = _grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests, key,
+                     rubric, prompt, tolerance, subject, seconds, ai_off, hints_given,
+                     answers_revealed, pasted_solution)
+    finally:
+        _REVIEW_REF.reset(token)
     if curriculum_concept.strip() and not out.startswith(("Not graded", "⚠", "rubric grading unavailable",
                                                           "grading error", "unknown subject")):
         out += "\n" + _tag_curriculum_concept(concept, curriculum_concept)
@@ -1376,13 +1503,16 @@ def _same_label(a: str | None, b: str | None) -> bool:
     return " ".join((a or "").split()).casefold() == " ".join((b or "").split()).casefold()
 
 
-def schedule_review(concept: str, note: str = "") -> str:
+def schedule_review(concept: str, note: str = "", curriculum_concept: str = "") -> str:
     """Flag a concept the learner is weak on and schedule it for spaced review — even
     when there was NO graded drill (e.g. a fumble surfaced in an interview retro or a
     self-reflection). It records the gap in the misconceptions ledger AND schedules/boosts
     an FSRS review card for `concept`, so it resurfaces in daily practice (`suggest_focus`
     already pulls due cards). For graded work, use `grade_and_record` / `grade_rubric`
-    instead — those already schedule from the score. `note` is what exposed the gap."""
+    instead — those already schedule from the score. `note` is what exposed the gap.
+    `curriculum_concept`: the exact curriculum concept the gap belongs to; the review card is
+    filed under it (one card per idea). Without it, `concept` must itself name a curriculum
+    concept or an existing review card."""
     from . import scheduling
 
     concept = (concept or "").strip()
@@ -1406,8 +1536,17 @@ def schedule_review(concept: str, note: str = "") -> str:
         conn.commit()
     finally:
         conn.close()
-    due = scheduling.schedule(concept, correct=False)
-    return f"flagged '{concept}' and scheduled a review card (due {due[:10]})"
+    conn = connect()
+    try:
+        ref, close = scheduling.resolve_review_ref(conn, concept, curriculum_concept)
+    finally:
+        conn.close()
+    if ref is None:
+        return (f"flagged '{concept}' as a gap, but NOT scheduled: pass `curriculum_concept`, the exact "
+                "curriculum concept it belongs to, so it joins that idea's one review card. Closest: "
+                + "; ".join(close) + ". If none fits, add it with save_baseline(curriculum=[...]) first.")
+    due = scheduling.schedule(ref, correct=False)
+    return f"flagged '{concept}' and scheduled its review under '{ref}' (due {due[:10]})"
 
 
 def clear_misconception(concept: str, evidence: str = "") -> str:
@@ -1548,14 +1687,14 @@ def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goa
 AGENT_TOOLS = [
     grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
-    review_ai_usage, record_bug_verdict, run_bash, remember_preference, check_scene,
+    review_ai_usage, record_bug_verdict, run_bash, run_python, remember_preference, check_scene,
     path_next, follow_source, save_project,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
 _BASE_TOOLS = [
     grade, web_search, save_baseline,
-    suggest_focus, schedule_review, clear_misconception, run_bash, remember_preference, check_scene,
+    suggest_focus, schedule_review, clear_misconception, run_bash, run_python, remember_preference, check_scene,
 ]
 _QUESTION_TOOLS = [get_questions, add_question]
 _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden planted-bug log
