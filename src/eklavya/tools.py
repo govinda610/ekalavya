@@ -477,9 +477,9 @@ def suggest_focus(minutes: int = 30) -> str:
     from .scheduling import due_now
     from .scoring import level_of
 
-    # Draw from the learner's "now" pillars, or (with none set) from what they have practised,
-    # so newly added, untouched tracks never take over the session on their own.
-    focus = priorities.focus_pillars()
+    # Draw from today's leading Now topics (they rotate daily), else all "now" pillars, or (with
+    # none set) from what they have practised, so untouched tracks never take over on their own.
+    focus = priorities.todays_focus() or priorities.focus_pillars()
     conn = connect()
     try:
         if focus:
