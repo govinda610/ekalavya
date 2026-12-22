@@ -683,3 +683,20 @@ def test_parse_youtube_reads_channel_pages_without_a_channel_column():
     assert [v["external_id"] for v in vids] == ["4XqexiQSx_Y", "2FaI2Fen1mQ"]
     assert vids[0]["title"] == "Reinforcement Learning with GRPO, Clearly Explained!!!"
     assert vids[0]["author"] == "StatQuest with Josh Starmer" and vids[0]["minutes"] == 27
+
+
+def test_a_series_is_offered_from_its_first_open_part(home):
+    from eklavya import path, path_rank
+
+    _pillars("Transformers")
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [(f"z{i}", f"Zero to Hero {i}", ["Transformers"], [], {"series": "Zero to Hero", "position": i})
+                            for i in (1, 2, 5)] + [("x", "Other transformer talk", ["Transformers"], [], {})])
+    titles = [t["title"] for t in path_rank.ranked(mode="need")]
+    assert "Zero to Hero 1" in titles and "Zero to Hero 2" not in titles and "Zero to Hero 5" not in titles
+    from eklavya.db import connect
+    conn = connect()
+    later = conn.execute("SELECT id FROM path_items WHERE external_id = 'z5'").fetchone()["id"]
+    conn.close()
+    path.set_item_status(later, "queued")                    # saved on purpose: shown even out of order
+    assert "Zero to Hero 5" in [t["title"] for t in path_rank.ranked(mode="need")]
