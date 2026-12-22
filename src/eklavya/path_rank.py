@@ -100,8 +100,15 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
     finally:
         conn.close()
     fresh_after = (now - timedelta(days=14)).strftime("%Y-%m-%d")
+    first_open: dict[str, int] = {}       # a series is offered from its first part not yet done
+    for it in rows:
+        if it["series"] and it["position"] is not None:
+            first_open[it["series"]] = min(first_open.get(it["series"], it["position"]), it["position"])
     out = []
     for it in rows:
+        if (it["series"] and it["position"] is not None and it["status"] != "queued"
+                and it["position"] > first_open[it["series"]]):
+            continue                                     # a later part waits until the earlier ones are done
         pillars, projects = json.loads(it["pillars"] or "[]"), json.loads(it["projects"] or "[]")
         if pillar is not None and pillar not in pillars:
             continue
