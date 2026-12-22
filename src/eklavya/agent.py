@@ -313,7 +313,7 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
         checkpointer = get_checkpointer()
 
     from .mcp_client import cached_mcp_tools
-    from .workspace import build_backend
+    from .workspace import SKILLS_ROUTE, build_backend
 
     # A resilient model: leads with the requested/default provider, then transparently
     # hops to the next configured provider on a transient/provider error, so one
@@ -332,6 +332,7 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
         middleware=[_build_tool_log_middleware(),         # real-time teaching-move trace
                     _build_cut_off_hint_middleware()],    # explain 'argument missing' as a cut-off reply
         backend=build_backend(),  # read-broad host + write-confined /workspace
+        skills=[SKILLS_ROUTE],  # visual-design, practice-decks, explainer-visuals (read when needed)
         checkpointer=checkpointer,
         interrupt_on={"run_bash": {"allowed_decisions": ["approve", "reject"]}},  # human approval
     )

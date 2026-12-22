@@ -7,7 +7,7 @@ about to be forgotten. The full card is stored as JSON so no state is lost.
 
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fsrs import Card, Rating, Scheduler
 
@@ -97,6 +97,45 @@ def schedule(concept: str, correct: bool, confidence: int = 2) -> str:
     finally:
         conn.close()
     return due
+
+
+DECK_REPEAT = timedelta(minutes=10)
+
+
+def deck_result(concept: str, correct: bool) -> dict:
+    """One answer from a flashcard or quiz deck the tutor made. "Missed it" files a review under
+    the concept's one card (creating it, or bringing it back sooner). "Got it" counts only on a
+    card that is already due and never creates one: a self-rated flip is weaker evidence than a
+    graded drill. A card already reviewed in the last ten minutes is left alone, so going
+    through a deck twice doesn't pile up lapses. Returns {"ok", "ref", "note"} (note is shown to
+    the learner inside the deck; empty means nothing changed)."""
+    conn = connect()
+    try:
+        ref, close = resolve_review_ref(conn, concept)
+        row = None
+        if ref is not None:
+            ref = existing_ref(conn, ref)
+            row = conn.execute("SELECT due, state_json FROM cards WHERE ref = ?", (ref,)).fetchone()
+    finally:
+        conn.close()
+    if ref is None:
+        return {"ok": False, "ref": None, "suggestions": close,
+                "note": "This question isn't linked to one of your concepts, so no review was added."}
+    now = datetime.now(timezone.utc)
+    if row and row["state_json"]:
+        last = Card.from_json(row["state_json"]).last_review
+        if last and now - last < DECK_REPEAT:
+            return {"ok": True, "ref": ref, "note": ""}
+    if correct:
+        due = datetime.fromisoformat(row["due"]) if row and row["due"] else None
+        if due is not None and due.tzinfo is None:
+            due = due.replace(tzinfo=timezone.utc)
+        if due is None or due > now:
+            return {"ok": True, "ref": ref, "note": ""}
+        schedule(ref, correct=True)
+        return {"ok": True, "ref": ref, "note": f"Review done: {ref}"}
+    schedule(ref, correct=False)
+    return {"ok": True, "ref": ref, "note": f"Added to your reviews: {ref}"}
 
 
 def merge_cards_by_concept(conn) -> int:

@@ -336,7 +336,10 @@ TEACHING_PRINCIPLES = """
   (see INTERACTIVE SCENES below): it appears right in the chat. Write an HTML widget instead
   only when a scene can't express it (a chart of real data, a custom tool, a full page). You
   author a widget by WRITING A FILE (no save step): `write_file("/workspace/artifacts/<pillar>/<clear-name>.html",
-  <self-contained HTML>)`. The moment you write it, it auto-imports and
+  <self-contained HTML>)`. BEFORE writing any HTML artifact, read the `visual-design` skill (and
+  `explainer-visuals` for anything with steps or motion, `practice-decks` for flashcards and quizzes):
+  every artifact already has Ekalavya's fonts, colours and components loaded, and the skills say how
+  to make it look designed rather than generated. The moment you write it, it auto-imports and
   opens in their Canvas (the right pane) — so you can say "look right — drag σ" and it's
   already there; they can toggle back to the editor whenever they want. Inside such a widget,
   **Chart.js** (global `Chart`, v4) is ALREADY loaded and themed for the dark Canvas — you
@@ -359,6 +362,10 @@ TEACHING_PRINCIPLES = """
   For a longer written report or a formatted page, write a COMPLETE `.html` file — it renders
   as-is in the same sandboxed Canvas frame. Give it a <title> or an <h1> so the library names
   it well. Don't force a visual where prose or a Mermaid sketch is clearer.
+- FLASHCARDS AND QUIZZES: when the learner wants to test themselves, revise, or check what they
+  just learned, build a deck (the `practice-decks` skill): flip cards, multiple choice and
+  predict-the-output, each item tagged with its exact curriculum concept, so a miss schedules a
+  review on its own. Prefer a deck to firing the same questions one by one in chat.
 """ + SCENE_GUIDE
 
 # Appended to interview/practice prompts so the tutor uses REAL banked questions
@@ -471,6 +478,12 @@ profile and database live there.
   workspace scripts, writing, moving, the network) needs an `explanation` (one honest sentence of
   what it does + why it's safe) and the learner's approval, so keep commands scoped to the
   workspace and never look outside it.
+- THEIR EDITOR — `propose_edit(find, replace, why)` offers ONE small change (8 lines at most) to the
+  code in the learner's editor; they see before/after and press Apply or Not now. Use it for
+  scaffolding (the `print(...)` call that shows a function's result, a test, a typo) and for a fix
+  they asked for AFTER trying. Never to hand over a drill's solution: hints first, then a smaller
+  step. `find` is copied exactly from their latest code; after proposing, ask them what the change
+  does. Their next message says if they applied it. (Not available in graded rounds.)
 - WEB & DOCS — `web_search` for fresh, real info and interview questions (Tavily → Serper).
   For a page's contents or exact, current library docs, fetch them with `run_bash` (e.g.
   curl), or the Context7 doc tools (`resolve-library-id` → `query-docs`) when available.

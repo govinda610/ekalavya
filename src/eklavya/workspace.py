@@ -55,6 +55,10 @@ def _is_forbidden(file_path: str) -> bool:
     return any(resolved.is_relative_to((home / f).resolve()) for f in _FORBIDDEN)
 
 
+SKILLS_DIR = Path(__file__).parent / "skills"
+SKILLS_ROUTE = "/skills/"
+
+
 def build_backend():
     """The CompositeBackend the agent runs on: read-broad host + writable /workspace."""
     from deepagents.backends import CompositeBackend, FilesystemBackend
@@ -95,5 +99,7 @@ def build_backend():
     read_root = config.paths().home if config.DEPLOYED else Path.home()
     return CompositeBackend(
         default=ReadOnlyHost(root_dir=str(read_root), virtual_mode=config.DEPLOYED),
-        routes={"/workspace/": FilesystemBackend(root_dir=str(workspace_dir()), virtual_mode=True)},
+        routes={"/workspace/": FilesystemBackend(root_dir=str(workspace_dir()), virtual_mode=True),
+                # the tutor's skills (design language, decks, walkthroughs) ship with the app, read-only
+                SKILLS_ROUTE: ReadOnlyHost(root_dir=str(SKILLS_DIR), virtual_mode=True)},
     )
