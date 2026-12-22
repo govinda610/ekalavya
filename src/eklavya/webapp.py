@@ -418,6 +418,7 @@ def create_app():
             email_kinds=body.get("email_kinds"),
             email_asked=body.get("email_asked"),
             learning_mode=body.get("learning_mode"),
+            daily_topics=body.get("daily_topics"),
             timezone=body.get("timezone"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
@@ -773,9 +774,15 @@ def create_app():
     # --- the Path: sources the learner follows, their items, and the learner's projects ---
     @app.get("/api/path")
     def path_get() -> dict:
-        from . import path, settings
+        from . import path, priorities, settings
+        try:
+            today = priorities.todays_focus()
+        except Exception:   # no priorities table yet
+            today = []
+        prefs = settings.get_all()
         return {"sources": path.list_sources(), "projects": path.list_projects(),
-                "items": path.item_counts(), "mode": settings.get_all()["learning_mode"],
+                "items": path.item_counts(), "mode": prefs["learning_mode"],
+                "daily_topics": prefs["daily_topics"], "today": today,
                 "source_kinds": list(path.SOURCE_KINDS)}
 
     @app.get("/api/path/next")
@@ -1858,6 +1865,8 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-cpill.won{color:var(--gold-bright)}
 #chooser-ov .ekch-cpill.lost{color:var(--vermilion-glow)}
 #chooser-ov .ekch-cpill.withdrawn{color:var(--parch-mute)}
+#chooser-ov .ekch-cpast{font-family:var(--f-body);font-size:12.5px;color:var(--parch-dim);margin:8px 2px 0;letter-spacing:.02em}
+#chooser-ov .ekch-camp.past{opacity:.78;border-style:dashed}
 #chooser-ov .ekch-cempty{font-family:var(--f-body);font-style:italic;font-size:13px;color:var(--parch-dim);line-height:1.55;padding:12px 16px;text-align:center;border:1px dashed var(--line-gold);border-radius:var(--r-md);background:rgba(6,9,20,.35);max-width:560px;margin:0 auto}
 /* NO filter/will-change on the chooser's bg layers: filter(blur/drop-shadow)+will-change on large
    animated layers made Chrome's compositor flash those layers BLACK (top god-ray row + bottom ember
@@ -2022,6 +2031,10 @@ button:disabled{opacity:.42;cursor:default}
 @media (max-width:560px){.pv-row{flex-wrap:wrap}.pv-main{flex-basis:calc(100% - 3em)}.pv-side{margin-left:2.2em;margin-top:-4px}
   .fd-btn{padding:9px 12px}}
 .pv-modes{display:flex;flex-wrap:wrap;gap:8px}
+.pv-topics{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.pv-tl{font:14px/1.4 var(--f-body);color:var(--parch-dim);margin-right:4px}
+.pv-topic{min-width:44px;min-height:40px;padding:8px 14px;border-radius:var(--r-md);border:1px solid var(--line-soft);background:none;color:var(--parch);cursor:pointer;font:14px var(--f-body)}
+.pv-topic[aria-pressed="true"]{border-color:var(--gold);color:var(--gold-bright)}
 .pv-mode{flex:1 1 200px;text-align:left;padding:12px 14px;border-radius:var(--r-md);border:1px solid var(--line-soft);background:none;color:var(--parch);cursor:pointer;font:14px/1.45 var(--f-body)}
 .pv-mode b{display:block;font:600 15px var(--f-title);color:var(--parch)}
 .pv-mode[aria-pressed=true]{border-color:var(--gold);background:rgba(231,182,75,.07)}
@@ -3834,6 +3847,11 @@ function fdLoadPath(){
   Promise.all([fetch('/api/path').then(r=>r.json()), fetch('/api/path/next?n=25').then(r=>r.json())]).then(([p,nx])=>{
     const mode=p.mode;
     const modes='<div class="pv-modes">'+FD_MODES.map(m=>'<button class="pv-mode" data-mode="'+m[0]+'" aria-pressed="'+(m[0]===mode)+'"><b>'+m[1]+'</b>'+m[2]+'</button>').join('')+'</div>';
+    const nt=p.daily_topics;
+    const topics='<div class="pv-topics"><span class="pv-tl">Now topics each day</span>'+
+      [[0,'All mixed'],[1,'1'],[2,'2'],[3,'3']].map(o=>'<button class="pv-topic" data-n="'+o[0]+'" aria-pressed="'+(o[0]===nt)+'">'+o[1]+'</button>').join('')+'</div>'+
+      '<p class="pv-sub">'+((p.today||[]).length ? 'Today: <b>'+p.today.map(esc).join('</b> and <b>')+'</b>. Tomorrow the next ones take over, so every Now topic gets its days.'
+        : (nt ? 'Your Now list is short enough that every topic leads every day.' : 'Every Now topic leads every day.'))+'</p>';
     const proj=(p.projects||[]).filter(x=>x.horizon!=='later'&&x.horizon!=='paused');
     const projects=proj.length ? proj.map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.rank||'·')+'</span><div class="pv-main"><div class="pv-name">'+esc(x.name)+'</div>'+
         (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+(x.horizon==='now'?'Now':'Next')+' · '+x.sessions_30d+' sessions this month</span></div>').join('')
@@ -3845,7 +3863,7 @@ function fdLoadPath(){
     const sources=(p.sources||[]).map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.flagged?'<svg width="14" height="14" viewBox="0 0 24 24" aria-label="flagged"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="var(--gold)"/></svg>':'')+'</span>'+
         '<div class="pv-main"><div class="pv-name">'+esc(x.label||x.ref)+'</div><div class="pv-why">'+esc(x.kind.replace(/_/g,' '))+'</div></div><span class="pv-side">'+x.items+' items</span></div>').join('');
     body.innerHTML='<div class="pathv">'+
-      '<section><h3>How your Path is ordered</h3>'+modes+'</section>'+
+      '<section><h3>How your Path is ordered</h3>'+modes+topics+'</section>'+
       '<section><h3>Your projects</h3><p class="pv-sub">The Path serves these first, in this order.</p>'+projects+'</section>'+
       '<section><h3>Next up</h3><p class="pv-sub">'+(p.items.total||0)+' items in all; '+(p.items.unclassified||0)+' still being sorted.</p>'+next+'</section>'+
       '<section><h3>What you follow</h3>'+sources+
@@ -3854,6 +3872,7 @@ function fdLoadPath(){
         '<input name="label" placeholder="Name (optional)" aria-label="Name"><button class="fd-btn" type="submit">Follow</button></form><div class="pv-err" id="pverr"></div></section>'+
       '</div>';
     body.querySelectorAll('.pv-mode').forEach(b=>b.onclick=()=>saveSetting({learning_mode:b.dataset.mode}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
+    body.querySelectorAll('.pv-topic').forEach(b=>b.onclick=()=>saveSetting({daily_topics:+b.dataset.n}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
     document.getElementById('pvadd').onsubmit=e=>{ e.preventDefault(); const f=new FormData(e.target);
       fetch('/api/path/sources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(f))})
        .then(r=>r.ok?r.json():r.json().then(x=>{ throw new Error(x.detail||'Could not follow that.'); }))
@@ -5684,8 +5703,15 @@ function loadChooserCampaigns(){
   fetch('/api/campaigns').then(function(r){return r.json();}).then(function(list){
     box.innerHTML='';
     if(!list.length){ box.innerHTML='<div class="ekch-cempty">No campaigns yet. Choose <b>Interview campaign</b> above and Ekalavya will set one up with you — it lives on here to resume any time.</div>'; return; }
+    var pastShown=false;
     list.forEach(function(c){
-      var row=document.createElement('button'); row.className='ekch-camp'; row.type='button';
+      if(c.archived&&!pastShown){
+        pastShown=true;
+        var h=document.createElement('div'); h.className='ekch-cpast';
+        h.textContent='Past campaigns — kept so you can reuse the prep and learn from how they went';
+        box.appendChild(h);
+      }
+      var row=document.createElement('button'); row.className='ekch-camp'+(c.archived?' past':''); row.type='button';
       var g=document.createElement('span'); g.className='ekch-cg'; g.setAttribute('aria-hidden','true'); g.innerHTML=_EKGLYPH.campaign;
       var body=document.createElement('div'); body.className='ekch-cbody';
       var t=document.createElement('div'); t.className='ekch-ct';
@@ -5695,7 +5721,7 @@ function loadChooserCampaigns(){
       var st=(c.status||'active').toLowerCase();
       var pill=document.createElement('span'); pill.className='ekch-cpill '+st; pill.textContent=st;
       row.appendChild(g); row.appendChild(body); row.appendChild(pill);
-      row.addEventListener('click', function(){ resumeCampaign(c.file, c.role, c.company); });
+      row.addEventListener('click', function(){ c.archived ? reviewPastCampaign(c.file, c.role, c.company) : resumeCampaign(c.file, c.role, c.company); });
       box.appendChild(row);
     });
   }).catch(function(){ box.innerHTML='<div class="ekch-cempty">Could not load campaigns.</div>'; });
@@ -5704,6 +5730,17 @@ function resumeCampaign(file, role, company){
   var msg="Let's resume my interview campaign";
   if(role&&company) msg+=" for the "+role+" role at "+company;
   msg+=". Read /workspace/campaigns/"+file+" and pick up where we left off — remind me where the campaign stands and what's next.";
+  closeChooser();
+  document.getElementById('mode').value='campaign';
+  newSession();
+  stream(msg);
+  showView('practice');
+}
+
+function reviewPastCampaign(file, role, company){
+  var msg="Let's look back at my past interview campaign";
+  if(role&&company) msg+=" for the "+role+" role at "+company;
+  msg+=". Read /workspace/campaigns/"+file+" and its folder, tell me how it ended and the lessons, and what from it I can reuse now.";
   closeChooser();
   document.getElementById('mode').value='campaign';
   newSession();

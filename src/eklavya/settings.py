@@ -32,6 +32,7 @@ _DEFAULTS = {
     "email_kinds": {"reviews": True, "quiet": True, "next": True, "digest": True},  # what the one email may carry
     "email_asked": False,        # the one-time "want a nudge?" question has been answered
     "learning_mode": "mixed",    # how the Path orders things: one of LEARNING_MODES
+    "daily_topics": 2,           # how many Now topics lead each day, rotating daily (0 = mix them all)
     "timezone": None,            # the learner's IANA zone (the web app sends the browser's)
 }
 
@@ -75,6 +76,8 @@ def update(**changes) -> dict:
                 data[key] = bool(changes[key])
             elif key == "learning_mode" and changes[key] in LEARNING_MODES:
                 data[key] = changes[key]
+            elif key == "daily_topics" and str(changes[key]).isdigit() and 0 <= int(changes[key]) <= 4:
+                data[key] = int(changes[key])
             elif key == "email_frequency" and changes[key] in EMAIL_FREQUENCIES:
                 data[key] = changes[key]
             elif key == "email_hour" and str(changes[key]).isdigit() and 0 <= int(changes[key]) <= 23:

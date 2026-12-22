@@ -170,3 +170,40 @@ def test_saved_block_is_quiet_when_vision_and_priorities_are_set():
     block = report.saved_onboarding_block()
     assert "none saved yet" not in block and "none set yet" not in block
     assert "priorities: Python Fundamentals: now" in block
+
+
+def test_now_topics_take_turns_a_few_each_day():
+    from datetime import date
+
+    from eklavya import settings
+
+    tools.save_baseline(pillars=["DSA", "LLM Internals"])
+    priorities.save_priorities([{"pillar": n, "horizon": "now", "rank": i} for i, n in
+                                enumerate(["Python Fundamentals", "DSA", "Probability", "LLM Internals"])])
+    settings.update(daily_topics=2)
+    d1, d2 = date(2026, 12, 22), date(2026, 12, 23)
+    one, two = priorities.todays_focus(d1), priorities.todays_focus(d2)
+    assert len(one) == 2 and len(two) == 2
+    # evenly spaced through the list: each day pairs one from the first half with one from the second
+    names = ["Python Fundamentals", "DSA", "Probability", "LLM Internals"]
+    assert abs(names.index(one[0]) - names.index(one[1])) == 2
+    assert set(one) | set(two) == set(names)               # two days cover every Now topic
+    assert one != two
+    settings.update(daily_topics=0)                          # off: every Now topic leads every day
+    assert priorities.todays_focus(d1) == []
+    settings.update(daily_topics=4)                          # as many as there are: nothing to rotate
+    assert priorities.todays_focus(d1) == []
+    settings.update(daily_topics=9)                          # out of range: ignored
+    assert settings.get_all()["daily_topics"] == 4
+
+
+def test_summary_line_names_todays_focus():
+    from eklavya import settings
+
+    tools.save_baseline(pillars=["DSA", "LLM Internals"])
+    priorities.save_priorities([{"pillar": n, "horizon": "now", "rank": i} for i, n in
+                                enumerate(["Python Fundamentals", "DSA", "Probability", "LLM Internals"])])
+    settings.update(daily_topics=2)
+    line = priorities.summary_line()
+    assert "Today's focus" in line and all(t in line for t in priorities.todays_focus())
+    assert "Today's focus" in tools.suggest_focus(30)

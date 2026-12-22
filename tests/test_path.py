@@ -653,3 +653,18 @@ def test_grove_and_feed_api_open_a_chosen_card_first(monkeypatch):
     feed = client.get(f"/api/feed?n=3&first={last}").json()
     assert feed["cards"][0]["id"] == last and "from your Forest" in feed["cards"][0]["why"]
     auth._fails.clear()
+
+
+def test_todays_leading_topic_comes_first(home):
+    from eklavya import path, path_rank, priorities, settings
+
+    names = ["Python Basics", "DSA", "Stats", "Transformers"]
+    _pillars(*names)
+    priorities.save_priorities([{"pillar": n, "horizon": "now", "rank": i} for i, n in enumerate(names)])
+    settings.update(daily_topics=1)
+    lead = priorities.todays_focus()[0]
+    src = path.add_source("youtube_playlist", "PL1")
+    _classified(src["id"], [(f"i{i}", f"About {n}", [n], [], {}) for i, n in enumerate(names)])
+    top = path_rank.ranked(limit=4, mode="need")
+    assert top[0]["title"] == f"About {lead}" and f"{lead} leads today" in top[0]["why"]
+    settings.update(daily_topics=2)

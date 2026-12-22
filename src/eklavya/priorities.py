@@ -125,6 +125,28 @@ def focus_pillars() -> list[str] | None:
     return practised or None
 
 
+def todays_focus(today=None) -> list[str]:
+    """The Now topics that lead today, when the learner wants a few at a time: `daily_topics`
+    of them, taken evenly spaced through the Now list (by rank) and moving on by one each day,
+    so the day's topics come from different parts of the list (e.g. one coding, one ML) and
+    every Now topic gets its days. Empty when rotation is off or Now is no longer than that."""
+    from . import settings
+
+    k = int(settings.get_all().get("daily_topics") or 0)
+    conn = _conn()
+    try:
+        now = [r["name"] for r in conn.execute(
+            "SELECT p.name FROM pillar_priorities pp JOIN pillars p ON p.id = pp.pillar_id "
+            "WHERE pp.horizon = 'now' ORDER BY pp.rank, p.name")]
+    finally:
+        conn.close()
+    if k <= 0 or len(now) <= k:
+        return []
+    day = (today or settings.learner_today()).toordinal()
+    n = len(now)
+    return [now[(day + i * n // k) % n] for i in range(k)]
+
+
 def summary_line() -> str:
     """One line for the tutor's per-session context; empty when no priorities are set."""
     groups: dict[str, list[str]] = {}
@@ -134,4 +156,7 @@ def summary_line() -> str:
     if not groups:
         return ""
     parts = [f"{_LABELS[h]}: {', '.join(groups[h])}" for h in HORIZONS if groups.get(h)]
+    today = todays_focus()
+    if today:
+        parts.append("Today's focus (Now topics take turns, a new set each day): " + ", ".join(today))
     return "Priorities — " + " · ".join(parts)

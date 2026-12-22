@@ -7,6 +7,7 @@ filename fallback, and the empty case.
 """
 
 import os
+import shutil
 import tempfile
 from pathlib import Path
 
@@ -24,8 +25,7 @@ def fresh_campaigns_dir():
     """A clean workspace/campaigns/ per test (removing any files from the previous one)."""
     d = config.paths().workspace / "campaigns"
     if d.exists():
-        for f in d.glob("*"):
-            f.unlink()
+        shutil.rmtree(d)
     yield d
 
 
@@ -79,3 +79,14 @@ def test_api_campaigns_lists_entries(fresh_campaigns_dir):
     body = TestClient(webapp.create_app()).get("/api/campaigns").json()
     assert isinstance(body, list) and len(body) == 1
     assert body[0]["company"] == "Outreach" and body[0]["status"] == "active"
+
+
+def test_archived_campaigns_are_listed_after_living_ones(fresh_campaigns_dir):
+    # a finished campaign moves to campaigns/archive/ with its lessons, never deleted
+    _write(fresh_campaigns_dir / "archive", "outreach-kg.md",
+           "# Applied Scientist @ Outreach — status: withdrawn\n\n## Outcome & lessons\n- role closed\n")
+    _write(fresh_campaigns_dir, "acme-mle.md", "# MLE @ Acme — status: active\n")
+    rows = campaigns.list_campaigns()
+    assert [r["file"] for r in rows] == ["acme-mle.md", "archive/outreach-kg.md"]
+    assert [r["archived"] for r in rows] == [False, True]
+    assert rows[1]["status"] == "withdrawn" and rows[1]["company"] == "Outreach"

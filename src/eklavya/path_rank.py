@@ -3,7 +3,7 @@
 Every candidate item (new or saved, classified as learning material) gets a score from parts
 that each come with a plain-English reason, so the feed can say *why* a card is in front of you:
 
-  priority  it teaches a pillar on your Now (or Next) list
+  priority  it teaches a pillar on your Now (or Next) list; more if that topic leads today
   project   the item helps one of your projects; "now" projects count most, by rank
   gap       it teaches a pillar where your Forest rating is low (or not yet measured)
   series    it is the next unseen part of a series you have started
@@ -28,6 +28,7 @@ MODE_WEIGHTS = {
     "course": {"priority": 0.6, "project": 0.6, "gap": 0.6, "series": 3.0, "flagged": 0.8, "saved": 1.0, "fresh": 0.3},
     "mixed":  {"priority": 1.2, "project": 1.2, "gap": 1.0, "series": 1.5, "flagged": 0.8, "saved": 1.0, "fresh": 0.4},
 }
+TODAY_BONUS = 2.0                        # extra for the Now topics leading today (priorities.todays_focus)
 STRONG_RATING, WEAK_RATING = 1300, 900   # Forest ratings between these map to a gap of 0..1
 
 
@@ -78,8 +79,14 @@ def _series_next(conn) -> set[int]:
 def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pillar: str | None = None) -> list[dict]:
     """The top `limit` items with their score and the reasons behind it (only those teaching
     `pillar`, when given: what a Forest grove shows under "Learn it from what you follow")."""
+    from .priorities import todays_focus
+
     w = MODE_WEIGHTS.get(mode, MODE_WEIGHTS["mixed"])
     now = now or datetime.now(timezone.utc)
+    try:
+        today = set(todays_focus())
+    except Exception:    # no priorities table yet
+        today = set()
     conn = _conn()
     try:
         project_w = _project_weights(conn)
@@ -105,6 +112,10 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         if top and horizons.get(top) in ("now", "next"):
             score += w["priority"] * HORIZON_WEIGHT[horizons[top]]
             why.append(f"{top} is on your {horizons[top].title()} list")
+        lead = next((p for p in pillars if p in today), None)
+        if lead:
+            score += w["priority"] * TODAY_BONUS
+            why.append(f"{lead} leads today")
         best = max(projects, key=lambda p: project_w.get(p, 0.0), default=None)
         if best and project_w.get(best, 0.0) > 0:
             score += w["project"] * project_w[best]
@@ -128,7 +139,7 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         if it["published"] and it["published"] >= fresh_after:
             score += w["fresh"] * 2
             why.append("new this fortnight")
-        focus = top if top and horizons.get(top) in ("now", "next") else (pillars[0] if pillars else None)
+        focus = lead or (top if top and horizons.get(top) in ("now", "next") else (pillars[0] if pillars else None))
         out.append({**it, "pillars": pillars, "projects": projects, "focus": focus,
                     "score": round(score, 3), "why": why})
     out.sort(key=lambda x: (-x["score"], x["minutes"] or 999, x["id"]))
