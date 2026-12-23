@@ -138,7 +138,7 @@ def tree(slug: str) -> list[dict]:
                 continue
             rel = p.relative_to(root).as_posix()
             st = p.stat()
-            files.append({"path": rel, "size": st.st_size, "mtime_ns": st.st_mtime_ns,
+            files.append({"path": rel, "size": st.st_size, "mtime_ns": str(st.st_mtime_ns),
                           "protected": _is_protected(rel, m), "readonly": rel in READONLY})
     return files
 
@@ -154,12 +154,12 @@ def read_file(slug: str, rel: str) -> dict:
         text = p.read_bytes().decode("utf-8")
     except UnicodeDecodeError:
         raise ExerciseError("This file is not text, so it cannot be opened here.", 415) from None
-    return {"path": rel, "text": text, "mtime_ns": st.st_mtime_ns, "readonly": rel in READONLY}
+    return {"path": rel, "text": text, "mtime_ns": str(st.st_mtime_ns), "readonly": rel in READONLY}
 
 
-def write_file(slug: str, rel: str, text: str, if_match: int | None = None) -> dict:
+def write_file(slug: str, rel: str, text: str, if_match: str | None = None) -> dict:
     """Save `text` to `rel`, creating it if needed. `if_match` is the mtime_ns the client last
-    saw: if the file changed on disk since (the tutor or another tab wrote it), refuse with 409
+    saw (a string: nanoseconds do not fit in a JavaScript number): if the file changed on disk since (the tutor or another tab wrote it), refuse with 409
     and the current mtime_ns, so the client can offer reload or keep-mine."""
     p = exercise_path(slug, rel)
     if not exercise_dir(slug).is_dir():
@@ -185,7 +185,7 @@ def write_file(slug: str, rel: str, text: str, if_match: int | None = None) -> d
     fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
     with os.fdopen(fd, "wb") as f:
         f.write(data)
-    return {"path": rel, "mtime_ns": p.stat().st_mtime_ns}
+    return {"path": rel, "mtime_ns": str(p.stat().st_mtime_ns)}
 
 
 def _summary(folder: Path) -> str:
