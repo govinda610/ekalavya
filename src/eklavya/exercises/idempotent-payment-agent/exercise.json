@@ -1,0 +1,16 @@
+{
+  "slug": "idempotent-payment-agent",
+  "title": "The agent that charges twice",
+  "kind": "debug",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "run": "pytest",
+  "entry": "src/payments/agent.py",
+  "open_files": ["README.md", "src/payments/agent.py", "tests/test_agent.py"],
+  "protected": ["tests/", "fakes/", "conftest.py", "pytest.ini"],
+  "hidden_tests": true,
+  "test_timeout_s": 5,
+  "concepts": ["Idempotency", "Retries and timeouts"],
+  "hints": ["When the provider times out, do you know whether the money moved?",
+            "What should identify one charge: one attempt, or one order?"]
+}
