@@ -1,0 +1,66 @@
+{
+  "slug": "eval-regression-detector",
+  "title": "Did the new prompt make it worse?",
+  "kind": "takehome",
+  "difficulty": 4,
+  "time_limit_min": 120,
+  "entry": "src/evalgate/compare.py",
+  "open_files": [
+    "README.md",
+    "src/evalgate/compare.py",
+    "NOTES.md",
+    "tests/test_compare.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Evals engineering: offline golden sets, LLM-as-judge, agentic trajectory evals, regression gates, contamination avoidance",
+    "Statistical inference: estimation, confidence intervals, hypothesis testing",
+    "F2.2 Permutation tests and nonparametric methods"
+  ],
+  "hints": [
+    "The two runs answered the same questions. What does that let you do that two separate groups would not?",
+    "A question that flips between pass and fail on every run is telling you something. What should it count for?"
+  ],
+  "reported_at": [
+    "Anthropic",
+    "Sierra"
+  ],
+  "source": "Designing an evaluation is a reported Anthropic round and Sierra take-home; starting from an eval set is the strongest signal reviewers name (2026): https://www.finalroundai.com/blog/sierra-ai-interview-process",
+  "rubric": [
+    {
+      "id": "statistics",
+      "weight": 2.0,
+      "description": "NOTES.md explains why questions are paired and resampled whole (not repetitions), what the interval and p-value do and do not say, and what sample size limits"
+    },
+    {
+      "id": "judgement",
+      "weight": 2.0,
+      "description": "NOTES.md names real weaknesses: many categories tested at once, tolerance chosen by hand, judge or grader noise, questions that no longer reflect users, and how the gate should be used by people"
+    },
+    {
+      "id": "tests",
+      "weight": 1.0,
+      "description": "The learner added meaningful tests of their own (not copies), covering edge cases such as ties, tiny samples, or unequal repetitions"
+    },
+    {
+      "id": "code",
+      "weight": 1.0,
+      "description": "The code is short, readable and in clear pieces; names say what things mean; no dead code"
+    },
+    {
+      "id": "scope",
+      "weight": 1.0,
+      "description": "It is clear what was cut or left unfinished and why, with a sensible next step"
+    }
+  ],
+  "weights": {
+    "tests": 0.6,
+    "rubric": 0.4
+  }
+}

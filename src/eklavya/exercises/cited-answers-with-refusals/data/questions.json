@@ -1,0 +1,9 @@
+[
+  {"question": "How long is the licence valid?", "source": "1"},
+  {"question": "From what age may boats without an engine be rented?", "source": "2"},
+  {"question": "When is the deposit returned?", "source": "5"},
+  {"question": "Which boats carry a fire extinguisher?", "source": "3"},
+  {"question": "How fast must accidents be reported to the harbour office?", "source": "6"},
+  {"question": "Are dogs allowed on board?", "source": null},
+  {"question": "What does the insurance cost?", "source": null}
+]

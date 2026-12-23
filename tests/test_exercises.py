@@ -3,6 +3,7 @@ and the /api/ex endpoints with two accounts. Offline; temp homes only."""
 
 import json
 import os
+import re
 import tempfile
 import textwrap
 import time
@@ -219,18 +220,38 @@ def test_starter_fails_exactly_the_planted_tests(slug, failing):
     assert r["summary"]["failed"] == len(failing) and r["summary"]["passed"] > 0 and not r["ok"]
 
 
-@pytest.mark.parametrize("slug", [LAB, CACHE_LAB])
-def test_starter_plus_reference_solution_passes_everything_including_hidden(slug):
-    r = _run_shipped(slug, solution=True)
-    assert r["ok"], [t for t in r["tests"] if t["outcome"] != "passed"]
-    assert any(t["id"].startswith("tests_hidden/") for t in r["tests"])
-    assert r["summary"]["failed"] == r["summary"]["error"] == 0
+LABS = sorted(p.parent.name for p in exercises.LABS_DIR.glob("*/exercise.json"))
 
 
-@pytest.mark.parametrize("slug", [LAB, CACHE_LAB])
-def test_reference_solution_is_stable(slug):
-    for _ in range(2):  # no flaky thread timing
-        assert _run_shipped(slug, solution=True)["ok"]
+@pytest.mark.parametrize("slug", LABS)
+def test_every_shipped_lab_is_sound(slug):
+    """The starter runs but fails something visible; the reference passes every visible and hidden
+    test, twice (no flaky timing)."""
+    folder = exercises.LABS_DIR / slug
+    m = exercises.load_manifest(folder)
+    if exercises._missing(m):
+        pytest.skip(exercises._missing(m))
+    starter = sandbox.run_project(folder, test_timeout=m["test_timeout_s"])["tests"]
+    assert all("::" in t["id"] for t in starter), "the starter must import cleanly"
+    assert any(t["outcome"] != "passed" for t in starter)
+    for _ in range(2):
+        r = _run_shipped(slug, solution=True)
+        assert r["ok"], [t for t in r["tests"] if t["outcome"] != "passed"]
+        assert any(t["id"].startswith("tests_hidden/") for t in r["tests"])
+
+
+@pytest.mark.parametrize("slug", LABS)
+def test_every_shipped_lab_is_complete(slug):
+    folder = exercises.LABS_DIR / slug
+    m = exercises.load_manifest(folder)
+    assert m["concepts"] and m["hints"] and m["time_limit_min"] and m["open_files"][0] == "README.md"
+    assert bool(m.get("reported_at")) == bool(m.get("source")), "a claim about a firm needs its source"
+    assert not m.get("source") or "https://" in m["source"]
+    assert m["kind"] != "takehome" or (folder / ".hidden" / "rubric.md").is_file() and (folder / "NOTES.md").is_file()
+    tagged = {t for p in folder.rglob("test_*.py") for t in re.findall(r'mark\.concept\("([^"]+)"\)', p.read_text())}
+    assert tagged <= set(m["concepts"]), "a tag that is not in the manifest"
+    for p in folder.rglob("*"):
+        assert not p.is_file() or p.suffix in exercises.WRITABLE_EXT, p
 
 
 def test_run_file_runs_the_demo():

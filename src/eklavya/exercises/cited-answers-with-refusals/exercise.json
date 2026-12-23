@@ -1,0 +1,66 @@
+{
+  "slug": "cited-answers-with-refusals",
+  "title": "Answers with sources, or no answer",
+  "kind": "takehome",
+  "difficulty": 3,
+  "time_limit_min": 150,
+  "entry": "src/answers/pipeline.py",
+  "open_files": [
+    "README.md",
+    "src/answers/pipeline.py",
+    "src/answers/evaluate.py",
+    "NOTES.md",
+    "tests/test_pipeline.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Baseline RAG pipeline: retrieve, augment, generate",
+    "RAG evaluation: recall@k, MRR, nDCG, and RAGAS",
+    "Chunking strategies and overlap for retrieval"
+  ],
+  "hints": [
+    "Build the evaluation first, with a pipeline that always refuses. Then improve the number.",
+    "The model's citation is a claim. What can your code check without another model?"
+  ],
+  "reported_at": [
+    "AI startups"
+  ],
+  "source": "Question answering over documents with citations and refusals is the most common AI-engineer take-home (field guide of 100+ submissions, 2026): https://github.com/alexeygrigorev/ai-engineering-field-guide/blob/main/interview/questions/06-home-assignments.md",
+  "rubric": [
+    {
+      "id": "evaluation",
+      "weight": 3.0,
+      "description": "At least five own questions were added to data/questions.json, at least two unanswerable, and NOTES.md reports the resulting numbers and explains what the new questions test and which fail"
+    },
+    {
+      "id": "decisions",
+      "weight": 2.0,
+      "description": "NOTES.md justifies the main choices (one chunk per article, word search instead of embeddings, checking quotes in code) with their trade-offs, not just lists them"
+    },
+    {
+      "id": "honesty",
+      "weight": 1.0,
+      "description": "NOTES.md names concrete weaknesses (synonyms, questions across two articles, a true quote that does not support the answer) and what was cut"
+    },
+    {
+      "id": "code",
+      "weight": 1.0,
+      "description": "The code is readable, small functions, no dead code, no special cases for the given questions"
+    },
+    {
+      "id": "production",
+      "weight": 1.0,
+      "description": "NOTES.md says something specific about running it for real: monitoring refusals, updated rules, cost and latency, prompt injection in documents"
+    }
+  ],
+  "weights": {
+    "tests": 0.6,
+    "rubric": 0.4
+  }
+}

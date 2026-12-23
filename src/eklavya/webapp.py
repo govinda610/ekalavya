@@ -2193,6 +2193,10 @@ button:disabled{opacity:.42;cursor:default}
 .exl-filters button{font-family:var(--f-title);font-size:13px;color:var(--parch-dim);background:none;border:1px solid var(--line-gold);
  border-radius:var(--r-pill);padding:6px 13px;cursor:pointer}
 .exl-filters button[aria-pressed="true"]{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.1)}
+.exl-firm{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-body);font-size:14px;color:var(--parch-dim);margin-left:4px}
+.exl-firm select{font-family:var(--f-title);font-size:13px;color:var(--parch);background:#11172a;border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:6px 9px;max-width:190px}
+.exl-src summary{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);cursor:pointer}
+.exl-src p{font-size:13.5px;margin-top:6px;overflow-wrap:anywhere}.exl-src a{color:var(--peacock-bright)}
 .exl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
 .exl-card .exl-acts .submit{margin:0}
 .exl-card.running{border-color:var(--gold)}
@@ -3392,6 +3396,8 @@ body.reduce-motion .atl-glow{animation:none}
  body[data-view="practice"] #exres{max-height:48%}
  body[data-view="practice"] .ex-loc{padding:10px 0}
  body[data-view="practice"] .exlist{padding:18px 14px}
+ body[data-view="practice"] .exl-firm select{min-height:44px;font-size:16px}
+ body[data-view="practice"] .exl-src summary{padding:10px 0}
  body[data-view="practice"] .exl-filters button,body[data-view="practice"] .exl-acts button{min-height:44px}
  body[data-view="practice"] .exbar .ex-morewrap{flex:1 1 auto;display:flex}
  body[data-view="practice"] .exbar .ex-menu{position:fixed;left:12px;right:12px;top:auto;bottom:12px}
@@ -6081,7 +6087,7 @@ function exShowPane(){
 }
 const EX_KIND={debug:'Find the bug', implementation:'Build it', dsa:'Algorithms', takehome:'Take-home'};
 const exMinutes=ms=>{ const m=Math.max(0,Math.ceil(ms/60000)); return m+(m===1?' minute':' minutes'); };
-let exFilter='all';
+let exFilter='all', exFirm='';
 function openLabsFromChooser(){ closeChooser(); showView('practice'); if(ex && ex.round){ exShowPane(); exCol().dataset.ed='lab'; } else openLabs(); }
 async function openLabs(){
   exShowPane(); exCol().dataset.ed='labs';
@@ -6092,6 +6098,9 @@ async function openLabs(){
 }
 function renderLabs(labs){
   const box=document.getElementById('exlist');
+  const all=labs, firms=[...new Set(all.flatMap(l=>l.reported_at))].sort();
+  if(!firms.includes(exFirm)) exFirm='';
+  if(exFirm) labs=all.filter(l=>l.reported_at.includes(exFirm));
   const groups=[['all','All',()=>true]].concat(Object.keys(EX_KIND).map(k=>[k,EX_KIND[k],l=>l.kind===k]), [['mine','Made for you',l=>l.made_for_you]])
     .map(g=>[g[0],g[1],labs.filter(g[2])]).filter(g=>g[2].length);
   if(!groups.some(g=>g[0]===exFilter)) exFilter='all';
@@ -6100,22 +6109,27 @@ function renderLabs(labs){
     return '<div class="exl-card'+(l.round?' running':'')+'"><h3>'+esc(l.title)+'</h3>'
       +'<div class="exl-meta">'+esc([EX_KIND[l.kind]||l.kind, 'level '+l.difficulty+' of 5', l.time_limit_min?'about '+l.time_limit_min+' min':'', l.made_for_you?'made for you':''].filter(Boolean).join(' · '))+'</div>'
       +'<p>'+esc(l.summary)+'</p>'
-      +(l.concepts.length?'<div class="exl-meta">Practises: '+esc(l.concepts.join(', '))+'</div>':'')
-      +(l.round?'<div class="exl-meta exl-last">Timed round: '+(left>0?exMinutes(left)+' left':'time is up, open it to submit')+'</div>'
-        :last?'<div class="exl-meta exl-last'+(last.all_passed?' all':'')+'">Last submitted: '+last.passed+' of '+last.total+' checks pass'+(last.timed?', timed':'')+'</div>':'')
-      +'<div class="exl-acts"><button class="submit" data-act="open" data-slug="'+esc(l.slug)+'">'+(l.started?'Continue':'Start')+'</button>'
+      +(l.concepts.length?'<div class="exl-meta">Practises: '+esc(l.concepts.map(c=>c.split(':')[0]).join(', '))+'</div>':'')
+      +(l.reported_at.length?'<details class="exl-src"><summary>Like rounds reported at '+esc(l.reported_at.join(', '))+'</summary><p>'+exLinks(l.source)+'</p></details>':'')
+      +(l.missing?'<div class="exl-meta exl-last">'+esc(l.missing)+'</div></div>':'')
+      +(l.missing?'':(l.round?'<div class="exl-meta exl-last">Timed round: '+(left>0?exMinutes(left)+' left':'time is up, open it to submit')+'</div>'
+        :last?'<div class="exl-meta exl-last'+(last.all_passed?' all':'')+'">Last submitted: '+last.passed+' of '+last.total+' checks pass'+(last.timed?', timed':'')+'</div>':''))
+      +(l.missing?'':'<div class="exl-acts"><button class="submit" data-act="open" data-slug="'+esc(l.slug)+'">'+(l.started?'Continue':'Start')+'</button>'
       +(l.time_limit_min && !l.round?'<button class="ghost" data-act="timed" data-slug="'+esc(l.slug)+'">Timed round, '+l.time_limit_min+' min</button>':'')
-      +(l.started && !l.round?'<button class="ghost" data-act="delete" data-slug="'+esc(l.slug)+'">'+(l.made_for_you?'Delete':'Delete my copy')+'</button>':'')+'</div></div>';
+      +(l.started && !l.round?'<button class="ghost" data-act="delete" data-slug="'+esc(l.slug)+'">'+(l.made_for_you?'Delete':'Delete my copy')+'</button>':'')+'</div></div>');
   };
   box.innerHTML='<h2 class="exl-h">Labs</h2>'
     +'<p class="exl-sub">Small projects of a few files each, like a real interview round. Read the code, run the tests, fix or build what fails. Your changes save as you type. Ask Ekalavya for one on anything you want to practise.</p>'
-    +'<div class="exl-filters" role="group" aria-label="Kind of lab">'+groups.map(g=>'<button data-f="'+g[0]+'" aria-pressed="'+(g[0]===exFilter)+'">'+g[1]+' '+g[2].length+'</button>').join('')+'</div>'
+    +'<div class="exl-filters" role="group" aria-label="Kind of lab">'+groups.map(g=>'<button data-f="'+g[0]+'" aria-pressed="'+(g[0]===exFilter)+'">'+g[1]+' '+g[2].length+'</button>').join('')
+      +(firms.length?'<label class="exl-firm">Reported at <select id="exlfirm"><option value="">any firm</option>'+firms.map(f=>'<option'+(f===exFirm?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select></label>':'')+'</div>'
     +'<p class="exl-err" id="exlerr" role="alert" hidden></p>'
     +groups.find(g=>g[0]===exFilter)[2].map(card).join('')
     +'<button class="ghost" onclick="closeLabs()">'+(ex?'Back to the lab':'Back to the scratch editor')+'</button>';
-  box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ exFilter=b.dataset.f; renderLabs(labs); });
+  box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ exFilter=b.dataset.f; renderLabs(all); });
+  const firm=document.getElementById('exlfirm'); if(firm) firm.onchange=()=>{ exFirm=firm.value; renderLabs(all); };
   box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>labAction(labs.find(l=>l.slug===b.dataset.slug), b.dataset.act, b));
 }
+function exLinks(text){ return esc(text).replace(/https:\/\/[^\s;]+/g, u=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u.replace(/^https:\/\/(www\.)?/,'').split('/')[0]+'</a>'); }
 function closeLabs(){ exCol().dataset.ed = ex ? 'lab' : ''; if(editor) setTimeout(()=>editor.layout(),60); }
 async function labAction(lab, act, btn){
   const err=document.getElementById('exlerr'), fail=m=>{ err.textContent=m; err.hidden=false; err.scrollIntoView({block:'nearest'}); };

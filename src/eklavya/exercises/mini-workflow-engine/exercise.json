@@ -1,0 +1,64 @@
+{
+  "slug": "mini-workflow-engine",
+  "title": "A small workflow engine",
+  "kind": "takehome",
+  "difficulty": 3,
+  "time_limit_min": 120,
+  "entry": "src/flow/engine.py",
+  "open_files": [
+    "README.md",
+    "src/flow/engine.py",
+    "NOTES.md",
+    "tests/test_engine.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "LangGraph: state graphs, nodes, edges, checkpointing, human-in-the-loop",
+    "Designing agent systems for reliability and scale"
+  ],
+  "hints": [
+    "Keep \"what is the graph\" and \"where are we in it\" apart. Only the second one has to be saved.",
+    "Which mistakes in a graph can you find before running it?"
+  ],
+  "reported_at": [
+    "Tredence"
+  ],
+  "source": "Minimal workflow engine with a 50-step cap, cycle protection and mandatory tests: listed as a Tredence assignment in a guide to public take-homes (2026): https://github.com/alexeygrigorev/ai-engineering-field-guide/blob/main/interview/questions/06-home-assignments.md",
+  "rubric": [
+    {
+      "id": "tests",
+      "weight": 3.0,
+      "description": "At least four own tests in tests/test_mine.py for behaviour the given tests do not cover (not copies), with names that say what is checked"
+    },
+    {
+      "id": "design",
+      "weight": 2.0,
+      "description": "NOTES.md explains the main decisions (copying state, checking the graph before running, what is saved) and the reason for each"
+    },
+    {
+      "id": "tradeoffs",
+      "weight": 2.0,
+      "description": "NOTES.md names real limits and cuts: no parallel steps, a crash inside a step repeats it so steps should be idempotent, state must be JSON, versions of a flow changing under a saved run"
+    },
+    {
+      "id": "code",
+      "weight": 1.0,
+      "description": "The code is readable: the graph and the run are separate, functions are short, errors name the step"
+    },
+    {
+      "id": "comparison",
+      "weight": 1.0,
+      "description": "NOTES.md compares with LangGraph correctly on at least one point (reducers, checkpointers, interrupts, parallel branches)"
+    }
+  ],
+  "weights": {
+    "tests": 0.6,
+    "rubric": 0.4
+  }
+}

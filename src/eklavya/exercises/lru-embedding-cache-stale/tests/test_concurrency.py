@@ -1,5 +1,7 @@
 import threading
 
+import pytest
+
 from embcache.cache import EmbeddingCache
 from embcache.store import DocumentStore
 from fakes.embedder import FakeEmbedder
@@ -28,6 +30,7 @@ def test_a_hit_is_not_held_up_by_a_slow_miss():
         slow.join(timeout=2)
 
 
+@pytest.mark.concept("Python concurrency: GIL mechanics, threading, multiprocessing, asyncio event loop, concurrent.futures")
 def test_invalidate_during_a_slow_embedding_never_serves_the_old_vector():
     store = DocumentStore({"a": "old text"})
     model = FakeEmbedder()
@@ -42,6 +45,7 @@ def test_invalidate_during_a_slow_embedding_never_serves_the_old_vector():
     assert cache.get("a") == model.vector_for("new text"), "the cache kept the vector of the old text"
 
 
+@pytest.mark.concept("Python concurrency: GIL mechanics, threading, multiprocessing, asyncio event loop, concurrent.futures")
 def test_a_slow_old_embedding_does_not_overwrite_a_newer_one():
     store = DocumentStore({"a": "old text"})
     model = FakeEmbedder()

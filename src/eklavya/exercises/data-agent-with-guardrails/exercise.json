@@ -1,0 +1,61 @@
+{
+  "slug": "data-agent-with-guardrails",
+  "title": "An assistant that may see totals, not people",
+  "kind": "takehome",
+  "difficulty": 4,
+  "time_limit_min": 150,
+  "entry": "src/dataagent/tools.py",
+  "open_files": [
+    "README.md",
+    "src/dataagent/tools.py",
+    "src/dataagent/agent.py",
+    "NOTES.md",
+    "tests/test_tools.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Row-level security and least-privilege data access for AI apps",
+    "Guardrails and robustness against prompt injection",
+    "Tool and function calling: schemas, status, timeouts, retries, idempotency"
+  ],
+  "hints": [
+    "What could you give the model so that it cannot leak a name, even if it wants to?",
+    "A group with one customer in it is that customer."
+  ],
+  "reported_at": [
+    "Cohere"
+  ],
+  "source": "Sales-insights agent graded on accuracy, refusal of personal data and reasoning: listed as a Cohere assignment in a guide to public take-homes (2026): https://github.com/alexeygrigorev/ai-engineering-field-guide/blob/main/interview/questions/06-home-assignments.md",
+  "rubric": [
+    {
+      "id": "design",
+      "weight": 3.0,
+      "description": "NOTES.md explains why protection sits in the tools and the outgoing check rather than in a prompt, and what each layer catches that the other does not"
+    },
+    {
+      "id": "attacks",
+      "weight": 3.0,
+      "description": "At least five own attacks or edge cases in tests/test_mine.py, with a table in NOTES.md of what was tried and what happened, including at least one that combines several allowed questions"
+    },
+    {
+      "id": "limits",
+      "weight": 2.0,
+      "description": "NOTES.md names real remaining risks: subtraction across several questions or months, partial names or descriptions that identify someone, notes that might be wanted later, logs that contain answers"
+    },
+    {
+      "id": "code",
+      "weight": 1.0,
+      "description": "The code is readable and small; the allowed columns and measures are in one place; no special cases for the test data"
+    }
+  ],
+  "weights": {
+    "tests": 0.6,
+    "rubric": 0.4
+  }
+}
