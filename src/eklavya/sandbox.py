@@ -244,17 +244,18 @@ _REPORT_PLUGIN = os.path.join(os.path.dirname(__file__), "ek_report.py")
 
 
 def run_project(project_dir, *, target: str = "tests", path: str = "", test_timeout: float = 10,
-                overlays: tuple = ()) -> dict:
-    """Run a multi-file exercise in the sandbox: its tests under pytest, or one of its files.
+                overlays: tuple = (), args: tuple = ()) -> dict:
+    """Run a multi-file exercise in the sandbox: its tests under pytest (target="tests"), one of
+    its files ("file") or one of its modules ("module"), with extra command-line `args`.
 
     The project folder is COPIED into a throwaway dir first, so the run can't change the
     learner's saved files. `overlays` are (folder, subpath) pairs copied on top of that copy
-    (a reference solution, hidden tests). `path` is the file to run for target="file"; the
-    caller has already confined it to the project. Each test gets `test_timeout` seconds
+    (a reference solution, hidden tests). `path` is the file or module to run; the caller has
+    already confined it to the project. Each test gets `test_timeout` seconds
     (pytest-timeout fails just that test); the whole run gets 3x that, at most 60 s.
 
     Returns {ok, seconds, timed_out, exit_code, stdout, stderr, summary, tests}; `tests` has
-    one row per test: {id, file, outcome, duration, message, detail, crash, trace}."""
+    one row per test: {id, file, outcome, duration, message, detail, crash, trace, concepts}."""
     # realpath: on macOS the temp dir is under the /var -> /private/var symlink, and pytest given a
     # --rootdir that differs from its real cwd walks the whole filesystem while collecting
     workdir = os.path.realpath(tempfile.mkdtemp(prefix="eklavya-proj-"))
@@ -272,19 +273,21 @@ def run_project(project_dir, *, target: str = "tests", path: str = "", test_time
         env = {"PYTHONPATH": f"{plugin_dir}:{proj}/src:{proj}", "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONHASHSEED": "0", "EK_REPORT": report}
         if target == "file":
-            argv = [sys.executable, path]
+            argv = [sys.executable, path, *args]
+        elif target == "module":
+            argv = [sys.executable, "-m", path, *args]
         else:
             argv = [sys.executable, "-m", "pytest", "-p", "ek_report", "-p", "no:cacheprovider",
-                    "--rootdir", proj, "-q", f"--timeout={test_timeout:g}"]
+                    "--rootdir", proj, "-q", f"--timeout={test_timeout:g}", *args]
         wall = min(60.0, 3 * test_timeout)
         r = _run_jailed(argv, workdir, timeout=wall, env_extra=env, cwd=proj)
-        tests = _read_report(report) if target != "file" else []
+        tests = _read_report(report) if target == "tests" else []
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
     timed_out = r.exit_code == -1 and r.stderr.startswith("Timed out")
     summary = {k: sum(t["outcome"] == k for t in tests) for k in ("passed", "failed", "error", "skipped")}
     summary["timed_out"] = sum(t["outcome"] == "timed out" for t in tests)
-    ok = r.ok if target == "file" else (bool(tests) and summary["passed"] + summary["skipped"] == len(tests))
+    ok = r.ok if target != "tests" else (bool(tests) and summary["passed"] + summary["skipped"] == len(tests))
     return {"ok": ok, "seconds": r.seconds, "timed_out": timed_out, "exit_code": r.exit_code,
             "stdout": r.stdout, "stderr": r.stderr, "summary": summary, "tests": tests}
 
@@ -305,12 +308,13 @@ def _read_report(report: str) -> list[dict]:
         if line.get("event") == "start":
             rows.setdefault(tid, {"id": tid, "file": tid.split("::")[0], "outcome": "timed out",
                                   "duration": None, "message": "This test was still running when the time ran out.",
-                                  "detail": "", "crash": None, "trace": []})
+                                  "detail": "", "crash": None, "trace": [], "concepts": []})
             continue
         row = rows.setdefault(tid, {"id": tid, "file": tid.split("::")[0]})
         if row.get("outcome") in ("failed", "error") and line["outcome"] not in ("failed", "error"):
             continue  # a passing teardown never hides a failure
         row.update({"outcome": line["outcome"], "duration": line.get("duration"),
                     "message": line.get("message", ""), "detail": line.get("detail", ""),
-                    "crash": line.get("crash"), "trace": line.get("trace", [])})
+                    "crash": line.get("crash"), "trace": line.get("trace", []),
+                    "concepts": line.get("concepts", [])})
     return list(rows.values())

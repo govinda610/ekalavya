@@ -133,7 +133,8 @@ def test_skills_ship_read_only():
 
     config.set_current_home(Path(_TMP))
     names = sorted(p.name for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").exists())
-    assert names == ["add-track", "curate-resources", "daily-plan", "explainer-visuals", "interview-landscape",
+    assert names == ["add-track", "curate-resources", "daily-plan", "exercise-authoring", "explainer-visuals",
+                     "interview-landscape",
                      "practice-decks", "resume-claims", "skill-demand", "visual-design"]
     b = build_backend()
     assert "name: visual-design" in str(b.read(SKILLS_ROUTE + "visual-design/SKILL.md"))
@@ -162,7 +163,7 @@ def test_every_skill_has_a_name_and_description_and_loads():
     config.set_current_home(Path(_TMP))
     m = SkillsMiddleware(backend=build_backend(), sources=[SKILLS_ROUTE])
     meta = m.before_agent({"messages": []}, None, {})["skills_metadata"]
-    assert len(meta) == 9
+    assert len(meta) == 10
     assert all(x["description"] and len(x["description"]) < 1024 for x in meta)
 
 

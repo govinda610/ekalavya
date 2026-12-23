@@ -153,13 +153,21 @@ def build_server():
         """Grade any answer and record the verified result. answer_type: code (needs `tests` and
         your own `reference`), numeric | symbolic | units | choice (needs `key`; `tolerance` JSON
         for numeric, e.g. '{"abs": 0.01}'), or proof | interpretation | explanation | essay (needs
-        `prompt`, a model `reference` and a `rubric` list of {"id", "description"}). confidence:
+        `prompt`, a model `reference` and a `rubric` list of {"id", "description"}), or project
+        (`answer` = the name of a lab they worked on; see open_exercise). confidence:
         1 guessing, 2 pretty sure, 3 certain. subject: coding, maths, stats, ml, ...
         pasted_solution: True if the learner pasted a full solution instead of writing it
         (when their cheat penalty is on, this costs XP and the streak)."""
         return _with_paste_penalty(tools.grade(pillar, axis, concept, answer_type, answer, confidence, reference, tests,
                            key, rubric, prompt, tolerance, subject, seconds, ai_off, hints_given,
                            answers_revealed, pasted_solution, curriculum_concept), pasted_solution)
+
+    @server.tool()
+    def open_exercise(name: str, timed: bool = False) -> str:
+        """Open a multi-file exercise (a small codebase with failing tests) for the learner: copies it
+        into their workspace and says which folder to edit. An unknown name lists the labs there are.
+        timed=True starts a timed round. Grade it with grade(answer_type="project", answer=name)."""
+        return tools.open_exercise(name, timed).split("\n", 1)[-1]
 
     @server.tool()
     def schedule_review(concept: str, note: str = "") -> str:

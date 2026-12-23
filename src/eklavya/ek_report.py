@@ -55,6 +55,14 @@ def pytest_configure(config):
     _root = Path(str(config.rootpath)).resolve()
 
 
+    config.addinivalue_line("markers", "concept(name): the idea this test checks")
+
+
+def pytest_collection_modifyitems(items):
+    for item in items:  # carried on the report, so a failed test names the idea to review
+        item.user_properties += [("concept", m.args[0]) for m in item.iter_markers("concept") if m.args]
+
+
 def pytest_runtest_logstart(nodeid, location):
     _write({"event": "start", "id": nodeid})
 
@@ -65,7 +73,8 @@ def pytest_runtest_logreport(report):
         return
     line = {"event": "result", "id": report.nodeid, "when": report.when,
             "outcome": report.outcome if report.when == "call" or report.skipped else "error",
-            "duration": round(report.duration, 4)}
+            "duration": round(report.duration, 4),
+            "concepts": [v for k, v in report.user_properties if k == "concept"]}
     if report.failed:
         line.update(_failure(report))
     _write(line)

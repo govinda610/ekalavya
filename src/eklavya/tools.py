@@ -1117,6 +1117,87 @@ def grade_rubric(
                  f"axes: {', '.join(recorded)})\naudit: {detail}")
 
 
+_JUDGE_CHARS = 60_000  # a take-home's diff and notes, whole: a cut-off diff would be marked as missing work
+
+
+def grade_project(pillar: str, axis: str, concept: str, slug: str, confidence: int,
+                  subject: str = DEFAULT_SUBJECT, ai_off: bool = True, hints_given: int = 0,
+                  answers_revealed: int = 0, pasted_solution: bool = False) -> str:
+    """Grade a multi-file exercise (`slug`, its folder under /workspace/exercises/) and record it.
+
+    The server runs the exercise's own visible and hidden tests on a clean copy of the learner's
+    files, so an edited test or an added conftest.py changes nothing. A bug hunt or a build passes
+    only when every test does. A take-home scores its tests and, by a separate judge model that
+    reads the README, the learner's diff, NOTES.md and the test counts, its rubric. Concepts tagged
+    on failed tests get their own review."""
+    import hashlib
+
+    from . import exercises, verify
+    from .scheduling import resolve_review_ref, schedule
+
+    try:
+        m = exercises.manifest(slug)
+        r = exercises.result_to_grade(slug)
+    except exercises.ExerciseError as e:
+        return f"Not graded: {e}"
+    hints_given = max(int(hints_given), exercises.state(slug).get("hints_used", 0))
+    fraction = r["passed"] / r["total"] if r["total"] else 0.0
+    score, judged = None, ""
+    if m.get("rubric"):
+        hidden = exercises.hidden_dir(slug)
+        rubric_md = (hidden / "rubric.md").read_text(encoding="utf-8") if (hidden / "rubric.md").is_file() else ""
+        brief = (exercises.exercise_dir(slug) / "README.md").read_text(encoding="utf-8")
+        answer = (f"TESTS: {r['passed']} of {r['total']} pass.\n\nTHEIR NOTES (NOTES.md):\n{r['notes'] or '(empty)'}"
+                  f"\n\nTHEIR CHANGES, as a diff against the starter:\n{r['changes'] or '(none)'}")
+        res = verify.rubric_judge(brief, answer, rubric_md, m["rubric"], subject=subject, max_chars=_JUDGE_CHARS)
+        if not res.get("ok") or res.get("score") is None:
+            return (f"rubric grading unavailable ({res.get('reason', 'judge error')}); nothing recorded. "
+                    "Their submission is kept, so try again later.")
+        weights = m.get("weights") or {}
+        wt, wr = float(weights.get("tests", 0.6)), float(weights.get("rubric", 0.4))
+        score = (wt * fraction + wr * res["score"]) / ((wt + wr) or 1.0)
+        judged = f"rubric judge {res['score']:.2f}: " + "; ".join(
+            f"{c['id']} {c['verdict']}" + (f" ({c['note']})" if c.get("note") else "") for c in res["criteria"])
+    correct = r["all_passed"] if score is None else score >= PASS_THRESHOLD
+    tests_id = hashlib.sha256("\n".join(
+        p.read_text(encoding="utf-8") for folder in (exercises.starter_dir(slug) / "tests",
+                                                     exercises.hidden_dir(slug) / "tests_hidden")
+        if folder.is_dir() for p in sorted(folder.rglob("*.py"))).encode()).hexdigest()
+    summary = record_attempt(pillar, axis, concept, confidence, correct, r.get("seconds", 0.0),
+                             ai_off=ai_off, subject=subject, score=score, answer_type="project",
+                             item_grader="hidden_tests", item_content=f"{slug}:{tests_id}",
+                             hints_given=hints_given, answers_revealed=answers_revealed,
+                             pasted_solution=pasted_solution)
+    if summary.startswith("unknown "):
+        return f"Not graded: {summary}"  # a wrong axis or subject: nothing was recorded
+    exercises.mark_graded(slug, r)
+    out = [f"{'PASS ✓' if correct else 'FAIL ✗'} (server run on a clean copy: visible tests {r['visible'][0]} of "
+           f"{r['visible'][1]}, hidden tests {r['hidden'][0]} of {r['hidden'][1]}"
+           + (f"; final score {score:.2f}" if score is not None else "") + ")"]
+    if r["problem"]:
+        out.append("the tests could not run: " + r["problem"])
+    out += [f"failed: {t['id']}: {t['message']}" for t in r["failed"][:6]]
+    if judged:
+        out.append(judged)
+    main, reviews, loose = _REVIEW_REF.get(), [], []
+    for name in dict.fromkeys(c for t in r["failed"] for c in t["concepts"]):
+        conn = connect()
+        try:
+            ref = resolve_review_ref(conn, name)[0]
+        finally:
+            conn.close()
+        if ref is None:
+            loose.append(name)
+        elif ref != main:
+            reviews.append(f"{ref} (due {schedule(ref, correct=False)[:10]})")
+    if reviews:
+        out.append("also scheduled for review: " + "; ".join(reviews))
+    if loose:
+        out.append("failed tests were about: " + "; ".join(loose) + ". Call schedule_review for each that is a real "
+                   "gap, with the curriculum concept it belongs to.")
+    return "\n".join(out)[:6000] + "\n\n" + summary
+
+
 _RUBRIC_TYPES = frozenset({"proof", "interpretation", "explanation", "essay"})
 
 # The review card grade() resolved for the attempt it is recording (see record_attempt).
@@ -1141,6 +1222,9 @@ def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, c
     - proof | interpretation | explanation | essay: `prompt` = the question, `reference` = a model
       answer, `rubric` = list of {"id", "description", "weight"?, "axis"?}. A separate judge model
       scores it (partial credit); nothing is recorded if no judge is available.
+    - project: `answer` = the name of a lab or take-home (its folder under /workspace/exercises/).
+      The server runs its visible and hidden tests on a clean copy of their files, and a take-home
+      also gets its rubric judged. Use it when they submit a lab; nothing else is needed.
 
     concept: a short name for this drill.
     curriculum_concept: the EXACT name of the curriculum concept this drill practises (look it
@@ -1205,6 +1289,9 @@ def _grade(pillar, axis, concept, answer_type, answer, confidence, reference, te
             return "Not graded: a code answer needs your `tests` and your `reference` solution."
         return grade_and_record(pillar, axis, concept, answer, tests, confidence, reference,
                                 seconds, subject=subject, **help_flags)
+    if atype == "project":
+        return grade_project(pillar, axis, concept, answer.strip().strip("/").rsplit("/", 1)[-1], confidence,
+                             subject=subject, **help_flags)
     if atype in ("numeric", "symbolic", "units", "choice"):
         if not str(key).strip():
             return f"Not graded: a {atype} answer needs the correct answer as `key`."
@@ -1218,7 +1305,7 @@ def _grade(pillar, axis, concept, answer_type, answer, confidence, reference, te
         return grade_rubric(pillar, axis, concept, prompt, answer, reference, rubric_list,
                             confidence, subject=subject, answer_type=atype, seconds=seconds,
                             **help_flags)
-    return ("Not graded: answer_type must be code, numeric, symbolic, units, choice, proof, "
+    return ("Not graded: answer_type must be code, project, numeric, symbolic, units, choice, proof, "
             f"interpretation, explanation or essay (got '{answer_type}').")
 
 
@@ -1697,7 +1784,7 @@ EDIT_MARK = "EDIT_PROPOSAL "
 _EDIT_MAX_LINES = 8
 
 
-def propose_edit(find: str, replace: str, why: str) -> str:
+def propose_edit(find: str, replace: str, why: str, path: str = "") -> str:
     """Offer the learner ONE small change to the code in THEIR editor. They see the before and
     after and choose Apply or Not now; nothing changes unless they apply it. `find` is the
     exact text now in the editor to replace (copy it from the code they sent you; empty =
@@ -1705,7 +1792,8 @@ def propose_edit(find: str, replace: str, why: str) -> str:
     for anything bigger, teach the step instead. `why` is one plain sentence they read on the
     card. Use it for scaffolding (a print call, a test, a fixed typo) or a fix they asked for
     AFTER they tried; never to hand over a drill's solution. After it, ask them to say what
-    the change does."""
+    the change does. In a lab, pass `path`, the file's full path
+    (/workspace/exercises/<lab>/<file>); `find` must then appear exactly once in that file."""
     find, replace, why = find or "", replace or "", (why or "").strip()
     if not why:
         return "not proposed: say in `why`, in one sentence, what the change does and why."
@@ -1715,16 +1803,72 @@ def propose_edit(find: str, replace: str, why: str) -> str:
     if longest > _EDIT_MAX_LINES:
         return (f"not proposed: {longest} lines is too big for one edit (8 at most). Teach the step, "
                 "or propose it in smaller pieces the learner can follow one at a time.")
-    return (EDIT_MARK + json.dumps({"find": find, "replace": replace, "why": why}) + "\n"
+    edit = {"find": find, "replace": replace, "why": why}
+    if (path or "").strip():
+        from . import exercises
+        from .exercise_context import split_path
+
+        try:
+            slug, rel = split_path(path)
+            if exercises.round_running(slug):
+                return "not proposed: they are in a timed round, so the work must stay their own."
+            f = next((f for f in exercises.tree(slug) if f["path"] == rel), None)
+            if f is None:
+                return f"not proposed: there is no file {rel} in that lab."
+            if f["readonly"] or f["protected"]:
+                return f"not proposed: {rel} is part of the exercise, not theirs to change."
+            found = exercises.read_file(slug, rel)["text"].count(find) if find else 0
+        except exercises.ExerciseError as e:
+            return f"not proposed: {e}"
+        if found != 1:
+            return (f"not proposed: `find` appears {found} times in {rel}; it must appear exactly once. "
+                    "Read the file again and copy a longer, unique piece.")
+        edit.update(slug=slug, path=rel)
+    return (EDIT_MARK + json.dumps(edit) + "\n"
             "Shown to the learner with Apply / Not now; they decide. Don't assume it was applied: "
             "their next message says if they applied it.")
+
+
+EXERCISE_MARK = "EXERCISE_OPEN "
+
+
+def open_exercise(name: str, timed: bool = False) -> str:
+    """Open a multi-file exercise in the learner's editor: a lab that ships with the app, or one you
+    just wrote under /workspace/exercises/<name>/ (read the exercise-authoring skill first).
+    One you wrote is proved first: its starter must fail a visible test, your reference solution must
+    pass every visible and hidden test, and both must behave the same on two runs. If not, nothing
+    opens and you are told what to fix. timed=True starts a timed round from the untouched starter
+    (interviews and take-homes, once they say they are ready): the server keeps the clock.
+    An unknown name returns the list of labs."""
+    from . import exercises
+
+    name = (name or "").strip().strip("/").rsplit("/", 1)[-1]
+    checked = ""
+    try:
+        if not exercises.is_shipped(name):
+            if not exercises.exercise_dir(name).is_dir():
+                raise exercises.ExerciseError("there is no exercise with that name.", 404)
+            checked = exercises.prepare(name)
+        m = exercises.start_lab(name, timed=timed)
+    except exercises.ExerciseError as e:
+        labs = ""
+        if e.status == 404 or not name:
+            labs = " Labs: " + "; ".join(f"{x['slug']} ({exercises.KIND_NAMES[x['kind']].lower()}, level "
+                                         f"{x['difficulty']}: {', '.join(x['concepts'])})"
+                                         for x in exercises.list_labs())
+        return f"not opened: {e}{labs}"
+    minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
+    return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"])}) + "\n"
+            + (f"Checked: {checked}. " if checked else "")
+            + f'"{m["title"]}" is open in their editor.{minutes} In a terminal there is no editor: tell them the '
+            f"folder is {exercises.exercise_dir(name)} and to run `eklavya labs test {name}`.")
 
 
 AGENT_TOOLS = [
     grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
     review_ai_usage, record_bug_verdict, run_bash, run_python, remember_preference, check_scene,
-    path_next, follow_source, save_project, propose_edit,
+    path_next, follow_source, save_project, propose_edit, open_exercise,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
@@ -1735,23 +1879,26 @@ _BASE_TOOLS = [
 _QUESTION_TOOLS = [get_questions, add_question]
 _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden planted-bug log
 
+_LAB_TOOLS = [open_exercise]  # multi-file exercises: only the server can prove one and open it
 _PATH_TOOLS = [path_next, follow_source, save_project]  # the learner's Path: next, sources, projects
 
 # propose_edit (a change to the learner's editor) is only for modes that teach; graded rounds
 # (mock, gauntlet, blitz, boss, take-home, AI interview) never get it.
 _MODE_EXTRAS = {
     "onboard": [read_github] + _PATH_TOOLS + [propose_edit],
-    "campaign": _QUESTION_TOOLS + [read_github, propose_edit],
+    "campaign": _QUESTION_TOOLS + _LAB_TOOLS + [read_github, propose_edit],
     "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS,
-    "chat": _QUESTION_TOOLS + [read_github] + _PATH_TOOLS + [propose_edit],
-    "practice": _QUESTION_TOOLS + [propose_edit],
+    "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + [propose_edit],
+    "practice": _QUESTION_TOOLS + _LAB_TOOLS + [propose_edit],
+    "mock": _QUESTION_TOOLS + _LAB_TOOLS,
+    "takehome": _QUESTION_TOOLS + _LAB_TOOLS,
 }
 
 
 def tools_for(mode: str) -> list:
     """The tools one mode's agent gets: the base set plus only what that mode's prompt uses.
 
-    Unlisted modes (practice, mock, gauntlet, blitz, boss, takehome) get the base set plus the
+    Unlisted modes (gauntlet, blitz, boss) get the base set plus the
     question-bank tools; interview-only and GitHub tools are not sent to them, which keeps
     every request smaller."""
     return _BASE_TOOLS + _MODE_EXTRAS.get(mode, _QUESTION_TOOLS)

@@ -3,17 +3,26 @@
 A shipped lab lives in the package at `exercises/<slug>/`, with `.hidden/` holding the reference
 solution and the hidden tests. Starting a lab copies it, WITHOUT `.hidden/`, into the learner's
 own workspace at `exercises/<slug>/` (the workspace is per account, and confined to the
-account's folder when deployed). Every file access goes through `exercise_path`, the one place
-that confines a path to one exercise folder.
+account's folder when deployed). The tutor writes its own exercises straight into that folder,
+with their `.hidden/` beside them; `prepare` proves such an exercise works before it is opened.
+Every file access goes through `exercise_path`, the one place that confines a path to one
+exercise folder. `.ek/` in the learner's folder is ours: `state.json` (the timed round, the last
+test run, hints used) and, for a tutor-made exercise, `starter/`, its untouched first version.
 """
 
 from __future__ import annotations
 
+import contextlib
+import difflib
+import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
+import tempfile
 import threading
+import time
 from pathlib import Path
 
 from . import config
@@ -21,13 +30,18 @@ from .workspace import workspace_dir
 
 SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
 LABS_DIR = Path(__file__).parent / "exercises"
-KINDS = ("dsa", "debug", "implementation", "takehome")
+KIND_NAMES = {"debug": "Find the bug", "implementation": "Build it", "dsa": "Algorithms", "takehome": "Take-home"}
+KINDS = tuple(KIND_NAMES)
 READONLY = ("README.md", "exercise.json")  # the brief and the manifest are not the learner's to edit
 WRITABLE_EXT = (".py", ".md", ".txt", ".json", ".jsonl", ".csv", ".toml", ".ini", ".cfg", ".yaml", ".yml", ".sql")
 MAX_FILE_BYTES = 200_000
 MAX_FILES = 150
 MAX_TOTAL_BYTES = 3_000_000
-MAX_EXERCISES = 20
+MAX_EXERCISES = 40
+GRACE_SECONDS = 60  # after a timed round's deadline: time for the last save and submit to arrive
+# Files that could change how the tests run. Extra ones the learner added are left out of a graded run.
+TEST_SETUP_FILES = ("conftest.py", "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "pytest.py",
+                    "ek_report.py", "sitecustomize.py", "usercustomize.py")
 MAX_PATH = 240
 
 
@@ -100,6 +114,15 @@ def validate_manifest(m: dict, folder: Path) -> dict:
             f for f in m.get("open_files") or [] if isinstance(f, str)]:
         if not (folder / rel).is_file():
             errors.append(f"'{rel}' is listed but does not exist")
+    minutes = m.get("time_limit_min")
+    if minutes is not None and (not isinstance(minutes, (int, float)) or not 1 <= minutes <= 480):
+        errors.append("'time_limit_min' must be a number from 1 to 480, or null")
+    rubric = m.get("rubric") or []
+    if not isinstance(rubric, list) or not all(
+            isinstance(c, dict) and c.get("id") and c.get("description") for c in rubric):
+        errors.append("'rubric' must be a list of {\"id\", \"description\", \"weight\"}")
+    if m.get("kind") == "takehome" and not rubric:
+        errors.append("a take-home needs a 'rubric'")
     if errors:
         raise ExerciseError("This exercise is not set up correctly: " + "; ".join(errors) + ".")
     return {**m, "difficulty": difficulty, "test_timeout_s": timeout}
@@ -134,9 +157,9 @@ def tree(slug: str) -> list[dict]:
         dirnames[:] = sorted(d for d in dirnames if not _skipped(d))
         for name in sorted(filenames):
             p = Path(dirpath) / name
-            if _skipped(name) or p.is_symlink():
-                continue
             rel = p.relative_to(root).as_posix()
+            if _skipped(name) or p.is_symlink() or rel == "exercise.json":  # it holds the hints
+                continue
             st = p.stat()
             files.append({"path": rel, "size": st.st_size, "mtime_ns": str(st.st_mtime_ns),
                           "protected": _is_protected(rel, m), "readonly": rel in READONLY})
@@ -145,7 +168,7 @@ def tree(slug: str) -> list[dict]:
 
 def read_file(slug: str, rel: str) -> dict:
     p = exercise_path(slug, rel)
-    if not p.is_file():
+    if not p.is_file() or rel == "exercise.json":
         raise ExerciseError("There is no such file.", 404)
     st = p.stat()
     if st.st_size > MAX_FILE_BYTES:
@@ -164,6 +187,7 @@ def write_file(slug: str, rel: str, text: str, if_match: str | None = None) -> d
     p = exercise_path(slug, rel)
     if not exercise_dir(slug).is_dir():
         raise ExerciseError("There is no such exercise.", 404)
+    _refuse_after_deadline(slug)
     if rel in READONLY or p.is_dir():
         raise ExerciseError("This file is read-only.", 403)
     if p.suffix.lower() not in WRITABLE_EXT:
@@ -188,6 +212,136 @@ def write_file(slug: str, rel: str, text: str, if_match: str | None = None) -> d
     return {"path": rel, "mtime_ns": str(p.stat().st_mtime_ns)}
 
 
+def delete_file(slug: str, rel: str) -> None:
+    p = exercise_path(slug, rel)
+    _refuse_after_deadline(slug)
+    if not p.is_file():
+        raise ExerciseError("There is no such file.", 404)
+    if rel in READONLY or _is_protected(rel, manifest(slug)):
+        raise ExerciseError("This file is part of the exercise, so it cannot be deleted.", 403)
+    p.unlink()
+
+
+def rename_file(slug: str, rel: str, to: str) -> dict:
+    src, dest = exercise_path(slug, rel), exercise_path(slug, to)
+    m = manifest(slug)
+    _refuse_after_deadline(slug)
+    if not src.is_file():
+        raise ExerciseError("There is no such file.", 404)
+    if any(r in READONLY or _is_protected(r, m) for r in (rel, to)):
+        raise ExerciseError("This file is part of the exercise, so it cannot be renamed.", 403)
+    if dest.suffix.lower() not in WRITABLE_EXT:
+        raise ExerciseError("Use a text file ending, such as .py, .md or .json.", 415)
+    if dest.exists():
+        raise ExerciseError("There is already a file with that name.", 409)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    src.rename(dest)
+    return {"path": to, "mtime_ns": str(dest.stat().st_mtime_ns)}
+
+
+# --- our own notes on an exercise (.ek/state.json) ------------------------------------------
+
+_state_lock = threading.Lock()
+
+
+def state(slug: str) -> dict:
+    try:
+        return json.loads((exercise_dir(slug) / ".ek" / "state.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+def _set_state(slug: str, **changes) -> dict:
+    """Merge `changes` into the exercise's state; a value of None removes that key."""
+    with _state_lock:
+        s = {k: v for k, v in {**state(slug), **changes}.items() if v is not None}
+        folder = exercise_dir(slug) / ".ek"
+        folder.mkdir(exist_ok=True)
+        tmp = folder / f"state.{threading.get_ident()}.tmp"
+        tmp.write_text(json.dumps(s), encoding="utf-8")
+        tmp.replace(folder / "state.json")
+    return s
+
+
+def round_running(slug: str) -> bool:
+    """A timed round was started and not submitted yet (its time may already be up)."""
+    return bool(state(slug).get("round"))
+
+
+def _refuse_after_deadline(slug: str) -> None:
+    r = state(slug).get("round")
+    if r and time.time() > r["deadline"] + GRACE_SECONDS:
+        raise ExerciseError("Time is up for this round. Submit it to see your result.", 403, time_up=True)
+
+
+# --- the untouched starter, and going back to it ----------------------------------------------
+
+def is_shipped(slug: str) -> bool:
+    return bool(SLUG_RE.match(slug or "")) and (LABS_DIR / slug / "exercise.json").is_file()
+
+
+def starter_dir(slug: str) -> Path:
+    """The exercise as it was before the learner touched it."""
+    folder = LABS_DIR / slug if is_shipped(slug) else exercise_dir(slug) / ".ek" / "starter"
+    if not folder.is_dir():
+        raise ExerciseError("There is no such exercise.", 404)
+    return folder
+
+
+def hidden_dir(slug: str) -> Path:
+    return (LABS_DIR / slug if is_shipped(slug) else exercise_dir(slug)) / ".hidden"
+
+
+def _ignore():
+    return shutil.ignore_patterns(".hidden", ".ek", "__pycache__", ".pytest_cache")
+
+
+def _refuse_symlinks(folder: Path) -> None:
+    """A link in the folder would be followed when it is copied into the sandbox."""
+    for dirpath, dirnames, filenames in os.walk(folder):
+        if any((Path(dirpath) / n).is_symlink() for n in dirnames + filenames):
+            raise ExerciseError("This exercise contains a link to another file, which is not allowed.")
+
+
+def starter_text(slug: str, rel: str) -> str:
+    """The first version of one file, for "what did I change"; "" for a file the learner added."""
+    exercise_path(slug, rel)  # refuses anything that is not a plain path inside an exercise
+    p = starter_dir(slug) / rel
+    return p.read_text(encoding="utf-8") if p.is_file() and rel != "exercise.json" else ""
+
+
+def reset(slug: str, rel: str = "") -> None:
+    """Put one file, or with no `rel` the whole exercise, back to how it started."""
+    root, starter = exercise_dir(slug), starter_dir(slug)
+    manifest(slug)
+    _refuse_after_deadline(slug)
+    if rel:
+        p = exercise_path(slug, rel)
+        if not (starter / rel).is_file():
+            raise ExerciseError("You added this file yourself, so there is no first version of it.", 404)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(starter / rel, p)
+        return
+    for child in root.iterdir():
+        if child.name in (".ek", ".hidden"):
+            continue
+        if child.is_dir() and not child.is_symlink():
+            shutil.rmtree(child)
+        else:
+            child.unlink()
+    shutil.copytree(starter, root, ignore=_ignore(), dirs_exist_ok=True)
+
+
+def delete_exercise(slug: str) -> None:
+    """Remove the learner's copy. A shipped lab can be started again; a tutor-made one is gone."""
+    root = exercise_dir(slug)
+    if root.is_symlink() or not root.is_dir():
+        raise ExerciseError("There is no such exercise.", 404)
+    shutil.rmtree(root)
+
+
+# --- the list, and starting ---------------------------------------------------------------------
+
 def _summary(folder: Path) -> str:
     """The README's first paragraph, for the lab list."""
     try:
@@ -197,37 +351,81 @@ def _summary(folder: Path) -> str:
     return next((" ".join(p.split()) for p in paras if p.strip() and not p.lstrip().startswith("#")), "")
 
 
+def _card(m: dict, folder: Path, made_for_you: bool) -> dict:
+    slug = m["slug"]
+    s = state(slug)
+    return {"slug": slug, "title": m["title"], "kind": m["kind"], "difficulty": m["difficulty"],
+            "time_limit_min": m.get("time_limit_min"), "concepts": m["concepts"],
+            "summary": _summary(folder), "started": exercise_dir(slug).is_dir(),
+            "made_for_you": made_for_you, "round": s.get("round"), "last_result": s.get("last_result")}
+
+
 def list_labs() -> list[dict]:
-    """The labs shipped with the app, and whether this learner has started each."""
-    labs = []
-    for folder in sorted(LABS_DIR.iterdir()):
-        if not (folder / "exercise.json").is_file():
+    """The labs shipped with the app, then the exercises the tutor made for this learner."""
+    labs = [_card(load_manifest(folder), folder, False) for folder in sorted(LABS_DIR.iterdir())
+            if (folder / "exercise.json").is_file()]
+    mine = workspace_dir() / "exercises"
+    for folder in sorted(mine.iterdir()) if mine.is_dir() else []:
+        if is_shipped(folder.name) or not (folder / ".ek" / "starter").is_dir():
+            continue  # a shipped lab, or one the tutor has not finished writing
+        try:
+            labs.append(_card(load_manifest(folder), folder, True))
+        except ExerciseError:
             continue
-        m = load_manifest(folder)
-        labs.append({"slug": m["slug"], "title": m["title"], "kind": m["kind"],
-                     "difficulty": m["difficulty"], "time_limit_min": m.get("time_limit_min"),
-                     "concepts": m["concepts"], "summary": _summary(folder),
-                     "started": exercise_dir(m["slug"]).is_dir()})
     return labs
 
 
-def start_lab(slug: str) -> dict:
-    """Copy a shipped lab into the learner's workspace (never its .hidden/ folder) and return its
-    manifest. Starting a lab already started keeps the learner's work as it is."""
+def _refuse_too_many() -> None:
+    mine = workspace_dir() / "exercises"
+    if mine.is_dir() and sum(1 for d in mine.iterdir() if d.is_dir()) >= MAX_EXERCISES:
+        raise ExerciseError(f"You already have {MAX_EXERCISES} exercises; delete one in Labs to start another.", 413)
+
+
+def start_lab(slug: str, timed: bool = False) -> dict:
+    """Open an exercise: a shipped lab is copied into the learner's workspace first (never its
+    .hidden/ folder). One already started keeps the learner's work, unless `timed`: a timed round
+    begins from the untouched starter, with the clock kept here on the server."""
     dest = exercise_dir(slug)
-    src = LABS_DIR / slug
-    if not (src / "exercise.json").is_file():
-        raise ExerciseError("There is no such lab.", 404)
     if not dest.exists():
+        if not is_shipped(slug):
+            raise ExerciseError("There is no such lab.", 404)
+        _refuse_too_many()
         dest.parent.mkdir(parents=True, exist_ok=True)
-        if sum(1 for d in dest.parent.iterdir() if d.is_dir()) >= MAX_EXERCISES:
-            raise ExerciseError(f"You already have {MAX_EXERCISES} exercises; remove one to start another.", 413)
         try:
-            shutil.copytree(src, dest, ignore=shutil.ignore_patterns(".hidden", "__pycache__", ".pytest_cache"))
+            shutil.copytree(LABS_DIR / slug, dest, ignore=_ignore())
         except FileExistsError:
             pass  # started twice at once: the other request is copying it
-    return manifest(slug)
+    m = manifest(slug)
+    if timed and not round_running(slug):
+        if not m.get("time_limit_min"):
+            raise ExerciseError("This exercise has no time limit, so it cannot be a timed round.")
+        reset(slug)
+        now = time.time()
+        _set_state(slug, round={"started_at": now, "deadline": now + 60 * m["time_limit_min"]},
+                   round_result=None, last_run=None, hints_used=None)
+    return for_learner(slug)
 
+
+def for_learner(slug: str) -> dict:
+    """The manifest as the browser gets it: no hint texts, no rubric; plus the round's clock."""
+    m, s = manifest(slug), state(slug)
+    out = {k: m.get(k) for k in ("slug", "title", "kind", "difficulty", "time_limit_min", "entry",
+                                 "open_files", "protected", "concepts")}
+    return {**out, "hints_total": len(m.get("hints") or []), "hints_used": s.get("hints_used", 0),
+            "round": s.get("round"), "now": time.time()}
+
+
+def next_hint(slug: str) -> dict:
+    """Give the next of the exercise's own hints. Each one is counted and reported with the grade."""
+    hints = manifest(slug).get("hints") or []
+    used = state(slug).get("hints_used", 0)
+    if used >= len(hints):
+        raise ExerciseError("There are no more hints for this one. Ask Ekalavya in the chat.", 404)
+    _set_state(slug, hints_used=used + 1)
+    return {"hint": hints[used], "used": used + 1, "total": len(hints)}
+
+
+# --- running --------------------------------------------------------------------------------------
 
 # At most two runs on the whole server at once, and one per learner.
 _run_slots = threading.BoundedSemaphore(2)
@@ -235,21 +433,8 @@ _running: set[str] = set()
 _running_lock = threading.Lock()
 
 
-def run(slug: str, target: str, path: str = "") -> dict:
-    """Run the exercise's tests (target="tests") or one Python file of it (target="file")
-    in the sandbox. See sandbox.run_project for the result's shape."""
-    from . import sandbox
-
-    root = exercise_dir(slug)
-    m = manifest(slug)
-    if target not in ("tests", "file"):
-        raise ExerciseError("Choose to run the tests or a file.")
-    rel = ""
-    if target == "file":
-        p = exercise_path(slug, path)
-        if p.suffix != ".py" or not p.is_file():
-            raise ExerciseError("Open a Python file to run it.")
-        rel = p.relative_to(root.resolve()).as_posix()
+@contextlib.contextmanager
+def _run_slot():
     who = str(config.paths().home)
     with _running_lock:
         if who in _running:
@@ -259,9 +444,254 @@ def run(slug: str, target: str, path: str = "") -> dict:
         if not _run_slots.acquire(timeout=30):
             raise ExerciseError("The server is busy. Try again in a moment.", 429)
         try:
-            return sandbox.run_project(root, target=target, path=rel, test_timeout=m["test_timeout_s"])
+            yield
         finally:
             _run_slots.release()
     finally:
         with _running_lock:
             _running.discard(who)
+
+
+_COMMAND_HELP = "You can run: pytest [options], python <file.py> [arguments], or python -m <module> [arguments]."
+
+
+def _parse_command(slug: str, command: str) -> tuple[str, str, tuple]:
+    """A typed command as (target, path, args). There is no shell: only pytest and python, and the
+    words are passed as they are, so pipes and redirects are refused rather than misread."""
+    try:
+        words = shlex.split(command or "")
+    except ValueError:
+        raise ExerciseError("That command has an unfinished quote.") from None
+    if len(command or "") > 500 or any(set(w) <= set(";|&<>") for w in words if w):
+        raise ExerciseError("Pipes, redirects and several commands at once are not available. " + _COMMAND_HELP)
+    if words[:3] in (["python", "-m", "pytest"], ["python3", "-m", "pytest"]):
+        words = words[2:]
+    if words[:1] == ["pytest"]:
+        return "tests", "", tuple(words[1:])
+    if words[:1] in (["python"], ["python3"]) and len(words) > 1:
+        if words[1] == "-m" and len(words) > 2 and re.fullmatch(r"[A-Za-z_][\w.]*", words[2]):
+            return "module", words[2], tuple(words[3:])
+        if not words[1].startswith("-"):
+            return "file", _python_file(slug, words[1]), tuple(words[2:])
+    raise ExerciseError(_COMMAND_HELP)
+
+
+def _python_file(slug: str, rel: str) -> str:
+    p = exercise_path(slug, rel)
+    if p.suffix != ".py" or not p.is_file():
+        raise ExerciseError("Open a Python file to run it.")
+    return p.relative_to(exercise_dir(slug).resolve()).as_posix()
+
+
+def run(slug: str, target: str, path: str = "", test: str = "", command: str = "") -> dict:
+    """Run the exercise's tests (target="tests", or just the one named by `test`), one Python file
+    of it ("file"), or a typed command ("command"), in the sandbox. See sandbox.run_project for
+    the result's shape. The last test run is remembered so the tutor can see it."""
+    from . import sandbox
+
+    root = exercise_dir(slug)
+    m = manifest(slug)
+    _refuse_after_deadline(slug)
+    args: tuple = ()
+    if target == "command":
+        target, path, args = _parse_command(slug, command)
+    elif target == "file":
+        path = _python_file(slug, path)
+    elif target == "tests":
+        if test:
+            rel, _, name = test.partition("::")
+            _python_file(slug, rel)
+            if not name or name.startswith("-"):
+                raise ExerciseError("That is not a test in this exercise.")
+            args = (test,)
+    else:
+        raise ExerciseError("Choose to run the tests or a file.")
+    _refuse_symlinks(root)
+    with _run_slot():
+        r = sandbox.run_project(root, target=target, path=path, test_timeout=m["test_timeout_s"], args=args)
+    if target == "tests":
+        failing = [{"id": t["id"], "message": t.get("message", "")[:600], "crash": t.get("crash")}
+                   for t in r["tests"] if t["outcome"] not in ("passed", "skipped")]
+        _set_state(slug, last_run={"at": time.time(), "what": " ".join(args) or "all tests",
+                                   "passed": r["summary"]["passed"], "total": len(r["tests"]),
+                                   "failing": failing[:20],
+                                   "problem": "" if r["tests"] else r["stderr"][-600:]})
+    return r
+
+
+# --- submitting: hidden tests on a clean copy -------------------------------------------------------
+
+def _files(folder: Path) -> dict[str, str]:
+    """Every visible text file under `folder` by relative path."""
+    out = {}
+    for dirpath, dirnames, filenames in os.walk(folder):
+        dirnames[:] = sorted(d for d in dirnames if not _skipped(d))
+        for name in sorted(filenames):
+            p = Path(dirpath) / name
+            if not _skipped(name) and not p.is_symlink():
+                out[p.relative_to(folder).as_posix()] = p.read_text(encoding="utf-8", errors="replace")
+    return out
+
+
+def changes(slug: str) -> str:
+    """The learner's work as one unified diff against the starter."""
+    old, new = _files(starter_dir(slug)), _files(exercise_dir(slug))
+    parts = []
+    for rel in sorted(old.keys() | new.keys()):
+        if old.get(rel) != new.get(rel):
+            parts += difflib.unified_diff((old.get(rel) or "").splitlines(), (new.get(rel) or "").splitlines(),
+                                          f"starter/{rel}", f"theirs/{rel}", lineterm="")
+    return "\n".join(parts)
+
+
+def _build_submission(slug: str, dest: Path, m: dict) -> None:
+    """The learner's copy with the exercise's own tests, fakes and test set-up put back, so editing
+    a test or adding a conftest.py cannot change the result."""
+    starter = starter_dir(slug)
+    shutil.copytree(exercise_dir(slug), dest, ignore=_ignore())
+
+    def ours(rel: str) -> bool:
+        return _is_protected(rel, m) or rel.rsplit("/", 1)[-1] in TEST_SETUP_FILES
+
+    for rel in _files(dest):
+        if ours(rel):
+            (dest / rel).unlink()
+    for rel in _files(starter):
+        if ours(rel):
+            (dest / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(starter / rel, dest / rel)
+
+
+def _count_tests(*folders: Path) -> int:
+    return sum(len(re.findall(r"^\s*(?:async\s+)?def test_", p.read_text(encoding="utf-8"), re.M))
+               for f in folders if f.is_dir() for p in f.rglob("test_*.py"))
+
+
+def _graded_run(slug: str) -> dict:
+    """Run the visible and hidden tests on a clean copy of the learner's work. Returns the counts,
+    the failures, and what a rubric judge needs (the diff and NOTES.md)."""
+    from . import sandbox
+
+    starter, hidden = starter_dir(slug), hidden_dir(slug) / "tests_hidden"
+    m = load_manifest(exercise_dir(slug)) if not is_shipped(slug) else load_manifest(starter)
+    _refuse_symlinks(exercise_dir(slug))
+    work = changes(slug)
+    with _run_slot(), tempfile.TemporaryDirectory(prefix="eklavya-submit-") as tmp:
+        proj = Path(tmp) / "proj"
+        _build_submission(slug, proj, m)
+        r = sandbox.run_project(proj, test_timeout=m["test_timeout_s"],
+                                overlays=((hidden, "tests_hidden"),) if hidden.is_dir() else ())
+    if not r["tests"] and "Sandbox unavailable" in r["stderr"]:
+        raise ExerciseError(r["stderr"], 503)
+    # a broken import reports one error for a whole test file: count the tests it should have had
+    total = max(len(r["tests"]), _count_tests(starter / "tests", hidden))
+    failed = [t for t in r["tests"] if t["outcome"] not in ("passed", "skipped")]
+    passed = r["summary"]["passed"] + r["summary"]["skipped"]
+    seen = {k: [t for t in r["tests"] if t["id"].startswith("tests_hidden/") == (k == "hidden")]
+            for k in ("visible", "hidden")}
+    notes = exercise_dir(slug) / "NOTES.md"
+    return {
+        "at": time.time(), "passed": passed, "total": total, "all_passed": total > 0 and passed == total,
+        "visible": [sum(t["outcome"] == "passed" for t in seen["visible"]), len(seen["visible"])],
+        "hidden": [sum(t["outcome"] == "passed" for t in seen["hidden"]), len(seen["hidden"])],
+        "failed": [{"id": t["id"], "message": (t.get("message") or "").split("\n")[0][:300],
+                    "concepts": t.get("concepts") or []} for t in failed],
+        "problem": "" if r["tests"] else r["stderr"][-600:],
+        "changes": work, "notes": notes.read_text(encoding="utf-8", errors="replace") if notes.is_file() else "",
+        "work_hash": hashlib.sha256(work.encode()).hexdigest()[:16],
+    }
+
+
+def submit(slug: str) -> dict:
+    """The learner pressed Submit. In a timed round this ends it and keeps the result, so what they
+    change afterwards does not count. Recording it as a grade is the tutor's next step (`grade`)."""
+    manifest(slug)
+    r = _graded_run(slug)
+    running = state(slug).get("round")
+    r["timed"] = bool(running)
+    summary = {k: r[k] for k in ("at", "passed", "total", "all_passed", "timed")}
+    if running:
+        r["seconds"] = round(min(r["at"], running["deadline"]) - running["started_at"], 1)
+        _set_state(slug, round=None, round_result=r, last_result=summary)
+    else:
+        _set_state(slug, last_result=summary)
+    return r
+
+
+def result_to_grade(slug: str) -> dict:
+    """What `grade` records: a finished timed round's stored result, or a fresh graded run."""
+    s = state(slug)
+    if s.get("round"):
+        if time.time() <= s["round"]["deadline"]:
+            raise ExerciseError("their timed round is still running. Let them press Submit.")
+        return submit(slug)  # time ran out with the page closed; saves have been refused since
+    r = s.get("round_result") or _graded_run(slug)
+    if r["work_hash"] == s.get("graded_hash"):
+        raise ExerciseError("this exact version of their work was already graded.")
+    return r
+
+
+def mark_graded(slug: str, r: dict) -> None:
+    _set_state(slug, round_result=None, graded_hash=r["work_hash"],
+               last_result={k: r.get(k) for k in ("at", "passed", "total", "all_passed", "timed")})
+
+
+# --- opening an exercise the tutor wrote ---------------------------------------------------------
+
+def prepare(slug: str) -> str:
+    """Prove a tutor-made exercise works, then keep its untouched starter. Raises ExerciseError with
+    what to fix. The starter must fail at least one visible test (and import cleanly); with the
+    reference solution on top, every visible and hidden test must pass; both twice, the same way."""
+    from . import sandbox
+
+    root = exercise_dir(slug)
+    if (root / ".ek" / "starter").is_dir():
+        return "already checked"
+    if not root.is_dir():
+        raise ExerciseError(f"there is no exercise folder /workspace/exercises/{slug}/.", 404)
+    m = manifest(slug)
+    _refuse_symlinks(root)
+    solution, hidden = root / ".hidden" / "solution", root / ".hidden" / "tests_hidden"
+    if not solution.is_dir():
+        raise ExerciseError("write the reference solution under .hidden/solution/ (same paths as the files it replaces).")
+    if not (root / "README.md").is_file() or not any((root / "tests").glob("test_*.py")):
+        raise ExerciseError("it needs a README.md (the brief) and visible tests in tests/test_*.py.")
+    if m["kind"] == "takehome" and not (root / ".hidden" / "rubric.md").is_file():
+        raise ExerciseError("a take-home needs .hidden/rubric.md: what a strong submission looks like.")
+    mine = root.parent
+    if sum(1 for d in mine.iterdir() if d.is_dir()) > MAX_EXERCISES:
+        raise ExerciseError(f"they already have {MAX_EXERCISES} exercises; ask them to delete one in Labs.")
+    sizes = [p.stat().st_size for p in root.rglob("*") if p.is_file()]
+    if len(sizes) > MAX_FILES or sum(sizes) > MAX_TOTAL_BYTES:
+        raise ExerciseError(f"it is too big (at most {MAX_FILES} files and 3 MB).")
+
+    def outcomes(overlays):
+        r = sandbox.run_project(root, test_timeout=m["test_timeout_s"], overlays=overlays)
+        if not r["tests"]:
+            raise ExerciseError("no test ran: " + (r["stderr"] or r["stdout"])[-600:])
+        return {t["id"]: t for t in r["tests"]}
+
+    def lines(tests):
+        return "; ".join(f"{t['id']}: {(t.get('message') or t['outcome']).splitlines()[0][:200]}" for t in tests[:5])
+
+    def same(a, b):
+        return {k: t["outcome"] for k, t in a.items()} == {k: t["outcome"] for k, t in b.items()}
+
+    solved = ((solution, ""),) + (((hidden, "tests_hidden"),) if hidden.is_dir() else ())
+    with _run_slot():
+        starter = outcomes(())
+        broken = [t for t in starter.values() if "::" not in t["id"]]
+        if broken:
+            raise ExerciseError("the starter must import cleanly so its tests can run: " + lines(broken))
+        if all(t["outcome"] == "passed" for t in starter.values()):
+            raise ExerciseError("the starter already passes every visible test, so there is nothing to do.")
+        good = outcomes(solved)
+        bad = [t for t in good.values() if t["outcome"] != "passed"]
+        if bad:
+            raise ExerciseError("your reference solution fails: " + lines(bad))
+        if not same(starter, outcomes(())) or not same(good, outcomes(solved)):
+            raise ExerciseError("the tests gave different results on two runs. Remove real time, real threads "
+                                "racing and randomness (use fakes with a fixed clock and seed).")
+    shutil.copytree(root, root / ".ek" / "starter", ignore=_ignore())
+    failing = sum(t["outcome"] != "passed" for t in starter.values())
+    return f"the starter fails {failing} of {len(starter)} visible tests; the reference passes all {len(good)}"
