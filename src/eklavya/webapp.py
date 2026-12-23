@@ -640,6 +640,26 @@ def create_app():
         return StreamingResponse(_events(agent, config, thread, inputs),
                                  media_type="application/x-ndjson")
 
+    @app.post("/api/session/close")
+    async def session_close(request: Request):
+        """Close the study session on purpose and return the wrap-up for the card (see
+        session_close). The note for next time is written in the background: poll
+        /api/session/{id}/next."""
+        from . import session_close as sc
+
+        body = await request.json()
+        thread_id = str(body.get("thread") or "") or None
+        if thread_id:
+            _require_owner(thread_id)
+        return sc.close_session(thread_id)
+
+    @app.get("/api/session/{session_id}/next")
+    def session_next(session_id: int):
+        from . import session_close as sc
+
+        note = sc.next_time_note(session_id)
+        return {"ready": note is not None, "note": note or ""}
+
     @app.post("/api/deck/result")
     async def deck_result(request: Request):
         """A flashcard or quiz answer from inside a tutor-made deck (the artifact kit posts it to
@@ -2810,6 +2830,33 @@ body.reduce-motion .atl-glow{animation:none}
 #achtoast .tinfo .tn{font-family:var(--f-display);font-weight:800;font-size:18px;color:#fff6df;text-shadow:0 1px 3px rgba(0,0,0,.6)}
 #achtoast .tinfo .td{font-family:var(--f-body);font-size:14px;color:var(--parch)}
 /* level-up ceremony (template §5) — gold bloom + spinning chakra rays + twin diyas */
+#wrapcard{position:fixed;inset:0;z-index:101;display:none;place-items:center;padding:18px;
+ background:radial-gradient(circle at 50% 40%,rgba(30,24,14,.95),rgba(6,4,10,.985) 72%);backdrop-filter:blur(4px)}
+#wrapcard.on{display:grid;animation:fadein .4s ease}
+.wrapbox{position:relative;width:min(640px,100%);max-height:calc(100vh - 36px);overflow:auto;border-radius:8px;
+ background:radial-gradient(120% 60% at 50% 0%,rgba(231,182,75,.10),transparent 60%),linear-gradient(180deg,#141a2e,#0b1022);
+ border:1px solid var(--gold);box-shadow:0 26px 70px -18px rgba(0,0,0,.9);padding:30px 32px 24px}
+.wrapbox .we{font-family:var(--f-mono);font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--peacock-bright)}
+.wrapbox h2{font-family:var(--f-display);font-weight:700;font-size:clamp(26px,5vw,36px);margin:8px 0 2px;color:var(--gold-bright)}
+.wrapbox .wdeva{font-family:var(--f-deva);color:var(--parch);font-size:17px}
+.wrapbox .wstats{color:var(--parch-dim);font-size:14px;margin:6px 0 4px}
+.wrapbox .wsec{margin-top:20px}
+.wrapbox .wsec h3{font-family:var(--f-title);font-size:15px;font-weight:400;color:var(--gold);margin:0 0 8px}
+.wrapbox ul{list-style:none;margin:0;padding:0}
+.wrapbox li{display:flex;justify-content:space-between;gap:14px;padding:7px 0;border-top:1px solid var(--line-soft);
+ color:var(--parch);font-size:15px;opacity:0;animation:wrapin .5s cubic-bezier(.22,1,.36,1) forwards}
+.wrapbox li .d{flex:0 0 auto;color:var(--peacock-bright);font-family:var(--f-mono);font-size:12.5px}
+.wrapbox .ok li::before{content:"✓";color:var(--forest-lit);margin-right:10px}
+.wrapbox .ok li{justify-content:flex-start}
+.wrapbox .again li{justify-content:flex-start}.wrapbox .again li::before{content:"↻";color:var(--clay);margin-right:10px}
+.wrapbox .wnext{color:var(--parch);font-size:15.5px;line-height:1.6;border:1px solid var(--line-gold);border-radius:6px;
+ padding:12px 14px;background:rgba(231,182,75,.05)}
+.wrapbox .wnext.pending{color:var(--parch-mute);font-style:italic}
+.wrapbox .wfoot{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:22px;flex-wrap:wrap}
+.wrapbox .wfoot small{color:var(--parch-mute);font-size:12.5px}
+.wrapbox button{font-family:var(--f-title);background:#1c160d;color:var(--gold-bright);border:1px solid var(--gold-deep);
+ border-radius:4px;padding:9px 22px;cursor:pointer;font-weight:600}
+@keyframes wrapin{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 #ceremony{position:fixed;inset:0;z-index:101;display:none;place-items:center;
  background:radial-gradient(circle at 50% 45%,rgba(30,24,14,.96),rgba(6,4,10,.985) 72%);backdrop-filter:blur(4px)}
 #ceremony.on{display:grid;animation:fadein .5s ease}
@@ -3492,6 +3539,17 @@ body.reduce-motion .atl-glow{animation:none}
 </div></div>
 <div id="achtoast"><span class="badge"><svg width="46" height="46" viewBox="0 0 52 52" fill="none"><path d="M26 3 L48 15 V37 L26 49 L4 37 V15 Z" fill="#231d18" stroke="#e7b64b" stroke-width="1.5"/><path d="M26 9 L43 18 V34 L26 43 L9 34 V18 Z" fill="none" stroke="#f7d98a" stroke-width="1" opacity=".6"/><path d="M26 16 v14 M22 30 h8 M26 16 c-3 2 -3 6 0 8 c3 -2 3 -6 0 -8" stroke="#f7d98a" stroke-width="1.6" fill="none"/><circle cx="26" cy="24" r="2" fill="#d63b2a"/></svg></span><div class="tinfo"><div class="te">◆ Achievement unlocked</div><div class="tn" id="achname">—</div><div class="td" id="achdesc">—</div></div></div>
 
+<div id="wrapcard" role="dialog" aria-modal="true" aria-labelledby="wraptitle"><div class="wrapbox">
+  <div class="we">◆ Session complete</div>
+  <h2 id="wraptitle">Well practised</h2>
+  <div class="wdeva">सत्र सम्पन्न · the session is complete</div>
+  <div class="wstats" id="wrapstats"></div>
+  <div class="wsec" id="wrapok"><h3>Cleared</h3><ul class="ok"></ul></div>
+  <div class="wsec" id="wrapagain"><h3>To revisit</h3><ul class="again"></ul></div>
+  <div class="wsec" id="wrapback"><h3>Comes back</h3><ul></ul></div>
+  <div class="wsec"><h3>Next time</h3><div class="wnext pending" id="wrapnext">Writing the note for next time…</div></div>
+  <div class="wfoot"><small id="wraptx"></small><button type="button" onclick="dismissWrap()">Continue</button></div>
+</div></div>
 <div id="ceremony"><div class="cerbox">
   <svg class="rays" viewBox="0 0 200 200" fill="none"><g id="ceremonyrays" stroke="#f7d98a" stroke-width=".7"></g></svg>
   <div class="ccontent bloom">
@@ -5281,7 +5339,7 @@ function renderMd(text){
   typesetMath(tmp);  // render any LaTeX before returning the HTML
   // [[show:editor]] etc. → a "Show me" button that highlights that part of the screen (outside code only)
   return tmp.innerHTML.split(/(<code[\s\S]*?<\/code>)/).map((part,i)=> i%2 ? part :
-    part.replace(/\[\[show:([a-z]+)\]\]/g,(m,k)=> SHOW_ME[k]
+    part.replace(/\[\[end:session\]\]/g,'').replace(/\[\[show:([a-z]+)\]\]/g,(m,k)=> SHOW_ME[k]
       ? "<button type='button' class='showme' onclick=\"showMe('"+k+"')\">☞ Show me: "+SHOW_ME[k][1]+"</button>" : '')).join('');
 }
 // Parts of the screen the tutor can point at with [[show:name]]: [selector, label, what it is for].
@@ -5482,6 +5540,7 @@ async function stream(text, code){
   } else { ui.m.style.display=''; finalizeMsg(ui); maybeSelfcheck(ui); nudgeEditor(ui.buf); }
   refreshHud(); recheckFirstRun(); refreshWho();
   pingCanvas();  // if the guru saved a new artifact this turn, surface it in the Canvas
+  if(_closeAfterTurn || /\[\[end:session\]\]/.test(ui.buf||'')){ _closeAfterTurn=false; closeSession(); }
   if(queued){ const q=queued; queued=null;                     // a message typed mid-stream
     turns.push(q); attachEdit(q); renderTurnCtl(); stream(q.text); }
   else if(queuedSubmit){ queuedSubmit=false; submitCode(); }   // a code submit clicked mid-stream
@@ -6140,9 +6199,47 @@ document.addEventListener('click', function(e){ const m=document.getElementById(
 function endSession(){
   if(streaming){ return; }
   clearWelcome();
+  _closeAfterTurn=true;   // when this reply ends, the session is closed and the wrap-up card shows
   stream("I'm done for today. Please wrap up the session: summarize what we covered and what I "
     +"learned, note where I struggled, save my progress and a hook for next time, then sign off warmly.");
 }
+// Closing a session on purpose: the End session button, or the tutor ending its reply with
+// [[end:session]] after the learner said they are done. The server stamps the end, saves the chat
+// as a file the tutor can read later, and starts writing the note for next time.
+let _closeAfterTurn=false;
+function closeSession(){
+  fetch('/api/session/close',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({thread})})
+    .then(r=>r.json()).then(showWrap).catch(()=>{});
+}
+function showWrap(d){
+  const card=document.getElementById('wrapcard');
+  const fill=(id,items,fmt)=>{ const box=document.getElementById(id); const ul=box.querySelector('ul');
+    ul.innerHTML=items.map((x,i)=>"<li style='animation-delay:"+(0.08*i+0.2).toFixed(2)+"s'>"+fmt(x)+"</li>").join('');
+    box.hidden=!items.length; };
+  fill('wrapok', d.cleared||[], x=>esc(x));
+  fill('wrapagain', d.revisit||[], x=>esc(x));
+  fill('wrapback', d.comes_back||[], x=>"<span>"+esc(x.concept)+"</span><span class='d'>"+esc(_wrapDate(x.due))+"</span>");
+  const n=(d.cleared||[]).length;
+  document.getElementById('wraptitle').textContent = n ? (n===1?'One idea cleared':n+' ideas cleared') : 'Session complete';
+  document.getElementById('wrapstats').textContent = [d.minutes?d.minutes+' minutes':'', d.xp?'+'+d.xp+' XP':''].filter(Boolean).join(' · ');
+  document.getElementById('wraptx').textContent = d.transcript ? 'The chat is saved for next time.' : '';
+  const nx=document.getElementById('wrapnext'); nx.classList.add('pending'); nx.textContent='Writing the note for next time…';
+  card.classList.add('on'); card.querySelector('.wrapbox').scrollTop=0; card.querySelector('button').focus({preventScroll:true});
+  refreshHud();
+  if(d.session) _pollNext(d.session, 0);
+}
+function _wrapDate(iso){ if(!iso) return ''; const t=new Date(iso+'T00:00:00'); const days=Math.round((t-new Date(new Date().toDateString()))/864e5);
+  if(days<=0) return 'today'; if(days===1) return 'tomorrow';
+  return t.toLocaleDateString(undefined,{day:'numeric',month:'short'}); }
+function _pollNext(sid, n){
+  fetch('/api/session/'+sid+'/next').then(r=>r.json()).then(j=>{
+    const nx=document.getElementById('wrapnext');
+    if(j.ready){ nx.classList.remove('pending'); nx.textContent=j.note||'Pick up from your Path or your reviews.'; return; }
+    if(n<40 && document.getElementById('wrapcard').classList.contains('on')) setTimeout(()=>_pollNext(sid,n+1),3000);
+    else { nx.textContent='The note for next time is still being written; your next session will start from it.'; }
+  }).catch(()=>{});
+}
+function dismissWrap(){ document.getElementById('wrapcard').classList.remove('on'); }
 refreshHud();
 fetch('/api/config').then(r=>r.json()).then(c=>{
   setWho(c);
