@@ -1,0 +1,32 @@
+{
+  "slug": "meeting-rooms",
+  "title": "Which room is used most?",
+  "kind": "dsa",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/rooms/plan.py",
+  "open_files": [
+    "README.md",
+    "src/rooms/plan.py",
+    "tests/test_plan.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: trees, BSTs, heaps",
+    "Big-O notation and complexity analysis"
+  ],
+  "hints": [
+    "You need two different \"next\" questions answered quickly. One heap each.",
+    "A meeting that had to wait keeps its length, not its end."
+  ],
+  "reported_at": [
+    "Google"
+  ],
+  "source": "Meeting Rooms III variants are reported in Google ML loops (candidates, 2026): https://leetcode.com/discuss/post/7631077"
+}

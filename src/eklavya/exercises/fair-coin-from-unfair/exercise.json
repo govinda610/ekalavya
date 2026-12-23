@@ -1,0 +1,33 @@
+{
+  "slug": "fair-coin-from-unfair",
+  "title": "Fair numbers from an unfair coin",
+  "kind": "dsa",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/chance/coins.py",
+  "open_files": [
+    "README.md",
+    "src/chance/coins.py",
+    "tests/test_coins.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "E4 The discrete family: Bernoulli, binomial, geometric, negative binomial, hypergeometric, Poisson",
+    "E2 Conditional probability, Bayes' rule, independence, and total probability"
+  ],
+  "hints": [
+    "Toss twice. Which two results are equally likely, whatever p is?",
+    "For a number below n: draw enough bits, and what if the result is too large?"
+  ],
+  "reported_at": [
+    "Anthropic",
+    "Google DeepMind"
+  ],
+  "source": "Simulating a fair coin from an unfair one is a reported Anthropic question (Dec 2026): https://www.reddit.com/r/DarkInterview/comments/1ycwcmp/ ; coding with a probability twist is reported at DeepMind"
+}

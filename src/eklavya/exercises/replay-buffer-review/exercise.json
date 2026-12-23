@@ -1,0 +1,32 @@
+{
+  "slug": "replay-buffer-review",
+  "title": "Review this replay buffer",
+  "kind": "debug",
+  "difficulty": 4,
+  "time_limit_min": 40,
+  "entry": "src/replay/buffer.py",
+  "open_files": [
+    "README.md",
+    "src/replay/buffer.py",
+    "tests/test_buffer.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Deep Q-networks: replay buffers and target networks",
+    "Mutability, references, identity (is vs ==)"
+  ],
+  "hints": [
+    "Read the class once and say aloud which line you trust least. Then test that suspicion.",
+    "Two names can point at one list. Where could that happen here?"
+  ],
+  "reported_at": [
+    "Mistral"
+  ],
+  "source": "Code review of a replay buffer with eight planted bugs: reported Mistral round (candidate, Sep 2026): https://www.reddit.com/r/OfferEngineering/comments/1wequa3/"
+}

@@ -1,0 +1,34 @@
+{
+  "slug": "maze-with-an-assistant",
+  "title": "The maze repo: fix it, extend it, speed it up",
+  "kind": "debug",
+  "difficulty": 3,
+  "time_limit_min": 60,
+  "entry": "src/maze/solver.py",
+  "open_files": [
+    "README.md",
+    "src/maze/solver.py",
+    "src/maze/grid.py",
+    "tests/test_1_fix.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: recursion, backtracking, intro to graphs & BFS/DFS",
+    "Big-O notation and complexity analysis"
+  ],
+  "hints": [
+    "Fix the smallest file first. A solver cannot be right on top of a wrong grid.",
+    "With keys, being in the same cell twice can be useful. What else belongs to \"where you are\"?"
+  ],
+  "reported_at": [
+    "Meta",
+    "LinkedIn"
+  ],
+  "source": "Meta's AI-enabled coding round: a multi-file project with failing tests, then a solver to extend and optimise; a maze is a reported example (2026): https://www.hellointerview.com/blog/meta-ai-enabled-coding"
+}

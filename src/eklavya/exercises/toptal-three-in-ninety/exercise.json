@@ -1,0 +1,35 @@
+{
+  "slug": "toptal-three-in-ninety",
+  "title": "Three tasks in 90 minutes",
+  "kind": "dsa",
+  "difficulty": 3,
+  "time_limit_min": 90,
+  "entry": "src/screen/anagrams.py",
+  "open_files": [
+    "README.md",
+    "src/screen/anagrams.py",
+    "src/screen/report.py",
+    "src/screen/billing.py",
+    "tests/test_1_anagrams.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Core DS&A: arrays, hashmaps, two-pointers, sliding window",
+    "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+    "String manipulation, slicing, and off-by-one precision"
+  ],
+  "hints": [
+    "Take the tasks in order of how sure you are, not in the order given.",
+    "For the SQL: first the monthly totals, then compare each row with others of the same month."
+  ],
+  "reported_at": [
+    "Toptal"
+  ],
+  "source": "Toptal's timed screen: three tasks in 90 minutes, with a string task, a SQL query and existing Python to debug (reports, Oct to Dec 2026): https://prachub.com/interview-experiences/toptal-data-scientist-interview-with-codility-and-model-building-rounds-33131"
+}

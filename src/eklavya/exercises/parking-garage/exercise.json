@@ -1,0 +1,33 @@
+{
+  "slug": "parking-garage",
+  "title": "Design a parking garage",
+  "kind": "implementation",
+  "difficulty": 2,
+  "time_limit_min": 45,
+  "entry": "src/garage/garage.py",
+  "open_files": [
+    "README.md",
+    "src/garage/garage.py",
+    "src/garage/fees.py",
+    "tests/test_1_parking.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "OOP: inheritance, dunder methods, polymorphism, dataclasses",
+    "Python OOP: dunder methods, property, dataclasses, ABCs, MRO, composition vs inheritance"
+  ],
+  "hints": [
+    "Which part is most likely to change next month? Give it its own small class.",
+    "If you are about to write `if kind == \"car\"` a second time, stop."
+  ],
+  "reported_at": [
+    "Microsoft"
+  ],
+  "source": "Low-level design rounds such as a parking lot are reported at Microsoft in India (candidates, Jan to Feb 2026): https://leetcode.com/discuss/post/7535873/"
+}

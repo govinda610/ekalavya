@@ -1,0 +1,33 @@
+{
+  "slug": "bpe-tokenizer",
+  "title": "A tokenizer that learns its own words",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/bpe/tokenizer.py",
+  "open_files": [
+    "README.md",
+    "src/bpe/tokenizer.py",
+    "tests/test_1_train.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Subword tokenization: BPE, WordPiece, SentencePiece",
+    "I4.1 A BPE tokeniser and a transformer from scratch"
+  ],
+  "hints": [
+    "Do one merge by hand on \"aaabdaaabac\" first. How often does \"aa\" occur in \"aaa\"?",
+    "When encoding, the merges must be tried in a certain order. Which, and why?"
+  ],
+  "reported_at": [
+    "Glean",
+    "Anthropic"
+  ],
+  "source": "BPE tokenizer is a reported Glean phone-screen task: https://www.techprep.app/blog/glean-interview-process ; tokenising with longest-match shortcuts is reported at Anthropic"
+}

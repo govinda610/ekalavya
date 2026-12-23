@@ -1,0 +1,32 @@
+{
+  "slug": "memory-allocator",
+  "title": "malloc and free",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 75,
+  "entry": "src/heap/allocator.py",
+  "open_files": [
+    "README.md",
+    "src/heap/allocator.py",
+    "tests/test_allocator.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Systems programming in C: pointers, memory model, malloc/free, syscalls, undefined behavior",
+    "DS&A: linked lists, stacks, queues"
+  ],
+  "hints": [
+    "Free only gets an address. Where can the size be written down so that free finds it?",
+    "When a block is freed, there are two neighbours to look at."
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Memory allocator / malloc is a reported OpenAI coding task (candidates, Oct to Nov 2026): https://www.reddit.com/r/Hack2Hire/comments/1y9i7yd/"
+}

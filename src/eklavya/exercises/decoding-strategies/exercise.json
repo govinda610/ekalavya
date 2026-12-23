@@ -1,0 +1,34 @@
+{
+  "slug": "decoding-strategies",
+  "title": "Greedy, top-k, top-p",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/decoding/sample.py",
+  "open_files": [
+    "README.md",
+    "src/decoding/sample.py",
+    "tests/test_1_greedy.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Decoding: greedy, temperature, top-k and top-p sampling"
+  ],
+  "hints": [
+    "Filter the logits by setting the unwanted ones to minus infinity. Then one softmax does the rest.",
+    "For top-p, is the token that crosses the limit in or out? Read rule 4 again."
+  ],
+  "reported_at": [
+    "Cohere"
+  ],
+  "needs": [
+    "numpy"
+  ],
+  "source": "Greedy, top-k and top-p on a random GPT class: reported Cohere MLE round (Sep 2026): https://www.chillinterview.com/experiences/652fed56-7fc1-4be8-9ba4-4caacd24587d"
+}

@@ -1,0 +1,3 @@
+TOP_CUSTOMERS = """
+SELECT 1
+"""

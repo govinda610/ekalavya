@@ -1,0 +1,33 @@
+{
+  "slug": "concurrent-web-crawler",
+  "title": "A crawler that is quick and polite",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 50,
+  "entry": "src/crawler/crawl.py",
+  "open_files": [
+    "README.md",
+    "src/crawler/crawl.py",
+    "tests/test_crawl.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Python concurrency: GIL mechanics, threading, multiprocessing, asyncio event loop, concurrent.futures",
+    "DS&A: recursion, backtracking, intro to graphs & BFS/DFS"
+  ],
+  "hints": [
+    "Write the single-threaded version first and keep it. Which lines touch shared data?",
+    "Mark a page as seen when you plan the visit, not when you make it.",
+    "Pages are found while others are loading. How do you know the work is really finished?"
+  ],
+  "reported_at": [
+    "Anthropic"
+  ],
+  "source": "Web crawler, then multithreaded, is a widely reported Anthropic question (Dec 2026): https://www.reddit.com/r/DarkInterview/comments/1ycwcmp/"
+}

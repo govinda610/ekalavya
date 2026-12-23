@@ -1,0 +1,38 @@
+{
+  "slug": "kmeans-and-logistic",
+  "title": "From a table to two models in 45 minutes",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/fromscratch/models.py",
+  "open_files": [
+    "README.md",
+    "src/fromscratch/models.py",
+    "tests/test_1_split.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Clustering: k-means, hierarchical, DBSCAN",
+    "Logistic regression and generalized linear models",
+    "Model evaluation: train/val/test, cross-validation, and data leakage",
+    "Classification metrics: precision, recall, F1, ROC-AUC, PR curves"
+  ],
+  "hints": [
+    "For all distances at once: (a - b)^2 = a^2 - 2ab + b^2, or let broadcasting make the pairs.",
+    "For logistic regression, write the loss's gradient on paper first. It is shorter than the loss."
+  ],
+  "reported_at": [
+    "Toptal",
+    "Mistral"
+  ],
+  "needs": [
+    "numpy"
+  ],
+  "source": "Toptal data-science live round (cluster, then classify, on a given table; Dec 2026): https://www.interviewquery.com/guides/toptal-data-scientist ; points to nearest centroids with tensors is reported at Mistral"
+}

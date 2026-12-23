@@ -1,0 +1,33 @@
+{
+  "slug": "llm-provider-failover",
+  "title": "When the model provider goes down",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 45,
+  "entry": "src/router/router.py",
+  "open_files": [
+    "README.md",
+    "src/router/router.py",
+    "src/router/breaker.py",
+    "tests/test_1_failover.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Inference routing, load balancing, and GPU autoscaling",
+    "Designing agent systems for reliability and scale"
+  ],
+  "hints": [
+    "Sort the errors first: whose fault is it, and does trying elsewhere help?",
+    "A breaker has three states. Draw them, with what causes each change."
+  ],
+  "reported_at": [
+    "Perplexity"
+  ],
+  "source": "LLM provider pool with failover: reported Perplexity coding round (Jul 2026): https://www.reddit.com/r/Hack2Hire/comments/1us3j19/"
+}

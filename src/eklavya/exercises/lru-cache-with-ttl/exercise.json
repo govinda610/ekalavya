@@ -1,0 +1,33 @@
+{
+  "slug": "lru-cache-with-ttl",
+  "title": "An LRU cache, then with expiry, then for threads",
+  "kind": "implementation",
+  "difficulty": 2,
+  "time_limit_min": 40,
+  "entry": "src/lru/cache.py",
+  "open_files": [
+    "README.md",
+    "src/lru/cache.py",
+    "tests/test_1_lru.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: linked lists, stacks, queues",
+    "OOP: inheritance, dunder methods, polymorphism, dataclasses"
+  ],
+  "hints": [
+    "A dictionary finds things quickly, a doubly linked list moves them quickly. You need both, or something in Python that is both.",
+    "When the cache is full, look for an expired entry before you throw out a good one. How can you find it without looking at all of them?"
+  ],
+  "reported_at": [
+    "xAI",
+    "Anthropic"
+  ],
+  "source": "LRU cache is a reported xAI and Anthropic screen (2026): https://www.techprep.app/blog/xai-interview-process"
+}

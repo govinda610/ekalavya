@@ -1,0 +1,32 @@
+{
+  "slug": "credit-balance-replay",
+  "title": "Which credits were spent?",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 50,
+  "entry": "src/credits/ledger.py",
+  "open_files": [
+    "README.md",
+    "src/credits/ledger.py",
+    "tests/test_ledger.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: trees, BSTs, heaps",
+    "Big-O notation and complexity analysis"
+  ],
+  "hints": [
+    "Events can be recorded late. Is a running total enough, or do you have to replay?",
+    "At any moment, which grant should pay first?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Cloud-credit balance replay is a reported OpenAI coding task (Nov 2026): https://www.reddit.com/r/Hack2Hire/comments/1y9i7yd/"
+}

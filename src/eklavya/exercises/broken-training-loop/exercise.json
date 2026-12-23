@@ -1,0 +1,38 @@
+{
+  "slug": "broken-training-loop",
+  "title": "The training run that will not learn",
+  "kind": "debug",
+  "difficulty": 4,
+  "time_limit_min": 45,
+  "entry": "src/trainer/loop.py",
+  "open_files": [
+    "README.md",
+    "src/trainer/loop.py",
+    "src/trainer/optim.py",
+    "tests/test_training.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Debugging training: loss not decreasing, overfitting, gradient issues, reproducibility",
+    "Optimizers for deep learning: momentum, RMSProp, Adam, AdamW",
+    "Deep learning regularization: dropout, weight decay, early stopping"
+  ],
+  "hints": [
+    "Compare one update of the optimiser with the formula in the README, by hand, for step 1 and step 2.",
+    "What is different between training and measuring? Look for everything that should be."
+  ],
+  "reported_at": [
+    "OpenAI",
+    "Scale AI"
+  ],
+  "needs": [
+    "numpy"
+  ],
+  "source": "Repairing a small model's training is a reported OpenAI ML coding theme (2026); reading unfamiliar training code for silent bugs is what candidates say is tested: https://www.reddit.com/r/MachineLearning/comments/1qe1u5f/"
+}

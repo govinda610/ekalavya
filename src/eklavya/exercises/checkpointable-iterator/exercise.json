@@ -1,0 +1,33 @@
+{
+  "slug": "checkpointable-iterator",
+  "title": "An iterator that can be saved",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/loader/stream.py",
+  "open_files": [
+    "README.md",
+    "src/loader/stream.py",
+    "tests/test_1_batches.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Iterables, iterators, generators, yield",
+    "Training at scale: checkpointing, failures and model FLOPs utilisation"
+  ],
+  "hints": [
+    "What is the smallest set of numbers from which the rest of the run can be worked out?",
+    "Do not store the shuffled order. Store what is needed to make it again."
+  ],
+  "reported_at": [
+    "xAI",
+    "OpenAI"
+  ],
+  "source": "A checkpointable iterator is a reported xAI engineer screen; iterator design is reported at OpenAI (2026): https://www.techprep.app/blog/xai-interview-process"
+}

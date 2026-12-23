@@ -1,0 +1,32 @@
+{
+  "slug": "bank-in-levels",
+  "title": "A bank, in four levels",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 90,
+  "entry": "src/bank/bank.py",
+  "open_files": [
+    "README.md",
+    "src/bank/bank.py",
+    "tests/test_level1.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "OOP: classes, instances, methods (instance/class/static)",
+    "Core data structures (list, dict, set, tuple)"
+  ],
+  "hints": [
+    "Every call has a time. What should happen first, before the call itself is handled?",
+    "Merging two accounts is easy if balances are computed from a list of dated changes."
+  ],
+  "reported_at": [
+    "Anthropic"
+  ],
+  "source": "Banking System is among the reported Anthropic online-assessment projects (Dec 2026): https://www.reddit.com/r/DarkInterview/comments/1ycwcmp/"
+}

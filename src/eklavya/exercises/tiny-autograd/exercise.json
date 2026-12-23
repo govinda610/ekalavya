@@ -1,0 +1,33 @@
+{
+  "slug": "tiny-autograd",
+  "title": "A tiny autograd engine",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 50,
+  "entry": "src/grad/value.py",
+  "open_files": [
+    "README.md",
+    "src/grad/value.py",
+    "tests/test_1_rules.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "D3.4 Build a tiny autograd engine",
+    "D2.3 The multivariable chain rule, which is backpropagation",
+    "D3.3 Forward vs reverse mode automatic differentiation"
+  ],
+  "hints": [
+    "Each result remembers its inputs and how to pass its own gradient back to them.",
+    "When one value is used twice, two gradients arrive. In which order may you visit the values so that both have arrived?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Backprop and a small autograd are listed OpenAI ML coding tasks (prep site, May 2026): https://www.interviewcoder.co/blog/openai-ml-engineer-interview"
+}

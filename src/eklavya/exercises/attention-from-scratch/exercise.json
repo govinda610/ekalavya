@@ -1,0 +1,38 @@
+{
+  "slug": "attention-from-scratch",
+  "title": "Multi-head attention from scratch",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 35,
+  "entry": "src/attn/attention.py",
+  "open_files": [
+    "README.md",
+    "src/attn/attention.py",
+    "tests/test_1_single.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Self-attention: queries, keys, values, and scaled dot-product",
+    "Multi-head attention and the full Transformer block",
+    "Attention masking: causal vs bidirectional, cross-attention"
+  ],
+  "hints": [
+    "Write the shape of every array as a comment before you write the line.",
+    "A mask is easiest to apply before the softmax. With which value?"
+  ],
+  "reported_at": [
+    "Mistral",
+    "Nvidia",
+    "OpenAI"
+  ],
+  "needs": [
+    "numpy"
+  ],
+  "source": "Batched self-attention with a causal mask, live: reported Mistral round (Glassdoor); an attention module in 30 minutes is reported at Nvidia (2026): https://www.interviewquery.com/guides/nvidia-ml-engineer"
+}
