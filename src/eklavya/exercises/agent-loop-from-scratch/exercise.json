@@ -1,0 +1,34 @@
+{
+  "slug": "agent-loop-from-scratch",
+  "title": "An agent loop without a framework",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 60,
+  "entry": "src/agentloop/agent.py",
+  "open_files": [
+    "README.md",
+    "src/agentloop/agent.py",
+    "tests/test_1_loop.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Agent fundamentals and the ReAct reason-act loop",
+    "Tool and function calling: schemas, status, timeouts, retries, idempotency",
+    "Guardrails and robustness against prompt injection"
+  ],
+  "hints": [
+    "Whatever goes wrong with a tool, the model should hear about it. What does that say about exceptions?",
+    "Which three things can stop the loop? Write them down before you write the loop."
+  ],
+  "reported_at": [
+    "Anthropic",
+    "Sarvam"
+  ],
+  "source": "Hand-written agent loop: reported Anthropic round (Oct 2026): https://deepsunai.substack.com/p/anthropic-coding-interviews ; tool calling without a framework is Sarvam's reported take-home: https://www.productbased.in/interviews/sarvam-ai"
+}

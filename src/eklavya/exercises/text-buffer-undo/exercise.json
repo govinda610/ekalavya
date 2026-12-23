@@ -1,0 +1,32 @@
+{
+  "slug": "text-buffer-undo",
+  "title": "A text buffer with undo",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/editor/buffer.py",
+  "open_files": [
+    "README.md",
+    "src/editor/buffer.py",
+    "tests/test_1_edit.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: linked lists, stacks, queues",
+    "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy"
+  ],
+  "hints": [
+    "Every edit is \"replace these characters by those\". What is the opposite of such an edit?",
+    "With several cursors, which one should you apply first so that the others stay where they were?"
+  ],
+  "reported_at": [
+    "Cursor"
+  ],
+  "source": "Text buffer with insert, delete and line lookup: reported Cursor screen theme (2026): https://www.calibrd.com/interview-prep/cursor-interview"
+}

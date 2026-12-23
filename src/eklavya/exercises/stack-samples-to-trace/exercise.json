@@ -1,0 +1,31 @@
+{
+  "slug": "stack-samples-to-trace",
+  "title": "From stack samples to a timeline",
+  "kind": "dsa",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/profiler/trace.py",
+  "open_files": [
+    "README.md",
+    "src/profiler/trace.py",
+    "tests/test_trace.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: linked lists, stacks, queues"
+  ],
+  "hints": [
+    "Compare each sample with the one before it. How much of the stack is still the same?",
+    "In which order must functions end, and in which order do they start?"
+  ],
+  "reported_at": [
+    "Anthropic"
+  ],
+  "source": "Converting stack samples to trace events is a reported Anthropic question (Dec 2026): https://www.reddit.com/r/DarkInterview/comments/1ycwcmp/"
+}

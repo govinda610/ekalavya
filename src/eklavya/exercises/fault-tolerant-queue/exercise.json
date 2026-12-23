@@ -1,0 +1,32 @@
+{
+  "slug": "fault-tolerant-queue",
+  "title": "A work queue that loses nothing",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 75,
+  "entry": "src/workqueue/queue.py",
+  "open_files": [
+    "README.md",
+    "src/workqueue/queue.py",
+    "tests/test_1_basics.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: linked lists, stacks, queues",
+    "Distributed systems: consensus (Raft), replication, CAP theorem, fault tolerance, sharding"
+  ],
+  "hints": [
+    "Write down the states of a job and every arrow between them before you write code.",
+    "A worker that was too slow comes back with an answer. How do you know it is no longer the owner?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Fault-tolerant work queue (reserve, complete, fail, dead letters, then dependencies) is a reported OpenAI coding task (Oct to Nov 2026): https://www.reddit.com/r/Hack2Hire/comments/1y9i7yd/"
+}

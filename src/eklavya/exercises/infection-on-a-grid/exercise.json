@@ -1,0 +1,31 @@
+{
+  "slug": "infection-on-a-grid",
+  "title": "An infection on a grid, in five parts",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 60,
+  "entry": "src/infection/grid.py",
+  "open_files": [
+    "README.md",
+    "src/infection/grid.py",
+    "tests/test_1_spread.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: recursion, backtracking, intro to graphs & BFS/DFS"
+  ],
+  "hints": [
+    "A day must look at yesterday's grid, never at one that is half updated.",
+    "For part 5, which simple state could tell you that nothing will ever change again?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Cellular infection spreading in five parts is a reported OpenAI coding task (2026): https://www.reddit.com/r/Hack2Hire/comments/1y9i7yd/"
+}

@@ -1,0 +1,32 @@
+{
+  "slug": "todo-dependency-engine",
+  "title": "A to-do engine in four parts",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/todo/engine.py",
+  "open_files": [
+    "README.md",
+    "src/todo/engine.py",
+    "tests/test_1_items.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "OOP: classes, instances, methods (instance/class/static)",
+    "DS&A: recursion, backtracking, intro to graphs & BFS/DFS"
+  ],
+  "hints": [
+    "Which states can be worked out from others? Store as little as possible.",
+    "A failure spreads. A retry has to undo exactly that, no more."
+  ],
+  "reported_at": [
+    "Perplexity"
+  ],
+  "source": "Four-part todo and task-dependency problem on the phone screen: reported at Perplexity (Jul 2026): https://www.reddit.com/r/Hack2Hire/comments/1us3j19/"
+}

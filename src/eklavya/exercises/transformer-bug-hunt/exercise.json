@@ -1,0 +1,36 @@
+{
+  "slug": "transformer-bug-hunt",
+  "title": "The transformer that cannot learn",
+  "kind": "debug",
+  "difficulty": 5,
+  "time_limit_min": 60,
+  "entry": "src/tinygpt/model.py",
+  "open_files": [
+    "README.md",
+    "src/tinygpt/model.py",
+    "tests/test_1_bugs.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Self-attention: queries, keys, values, and scaled dot-product",
+    "Attention masking: causal vs bidirectional, cross-attention",
+    "KV cache, prompt caching, and continuous batching"
+  ],
+  "hints": [
+    "Check one property at a time: do the attention weights of a row add up to 1? Can token 2 see token 3?",
+    "For the cache: a new token's query needs the keys and values of every earlier token. Which of them have you computed already?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "needs": [
+    "numpy"
+  ],
+  "source": "Debug a small transformer with planted bugs, then add a KV cache: reported OpenAI ML coding round (candidates, Sep to Oct 2026): https://trueinterview.io/interviews/openai-machine-learning-engineer-coding-interview-debug-a-transformer-a02ecb1c"
+}

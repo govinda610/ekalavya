@@ -1,0 +1,32 @@
+{
+  "slug": "two-in-forty",
+  "title": "Two problems in forty minutes",
+  "kind": "dsa",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/pair/problems.py",
+  "open_files": [
+    "README.md",
+    "src/pair/problems.py",
+    "tests/test_1_diameter.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "DS&A: trees, BSTs, heaps",
+    "DS&A: dynamic programming patterns"
+  ],
+  "hints": [
+    "Read the first problem twice. It is not quite the one you know.",
+    "For the second: what does a bracket position need to know about the last position that cannot be part of an answer?"
+  ],
+  "reported_at": [
+    "Meta"
+  ],
+  "source": "A Meta loop (candidate, Feb 2026) had a tree-diameter variant that counts nodes, then longest valid parentheses: https://www.reddit.com/r/leetcode/comments/1r37w7q/meta_ml_research_scientist_interview_experience/"
+}

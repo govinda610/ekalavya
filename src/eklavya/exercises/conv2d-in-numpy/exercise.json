@@ -1,0 +1,36 @@
+{
+  "slug": "conv2d-in-numpy",
+  "title": "Convolution, with loops and without",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/conv/conv2d.py",
+  "open_files": [
+    "README.md",
+    "src/conv/conv2d.py",
+    "tests/test_1_loops.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Convolutional neural networks: filters, pooling, architectures",
+    "Data science staples: NumPy (arrays, vectorized ops, broadcasting)"
+  ],
+  "hints": [
+    "Work out the output size on paper for a 5 wide image, a 3 wide filter, padding 1 and stride 2.",
+    "np.lib.stride_tricks.sliding_window_view gives every window at once. What is left is one einsum."
+  ],
+  "reported_at": [
+    "Meta",
+    "Nvidia"
+  ],
+  "needs": [
+    "numpy"
+  ],
+  "source": "Implement 2D convolution from scratch: reported Meta ML round (candidate, Feb 2026): https://www.reddit.com/r/leetcode/comments/1reuwrd/meta_ai_coding_interview/ ; also reported at Nvidia"
+}

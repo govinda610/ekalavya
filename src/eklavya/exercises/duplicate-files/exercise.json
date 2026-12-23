@@ -1,0 +1,32 @@
+{
+  "slug": "duplicate-files",
+  "title": "Find the duplicate files",
+  "kind": "implementation",
+  "difficulty": 2,
+  "time_limit_min": 40,
+  "entry": "src/dedupe/find.py",
+  "open_files": [
+    "README.md",
+    "src/dedupe/find.py",
+    "tests/test_find.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Core DS&A: arrays, hashmaps, two-pointers, sliding window",
+    "Big-O notation and complexity analysis"
+  ],
+  "hints": [
+    "What is the cheapest thing that already proves two files are different?",
+    "Reading a whole 10 GB file to learn that its first bytes differ is a waste."
+  ],
+  "reported_at": [
+    "Anthropic"
+  ],
+  "source": "Duplicate files is a reported Anthropic screen (candidate, Aug 2026): https://www.reddit.com/r/OfferEngineering/comments/1vd53g7/"
+}
