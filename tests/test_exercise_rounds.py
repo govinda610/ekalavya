@@ -127,6 +127,13 @@ def test_unknown_names_list_the_labs_and_bad_names_are_safe(home):
         assert out.startswith("not opened") and LAB in out, out
 
 
+def test_a_lab_whose_library_is_missing_says_so(home):
+    root = _write(home, "sums")
+    m = json.loads((root / "exercise.json").read_text())
+    (root / "exercise.json").write_text(json.dumps({**m, "needs": ["no_such_library"]}))
+    assert "no_such_library" in tools.open_exercise("sums")
+
+
 # --- what the learner may see -----------------------------------------------------------------
 
 def test_hints_and_the_manifest_stay_out_of_the_file_list(home):
@@ -165,11 +172,14 @@ def test_rename_and_delete_only_their_own_files(home):
     exercises.write_file(LAB, "scratch.py", "x = 1\n")
     exercises.rename_file(LAB, "scratch.py", "notes/try.py")
     assert exercises.read_file(LAB, "notes/try.py")["text"] == "x = 1\n"
-    for rel, to in (("tests/test_agent.py", "gone.py"), (AGENT, "tests/x.py"), (AGENT, "../x.py"),
+    for rel, to in (("tests/test_agent.py", "gone.py"), (AGENT, "tests/test_agent.py"), (AGENT, "../x.py"),
                     ("notes/try.py", AGENT), ("notes/try.py", "try.sh"), ("README.md", "R.md")):
         with pytest.raises(ExerciseError):
             exercises.rename_file(LAB, rel, to)
     exercises.delete_file(LAB, "notes/try.py")
+    exercises.write_file(LAB, "tests/test_mine.py", "")  # their own test, although tests/ is protected
+    assert not next(f for f in exercises.tree(LAB) if f["path"] == "tests/test_mine.py")["protected"]
+    exercises.delete_file(LAB, "tests/test_mine.py")
     for rel in ("notes/try.py", "tests/test_agent.py", "README.md", ".ek/state.json"):
         with pytest.raises(ExerciseError):
             exercises.delete_file(LAB, rel)

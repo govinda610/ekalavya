@@ -10,7 +10,7 @@
   "protected": ["tests/", "fakes/", "conftest.py", "pytest.ini"],
   "hidden_tests": true,
   "test_timeout_s": 5,
-  "concepts": ["Caching", "Race conditions"],
+  "concepts": ["Python concurrency: GIL mechanics, threading, multiprocessing, asyncio event loop, concurrent.futures", "DS&A: linked lists, stacks, queues"],
   "hints": ["Between the cache miss and storing the vector, what else can happen?",
             "How could get() tell that the document changed while it was embedding?"]
 }

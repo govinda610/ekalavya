@@ -10,7 +10,7 @@
   "protected": ["tests/", "fakes/", "conftest.py", "pytest.ini"],
   "hidden_tests": true,
   "test_timeout_s": 5,
-  "concepts": ["Idempotency", "Retries and timeouts"],
+  "concepts": ["Tool and function calling: schemas, status, timeouts, retries, idempotency"],
   "hints": ["When the provider times out, do you know whether the money moved?",
             "What should identify one charge: one attempt, or one order?"]
 }

@@ -1,3 +1,5 @@
+import pytest
+
 from embcache.cache import EmbeddingCache
 from embcache.store import DocumentStore
 from fakes.embedder import FakeEmbedder
@@ -23,6 +25,7 @@ def test_full_cache_drops_the_oldest_entry():
     assert model.calls == ["alpha", "beta", "gamma", "alpha"]
 
 
+@pytest.mark.concept("DS&A: linked lists, stacks, queues")
 def test_reading_an_entry_keeps_it_in_the_cache():
     cache, _, model = make({"a": "alpha", "b": "beta", "c": "gamma"}, capacity=2)
     cache.get("a"); cache.get("b")

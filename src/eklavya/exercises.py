@@ -149,6 +149,16 @@ def _is_protected(rel: str, m: dict) -> bool:
                for p in m["protected"])
 
 
+def _given(slug: str, rel: str, m: dict) -> bool:
+    """A test, fake or set-up file that came with the exercise (not one the learner added there)."""
+    if not _is_protected(rel, m):
+        return False
+    try:
+        return (starter_dir(slug) / rel).is_file()
+    except ExerciseError:
+        return True  # not opened yet: the tutor is still writing it
+
+
 def tree(slug: str) -> list[dict]:
     """Every visible file of the exercise: path, size, mtime_ns, protected, readonly."""
     root = exercise_dir(slug)
@@ -163,7 +173,7 @@ def tree(slug: str) -> list[dict]:
                 continue
             st = p.stat()
             files.append({"path": rel, "size": st.st_size, "mtime_ns": str(st.st_mtime_ns),
-                          "protected": _is_protected(rel, m), "readonly": rel in READONLY})
+                          "protected": _given(slug, rel, m), "readonly": rel in READONLY})
     return files
 
 
@@ -218,7 +228,7 @@ def delete_file(slug: str, rel: str) -> None:
     _refuse_after_deadline(slug)
     if not p.is_file():
         raise ExerciseError("There is no such file.", 404)
-    if rel in READONLY or _is_protected(rel, manifest(slug)):
+    if rel in READONLY or _given(slug, rel, manifest(slug)):
         raise ExerciseError("This file is part of the exercise, so it cannot be deleted.", 403)
     p.unlink()
 
@@ -229,7 +239,7 @@ def rename_file(slug: str, rel: str, to: str) -> dict:
     _refuse_after_deadline(slug)
     if not src.is_file():
         raise ExerciseError("There is no such file.", 404)
-    if any(r in READONLY or _is_protected(r, m) for r in (rel, to)):
+    if any(r in READONLY or _given(slug, r, m) for r in (rel, to)):
         raise ExerciseError("This file is part of the exercise, so it cannot be renamed.", 403)
     if dest.suffix.lower() not in WRITABLE_EXT:
         raise ExerciseError("Use a text file ending, such as .py, .md or .json.", 415)
