@@ -277,3 +277,13 @@ def test_html_title_entities_are_decoded():
 
     assert _title_from("<title>Negation &amp; MI</title>", "html", "x.html") == "Negation & MI"
     assert _title_from("<h1>A &lt; B</h1>", "html", "x.html") == "A < B"
+
+
+def test_imported_artifacts_are_capped_at_2mb():
+    from starlette.testclient import TestClient
+
+    from eklavya.webapp import create_app
+
+    c = TestClient(create_app())
+    assert c.post("/api/artifacts", json={"title": "Mine", "kind": "html", "content": "<h1>x</h1>"}).status_code == 200
+    assert c.post("/api/artifacts", json={"title": "Big", "kind": "html", "content": "x" * 2_000_001}).status_code == 413

@@ -1213,9 +1213,14 @@ def create_app():
     async def artifacts_create(request: Request):
         from . import artifacts
 
+        from fastapi import HTTPException
+
         body = await request.json()
-        return artifacts.create(body.get("title", "Untitled"),
-                                body.get("kind", "markdown"), body.get("content", ""))
+        content = str(body.get("content", ""))
+        if len(content.encode("utf-8")) > 2_000_000:   # same cap as the workspace drop-folder import
+            raise HTTPException(status_code=413, detail="over 2 MB")
+        return artifacts.create(str(body.get("title") or "Untitled")[:200],
+                                body.get("kind", "markdown"), content)
 
     @app.get("/api/artifacts/{artifact_id}")
     def artifacts_get(artifact_id: int):
@@ -1952,6 +1957,11 @@ button.rewind:disabled{opacity:.4;cursor:default}
 #chooser-ov .ekch-cpill.withdrawn{color:var(--parch-mute)}
 #chooser-ov .ekch-cpast{font-family:var(--f-body);font-size:12.5px;color:var(--parch-dim);margin:8px 2px 0;letter-spacing:.02em}
 #chooser-ov .ekch-camp.past{opacity:.78;border-style:dashed}
+#chooser-ov .ekch-crow{display:flex;gap:8px;align-items:stretch}
+#chooser-ov .ekch-crow .ekch-camp{flex:1 1 auto;min-width:0}
+#chooser-ov .ekch-cclose{flex:none;font-family:var(--f-body);font-size:13px;color:var(--parch-dim);background:transparent;
+ border:1px solid var(--line-gold);border-radius:var(--r-md);padding:0 12px;min-height:44px;cursor:pointer}
+#chooser-ov .ekch-cclose:hover{color:var(--gold-bright);border-color:var(--gold)}
 #chooser-ov .ekch-cempty{font-family:var(--f-body);font-style:italic;font-size:13px;color:var(--parch-dim);line-height:1.55;padding:12px 16px;text-align:center;border:1px dashed var(--line-gold);border-radius:var(--r-md);background:rgba(6,9,20,.35);max-width:560px;margin:0 auto}
 /* NO filter/will-change on the chooser's bg layers: filter(blur/drop-shadow)+will-change on large
    animated layers made Chrome's compositor flash those layers BLACK (top god-ray row + bottom ember
@@ -2306,6 +2316,8 @@ body.reduce-motion *,body.reduce-motion *::before,body.reduce-motion *::after{an
 .lib-top{display:flex;align-items:center;gap:14px;margin-bottom:20px;flex-wrap:wrap}
 .lib-top .lt-title{font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);line-height:1.1}
 .lib-top .lt-sub{font-family:var(--f-serif);font-style:italic;font-size:15px;color:var(--parch-dim)}
+.lib-import{font-family:var(--f-body);font-size:14px;color:var(--gold-bright);background:rgba(231,182,75,.08);border:1px solid var(--line-gold);border-radius:999px;padding:8px 16px;cursor:pointer;margin-right:10px;white-space:nowrap}
+.lib-import:hover{border-color:var(--gold)}
 .lib-search{flex:1;min-width:220px;position:relative}
 .lib-search input{width:100%;background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:6px;color:var(--parch);
  padding:11px 38px 11px 14px;font-family:var(--f-body);font-size:14px;outline:none}
@@ -4218,6 +4230,25 @@ function _artPreviewText(c){
   } else { t=c.replace(/<[^>]*>/g,' ').replace(/[#*`>_]/g,''); }
   return t.replace(/\s+/g,' ').trim().slice(0,160);
 }
+// Import a file of their own (an HTML lesson, Markdown notes, an SVG, a code file) into the Library.
+const _LIB_KIND={html:'html',htm:'html',svg:'viz',md:'markdown',markdown:'markdown',txt:'markdown'};
+function libImport(){
+  const inp=document.createElement('input'); inp.type='file';
+  inp.accept='.html,.htm,.md,.markdown,.txt,.svg,.py,.js,.ts,.sql,.sh,.json,.yaml,.yml,.ipynb';
+  inp.onchange=()=>{ const f=inp.files&&inp.files[0]; if(!f) return;
+    if(f.size>2000000){ alert('That file is over 2 MB. Import something smaller.'); return; }
+    const ext=(f.name.split('.').pop()||'').toLowerCase();
+    f.text().then(content=>{
+      let title=f.name.replace(/\.[^.]+$/,'').replace(/[-_]+/g,' ');
+      const m=/<title[^>]*>([\s\S]*?)<\/title>/i.exec(content);
+      if(m&&m[1].trim()){ const t=document.createElement('textarea'); t.innerHTML=m[1].trim(); title=t.value; }
+      return fetch('/api/artifacts',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({title, kind:_LIB_KIND[ext]||'code', content})});
+    }).then(r=>{ if(!r.ok) throw new Error(); return r.json(); }).then(a=>{ loadLibrary(); if(a&&a.id) openArtifact(a.id); })
+      .catch(()=>alert('Could not import that file.'));
+  };
+  inp.click();
+}
 function loadLibrary(){
   const url='/api/artifacts?'+(_libFilter?'kind='+encodeURIComponent(_libFilter)+'&':'')+'sort='+_libSort+(_libFilter==='scene'&&_libDim?'&dimension='+_libDim:'')+(_libQuery?'&q='+encodeURIComponent(_libQuery):'');
   fetch(url).then(r=>r.json()).then(list=>{
@@ -4247,6 +4278,7 @@ function loadLibrary(){
      "<div class='lib'><div class='lib-top'>"+
      "<div><div class='lt-title'>Library</div><div class='lt-sub'>Everything you and the guru have written — grouped by "+(_libGroup==='chat'?'chat':'pillar')+", kept for revision.</div></div>"+
      "<span style='flex:1'></span>"+
+     "<button type='button' class='lib-import' onclick=\"libImport()\" title='Add your own lesson, notes, page or code (HTML, Markdown, SVG or a code file)'>Import a file</button>"+
      "<div class='lib-search'><input id='libsearch' placeholder='Search artifacts — recursion, SQL…'>"+
      "<span class='ls-ic'><svg width='16' height='16' viewBox='0 0 24 24' fill='none'><circle cx='11' cy='11' r='7' stroke='#e7b64b' stroke-width='1.8'/><line x1='16' y1='16' x2='21' y2='21' stroke='#e7b64b' stroke-width='1.8'/></svg></span></div></div>"+
      "<div class='lib-docs' id='libdocs'></div>"+
@@ -6023,7 +6055,12 @@ function loadChooserCampaigns(){
       var pill=document.createElement('span'); pill.className='ekch-cpill '+st; pill.textContent=st;
       row.appendChild(g); row.appendChild(body); row.appendChild(pill);
       row.addEventListener('click', function(){ c.archived ? reviewPastCampaign(c.file, c.role, c.company) : resumeCampaign(c.file, c.role, c.company); });
-      box.appendChild(row);
+      if(c.archived){ box.appendChild(row); return; }
+      var wrap=document.createElement('div'); wrap.className='ekch-crow';
+      var cl=document.createElement('button'); cl.type='button'; cl.className='ekch-cclose'; cl.textContent='Close…';
+      cl.title='Record how it ended and what you learned, then keep it with your past campaigns';
+      cl.addEventListener('click', function(){ closeCampaign(c.file, c.role, c.company); });
+      wrap.appendChild(row); wrap.appendChild(cl); box.appendChild(wrap);
     });
   }).catch(function(){ box.innerHTML='<div class="ekch-cempty">Could not load campaigns.</div>'; });
 }
@@ -6038,6 +6075,18 @@ function resumeCampaign(file, role, company){
   showView('practice');
 }
 
+function closeCampaign(file, role, company){
+  var msg="I want to close my interview campaign";
+  if(role&&company) msg+=" for the "+role+" role at "+company;
+  msg+=". Read /workspace/campaigns/"+file+", ask me how it ended (offer, rejected, withdrew or on hold) and what I learned, "
+    +"write its Outcome & lessons section, then archive it into /workspace/campaigns/archive/ (never delete anything), "
+    +"and ask whether to drop or update the goal it served.";
+  closeChooser();
+  document.getElementById('mode').value='campaign';
+  newSession();
+  stream(msg);
+  showView('practice');
+}
 function reviewPastCampaign(file, role, company){
   var msg="Let's look back at my past interview campaign";
   if(role&&company) msg+=" for the "+role+" role at "+company;

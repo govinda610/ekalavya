@@ -78,6 +78,20 @@ def build_server():
         return [p for p in priorities.list_priorities() if p["horizon"]]
 
     @server.tool()
+    def set_priorities(items: list[dict]) -> str:
+        """Change which tracks the learner works on now, next, later or paused, with the learner's
+        agreement. Each item: {"pillar": exact track name, "horizon": "now"|"next"|"later"|"paused"|"none",
+        "rank"?: position (0 = first), "note"?: why}. Tracks left out keep their setting; "none" removes
+        a track's priority. Read get_priorities first."""
+        from . import priorities
+
+        try:
+            n = priorities.save_priorities(items)
+        except ValueError as e:
+            return f"not saved: {e}"
+        return f"saved {n} priorit{'y' if n == 1 else 'ies'}"
+
+    @server.tool()
     def path_next(n: int = 5) -> str:
         """What is next on the learner's Path, in order, with why each item is there."""
         from . import tools
