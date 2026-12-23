@@ -298,7 +298,9 @@ def build_chat_model(provider_key: str | None = None, model: str | None = None, 
     token = provider.token()
     if not token:
         raise RuntimeError(f"{provider.label} is not configured (set {provider.token_env[0]}).")
-    if kwargs.get("max_tokens") == MAX_OUTPUT:
+    # No cap of our own, and never a library default (LangChain's Anthropic client would send
+    # 1,024, which silently cut off long replies): every call gets the provider's documented maximum.
+    if kwargs.get("max_tokens") in (None, MAX_OUTPUT):
         kwargs["max_tokens"] = provider.max_output
     if kwargs.get("max_tokens") and kwargs["max_tokens"] < provider.min_output:
         kwargs["max_tokens"] = provider.min_output

@@ -126,7 +126,7 @@ def classify_pending(max_calls: int | None = None, model=None) -> dict:
         return {"calls": 0, "classified": 0, "stopped": "no skill map yet (finish onboarding first)"}
     if model is None:
         from .fallback import build_fallback_chat_model
-        model = build_fallback_chat_model(max_tokens=16_000)  # room to think, then answer in full
+        model = build_fallback_chat_model()
     calls = classified = 0
     stopped = ""
     while max_calls is None or calls < max_calls:
