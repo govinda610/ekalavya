@@ -133,7 +133,8 @@ def test_skills_ship_read_only():
 
     config.set_current_home(Path(_TMP))
     names = sorted(p.name for p in SKILLS_DIR.iterdir() if (p / "SKILL.md").exists())
-    assert names == ["explainer-visuals", "practice-decks", "visual-design"]
+    assert names == ["add-track", "curate-resources", "daily-plan", "explainer-visuals", "interview-landscape",
+                     "practice-decks", "resume-claims", "skill-demand", "visual-design"]
     b = build_backend()
     assert "name: visual-design" in str(b.read(SKILLS_ROUTE + "visual-design/SKILL.md"))
     assert b.write(SKILLS_ROUTE + "new.md", "x").error
@@ -150,3 +151,28 @@ def test_page_loads_the_kit_into_artifacts_and_highlights_code():
     js = (kit / "kit.js").read_text()
     assert "EK.result" in js and "postMessage" in js and "data-ek-rate" in js
     assert "prefers-reduced-motion" in (kit / "kit.css").read_text()
+
+
+def test_every_skill_has_a_name_and_description_and_loads():
+    from deepagents.middleware.skills import SkillsMiddleware
+
+    from eklavya import config
+    from eklavya.workspace import SKILLS_ROUTE, build_backend
+
+    config.set_current_home(Path(_TMP))
+    m = SkillsMiddleware(backend=build_backend(), sources=[SKILLS_ROUTE])
+    meta = m.before_agent({"messages": []}, None, {})["skills_metadata"]
+    assert len(meta) == 9
+    assert all(x["description"] and len(x["description"]) < 1024 for x in meta)
+
+
+def test_following_a_single_link_puts_it_in_the_path():
+    from eklavya.db import connect as _c
+
+    out = tools.follow_source("link", "https://example.com/post", "A good post: what it teaches")
+    assert out.startswith("added")
+    conn = _c()
+    row = conn.execute("SELECT title, url FROM path_items WHERE url = 'https://example.com/post'").fetchone()
+    conn.close()
+    assert row["title"] == "A good post: what it teaches"
+    assert "already" in tools.follow_source("link", "https://example.com/post", "A good post: what it teaches")
