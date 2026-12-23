@@ -1317,6 +1317,77 @@ def create_app():
 
         return campaigns.list_campaigns()
 
+    # --- multi-file exercises (labs) ---------------------------------------
+    # Every path goes through exercises.exercise_path, inside this account's own workspace.
+    def _ex_refusal(exc) -> JSONResponse:
+        return JSONResponse({"error": str(exc), **exc.extra}, status_code=exc.status)
+
+    @app.get("/api/ex/catalog")
+    def ex_catalog() -> list:
+        from . import exercises
+
+        return exercises.list_labs()
+
+    @app.post("/api/ex/start")
+    async def ex_start(request: Request):
+        from . import exercises, ratelimit
+
+        if not ratelimit.allow("exstart:" + (_current_email() or client_ip(request)), rate=20, per=60):
+            return JSONResponse({"error": "Too many requests in a short time. Wait a moment."}, status_code=429)
+        body = await request.json()
+        try:
+            return exercises.start_lab(body.get("slug"))
+        except exercises.ExerciseError as exc:
+            return _ex_refusal(exc)
+
+    @app.get("/api/ex/tree")
+    def ex_tree(slug: str):
+        from . import exercises
+
+        try:
+            return {"manifest": exercises.manifest(slug), "files": exercises.tree(slug)}
+        except exercises.ExerciseError as exc:
+            return _ex_refusal(exc)
+
+    @app.get("/api/ex/file")
+    def ex_file(slug: str, path: str):
+        from . import exercises
+
+        try:
+            return exercises.read_file(slug, path)
+        except exercises.ExerciseError as exc:
+            return _ex_refusal(exc)
+
+    @app.put("/api/ex/file")
+    async def ex_save(request: Request):
+        from . import exercises, ratelimit
+
+        if not ratelimit.allow("exsave:" + (_current_email() or client_ip(request)), rate=240, per=60, burst=60):
+            return JSONResponse({"error": "Too many saves in a short time. Wait a moment."}, status_code=429)
+        body = await request.json()
+        if_match = request.headers.get("if-match", "").strip('"')
+        try:
+            return exercises.write_file(body.get("slug"), body.get("path"), body.get("text"),
+                                        int(if_match) if if_match.isdigit() else None)
+        except exercises.ExerciseError as exc:
+            return _ex_refusal(exc)
+
+    @app.post("/api/ex/run")
+    async def ex_run(request: Request):
+        """Run the open exercise's tests, or one of its files, in the sandbox."""
+        from starlette.concurrency import run_in_threadpool
+
+        from . import exercises, ratelimit
+
+        if not ratelimit.allow("exrun:" + (_current_email() or client_ip(request)), rate=30, per=60, burst=10):
+            return JSONResponse({"error": "Too many runs in a short time. Wait a moment."}, status_code=429)
+        body = await request.json()
+        try:
+            return await run_in_threadpool(exercises.run, body.get("slug"), body.get("target"),
+                                           body.get("path") or "")
+        except exercises.ExerciseError as exc:
+            return _ex_refusal(exc)
+
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
     # non-admins, so the surface's existence isn't disclosed). Visible in the SPA only to the
