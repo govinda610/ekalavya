@@ -1365,10 +1365,9 @@ def create_app():
         if not ratelimit.allow("exsave:" + (_current_email() or client_ip(request)), rate=240, per=60, burst=60):
             return JSONResponse({"error": "Too many saves in a short time. Wait a moment."}, status_code=429)
         body = await request.json()
-        if_match = request.headers.get("if-match", "").strip('"')
+        if_match = request.headers.get("if-match", "").strip('"') or None
         try:
-            return exercises.write_file(body.get("slug"), body.get("path"), body.get("text"),
-                                        int(if_match) if if_match.isdigit() else None)
+            return exercises.write_file(body.get("slug"), body.get("path"), body.get("text"), if_match)
         except exercises.ExerciseError as exc:
             return _ex_refusal(exc)
 
@@ -2056,6 +2055,71 @@ button.ghost.run{color:var(--peacock-bright);border-color:rgba(46,163,160,.4)}
 button.ghost.run:hover{color:var(--peacock-bright);border-color:var(--peacock)}
 button:disabled{opacity:.42;cursor:default}
 #editor{flex:1;min-height:0;min-width:0}
+/* ── Labs: multi-file exercises. The scratch editor stays the default; .col[data-ed] switches
+   the pane to the lab list ("labs") or an open lab ("lab"). ── */
+#edwrap{flex:1;min-height:0;min-width:0;display:flex;position:relative}
+#edmain{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column}
+.exbar,.exlist,.extree,.extabs,#exres{display:none}
+.col[data-ed="lab"] .exbar,.col[data-ed="lab"] .extabs{display:flex}
+.col[data-ed="lab"].treeopen .extree{display:block}
+.col[data-ed="lab"] #exres:not(.hidden){display:flex}
+.col[data-ed="lab"] #edtests,.col[data-ed="lab"] .edtoolbar .run,.col[data-ed="lab"] .edtoolbar .submit{display:none}
+.col[data-ed="labs"] .exlist{display:flex}
+.col[data-ed="labs"] #edwrap,.col[data-ed="labs"] #edtests,.col[data-ed="labs"] #exres{display:none}
+.exbar{gap:8px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.35);flex:none}
+.exbar .grow{flex:1}
+.exbar .ex-title{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.exbar button{flex:none}
+.extree{width:180px;flex:none;overflow:auto;border-right:1px solid var(--line-soft);background:rgba(6,9,20,.55);padding:6px 0;font-family:var(--f-mono);font-size:12px}
+.extree summary{list-style:none;cursor:pointer;color:var(--parch-mute);padding:5px 10px;white-space:nowrap}
+.extree summary::-webkit-details-marker{display:none}
+.extree summary::before{content:'▾';display:inline-block;width:12px;font-size:10px}
+.extree details:not([open]) > summary::before{content:'▸'}
+.extree .ext-f{display:flex;align-items:center;gap:6px;width:100%;text-align:left;background:none;border:0;color:var(--parch-dim);
+ padding:5px 10px;cursor:pointer;font:inherit;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.extree .ext-f:hover,.extree summary:hover{color:var(--gold-bright)}
+.extree .ext-f.on{color:var(--gold-bright);background:rgba(231,182,75,.08)}
+.extree .ext-f svg,.extabs svg{flex:none;opacity:.7}
+.extabs{overflow-x:auto;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.5);flex:none;scrollbar-width:thin}
+.ext-tab{display:inline-flex;align-items:center;gap:6px;padding:0 4px 0 12px;min-height:34px;font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);
+ border-right:1px solid var(--line-soft);cursor:pointer;white-space:nowrap;flex:none}
+.ext-tab:hover{color:var(--parch)}
+.ext-tab.on{color:var(--gold-bright);background:#0a1018;box-shadow:inset 0 2px 0 var(--gold)}
+.ext-tab .ext-dot{width:7px;height:7px;border-radius:50%;background:var(--gold)}
+.ext-tab .ext-x{background:none;border:0;color:var(--parch-mute);cursor:pointer;font-size:15px;line-height:1;padding:6px 7px;border-radius:4px}
+.ext-tab .ext-x:hover{color:var(--gold-bright);background:rgba(231,182,75,.1)}
+.exconflict{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 14px;background:rgba(143,35,24,.22);border-bottom:1px solid rgba(214,59,42,.45);
+ font-family:var(--f-body);font-size:14px;color:var(--parch)}
+.exconflict[hidden]{display:none}
+.exconflict span{flex:1;min-width:180px}
+.ed-test.ex-test{align-items:flex-start}
+.ex-test .et-i{margin-top:1px}
+#exres{max-height:45%}
+.ex-tb{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.ex-file{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute)}
+.ex-why{font-family:var(--f-mono);font-size:12px;line-height:1.5;color:#ff9aa9;white-space:pre-wrap;word-break:break-word}
+.ex-locs{display:flex;flex-wrap:wrap;gap:4px 14px}
+.ex-loc{font-family:var(--f-mono);font-size:12px;color:var(--peacock-bright);background:none;border:0;padding:2px 0;cursor:pointer;
+ text-decoration:underline;text-underline-offset:3px}
+.ex-loc:hover{color:var(--gold-bright)}
+.ex-detail summary,.ex-out summary{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);cursor:pointer}
+.ex-detail pre,.ex-out pre{margin:6px 0 0;padding:9px 11px;max-height:30vh;overflow:auto;background:rgba(0,0,0,.28);border-radius:6px;
+ font-family:var(--f-mono);font-size:12px;line-height:1.5;color:var(--parch);white-space:pre-wrap;word-break:break-word}
+.ex-out{padding:9px 16px;border-top:1px solid var(--line-soft)}
+.ex-note{padding:11px 16px;font-family:var(--f-body);font-size:14px;color:var(--parch-dim)}
+#exres .rohead .grow{flex:1}
+#exres .ed-tests-h button{background:none;border:0;color:var(--parch-mute);font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;cursor:pointer;padding:4px 6px}
+#exres .ed-tests-h button:hover{color:var(--gold-bright)}
+.exlist{flex:1;min-height:0;overflow-y:auto;flex-direction:column;gap:14px;padding:22px 24px}
+.exl-h{font-family:var(--f-display);font-size:20px;color:var(--parch);margin:0}
+.exl-sub{font-family:var(--f-body);font-size:15px;line-height:1.55;color:var(--parch-dim);margin:0;max-width:640px}
+.exl-card{border:1px solid var(--line-gold);border-radius:var(--r-md);background:rgba(9,12,24,.66);padding:15px 17px;display:flex;flex-direction:column;gap:8px;max-width:640px}
+.exl-card h3{margin:0;font-family:var(--f-title);font-size:17px;font-weight:400;color:var(--parch)}
+.exl-meta{font-family:var(--f-mono);font-size:11px;letter-spacing:var(--ls-meta);color:var(--parch-mute)}
+.exl-card p{margin:0;font-family:var(--f-body);font-size:14.5px;line-height:1.55;color:var(--parch-dim)}
+.exl-card .submit{align-self:flex-start;margin-top:4px}
+.exl-err{font-family:var(--f-body);font-size:14px;color:#ff9aa9;margin:0}
+.exlist > .ghost{align-self:flex-start}
 /* run output block (Run button → sandbox stdout/stderr) */
 /* Run output, shown in the editor pane below the code (NOT the chat) — persists across
    messages, and the output body scrolls instead of clipping. */
@@ -2102,6 +2166,7 @@ button:disabled{opacity:.42;cursor:default}
 /* Canvas panel — the guru's rendered artifact (template E), inside the right pane */
 #canvaspane{flex:1;display:none;flex-direction:column;min-height:0}
 .col.canvasmode #editor,.col.canvasmode #edtests{display:none}
+.col.canvasmode #edwrap,.col.canvasmode .exbar,.col.canvasmode .exlist,.col.canvasmode #exres{display:none !important}
 .col.canvasmode #canvaspane{display:flex}
 .canvas-tabs{display:flex;gap:4px;padding:8px 12px;border-bottom:1px solid var(--line-soft);align-items:center;overflow-x:auto}
 .artpill{font-family:var(--f-mono);font-size:11px;padding:5px 11px;border-radius:20px;border:1px solid var(--line-soft);color:var(--parch-dim);white-space:nowrap;display:inline-flex;gap:6px;align-items:center;cursor:pointer}
@@ -3199,7 +3264,27 @@ body.reduce-motion .atl-glow{animation:none}
  body[data-view="practice"] .edtoolbar > .ghost{order:6;flex:1 1 0;min-width:0;
    padding-left:8px;padding-right:8px;white-space:nowrap}
  body[data-view="practice"] .edtoolbar{width:100%;max-width:100vw}
+ /* Labs shares the Editor/Canvas row, so Run and Submit keep their room on the row below */
+ body[data-view="practice"] .edtoolbar .seg{flex:1 1 60%}
+ body[data-view="practice"] .edtoolbar > .ghost.labs{order:5;flex:0 0 auto;padding-left:16px;padding-right:16px}
+ body[data-view="practice"] .edtoolbar .run,
+ body[data-view="practice"] .edtoolbar .submit,
+ body[data-view="practice"] .edtoolbar > .ghost:not(.labs){flex-basis:25%}
  body[data-view="practice"] #editor{flex:1 1 auto;min-height:0;width:100%;max-width:100vw}
+ /* Labs on a phone: the file list is a drawer over the editor, every control is a 44px target */
+ body[data-view="practice"] #edwrap{width:100%;max-width:100vw}
+ body[data-view="practice"] .extree{position:absolute;top:0;bottom:0;left:0;width:min(80vw,300px);z-index:6;font-size:14px;
+   background:rgba(8,11,22,.98);box-shadow:14px 0 32px -12px rgba(0,0,0,.85)}
+ body[data-view="practice"] .extree .ext-f,body[data-view="practice"] .extree summary{min-height:44px;display:flex;align-items:center}
+ body[data-view="practice"] .ext-tab{min-height:44px}
+ body[data-view="practice"] .ext-tab .ext-x{padding:12px 10px}
+ body[data-view="practice"] .exbar{flex-wrap:wrap;padding:8px 12px;max-width:100vw}
+ body[data-view="practice"] .exbar .ex-title{flex:1 1 100%;order:-1}
+ body[data-view="practice"] .exbar .grow{display:none}
+ body[data-view="practice"] .exbar button{flex:1 1 auto;min-height:44px;padding-left:8px;padding-right:8px}
+ body[data-view="practice"] #exres{max-height:48%}
+ body[data-view="practice"] .ex-loc{padding:10px 0}
+ body[data-view="practice"] .exlist{padding:18px 14px}
  body[data-view="practice"] #canvaspane{flex:1 1 auto;min-height:0;width:100%;max-width:100vw}
  /* ── condensed header: a slim identity + a compact overflow menu, no wrapping ── */
  body[data-view="practice"] header{flex-wrap:nowrap;gap:8px;padding:8px 12px;
@@ -3445,6 +3530,7 @@ body.reduce-motion .atl-glow{animation:none}
           <span data-pane="canvas" onclick="showPane('canvas')" role="tab" tabindex="0" aria-selected="false">✦ Canvas</span>
         </div>
         <span class="grow"></span>
+        <button class="ghost labs" onclick="openLabs()" title="Labs: small multi-file projects. Read the code, run the tests, fix what fails.">Labs</button>
         <button class="ghost" onclick="newSession()">↻ New</button>
         <button class="ghost run" onclick="runCode()">▶ Run</button>
         <button class="submit" onclick="submitCode()">✓ Submit code</button>
@@ -3463,7 +3549,24 @@ body.reduce-motion .atl-glow{animation:none}
           <button class="ghost" onclick="sendAssist()">Ask</button>
         </div>
       </div>
-      <div id="editor"></div>
+      <div class="exbar" id="exbar">
+        <button class="ghost" onclick="toggleExTree()" aria-controls="extree" title="Show or hide the list of files">Files</button>
+        <span class="ex-title" id="extitle"></span>
+        <span class="grow"></span>
+        <button class="ghost run" id="exrunfile" onclick="exRun('file')" title="Run the Python file that is open">▶ Run file</button>
+        <button class="submit" id="exruntests" onclick="exRun('tests')" title="Save every file, then run all the tests">Run tests</button>
+        <button class="ghost" onclick="closeExercise()" title="Leave the lab and go back to the plain scratch editor (your lab files stay saved)">Scratch editor</button>
+      </div>
+      <div class="exlist" id="exlist"></div>
+      <div id="edwrap">
+        <nav class="extree" id="extree" aria-label="Lab files"></nav>
+        <div id="edmain">
+          <div class="extabs" id="extabs" role="tablist" aria-label="Open files"></div>
+          <div class="exconflict" id="exconflict" role="alert" hidden></div>
+          <div id="editor"></div>
+        </div>
+      </div>
+      <div class="ed-tests hidden" id="exres" aria-live="polite"></div>
       <div class="ed-tests hidden" id="edtests">
         <div class="ed-run" id="edrun" hidden></div>
         <div class="ed-tests-h"><span>Test arrows</span><span class="et-count" id="etcount"><b>0</b> / 0 strike</span></div>
@@ -5092,7 +5195,9 @@ if(window.require){
     monaco.editor.defineTheme('ek',{base:'vs-dark',inherit:true,rules:[],colors:{'editor.background':'#0a1018'}});
     // fontSize is 16 on touch screens: iOS zooms the page into any field smaller than 16px
     editor = monaco.editor.create(document.getElementById('editor'),
-      {value:"# write your solution here\n",language:'python',theme:'ek',fontSize:(window.matchMedia('(pointer:coarse)').matches?16:14),minimap:{enabled:false},
+      // the scratch model is created separately, not via `value`, so the editor does not own it and
+      // keeps it alive while a lab file is shown (an editor disposes a model it created on setModel)
+      {model:monaco.editor.createModel("# write your solution here\n",'python'),theme:'ek',fontSize:(window.matchMedia('(pointer:coarse)').matches?16:14),minimap:{enabled:false},
        scrollBeyondLastLine:false,automaticLayout:true,fontFamily:"'JetBrains Mono',monospace"});
     editor.onDidPaste(e=>{  // measure the paste; only a big one that dominates the solution counts
       try{ const n=editor.getModel().getValueLengthInRange(e.range); if(n>biggestPaste) biggestPaste=n; }catch(_){}
@@ -5806,6 +5911,250 @@ async function runCode(){
     renderRunPane(r); renderTests(r);
   }catch(e){ renderRunPane({ok:false, exit_code:'—', seconds:'0', stderr:"Couldn't reach the sandbox — try again."}); }
 }
+
+// ===== Labs: multi-file exercises =====
+// One Monaco model per open file (monaco.editor.createModel with a file:///<slug>/<path> Uri),
+// editor.setModel on tab switch, saveViewState/restoreViewState per tab. Files autosave to the
+// learner's workspace; Run tests runs pytest in the sandbox and lists every test. The scratch
+// buffer (its own model) is untouched and comes back with "Scratch editor".
+let ex = null;          // the open lab: {slug, title, files, tabs:[{path, model, view, saved, mtime, readonly, timer, saving}], active}
+let scratchModel = null, scratchView = null, exBusy = false;
+const EX_LANG={py:'python',md:'markdown',json:'json',ini:'ini',cfg:'ini',toml:'ini',yaml:'yaml',yml:'yaml',sql:'sql'};
+const EX_LOCK='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-label="read-only"><rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" stroke="currentColor" stroke-width="2"/></svg>';
+function exCol(){ return document.querySelector('#practice .col:not(.chat)'); }
+async function exApi(url, opts){
+  const r=await fetch(url, opts); const d=await r.json().catch(()=>({}));
+  if(!r.ok) throw Object.assign(new Error(d.error||'Something went wrong. Try again.'), {status:r.status, data:d});
+  return d;
+}
+function exJson(method, body, headers){ return {method, headers:Object.assign({'Content-Type':'application/json'}, headers||{}), body:JSON.stringify(body)}; }
+function exShowPane(){
+  revealRightPane(); showPane('editor');
+  if(ekMobile()){ document.body.classList.add('ed-open'); document.getElementById('edtoggle').classList.add('on'); }
+}
+const EX_KIND={debug:'Find the bug', implementation:'Build it', dsa:'Algorithms', takehome:'Take-home'};
+async function openLabs(){
+  exShowPane(); exCol().dataset.ed='labs';
+  const box=document.getElementById('exlist');
+  box.innerHTML='<h2 class="exl-h">Labs</h2><p class="exl-sub">Loading…</p>';
+  let labs;
+  try{ labs=await exApi('/api/ex/catalog'); }
+  catch(e){ box.innerHTML='<h2 class="exl-h">Labs</h2><p class="exl-err">'+esc(e.message)+'</p>'; return; }
+  box.innerHTML='<h2 class="exl-h">Labs</h2>'
+    +'<p class="exl-sub">Small projects of a few files each, like a real debugging round. Read the code, run the tests, fix what fails. Your changes save as you type.</p>'
+    +labs.map(l=>'<div class="exl-card"><h3>'+esc(l.title)+'</h3>'
+      +'<div class="exl-meta">'+esc([EX_KIND[l.kind]||l.kind, 'level '+l.difficulty+' of 5', l.time_limit_min?'about '+l.time_limit_min+' min':''].filter(Boolean).join(' · '))+'</div>'
+      +'<p>'+esc(l.summary)+'</p>'
+      +(l.concepts.length?'<div class="exl-meta">Practises: '+esc(l.concepts.join(', '))+'</div>':'')
+      +'<button class="submit" data-slug="'+esc(l.slug)+'">'+(l.started?'Continue':'Start')+'</button></div>').join('')
+    +'<p class="exl-err" id="exlerr" hidden></p>'
+    +'<button class="ghost" onclick="closeLabs()">'+(ex?'Back to the lab':'Back to the scratch editor')+'</button>';
+  box.querySelectorAll('button[data-slug]').forEach(b=>b.onclick=()=>startLab(b.dataset.slug, b));
+}
+function closeLabs(){ exCol().dataset.ed = ex ? 'lab' : ''; if(editor) setTimeout(()=>editor.layout(),60); }
+async function startLab(slug, btn){
+  const err=document.getElementById('exlerr');
+  if(!window.monaco){ err.textContent='The code editor is still loading. Try again in a moment.'; err.hidden=false; return; }
+  if(btn) btn.disabled=true;
+  try{ await openExercise(await exApi('/api/ex/start', exJson('POST', {slug}))); }
+  catch(e){ err.textContent=e.message; err.hidden=false; }
+  finally{ if(btn) btn.disabled=false; }
+}
+async function openExercise(m){
+  if(ex && !(await closeExercise())) return;   // switching labs: the old one must save first
+  if(!scratchModel) scratchModel=editor.getModel();
+  scratchView=editor.saveViewState();
+  const d=await exApi('/api/ex/tree?slug='+encodeURIComponent(m.slug));
+  ex={slug:m.slug, title:m.title, files:d.files, tabs:[], active:null};
+  const col=exCol(); col.dataset.ed='lab'; col.classList.toggle('treeopen', !ekMobile());   // phones: the file list is a drawer, closed until asked for
+  document.getElementById('extitle').textContent=m.title;
+  renderExTree();
+  let open=m.open_files, active=m.open_files[0];
+  try{ const s=JSON.parse(localStorage.getItem('ek_ex_tabs_'+m.slug)||'null'); if(s && s.open && s.open.length){ open=s.open; active=s.active; } }catch(_){}
+  for(const p of open){ if(ex.files.some(f=>f.path===p)) await exOpenFile(p, 0, true); }
+  exActivate(ex.tabs.some(t=>t.path===active) ? active : (ex.tabs[0]||{}).path);
+}
+// Back to the scratch editor. Returns false (and keeps the lab open) if a file could not be saved.
+async function closeExercise(){
+  if(!ex){ exCol().dataset.ed=''; return true; }
+  const saved=(await Promise.all(ex.tabs.map(t=>exSave(t)))).every(Boolean);
+  if(!saved) return false;
+  exRemember();
+  editor.setModel(scratchModel); if(scratchView) editor.restoreViewState(scratchView);
+  editor.updateOptions({readOnly:false, wordWrap:'off'});
+  ex.tabs.forEach(t=>t.model.dispose());
+  ex=null;
+  const col=exCol(); col.dataset.ed=''; col.classList.remove('treeopen');
+  document.getElementById('exres').classList.add('hidden');
+  document.getElementById('exconflict').hidden=true;
+  setTimeout(()=>editor.layout(),60);
+  return true;
+}
+function toggleExTree(){ exCol().classList.toggle('treeopen'); if(editor) setTimeout(()=>editor.layout(),60); }
+function renderExTree(){
+  const root={dirs:{}, files:[]};
+  for(const f of ex.files){
+    let node=root; const parts=f.path.split('/');
+    for(const dir of parts.slice(0,-1)) node=node.dirs[dir]=node.dirs[dir]||{dirs:{}, files:[]};
+    node.files.push(f);
+  }
+  const pad=depth=>' style="padding-left:'+(10+depth*14)+'px"';
+  const html=(node, depth)=>
+    Object.keys(node.dirs).sort().map(dir=>'<details open><summary'+pad(depth)+'>'+esc(dir)+'</summary>'+html(node.dirs[dir], depth+1)+'</details>').join('')
+    +node.files.map(f=>'<button class="ext-f" data-path="'+esc(f.path)+'"'+pad(depth)+' title="'+esc(f.path)+'">'
+      +esc(f.path.split('/').pop())+(f.readonly?EX_LOCK:'')+'</button>').join('');
+  const tree=document.getElementById('extree');
+  tree.innerHTML=html(root, 0);
+  tree.querySelectorAll('.ext-f').forEach(b=>b.onclick=()=>{
+    exOpenFile(b.dataset.path).catch(e=>exNote(e.message));
+    if(ekMobile()) exCol().classList.remove('treeopen');
+  });
+}
+function exDirty(t){ return t.model.getAlternativeVersionId()!==t.saved; }
+function renderExTabs(){
+  const names=ex.tabs.map(t=>t.path.split('/').pop());
+  const label=(t,i)=>names.indexOf(names[i])!==names.lastIndexOf(names[i]) ? t.path.split('/').slice(-2).join('/') : names[i];
+  const bar=document.getElementById('extabs');
+  bar.innerHTML=ex.tabs.map((t,i)=>'<span class="ext-tab'+(t.path===ex.active?' on':'')+'" role="tab" tabindex="0" aria-selected="'+(t.path===ex.active)+'" data-path="'+esc(t.path)+'" title="'+esc(t.path)+'">'
+    +esc(label(t,i))+(t.readonly?EX_LOCK:'')+(exDirty(t)?'<span class="ext-dot" title="Not saved yet"></span>':'')
+    +'<button class="ext-x" aria-label="Close '+esc(label(t,i))+'">×</button></span>').join('');
+  bar.querySelectorAll('.ext-tab').forEach(el=>{
+    el.onclick=e=>{ if(e.target.closest('.ext-x')) exCloseTab(el.dataset.path); else exActivate(el.dataset.path); };
+    el.onkeydown=e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); exActivate(el.dataset.path); } };
+  });
+  const on=bar.querySelector('.ext-tab.on'); if(on) on.scrollIntoView({block:'nearest', inline:'nearest'});
+}
+async function exOpenFile(path, line, quiet){
+  if(!ex) return;
+  let tab=ex.tabs.find(t=>t.path===path);
+  if(!tab){
+    const slug=ex.slug, d=await exApi('/api/ex/file?slug='+encodeURIComponent(slug)+'&path='+encodeURIComponent(path));
+    if(!ex || ex.slug!==slug) return;
+    const uri=monaco.Uri.parse('file:///'+slug+'/'+path);
+    const old=monaco.editor.getModel(uri); if(old) old.dispose();   // a Uri can belong to one model only
+    const model=monaco.editor.createModel(d.text, EX_LANG[path.split('.').pop()]||'plaintext', uri);
+    tab={path, model, view:null, saved:model.getAlternativeVersionId(), mtime:d.mtime_ns, readonly:d.readonly, timer:0, saving:null};
+    model.onDidChangeContent(()=>{ renderExTabs(); clearTimeout(tab.timer); tab.timer=setTimeout(()=>exSave(tab), 800); });
+    ex.tabs.push(tab);
+    if(ex.tabs.length>12){ const spare=ex.tabs.find(t=>t.path!==ex.active && t!==tab && !exDirty(t)); if(spare) exCloseTab(spare.path); }
+  }
+  if(quiet) return;
+  exActivate(path);
+  if(line){ editor.revealLineInCenter(line); editor.setPosition({lineNumber:line, column:1}); editor.focus(); }
+}
+function exActivate(path){
+  const tab=ex && ex.tabs.find(t=>t.path===path); if(!tab) return;
+  const cur=ex.tabs.find(t=>t.path===ex.active); if(cur && cur!==tab) cur.view=editor.saveViewState();
+  ex.active=path;
+  if(editor.getModel()!==tab.model){ editor.setModel(tab.model); if(tab.view) editor.restoreViewState(tab.view); }
+  editor.updateOptions({readOnly:tab.readonly, wordWrap:tab.path.endsWith('.md')?'on':'off'});
+  renderExTabs();
+  document.querySelectorAll('#extree .ext-f').forEach(b=>b.classList.toggle('on', b.dataset.path===path));
+  exRemember();
+}
+async function exCloseTab(path){
+  const tab=ex.tabs.find(t=>t.path===path); if(!tab) return;
+  if(!(await exSave(tab))) return;   // never drop unsaved work
+  const i=ex.tabs.indexOf(tab); ex.tabs.splice(i,1);
+  if(ex.active===path){
+    const next=ex.tabs[Math.min(i, ex.tabs.length-1)];
+    if(next) exActivate(next.path); else { ex.active=null; editor.setModel(monaco.editor.createModel('', 'plaintext')); renderExTabs(); }
+  } else renderExTabs();
+  tab.model.dispose(); exRemember();
+}
+function exRemember(){
+  if(ex) try{ localStorage.setItem('ek_ex_tabs_'+ex.slug, JSON.stringify({open:ex.tabs.map(t=>t.path), active:ex.active})); }catch(_){}
+}
+// Saves one tab if it has unsaved changes; resolves true when the disk copy matches the editor.
+function exSave(tab, force){
+  clearTimeout(tab.timer); tab.timer=0;
+  tab.saving=(tab.saving||Promise.resolve()).then(()=>exPut(tab, force));
+  return tab.saving;
+}
+async function exPut(tab, force){
+  if(tab.readonly || !exDirty(tab) || !ex) return true;
+  const slug=ex.slug, version=tab.model.getAlternativeVersionId();
+  try{
+    const d=await exApi('/api/ex/file', exJson('PUT', {slug, path:tab.path, text:tab.model.getValue()}, {'If-Match':force||tab.mtime}));
+    tab.mtime=d.mtime_ns; tab.saved=version;
+    if(ex && ex.slug===slug) renderExTabs();
+    return true;
+  }catch(e){
+    if(e.status===409) exConflict(tab, e.data.mtime_ns); else exNote('Could not save '+tab.path+': '+e.message);
+    return false;
+  }
+}
+function exConflict(tab, mtime){
+  const box=document.getElementById('exconflict');
+  box.innerHTML='<span>'+esc(tab.path)+' changed on disk since you opened it.</span>'
+    +'<button class="ghost" data-act="load">Load the saved version</button><button class="ghost" data-act="keep">Keep mine</button>';
+  box.hidden=false;
+  box.querySelector('[data-act=keep]').onclick=async()=>{ box.hidden=true; await exSave(tab, mtime); };
+  box.querySelector('[data-act=load]').onclick=async()=>{
+    box.hidden=true;
+    const d=await exApi('/api/ex/file?slug='+encodeURIComponent(ex.slug)+'&path='+encodeURIComponent(tab.path));
+    tab.model.setValue(d.text); clearTimeout(tab.timer); tab.timer=0;
+    tab.saved=tab.model.getAlternativeVersionId(); tab.mtime=d.mtime_ns; renderExTabs();
+  };
+}
+function exNote(text){
+  const box=document.getElementById('exres');
+  box.innerHTML='<div class="ex-note">'+esc(text)+'</div>'; box.classList.remove('hidden');
+}
+async function exRun(target){
+  if(!ex || exBusy) return;
+  const tab=ex.tabs.find(t=>t.path===ex.active);
+  if(target==='file' && !(tab && tab.path.endsWith('.py'))){ exNote('Open a Python file first, then press Run file.'); return; }
+  const btns=[document.getElementById('exruntests'), document.getElementById('exrunfile')];
+  exBusy=true; btns.forEach(b=>b.disabled=true);
+  exNote(target==='tests' ? 'Saving and running the tests…' : 'Saving and running '+tab.path+'…');
+  try{
+    const saved=(await Promise.all(ex.tabs.map(t=>exSave(t)))).every(Boolean);
+    if(!saved){ exNote('Some files could not be saved, so nothing was run.'); return; }
+    const r=await exApi('/api/ex/run', exJson('POST', {slug:ex.slug, target, path:target==='file'?tab.path:''}));
+    exRenderResult(r, target);
+  }catch(e){ exNote(e.message); }
+  finally{ exBusy=false; btns.forEach(b=>b.disabled=false); }
+}
+const EX_OUTCOME={passed:'pass', failed:'fail', error:'error', skipped:'skipped', 'timed out':'timed out'};
+function exTestRow(t){
+  const pass=t.outcome==='passed'||t.outcome==='skipped';
+  const name=(t.id.split('::').slice(1).join(' › ')||t.id).replace(/^test_/,'').replace(/_/g,' ');
+  let more='';
+  if(!pass){
+    const seen=new Set(), locs=[t.crash].concat(t.trace||[]).filter(l=>l && l.path && ex.files.some(f=>f.path===l.path))
+      .filter(l=>{ const k=l.path+':'+l.line; if(seen.has(k)) return false; seen.add(k); return true; });
+    more='<div class="ex-why">'+esc((t.message||'').split('\n').slice(0,2).join('\n'))+'</div>'
+      +(locs.length?'<div class="ex-locs">'+locs.map(l=>'<button class="ex-loc" data-path="'+esc(l.path)+'" data-line="'+l.line+'">'+esc(l.path)+':'+l.line+'</button>').join('')+'</div>':'')
+      +(t.detail?'<details class="ex-detail"><summary>Full details</summary><pre>'+esc(t.detail)+'</pre></details>':'');
+  }
+  return '<div class="ed-test ex-test '+(pass?'pass':'fail')+'"><span class="et-i">'+(pass?ET_PASS:ET_FAIL)+'</span>'
+    +'<div class="ex-tb"><span class="et-n">'+esc(name)+'</span><span class="ex-file">'+esc(t.file)+'</span>'+more+'</div>'
+    +'<span class="et-t">'+(EX_OUTCOME[t.outcome]||esc(t.outcome))+'</span></div>';
+}
+function exRenderResult(r, target){
+  const box=document.getElementById('exres');
+  const out=(r.stdout||'')+(r.stderr?(r.stdout?'\n':'')+r.stderr:'');
+  let html='';
+  if(target==='tests' && r.tests.length){
+    const order={failed:0, error:0, 'timed out':0, skipped:1, passed:2};
+    const rows=r.tests.slice().sort((a,b)=>order[a.outcome]-order[b.outcome]);
+    html='<div class="ed-tests-h"><span>Tests · '+r.seconds+'s</span><span class="et-count"><b>'+r.summary.passed+'</b> of '+r.tests.length+' pass</span>'
+      +'<button onclick="document.getElementById(\'exres\').classList.add(\'hidden\')">Hide</button></div>'
+      +rows.map(exTestRow).join('')
+      +(r.timed_out?'<div class="ex-note">The run hit its time limit, so it was stopped.</div>':'')
+      +'<details class="ex-out"><summary>Full pytest output</summary><pre>'+esc(out)+'</pre></details>';
+  } else {
+    const head=target==='file' ? (r.ok?'<span class="ok">▶ ran</span>':'<span class="bad">▶ exit '+esc(String(r.exit_code))+'</span>')
+      : '<span class="bad">The tests could not run</span>';
+    html='<div class="ed-run"><div class="rohead">'+head+' · '+r.seconds+'s<span class="grow"></span>'
+      +'<button class="ghost" style="padding:3px 9px;font-size:11px" onclick="document.getElementById(\'exres\').classList.add(\'hidden\')">Hide</button></div>'
+      +(out?'<pre class="'+(r.ok?'rostd':'roerr')+'">'+esc(out)+'</pre>':'<div class="roempty">(no output)</div>')+'</div>';
+  }
+  box.innerHTML=html; box.classList.remove('hidden');
+  box.querySelectorAll('.ex-loc').forEach(b=>b.onclick=()=>exOpenFile(b.dataset.path, +b.dataset.line).catch(e=>exNote(e.message)));
+}
+document.addEventListener('visibilitychange',()=>{ if(document.hidden && ex) ex.tabs.forEach(t=>exSave(t)); });
 (function(){const ta=document.getElementById('chatin');
   ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,150)+'px';
     if(ta.value.length < biggestChatPaste) biggestChatPaste=0;});   // pasted block deleted → forget it
@@ -5909,7 +6258,7 @@ document.getElementById('assin').addEventListener('keydown',e=>{if(e.key==='Ente
 function newSession(){
   mode=document.getElementById('mode').value; thread=crypto.randomUUID(); biggestPaste=0; biggestChatPaste=0; lastSentCode='';
   turns=[]; renderTurnCtl();
-  if(editor) editor.setValue(STUB);
+  if(editor) (ex ? scratchModel : editor).setValue(STUB);   // an open lab file is never wiped
   const et=document.getElementById('edtests'); if(et) et.classList.add('hidden');   // drop stale run output
   const er=document.getElementById('edrun'); if(er){ er.hidden=true; er.innerHTML=''; }
   document.getElementById('log').innerHTML=''; document.getElementById('asslog').innerHTML=''; showWelcome();
