@@ -15,6 +15,11 @@ dependencies = [
     "requests>=2.31",
     # Symbolic-equivalence grading for maths/derivations (subject framework §5).
     "sympy>=1.12",
+    # Multi-file exercises run the learner's project under pytest in the sandbox, so pytest and
+    # its async/timeout plugins are needed at runtime, not just for our own test suite.
+    "pytest>=8",
+    "pytest-asyncio>=0.24",
+    "pytest-timeout>=2.3",
 ]
 
 # The AI + practice stack lands as we wire each phase, so `doctor` degrades

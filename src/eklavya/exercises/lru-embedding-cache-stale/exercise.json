@@ -1,0 +1,16 @@
+{
+  "slug": "lru-embedding-cache-stale",
+  "title": "The cache that remembers old documents",
+  "kind": "debug",
+  "difficulty": 4,
+  "time_limit_min": 45,
+  "run": "pytest",
+  "entry": "src/embcache/cache.py",
+  "open_files": ["README.md", "src/embcache/cache.py", "tests/test_concurrency.py"],
+  "protected": ["tests/", "fakes/", "conftest.py", "pytest.ini"],
+  "hidden_tests": true,
+  "test_timeout_s": 5,
+  "concepts": ["Caching", "Race conditions"],
+  "hints": ["Between the cache miss and storing the vector, what else can happen?",
+            "How could get() tell that the document changed while it was embedding?"]
+}
