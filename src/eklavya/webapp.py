@@ -3676,6 +3676,11 @@ body.reduce-motion .atl-glow{animation:none}
       <button type="button" class="ekch-reviews" id="chooserReviews" onclick="startReviews()" hidden></button>
       <div class="ekch-seclbl">◈&nbsp;&nbsp;CHOOSE A MODE</div>
       <div class="ekch-constel" id="chooserModesGrid"></div>
+      <div class="ekch-seclbl">◇&nbsp;&nbsp;DEBUGGING LABS</div>
+      <div class="ekch-camplist"><button type="button" class="ekch-camp" onclick="openLabsFromChooser()">
+        <span class="ekch-cg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="20" height="20"><path d="M4 5h6l2 2h8v12H4z"/><path d="M9 13l2 2 4-4"/></svg></span>
+        <div class="ekch-cbody"><div class="ekch-ct">Labs: small codebases to debug</div>
+        <div class="ekch-cm">Read the code, run the tests, fix what fails, like a real debugging round</div></div></button></div>
       <div class="ekch-seclbl">◆&nbsp;&nbsp;RESUME A CAMPAIGN</div>
       <div class="ekch-camplist" id="chooserCampList"></div>
     </div>
@@ -5933,6 +5938,7 @@ function exShowPane(){
   if(ekMobile()){ document.body.classList.add('ed-open'); document.getElementById('edtoggle').classList.add('on'); }
 }
 const EX_KIND={debug:'Find the bug', implementation:'Build it', dsa:'Algorithms', takehome:'Take-home'};
+function openLabsFromChooser(){ closeChooser(); showView('practice'); openLabs(); }
 async function openLabs(){
   exShowPane(); exCol().dataset.ed='labs';
   const box=document.getElementById('exlist');
