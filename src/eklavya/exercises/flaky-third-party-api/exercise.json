@@ -1,0 +1,27 @@
+{
+  "slug": "flaky-third-party-api",
+  "title": "Half the batch worked",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/crmsync/sync.py",
+  "open_files": [
+    "README.md",
+    "src/crmsync/sync.py",
+    "tests/test_sync.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Tool and function calling: schemas, status, timeouts, retries, idempotency"
+  ],
+  "hints": [
+    "A batch answer has a status for every item. Which of them are worth sending again?",
+    "After a timeout you do not know what was saved. What in the request makes sending it again safe?"
+  ]
+}

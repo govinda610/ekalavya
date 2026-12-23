@@ -1,0 +1,31 @@
+{
+  "slug": "resume-llm-stream",
+  "title": "The answer that repeats itself",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 45,
+  "entry": "src/streamclient/client.py",
+  "open_files": [
+    "README.md",
+    "src/streamclient/client.py",
+    "tests/test_client.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Web protocols: REST, WebSockets, SSE, JSON, serialization"
+  ],
+  "hints": [
+    "What must the client remember so that the server can carry on from the right place?",
+    "The server may send you something you already have. How can you tell?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Streaming with retries is a reported OpenAI design topic (2026): https://www.reddit.com/r/Hack2Hire/comments/1y9i7yd/"
+}

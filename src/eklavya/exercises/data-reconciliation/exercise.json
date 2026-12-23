@@ -1,0 +1,31 @@
+{
+  "slug": "data-reconciliation",
+  "title": "Two ledgers that do not agree",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/ledger/reconcile.py",
+  "open_files": [
+    "README.md",
+    "src/ledger/reconcile.py",
+    "tests/test_reconcile.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Core DS&A: arrays, hashmaps, two-pointers, sliding window"
+  ],
+  "hints": [
+    "Match the certain pairs first, then the uncertain ones among what is left.",
+    "When two pairs are equally good, which rule in the README decides?"
+  ],
+  "reported_at": [
+    "OpenAI"
+  ],
+  "source": "Payment systems with nightly reconciliation are a reported OpenAI design topic (2026): https://www.reddit.com/r/Hack2Hire/comments/1y9i7yd/"
+}

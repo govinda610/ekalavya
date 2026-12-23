@@ -1,0 +1,32 @@
+{
+  "slug": "rag-doc-acl",
+  "title": "The assistant that quotes other people's files",
+  "kind": "debug",
+  "difficulty": 4,
+  "time_limit_min": 45,
+  "entry": "src/docsearch/service.py",
+  "open_files": [
+    "README.md",
+    "src/docsearch/service.py",
+    "src/docsearch/access.py",
+    "tests/test_access.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Multi-tenant retrieval isolation and metadata filtering"
+  ],
+  "hints": [
+    "Two people ask the same question. What does the second one get, and from where?",
+    "List every way a document's text can reach a user, not just the search results."
+  ],
+  "reported_at": [
+    "Glean"
+  ],
+  "source": "Permission-aware retrieval is a reported Glean design topic (prep site, 2026): https://www.techprep.app/blog/glean-interview-process"
+}

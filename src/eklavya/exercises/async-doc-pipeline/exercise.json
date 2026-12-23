@@ -1,0 +1,31 @@
+{
+  "slug": "async-doc-pipeline",
+  "title": "A pipeline that stays under the rate limit",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/pipeline/runner.py",
+  "open_files": [
+    "README.md",
+    "src/pipeline/runner.py",
+    "tests/test_runner.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Python concurrency: GIL mechanics, threading, multiprocessing, asyncio event loop, concurrent.futures"
+  ],
+  "hints": [
+    "Which object lets at most N coroutines into a block at once?",
+    "asyncio.wait_for cancels what it is waiting for. What should happen to the slot it was holding?"
+  ],
+  "reported_at": [
+    "Anthropic"
+  ],
+  "source": "Concurrency is a commonly reported Anthropic phone-screen topic (candidate thread, May 2026): https://www.reddit.com/r/leetcode/comments/1t40v4c/"
+}

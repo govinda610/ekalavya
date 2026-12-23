@@ -1,0 +1,33 @@
+{
+  "slug": "structured-output-validation",
+  "title": "The invoice reader that makes things up",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/invoices/extract.py",
+  "open_files": [
+    "README.md",
+    "src/invoices/extract.py",
+    "src/invoices/check.py",
+    "tests/test_extract.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Structured and constrained decoding for JSON and grammars",
+    "Guardrails and robustness against prompt injection"
+  ],
+  "hints": [
+    "Separate three questions: is it JSON, does it have the right shape, and can it be true?",
+    "bool is a kind of int in Python."
+  ],
+  "reported_at": [
+    "Anthropic"
+  ],
+  "source": "Extraction and tool-call formatting are reported Anthropic Applied AI assessment themes (prep site, 2026): https://www.tensortonic.com/guides/anthropic-applied-ai-engineer-interview"
+}
