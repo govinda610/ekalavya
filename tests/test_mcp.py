@@ -66,3 +66,15 @@ async def test_goal_dropped_through_server_leaves_the_list():
     result = await server.call_tool("drop_goal", {"text": "Finish the RAG course"})
     assert "1 goals set aside" in str(result)
     assert "Finish the RAG course" not in str(await server.call_tool("list_goals", {}))
+
+
+async def test_priorities_can_be_set_through_server():
+    from eklavya import tools
+
+    tools.save_baseline(pillars=[{"name": "Shell, Bash & Linux"}])
+    server = build_server()
+    out = str(await server.call_tool("set_priorities", {"items": [{"pillar": "Shell, Bash & Linux", "horizon": "next", "rank": 0}]}))
+    assert "saved 1 priority" in out
+    pr = str(await server.call_tool("get_priorities", {}))
+    assert "Shell, Bash & Linux" in pr and "next" in pr
+    assert "not saved" in str(await server.call_tool("set_priorities", {"items": [{"pillar": "No such track", "horizon": "now"}]}))
