@@ -242,7 +242,7 @@ def _verdict_fraction(verdict: str) -> float:
 
 
 def rubric_judge(prompt: str, answer: str, reference: str, rubric: list[dict],
-                 subject: str = "general", context: str = "") -> dict:
+                 subject: str = "general", context: str = "", max_chars: int = 3000) -> dict:
     """The constrained LLM-judge for genuinely non-deterministic answers (proofs,
     interpretation, explanations) — plan §5.2. Reference-bound, rubric-driven, doc-grounded,
     on a provider DIFFERENT from the tutor, k=1 (single pass — locked decision; verdicts are
@@ -254,6 +254,7 @@ def rubric_judge(prompt: str, answer: str, reference: str, rubric: list[dict],
     Each rubric criterion is {id, weight?, axis?, description}. The per-criterion verdicts
     (pass/partial/fail → 1/0.5/0) are weight-averaged into the score. Fail-open: any judge or
     tool error returns ok=False with score=None so the caller can fall back / withhold.
+    `max_chars` bounds the answer and the reference each (a take-home's diff needs more room).
     """
     from . import config
 
@@ -275,9 +276,9 @@ def rubric_judge(prompt: str, answer: str, reference: str, rubric: list[dict],
     )
     docs = ground_docs(answer + "\n" + reference)
     judge_prompt = _RUBRIC_JUDGE_PROMPT.format(
-        subject=subject, prompt=(prompt or "").strip()[:1500],
-        reference=(reference or "").strip()[:3000], docs=docs or "(no documentation retrieved)",
-        answer=(answer or "").strip()[:3000], rubric=rubric_txt,
+        subject=subject, prompt=(prompt or "").strip()[:max(1500, max_chars // 2)],
+        reference=(reference or "").strip()[:max_chars], docs=docs or "(no documentation retrieved)",
+        answer=(answer or "").strip()[:max_chars], rubric=rubric_txt,
     )
     try:
         from .fallback import build_fallback_chat_model

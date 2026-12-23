@@ -107,7 +107,7 @@ def test_start_twice_keeps_the_learners_work(home):
 
 def test_catalog_lists_both_labs(home):
     labs = {lab["slug"]: lab for lab in exercises.list_labs()}
-    assert set(labs) == {LAB, CACHE_LAB}
+    assert {LAB, CACHE_LAB} <= set(labs)
     assert labs[LAB]["summary"] and not labs[LAB]["started"]
     exercises.start_lab(LAB)
     assert {lab["slug"]: lab for lab in exercises.list_labs()}[LAB]["started"]
@@ -461,7 +461,7 @@ def test_account_b_cannot_read_or_write_account_a_exercise(two_accounts):
 
 def test_endpoints_tree_conflict_and_catalog(two_accounts):
     a = two_accounts["a"]
-    assert {lab["slug"] for lab in a.get("/api/ex/catalog").json()} == {LAB, CACHE_LAB}
+    assert {LAB, CACHE_LAB} <= {lab["slug"] for lab in a.get("/api/ex/catalog").json()}
     a.post("/api/ex/start", json={"slug": LAB})
     tree = a.get("/api/ex/tree", params={"slug": LAB}).json()
     assert tree["manifest"]["title"] and any(f["path"] == "README.md" for f in tree["files"])

@@ -1,0 +1,88 @@
+---
+name: exercise-authoring
+description: "Write a multi-file exercise that opens in the learner's editor: a small codebase with a planted bug to find, a feature to build, an algorithm with tests, or a timed take-home with a rubric. Read it whenever they ask for a debugging, implementation, LeetCode-style or take-home exercise and no shipped lab fits, or when you want to practise a weak concept on realistic code."
+---
+
+# Writing an exercise
+
+First call `open_exercise("")`: it lists the labs that already exist. Open one of those if it fits.
+Write a new one when the learner needs something specific: their weak concept, their target role, a
+kind of bug they just missed.
+
+## 1. Decide
+
+- Kind: `debug` (working-looking code with planted bugs), `implementation` (clear stubs to fill in),
+  `dsa` (one function or class, with tests), `takehome` (open-ended, 60 to 180 minutes, with a rubric).
+- One main idea, two at most. Ask what they would have to understand to fix it. If the answer is
+  "spot a typo", choose a better bug.
+- Size: 2 to 8 files, under 400 lines in all. They must be able to read it in a third of the time limit.
+- The setting comes from their goals or résumé when it can: a retrieval service, a payment agent, an
+  evaluation script. Never foo and bar.
+
+## 2. Files
+
+Write everything with `write_file` under `/workspace/exercises/<slug>/`. The slug is lower-case words
+joined by hyphens and must not be the name of a shipped lab.
+
+```
+exercise.json                 the manifest (below)
+README.md                     the brief
+src/<package>/__init__.py     empty; imports are `from <package>.module import X`
+src/<package>/*.py            the starter code
+tests/test_*.py               visible tests; at least one fails at the start
+pytest.ini                    [pytest] then asyncio_mode = auto
+fakes/*.py                    stand-ins for anything outside: APIs, clocks, models
+demo.py                       optional: a short script that shows the problem
+NOTES.md                      take-homes only: headings for their design notes
+.hidden/solution/...          your reference solution: only the files it changes, same paths
+.hidden/tests_hidden/test_*.py   more tests of the same rules, run when they submit
+.hidden/rubric.md             take-homes only: what weak, good and excellent look like
+```
+
+```json
+{
+  "slug": "webhook-dedupe",
+  "title": "The webhook that fires twice",
+  "kind": "debug",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/webhooks/handler.py",
+  "open_files": ["README.md", "src/webhooks/handler.py", "tests/test_handler.py"],
+  "protected": ["tests/", "fakes/", "conftest.py", "pytest.ini"],
+  "test_timeout_s": 5,
+  "concepts": ["Idempotency"],
+  "hints": ["A question that points at the right place", "A question that points at the cause"]
+}
+```
+A take-home also needs `"rubric": [{"id": "design", "description": "...", "weight": 2}, ...]` and may set
+`"weights": {"tests": 0.6, "rubric": 0.4}`. `concepts` are exact names from their curriculum when one
+fits (`run_bash`: `sqlite3 -readonly eklavya.db "SELECT concept FROM curriculum WHERE pillar LIKE '%Python%'"`).
+
+## 3. Rules that make it fair
+
+- Only the standard library, pytest and pytest-asyncio. No network, no real sleeping, no randomness
+  without a fixed seed. Time comes from a fake clock passed in; failures come from a script the test
+  sets. Threads are lined up with `threading.Event` or `Barrier`, never with `sleep`.
+- For `debug`: write the CORRECT version first and check it, then plant one to three bugs, each a
+  mistake a good engineer makes under pressure (a key made per attempt instead of per order, a cache
+  filled after it was cleared), never a misspelling. The code must not hint at them: no telltale
+  comments, no suspicious names.
+- Visible tests show the symptom, with assert messages in the user's words ("the customer was charged
+  2 times"). They never name the cause.
+- Hidden tests check the same rules from the README on other inputs, so a fix that only satisfies the
+  visible tests fails. Every rule they check must be stated in the README. Never test something unstated.
+- Tag a test with the idea it checks when the exercise covers more than one:
+  `@pytest.mark.concept("Race conditions")`. A failed tag schedules a review of that idea.
+- README, in this order: two or three sentences of situation (what users see going wrong, or what is
+  needed); "Your job"; what each file is; the rules the code must keep, numbered. Plain words. For
+  `debug`, say what is wrong from the outside, never where.
+
+## 4. Prove it and open it
+
+Call `open_exercise("<slug>")`. It runs the starter and your reference solution twice each and refuses
+if the starter already passes, does not import, the reference fails anything, or two runs differ. Fix
+what it says and call it again. Then, in chat, one or two sentences: the situation, how long it should
+take, and to press Run tests first. Do not describe the bug, its area, or the number of bugs.
+
+When they finish: `grade(answer_type="project", answer="<slug>", ...)`, then ask them to explain the
+cause in their own words before you say anything about it.

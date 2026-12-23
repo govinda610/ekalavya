@@ -583,6 +583,59 @@ def assess(
               console=console, mode="assess")
 
 
+@app.command()
+def labs(
+    action: str = typer.Argument("list", help="list, open (copy it and print its folder), test, submit or reset"),
+    name: str = typer.Argument("", help="the lab's name, from `eklavya labs`"),
+    timed: bool = typer.Option(False, "--timed", help="with open: start a timed round from the untouched starter"),
+) -> None:
+    """Multi-file labs: small codebases with failing tests to debug or build, in your own editor."""
+    from . import exercises
+
+    init_db()
+    try:
+        if action == "list":
+            table = Table(show_header=True, header_style="bold cyan", box=None, pad_edge=False)
+            for column in ("name", "what", "level", "min", "practises", "last result"):
+                table.add_column(column)
+            for x in exercises.list_labs():
+                last = x["last_result"]
+                table.add_row(x["slug"], exercises.KIND_NAMES[x["kind"]], str(x["difficulty"]),
+                              str(x["time_limit_min"] or ""), ", ".join(x["concepts"]),
+                              f"{last['passed']} of {last['total']}" if last else ("started" if x["started"] else ""))
+            console.print(table)
+        elif action == "open":
+            m = exercises.start_lab(name, timed=timed)
+            console.print(f"[bold]{m['title']}[/] is in [cyan]{exercises.exercise_dir(name)}[/]")
+            console.print(f"Read README.md, edit, then `eklavya labs test {name}`."
+                          + (f" The {m['time_limit_min']}-minute clock is running; end with "
+                             f"`eklavya labs submit {name}`." if m["round"] else ""))
+        elif action in ("test", "submit"):
+            r = exercises.run(name, "tests") if action == "test" else exercises.submit(name)
+            failed = r["failed"] if action == "submit" else [t for t in r["tests"]
+                                                             if t["outcome"] not in ("passed", "skipped")]
+            for t in failed:
+                hidden = t["id"].startswith("tests_hidden/")
+                why = "" if hidden else (t.get("message") or "").split("\n")[0]
+                console.print(f"[red]✗[/] {t['id']}" + (f"  [dim]{why}[/]" if why else ""), highlight=False)
+            passed, total = ((r["passed"], r["total"]) if action == "submit"
+                             else (r["summary"]["passed"], len(r["tests"])))
+            console.print(f"{passed} of {total} pass" + (" (hidden checks included). Ask Ekalavya to grade it."
+                                                         if action == "submit" else ""))
+            if not total:
+                console.print(r.get("problem") or r.get("stderr", ""), highlight=False)
+        elif action == "reset":
+            if typer.confirm(f"Put every file of {name} back to how it started? Your changes will be lost."):
+                exercises.reset(name)
+                console.print("Back to the start.")
+        else:
+            console.print("[red]Use list, open, test, submit or reset.[/]")
+            raise typer.Exit(1)
+    except exercises.ExerciseError as e:
+        console.print(f"[red]{e}[/]")
+        raise typer.Exit(1) from None
+
+
 def _mode_agent(mode: str):
     """(prompt, tools) for a chat's mode, used to rebuild the agent when resuming.
     (Temporary duplication with webapp; #40 unifies the agent across interfaces.)"""

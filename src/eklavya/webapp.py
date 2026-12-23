@@ -38,6 +38,7 @@ _SESSION_MIN = {"chat": 60, "practice": 30, "mock": 45, "aiinterview": 45, "take
                 "gauntlet": 20, "blitz": 7, "boss": 30, "campaign": 60}
 _SESSION_MODES = ("chat", "practice", "mock", "aiinterview", "takehome", "gauntlet", "blitz",
                   "boss", "campaign")
+_GRADED_MODES = ("mock", "takehome", "aiinterview", "gauntlet", "blitz", "boss")  # the tutor assesses, not teaches
 _MODE_LABEL = {"chat": "Free chat", "practice": "Practice session", "mock": "Mock interview",
                "aiinterview": "AI-enabled interview", "gauntlet": "The Gauntlet",
                "blitz": "Blitz", "boss": "Boss fight",
@@ -85,7 +86,7 @@ def create_app():
     from .dashboard import render as render_dashboard
     from . import providers as providers_mod
     from .providers import pick
-    from .tools import EDIT_MARK, tools_for
+    from .tools import EDIT_MARK, EXERCISE_MARK, tools_for
     from .tui import _chunk_text
 
     from . import config
@@ -515,6 +516,12 @@ def create_app():
                                 yield json.dumps({"edit": json.loads(content[len(EDIT_MARK):].split("\n", 1)[0])}) + "\n"
                             except ValueError:
                                 _log.warning("unreadable edit proposal")
+                        if name == "open_exercise" and content.startswith(EXERCISE_MARK):
+                            try:
+                                yield json.dumps({"exercise": json.loads(
+                                    content[len(EXERCISE_MARK):].split("\n", 1)[0])}) + "\n"
+                            except ValueError:
+                                _log.warning("unreadable exercise marker")
                         yield json.dumps({"result": {"name": name,
                                                      "content": content[:400]}}) + "\n"
                     elif getattr(chunk, "tool_call_chunks", None):
@@ -607,6 +614,14 @@ def create_app():
         if code:  # let the agent see what's in the editor, as labeled context
             text = (f"{text}\n\n(For context — my code editor currently contains:)\n"
                     f"```python\n{code}\n```")
+        lab = body.get("lab")
+        if isinstance(lab, dict) and lab.get("slug"):  # a lab is open instead of the scratch editor
+            from starlette.concurrency import run_in_threadpool
+
+            from . import exercise_context
+
+            shown = await run_in_threadpool(exercise_context.block, thread, lab, mode in _GRADED_MODES)
+            text = f"{text}\n\n{shown}" if shown else text
         if mode in _SESSION_MODES:
             # A practice session is beginning: kick off a throttled, background,
             # offline-safe refresh of this user's question bank toward their targets.
@@ -770,6 +785,9 @@ def create_app():
             return len(drop)
 
         removed = await run_in_threadpool(_do)
+        from . import exercise_context
+
+        exercise_context.forget(thread)  # the lab files it was shown may be in the dropped turns
         if removed:
             from .session_extract import clamp_reviewed
 
@@ -1319,73 +1337,124 @@ def create_app():
 
     # --- multi-file exercises (labs) ---------------------------------------
     # Every path goes through exercises.exercise_path, inside this account's own workspace.
-    def _ex_refusal(exc) -> JSONResponse:
-        return JSONResponse({"error": str(exc), **exc.extra}, status_code=exc.status)
-
-    @app.get("/api/ex/catalog")
-    def ex_catalog() -> list:
-        from . import exercises
-
-        return exercises.list_labs()
-
-    @app.post("/api/ex/start")
-    async def ex_start(request: Request):
-        from . import exercises, ratelimit
-
-        if not ratelimit.allow("exstart:" + (_current_email() or client_ip(request)), rate=20, per=60):
-            return JSONResponse({"error": "Too many requests in a short time. Wait a moment."}, status_code=429)
-        body = await request.json()
-        try:
-            return exercises.start_lab(body.get("slug"))
-        except exercises.ExerciseError as exc:
-            return _ex_refusal(exc)
-
-    @app.get("/api/ex/tree")
-    def ex_tree(slug: str):
-        from . import exercises
-
-        try:
-            return {"manifest": exercises.manifest(slug), "files": exercises.tree(slug)}
-        except exercises.ExerciseError as exc:
-            return _ex_refusal(exc)
-
-    @app.get("/api/ex/file")
-    def ex_file(slug: str, path: str):
-        from . import exercises
-
-        try:
-            return exercises.read_file(slug, path)
-        except exercises.ExerciseError as exc:
-            return _ex_refusal(exc)
-
-    @app.put("/api/ex/file")
-    async def ex_save(request: Request):
-        from . import exercises, ratelimit
-
-        if not ratelimit.allow("exsave:" + (_current_email() or client_ip(request)), rate=240, per=60, burst=60):
-            return JSONResponse({"error": "Too many saves in a short time. Wait a moment."}, status_code=429)
-        body = await request.json()
-        if_match = request.headers.get("if-match", "").strip('"') or None
-        try:
-            return exercises.write_file(body.get("slug"), body.get("path"), body.get("text"), if_match)
-        except exercises.ExerciseError as exc:
-            return _ex_refusal(exc)
-
-    @app.post("/api/ex/run")
-    async def ex_run(request: Request):
-        """Run the open exercise's tests, or one of its files, in the sandbox."""
+    async def _ex(request: Request, what: str, rate: int, fn, *args):
+        """Run one exercise action off the event loop, rate-limited per account, turning a refusal
+        into its HTTP status."""
         from starlette.concurrency import run_in_threadpool
 
         from . import exercises, ratelimit
 
-        if not ratelimit.allow("exrun:" + (_current_email() or client_ip(request)), rate=30, per=60, burst=10):
-            return JSONResponse({"error": "Too many runs in a short time. Wait a moment."}, status_code=429)
-        body = await request.json()
+        if not ratelimit.allow(f"ex{what}:" + (_current_email() or client_ip(request)), rate=rate, per=60,
+                               burst=max(10, rate // 4)):
+            return JSONResponse({"error": "Too many requests in a short time. Wait a moment."}, status_code=429)
         try:
-            return await run_in_threadpool(exercises.run, body.get("slug"), body.get("target"),
-                                           body.get("path") or "")
+            result = await run_in_threadpool(fn, *args)
         except exercises.ExerciseError as exc:
-            return _ex_refusal(exc)
+            return JSONResponse({"error": str(exc), **exc.extra}, status_code=exc.status)
+        return {"ok": True} if result is None else result
+
+    @app.get("/api/ex/catalog")
+    async def ex_catalog(request: Request):
+        from . import exercises
+
+        return await _ex(request, "read", 240, exercises.list_labs)
+
+    @app.post("/api/ex/start")
+    async def ex_start(request: Request):
+        """Open an exercise; {"timed": true} starts a timed round from the untouched starter."""
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "start", 30, exercises.start_lab, body.get("slug"), body.get("timed") is True)
+
+    @app.get("/api/ex/tree")
+    async def ex_tree(request: Request, slug: str):
+        from . import exercises
+
+        return await _ex(request, "read", 240,
+                         lambda: {"manifest": exercises.for_learner(slug), "files": exercises.tree(slug)})
+
+    @app.get("/api/ex/file")
+    async def ex_file(request: Request, slug: str, path: str):
+        from . import exercises
+
+        return await _ex(request, "read", 240, exercises.read_file, slug, path)
+
+    @app.get("/api/ex/starter")
+    async def ex_starter(request: Request, slug: str, path: str):
+        """The first version of a file, for "what did I change"."""
+        from . import exercises
+
+        return await _ex(request, "read", 240, lambda: {"text": exercises.starter_text(slug, path)})
+
+    @app.put("/api/ex/file")
+    async def ex_save(request: Request):
+        from . import exercises
+
+        body = await request.json()
+        if_match = request.headers.get("if-match", "").strip('"') or None
+        return await _ex(request, "save", 240, exercises.write_file, body.get("slug"), body.get("path"),
+                         body.get("text"), if_match)
+
+    @app.post("/api/ex/file/delete")
+    async def ex_file_delete(request: Request):
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "edit", 60, exercises.delete_file, body.get("slug"), body.get("path"))
+
+    @app.post("/api/ex/file/rename")
+    async def ex_file_rename(request: Request):
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "edit", 60, exercises.rename_file, body.get("slug"), body.get("path"),
+                         body.get("to"))
+
+    @app.post("/api/ex/reset")
+    async def ex_reset(request: Request):
+        """Put one file ({"path"}) or the whole exercise back to how it started."""
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "edit", 60, exercises.reset, body.get("slug"), body.get("path") or "")
+
+    @app.post("/api/ex/delete")
+    async def ex_delete(request: Request):
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "edit", 60, exercises.delete_exercise, body.get("slug"))
+
+    @app.post("/api/ex/hint")
+    async def ex_hint(request: Request):
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "edit", 60, exercises.next_hint, body.get("slug"))
+
+    @app.post("/api/ex/run")
+    async def ex_run(request: Request):
+        """Run the open exercise's tests (or one of them), one of its files, or a typed command."""
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "run", 40, exercises.run, body.get("slug"), body.get("target"),
+                         body.get("path") or "", body.get("test") or "", body.get("command") or "")
+
+    @app.post("/api/ex/submit")
+    async def ex_submit(request: Request):
+        """Run the visible and hidden tests on a clean copy. Hidden tests are named, never explained."""
+        from . import exercises
+
+        body = await request.json()
+        r = await _ex(request, "run", 40, exercises.submit, body.get("slug"))
+        if isinstance(r, JSONResponse):
+            return r
+        failed = [{"id": t["id"], "message": "" if t["id"].startswith("tests_hidden/") else t["message"]}
+                  for t in r["failed"]]
+        return {**{k: r[k] for k in ("passed", "total", "all_passed", "visible", "hidden", "timed", "problem")},
+                "failed": failed}
 
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
