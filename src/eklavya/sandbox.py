@@ -53,7 +53,8 @@ def _apply_limits() -> None:  # runs in the child, before exec (POSIX only)
 _JAIL_MODE = os.environ.get("EKLAVYA_SANDBOX_JAIL", "auto").strip().lower()  # auto | off
 
 
-def _bwrap_argv(inner: list[str], workdir: str) -> list[str]:
+def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
+                cwd: str | None = None) -> list[str]:
     """Wrap `inner` in a bubblewrap jail: a read-only view of the system + Python,
     ONLY `workdir` writable, no network, and the home dir / .env / codebase simply
     absent from the mount namespace."""
@@ -87,9 +88,10 @@ def _bwrap_argv(inner: list[str], workdir: str) -> list[str]:
         "--clearenv",
         "--setenv", "PATH", _CLEAN_ENV["PATH"], "--setenv", "LANG", "C.UTF-8",
         "--setenv", "LC_ALL", "C.UTF-8", "--setenv", "HOME", workdir, "--setenv", "TMPDIR", workdir,
+        *[a for k, v in (env_extra or {}).items() for a in ("--setenv", k, str(v))],
         *ro,
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
-        "--bind", workdir, workdir, "--chdir", workdir,
+        "--bind", workdir, workdir, "--chdir", cwd or workdir,
         "--", *inner,
     ]
 
@@ -126,13 +128,14 @@ class RunResult:
     seconds: float
 
 
-def run_python(code: str, stdin: str = "", timeout: float = 8.0) -> RunResult:
-    """Execute a snippet in an isolated subprocess; capture output and timing."""
-    workdir = tempfile.mkdtemp(prefix="eklavya-run-")
-    env = dict(_CLEAN_ENV, HOME=workdir, TMPDIR=workdir)
-    inner = [sys.executable, "-I", "-c", code]
-    # Real filesystem jail when bubblewrap is available (Linux); transparent
-    # fallback to process isolation otherwise, so behaviour never breaks.
+def _run_jailed(argv: list[str], workdir: str, *, timeout: float, stdin: str = "",
+                env_extra: dict | None = None, cwd: str | None = None) -> RunResult:
+    """Run `argv` with only `workdir` writable: inside the bubblewrap jail when it works,
+    else with process isolation (clean env, rlimits). The caller owns `workdir`.
+
+    Output goes to files, not pipes, and the run gets its own process group which is killed
+    when the run ends: a learner process that forks a sleeper can neither hold the run open
+    nor outlive it."""
     jailed = _JAIL_MODE != "off" and _jail_ok()
     if _JAIL_MODE != "off" and not jailed:
         # Fail CLOSED in a deployed / multi-user context: never execute untrusted code without
@@ -140,37 +143,59 @@ def run_python(code: str, stdin: str = "", timeout: float = 8.0) -> RunResult:
         # the network). Local single-user dev keeps the process-isolation fallback below.
         from . import config
         if getattr(config, "DEPLOYED", False):
-            shutil.rmtree(workdir, ignore_errors=True)
             return RunResult(
                 False, "",
                 "Sandbox unavailable: the code jail (bubblewrap) is not functional on this host, "
                 "so running untrusted code was refused. Ask the operator to install/enable bwrap.",
                 -1, 0.0,
             )
-    cmd = _bwrap_argv(inner, workdir) if jailed else inner
+    env = dict(_CLEAN_ENV, HOME=workdir, TMPDIR=workdir, **(env_extra or {}))
+    cmd = _bwrap_argv(argv, workdir, env_extra, cwd) if jailed else argv
     start = time.monotonic()
-    try:
-        proc = subprocess.run(
-            cmd,
-            input=stdin,
-            capture_output=True,
-            text=True,
-            timeout=timeout,
-            env=env,
-            cwd=workdir,
+    timed_out = False
+    # anonymous temp files: invisible to the learner's code, unlike files in its workdir
+    with tempfile.TemporaryFile() as fin, tempfile.TemporaryFile() as fout, tempfile.TemporaryFile() as ferr:
+        fin.write(stdin.encode())
+        fin.seek(0)
+        proc = subprocess.Popen(
+            cmd, stdin=fin, stdout=fout, stderr=ferr, env=env, cwd=cwd or workdir,
+            start_new_session=True,
             preexec_fn=_apply_limits if os.name == "posix" else None,
         )
-    except subprocess.TimeoutExpired:
-        return RunResult(False, "", f"Timed out after {timeout:.0f}s.", -1, timeout)
+        try:
+            proc.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            timed_out = True
+        try:
+            os.killpg(proc.pid, 9)  # the run and anything it left behind
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.wait()
+        seconds = round(time.monotonic() - start, 3)
+        stdout, stderr = _read_capped(fout), _read_capped(ferr)
+    if timed_out:
+        return RunResult(False, stdout, f"Timed out after {timeout:.0f}s.", -1, timeout)
+    return RunResult(ok=proc.returncode == 0, stdout=stdout, stderr=stderr,
+                     exit_code=proc.returncode, seconds=seconds)
+
+
+_OUTPUT_CAP = 64 * 1024
+
+
+def _read_capped(f) -> str:
+    f.seek(0)
+    data = f.read(_OUTPUT_CAP + 1)
+    text = data[:_OUTPUT_CAP].decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
+    return text + ("\n… (output cut at 64 KB)" if len(data) > _OUTPUT_CAP else "")
+
+
+def run_python(code: str, stdin: str = "", timeout: float = 8.0) -> RunResult:
+    """Execute a snippet in an isolated subprocess; capture output and timing."""
+    workdir = tempfile.mkdtemp(prefix="eklavya-run-")
+    try:
+        return _run_jailed([sys.executable, "-I", "-c", code], workdir, timeout=timeout, stdin=stdin)
     finally:
         shutil.rmtree(workdir, ignore_errors=True)
-    return RunResult(
-        ok=proc.returncode == 0,
-        stdout=proc.stdout,
-        stderr=proc.stderr,
-        exit_code=proc.returncode,
-        seconds=round(time.monotonic() - start, 3),
-    )
 
 
 def _test_harness(code: str, tests: str, token: str) -> str:
@@ -213,3 +238,79 @@ def run_tests(code: str, tests: str, timeout: float = 8.0) -> RunResult:
     passed = result.ok and token in result.stdout
     clean_stdout = result.stdout.replace(token, "")
     return RunResult(passed, clean_stdout, result.stderr, result.exit_code, result.seconds)
+
+
+_REPORT_PLUGIN = os.path.join(os.path.dirname(__file__), "ek_report.py")
+
+
+def run_project(project_dir, *, target: str = "tests", path: str = "", test_timeout: float = 10,
+                overlays: tuple = ()) -> dict:
+    """Run a multi-file exercise in the sandbox: its tests under pytest, or one of its files.
+
+    The project folder is COPIED into a throwaway dir first, so the run can't change the
+    learner's saved files. `overlays` are (folder, subpath) pairs copied on top of that copy
+    (a reference solution, hidden tests). `path` is the file to run for target="file"; the
+    caller has already confined it to the project. Each test gets `test_timeout` seconds
+    (pytest-timeout fails just that test); the whole run gets 3x that, at most 60 s.
+
+    Returns {ok, seconds, timed_out, exit_code, stdout, stderr, summary, tests}; `tests` has
+    one row per test: {id, file, outcome, duration, message, detail, crash, trace}."""
+    # realpath: on macOS the temp dir is under the /var -> /private/var symlink, and pytest given a
+    # --rootdir that differs from its real cwd walks the whole filesystem while collecting
+    workdir = os.path.realpath(tempfile.mkdtemp(prefix="eklavya-proj-"))
+    try:
+        proj = os.path.join(workdir, "proj")
+        shutil.copytree(project_dir, proj, symlinks=False,
+                        ignore=shutil.ignore_patterns(".ek", ".hidden", "__pycache__", ".pytest_cache"))
+        for folder, sub in overlays:
+            shutil.copytree(folder, os.path.join(proj, sub), dirs_exist_ok=True,
+                            ignore=shutil.ignore_patterns("__pycache__"))
+        plugin_dir = os.path.join(workdir, "_ek")
+        os.mkdir(plugin_dir)
+        shutil.copy(_REPORT_PLUGIN, plugin_dir)
+        report = os.path.join(workdir, "_ek", f"report-{secrets.token_hex(8)}.jsonl")
+        env = {"PYTHONPATH": f"{plugin_dir}:{proj}/src:{proj}", "PYTHONDONTWRITEBYTECODE": "1",
+               "PYTHONHASHSEED": "0", "EK_REPORT": report}
+        if target == "file":
+            argv = [sys.executable, path]
+        else:
+            argv = [sys.executable, "-m", "pytest", "-p", "ek_report", "-p", "no:cacheprovider",
+                    "--rootdir", proj, "-q", f"--timeout={test_timeout:g}"]
+        wall = min(60.0, 3 * test_timeout)
+        r = _run_jailed(argv, workdir, timeout=wall, env_extra=env, cwd=proj)
+        tests = _read_report(report) if target != "file" else []
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+    timed_out = r.exit_code == -1 and r.stderr.startswith("Timed out")
+    summary = {k: sum(t["outcome"] == k for t in tests) for k in ("passed", "failed", "error", "skipped")}
+    summary["timed_out"] = sum(t["outcome"] == "timed out" for t in tests)
+    ok = r.ok if target == "file" else (bool(tests) and summary["passed"] + summary["skipped"] == len(tests))
+    return {"ok": ok, "seconds": r.seconds, "timed_out": timed_out, "exit_code": r.exit_code,
+            "stdout": r.stdout, "stderr": r.stderr, "summary": summary, "tests": tests}
+
+
+def _read_report(report: str) -> list[dict]:
+    """Fold the plugin's JSON lines into one row per test, in run order. A test that started
+    but never finished was killed by the overall time limit, so it is reported as timed out."""
+    import json
+
+    rows: dict[str, dict] = {}
+    try:
+        with open(report, encoding="utf-8") as f:
+            lines = [json.loads(x) for x in f if x.strip()]
+    except (OSError, ValueError):
+        return []
+    for line in lines:
+        tid = line.get("id", "")
+        if line.get("event") == "start":
+            rows.setdefault(tid, {"id": tid, "file": tid.split("::")[0], "outcome": "timed out",
+                                  "duration": None, "message": "This test was still running when the time ran out.",
+                                  "detail": "", "crash": None, "trace": []})
+            continue
+        row = rows.setdefault(tid, {"id": tid, "file": tid.split("::")[0]})
+        if row.get("outcome") in ("failed", "error") and line["outcome"] not in ("failed", "error"):
+            continue  # a passing teardown never hides a failure
+        row.update({"outcome": line["outcome"], "duration": line.get("duration"),
+                    "message": line.get("message", ""), "detail": line.get("detail", ""),
+                    "crash": line.get("crash"), "trace": line.get("trace", [])})
+    return list(rows.values())
