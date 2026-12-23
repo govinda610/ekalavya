@@ -1,0 +1,29 @@
+{
+  "slug": "rag-retrieval-broken",
+  "title": "The search that misses the obvious answer",
+  "kind": "debug",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/retrieval/index.py",
+  "open_files": [
+    "README.md",
+    "src/retrieval/index.py",
+    "src/retrieval/chunker.py",
+    "tests/test_search.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Chunking strategies and overlap for retrieval",
+    "Embedding similarity: cosine vs dot product and normalization"
+  ],
+  "hints": [
+    "Print the chunks of a short text. Is every phrase of it whole in at least one chunk?",
+    "Which document wins when one of them is ten times longer than the others?"
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "slug": "p99-latency-regression",
+  "title": "The endpoint that got ten times slower",
+  "kind": "debug",
+  "difficulty": 3,
+  "time_limit_min": 40,
+  "entry": "src/orders/api.py",
+  "open_files": [
+    "README.md",
+    "src/orders/api.py",
+    "src/orders/pricing.py",
+    "tests/test_latency.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Observability and distributed tracing: OpenTelemetry, LangSmith, p95 latency",
+    "Databases: SQL deep dive, indexing, transactions, PostgreSQL"
+  ],
+  "hints": [
+    "Count the database calls for a list of 1 order, then for a list of 50.",
+    "While one request waits for the exchange-rate service, what can the others do?"
+  ]
+}

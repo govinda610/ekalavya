@@ -15,6 +15,7 @@ from __future__ import annotations
 import contextlib
 import difflib
 import hashlib
+import importlib.util
 import json
 import os
 import re
@@ -37,7 +38,7 @@ WRITABLE_EXT = (".py", ".md", ".txt", ".json", ".jsonl", ".csv", ".toml", ".ini"
 MAX_FILE_BYTES = 200_000
 MAX_FILES = 150
 MAX_TOTAL_BYTES = 3_000_000
-MAX_EXERCISES = 40
+MAX_EXERCISES = 80
 GRACE_SECONDS = 60  # after a timed round's deadline: time for the last save and submit to arrive
 # Files that could change how the tests run. Extra ones the learner added are left out of a graded run.
 TEST_SETUP_FILES = ("conftest.py", "pytest.ini", "tox.ini", "setup.cfg", "pyproject.toml", "pytest.py",
@@ -351,19 +352,26 @@ def _summary(folder: Path) -> str:
     return next((" ".join(p.split()) for p in paras if p.strip() and not p.lstrip().startswith("#")), "")
 
 
+def _missing(m: dict) -> str:
+    """Say which library this exercise needs that is not installed here ("" when it can run)."""
+    names = [n for n in m.get("needs") or [] if importlib.util.find_spec(n) is None]
+    return f"Needs {', '.join(names)}, which is not installed on this server." if names else ""
+
+
 def _card(m: dict, folder: Path, made_for_you: bool) -> dict:
     slug = m["slug"]
     s = state(slug)
     return {"slug": slug, "title": m["title"], "kind": m["kind"], "difficulty": m["difficulty"],
             "time_limit_min": m.get("time_limit_min"), "concepts": m["concepts"],
             "summary": _summary(folder), "started": exercise_dir(slug).is_dir(),
+            "reported_at": m.get("reported_at") or [], "source": m.get("source", ""), "missing": _missing(m),
             "made_for_you": made_for_you, "round": s.get("round"), "last_result": s.get("last_result")}
 
 
 def list_labs() -> list[dict]:
-    """The labs shipped with the app, then the exercises the tutor made for this learner."""
-    labs = [_card(load_manifest(folder), folder, False) for folder in sorted(LABS_DIR.iterdir())
-            if (folder / "exercise.json").is_file()]
+    """The labs shipped with the app, easier first, then the exercises the tutor made for this learner."""
+    labs = sorted((_card(load_manifest(folder), folder, False) for folder in LABS_DIR.iterdir()
+                   if (folder / "exercise.json").is_file()), key=lambda x: (x["difficulty"], x["title"]))
     mine = workspace_dir() / "exercises"
     for folder in sorted(mine.iterdir()) if mine.is_dir() else []:
         if is_shipped(folder.name) or not (folder / ".ek" / "starter").is_dir():
@@ -396,6 +404,8 @@ def start_lab(slug: str, timed: bool = False) -> dict:
         except FileExistsError:
             pass  # started twice at once: the other request is copying it
     m = manifest(slug)
+    if _missing(m):
+        raise ExerciseError(_missing(m), 503)
     if timed and not round_running(slug):
         if not m.get("time_limit_min"):
             raise ExerciseError("This exercise has no time limit, so it cannot be a timed round.")

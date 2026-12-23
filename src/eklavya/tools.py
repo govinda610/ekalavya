@@ -1854,8 +1854,10 @@ def open_exercise(name: str, timed: bool = False) -> str:
         labs = ""
         if e.status == 404 or not name:
             labs = " Labs: " + "; ".join(f"{x['slug']} ({exercises.KIND_NAMES[x['kind']].lower()}, level "
-                                         f"{x['difficulty']}: {', '.join(x['concepts'])})"
-                                         for x in exercises.list_labs())
+                                         f"{x['difficulty']}, {x['time_limit_min']} min: {', '.join(x['concepts'])}"
+                                         + (f"; like rounds reported at {', '.join(x['reported_at'])}"
+                                            if x["reported_at"] else "") + ")"
+                                         for x in exercises.list_labs() if not x["missing"])
         return f"not opened: {e}{labs}"
     minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
     return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"])}) + "\n"

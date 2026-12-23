@@ -1,0 +1,29 @@
+{
+  "slug": "agent-crash-resume",
+  "title": "The agent that must survive a restart",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 50,
+  "entry": "src/agentrun/runner.py",
+  "open_files": [
+    "README.md",
+    "src/agentrun/runner.py",
+    "src/agentrun/log.py",
+    "tests/test_resume.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 5,
+  "concepts": [
+    "Designing agent systems for reliability and scale",
+    "Agentic systems in production: failure modes, HITL interrupt/resume, cost-aware routing, trajectory evals"
+  ],
+  "hints": [
+    "Write down what you are about to do before you do it, and what came of it after.",
+    "The process died between sending the email and writing that down. What do you know, and who else knows more?"
+  ]
+}
