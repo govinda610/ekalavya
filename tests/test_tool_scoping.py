@@ -115,3 +115,7 @@ def test_agent_uses_each_providers_documented_output_maximum(monkeypatch):
     m = providers.build_chat_model("qwen", max_tokens=providers.MAX_OUTPUT)
     assert m.max_tokens == providers.get_provider("qwen").max_output == 131_072
     assert providers.build_chat_model("qwen", max_tokens=900).max_tokens == 900  # explicit caps stay
+    # no cap given: the provider's maximum, never the client library's 1,024 default
+    assert providers.build_chat_model("qwen").max_tokens == 131_072
+    monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "test-key")
+    assert providers.build_chat_model("glm").max_tokens == providers.get_provider("glm").max_output

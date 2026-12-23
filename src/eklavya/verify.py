@@ -285,7 +285,7 @@ def rubric_judge(prompt: str, answer: str, reference: str, rubric: list[dict],
         # temperature=0 for a reproducible, deterministic grade (same answer → same verdict).
         # Route through the fallback model so a transient outage on the judge provider fails
         # over to another configured provider instead of failing the grade.
-        model = build_fallback_chat_model(provider_key, max_tokens=900, temperature=0)
+        model = build_fallback_chat_model(provider_key, temperature=0)
         raw = model.invoke(judge_prompt).text
     except Exception as e:
         return {"score": None, "criteria": [], "model": provider_key, "raw": "",
@@ -334,7 +334,7 @@ def selfcheck(reply: str, context: str = "") -> str | None:
         from .fallback import build_fallback_chat_model
 
         # Fail over to another configured provider on a transient outage of the judge provider.
-        model = build_fallback_chat_model(provider_key, max_tokens=700)
+        model = build_fallback_chat_model(provider_key)
         raw = model.invoke(prompt).text
     except Exception:
         return None

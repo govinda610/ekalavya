@@ -234,7 +234,7 @@ def _run_extract(session_id: int, thread_id: str | None) -> None:
         from .fallback import build_fallback_chat_model
         from langchain_core.messages import HumanMessage, SystemMessage
 
-        model = build_fallback_chat_model(max_tokens=16_000)  # a long review must not be cut off mid-JSON
+        model = build_fallback_chat_model()
         note = ""
         model_name = None
         for batch in _batches(units):

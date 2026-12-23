@@ -109,7 +109,7 @@ def make_card(item_id: int, model=None, fetch=None) -> dict:
     if len(text) > (400 if it["kind"] == "video" else 250):
         if model is None:
             from .fallback import build_fallback_chat_model
-            model = build_fallback_chat_model(max_tokens=16_000)  # room to think, then answer in full
+            model = build_fallback_chat_model()
         from langchain_core.messages import HumanMessage, SystemMessage
         try:
             resp = model.invoke([SystemMessage(content=_SYS), HumanMessage(

@@ -140,7 +140,7 @@ def respond(thread: str, prompt: str, behavior: str | None = None) -> str:
     try:
         # Sticky-auto fallback: a transient provider outage fails over to another configured
         # provider so the assistant stays available instead of returning the unavailable note.
-        model = build_fallback_chat_model(max_tokens=1200)
+        model = build_fallback_chat_model()
         raw = model.invoke(messages).text
     except Exception:
         _logger.exception("assist model error")
