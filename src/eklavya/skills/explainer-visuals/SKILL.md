@@ -1,6 +1,6 @@
 ---
 name: explainer-visuals
-description: Build step-by-step walkthroughs and animated explanations as HTML artifacts (how an algorithm moves, how a data structure changes, how code executes line by line). Read it before writing any HTML visual that has steps, motion or a Back/Next control. For a plain chart or a 2D/3D maths scene, a ```scene block may be simpler.
+description: "Build step-by-step walkthroughs and animated explanations as HTML artifacts (how an algorithm moves, how a data structure changes, how code executes line by line). Read it before writing any HTML visual that has steps, motion or a Back/Next control. For a plain chart or a 2D/3D maths scene, a ```scene block may be simpler."
 ---
 
 # Explainer visuals

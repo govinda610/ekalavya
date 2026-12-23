@@ -1656,15 +1656,24 @@ def follow_source(kind: str, ref: str, label: str = "") -> str:
     """Start following a source for the learner's Path; it refreshes daily from then on.
     kind: youtube_playlist (ref = playlist id), youtube_channel (ref = @handle), reddit (r/name),
     x (@handle), arxiv_query (ref = a topic to search papers for), substack or rss (URL),
-    course (URL), local_folder (a folder path on the learner's computer).
+    course (URL), local_folder (a folder path on the learner's computer), link (ref = ONE page,
+    article, repo or video URL; label = its title): a single link goes into their Path at once
+    and is not refreshed.
     Use it when the learner names something they follow or want to learn from, or when you find
     a source that serves their projects: you may add sources yourself."""
+    import hashlib
+
     from . import path
 
     try:
         src = path.add_source(kind, ref, label, added_by="tutor")
     except ValueError as e:
         return f"not followed: {e}"
+    if src["kind"] == "link":
+        url = src["ref"].strip()
+        added = path.add_items(src["id"], [{"kind": "article", "url": url, "title": (label or url).strip(),
+                                            "external_id": "link:" + hashlib.sha1(url.encode()).hexdigest()[:16]}])
+        return (f"added {label or url} to their Path" if added else f"{label or url} is already in their Path")
     return f"following {src['label'] or src['ref']} ({src['kind']}); new items arrive with the daily refresh"
 
 

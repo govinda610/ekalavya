@@ -1,6 +1,6 @@
 ---
 name: visual-design
-description: Ekalavya's design language for anything the learner will look at in the Canvas (an HTML page, an interactive visual, a walkthrough, a flashcard or quiz deck). Read it before writing any HTML artifact, so the result looks made for this learner and this concept, not generated.
+description: "Ekalavya's design language for anything the learner will look at in the Canvas (an HTML page, an interactive visual, a walkthrough, a flashcard or quiz deck). Read it before writing any HTML artifact, so the result looks made for this learner and this concept, not generated."
 ---
 
 # Ekalavya's design language

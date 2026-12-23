@@ -1,6 +1,6 @@
 ---
 name: practice-decks
-description: Make flashcard and quiz decks (flip cards, multiple choice, predict-the-output, fill-in) that look beautiful in the Canvas and feed the learner's spaced-repetition reviews ("Missed it" schedules a review). Read it whenever the learner wants cards, a quiz, a self-test, revision or a check of what they just learned.
+description: "Make flashcard and quiz decks (flip cards, multiple choice, predict-the-output, fill-in) that look beautiful in the Canvas and feed the learner's spaced-repetition reviews (\"Missed it\" schedules a review). Read it whenever the learner wants cards, a quiz, a self-test, revision or a check of what they just learned."
 ---
 
 # Practice decks
