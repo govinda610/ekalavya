@@ -1,10 +1,10 @@
 # Review this replay buffer
 
-In this round you get a class somebody wrote in a hurry and are asked: "Would you merge this?" It has eight bugs. Some crash, some quietly ruin the training, and what counts is finding the serious ones first and saying why they matter.
+In this round you get a class somebody wrote in a hurry and are asked: "Would you merge this?" It has nine bugs. Some crash, some quietly ruin the training, and what counts is finding the serious ones first and saying why they matter.
 
 ## Your job
 
-Review `src/replay/buffer.py`: fix every bug so that all tests in `tests/` pass, and write your findings in `NOTES.md`, most serious first, one line each: what goes wrong for the training, and why. Run the tests with **Run tests**. The visible tests do not cover all eight, and Ekalavya will ask about your notes.
+Review `src/replay/buffer.py`: fix every bug so that all tests in `tests/` pass, and write your findings in `NOTES.md`, most serious first, one line each: what goes wrong for the training, and why. Run the tests with **Run tests**. The visible tests do not cover all nine, and Ekalavya will ask about your notes.
 
 ## What the buffer should do
 
