@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import textwrap
+import subprocess
 import time
 from pathlib import Path
 
@@ -331,25 +332,23 @@ def test_a_run_that_ignores_the_test_timeout_is_killed_and_reported(tmp_path):
 
 
 def test_a_forked_sleeper_is_reaped_and_does_not_hold_the_run(tmp_path):
-    proj = _project(tmp_path / "p", {"tests/test_fork.py": """\
+    nap = f"60.{os.getpid()}"  # found by its command line: inside the jail process numbers differ
+    proj = _project(tmp_path / "p", {"tests/test_fork.py": f"""\
         import subprocess
 
         def test_leaves_a_sleeper():
-            p = subprocess.Popen(["sleep", "60"])
-            assert False, f"pid={p.pid}"
+            assert subprocess.Popen(["sleep", "{nap}"]).poll() is not None, "still asleep"
         """})
     start = time.monotonic()
     r = sandbox.run_project(proj, test_timeout=5)
     assert time.monotonic() - start < 10
-    pid = int(r["tests"][0]["message"].split("pid=")[1].split()[0])
+    assert "still asleep" in r["tests"][0]["message"]
     for _ in range(40):
-        try:
-            os.kill(pid, 0)
-        except ProcessLookupError:
+        if subprocess.run(["pgrep", "-f", f"sleep {nap}"], capture_output=True).returncode:
             break
         time.sleep(0.05)
     else:
-        os.kill(pid, 9)
+        subprocess.run(["pkill", "-9", "-f", f"sleep {nap}"])
         pytest.fail("the sleeper outlived the run")
 
 

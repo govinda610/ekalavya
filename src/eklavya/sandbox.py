@@ -89,8 +89,8 @@ def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
         "--setenv", "PATH", _CLEAN_ENV["PATH"], "--setenv", "LANG", "C.UTF-8",
         "--setenv", "LC_ALL", "C.UTF-8", "--setenv", "HOME", workdir, "--setenv", "TMPDIR", workdir,
         *[a for k, v in (env_extra or {}).items() for a in ("--setenv", k, str(v))],
-        *ro, *(["--ro-bind", read_only, read_only] if read_only else []),
-        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+        *ro, "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+        *(["--ro-bind", read_only, read_only] if read_only else []),  # after /tmp, which would hide it
         "--bind", workdir, workdir, "--chdir", cwd or workdir,
         "--", *inner,
     ]
