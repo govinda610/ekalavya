@@ -51,7 +51,7 @@ def test_sends_when_configured(monkeypatch):
     cfg, msg = sent[0]
     assert msg["To"] == "user@eklavya.dev"
     assert msg["Subject"] == "Subject line"
-    assert msg["From"] == "bot@eklavya.dev"
+    assert msg["From"] == "Ekalavya <bot@eklavya.dev>"
 
 
 def test_smtp_error_is_swallowed(monkeypatch):
@@ -115,7 +115,7 @@ def test_signup_emails_the_admin(deployed, monkeypatch):
     assert r.status_code == 303 and r.headers["location"].startswith("/login?notice=")
     admin_msgs = [m for m in sent if m["To"] == "owner@eklavya.dev"]
     assert len(admin_msgs) == 1
-    assert "wild@eklavya.dev" in admin_msgs[0].get_content()
+    assert "wild@eklavya.dev" in admin_msgs[0].get_body(("plain",)).get_content()
 
 
 def test_approval_emails_the_user(deployed, monkeypatch):

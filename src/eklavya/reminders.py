@@ -17,7 +17,8 @@ from __future__ import annotations
 import contextvars
 from datetime import datetime, timedelta, timezone
 
-from . import config
+from . import config, emails
+from .emails import base_url as _base_url
 
 UNSUB_SALT = "eklavya-review-unsubscribe"
 UNSUB_MAX_AGE = 60 * 24 * 3600   # links in old emails keep working for 60 days
@@ -47,10 +48,6 @@ def uid_from_token(token: str) -> str | None:
         return _signer().unsign(token, max_age=UNSUB_MAX_AGE).decode()
     except (BadSignature, ValueError):
         return None
-
-
-def _base_url() -> str:
-    return (config.PUBLIC_URL or "http://localhost:4700").rstrip("/")
 
 
 def _reviews_section(queue: list[dict]) -> list[str]:
@@ -110,14 +107,16 @@ def _path_next(n: int = 3) -> list[dict]:
         return []
 
 
-def _week_digest(now: datetime) -> dict:
-    """What arrived in the last week (best first) and how many card checks were passed."""
+def _week_digest(now: datetime, shown: list[dict] = ()) -> dict:
+    """What arrived in the last week (best first, without the items `shown` elsewhere in the
+    email) and how many card checks were passed."""
     try:
         from . import path_rank, settings
         from .db import connect
         since = (now - DIGEST_EVERY).strftime("%Y-%m-%d %H:%M:%S")
         ranked = path_rank.ranked(limit=200, mode=settings.get_all()["learning_mode"])
-        new = [i for i in ranked if (i.get("created_at") or "") >= since][:5]
+        seen = {i["id"] for i in shown}
+        new = [i for i in ranked if (i.get("created_at") or "") >= since and i["id"] not in seen][:5]
         conn = connect()
         try:
             proved = conn.execute("SELECT COUNT(*) FROM attempts WHERE answer_type = 'choice' AND correct = 1 "
@@ -130,8 +129,8 @@ def _week_digest(now: datetime) -> dict:
 
 
 def compose(uid: str, queue: list[dict], quiet_days: int | None = None,
-            next_items: list[dict] | None = None, digest: dict | None = None) -> tuple[str, str]:
-    """(subject, plain-text body) for one email bundling whatever is due."""
+            next_items: list[dict] | None = None, digest: dict | None = None) -> tuple[str, str, str]:
+    """(subject, plain-text body, HTML body) for one email bundling whatever is due."""
     from .scheduling import session_minutes
 
     n = len(queue)
@@ -156,7 +155,45 @@ def compose(uid: str, queue: list[dict], quiet_days: int | None = None,
         "You get this because you turned on reminder emails. Change how often in Settings.",
         f"Stop these emails: {_base_url()}/unsubscribe/reviews?t={unsubscribe_token(uid)}",
     ]
-    return subject, "\n".join(lines)
+    return subject, "\n".join(lines), _designed(uid, subject, queue, quiet_days, next_items, digest)
+
+
+def _designed(uid: str, subject: str, queue: list[dict], quiet_days: int | None,
+              next_items: list[dict] | None, digest: dict | None) -> str:
+    """The same email as HTML. What leads it gets the header picture and the title; the rest
+    follow as sections."""
+    from .scheduling import session_minutes
+
+    root, n, parts = _base_url(), len(queue), []           # parts: (picture, title, html)
+    if n:
+        late = [(q["concept"], q["pillar"],
+                 f"{q['days_overdue']} day{'s' if q['days_overdue'] != 1 else ''} overdue" if q["days_overdue"] else "due today")
+                for q in queue[:6]]
+        parts.append(("reviews", f"{n} review{'s are' if n != 1 else ' is'} ready", emails.paragraph(
+            f"About {session_minutes(n)} minutes, answered from memory. Answering just before you would forget "
+            "is what makes it stick.") + emails.button("Start your reviews", f"{root}/?reviews=1")
+            + '<div style="height:18px"></div>' + emails.rows(late)
+            + (emails.paragraph(f"And {n - 6} more.") if n > 6 else "")))
+    if quiet_days:
+        parts.append(("quiet", f"It's been {quiet_days} days", emails.paragraph(
+            "Ten minutes today keeps what you learned from fading. Everything is where you left it.")
+            + emails.button("Pick up where you left off", f"{root}/", main=not n)))
+    if next_items:
+        parts.append(("path", "Next on your Path", emails.path_items(next_items)
+                      + emails.button("Open your feed", f"{root}/feed", main=not parts)))
+    if digest and (digest["new"] or digest["proved"]):
+        proved = digest["proved"]
+        parts.append(("digest", "New this week from what you follow" if digest["new"] else "Your week",
+                      (emails.paragraph(f"You proved {proved} idea{'s' if proved != 1 else ''} this week.") if proved else "")
+                      + emails.path_items(digest["new"]) + emails.button("See all of it as cards", f"{root}/feed", main=not parts)))
+    if not parts:
+        return ""
+    picture, title, body = parts[0]
+    body += "".join(emails.heading(t) + html for _, t, html in parts[1:])
+    link = 'style="color:#f7d98a"'
+    footer = (f'You get this because you turned on reminder emails. <a {link} href="{root}/">Change how often</a> in Settings, '
+              f'or <a {link} href="{root}/unsubscribe/reviews?t={unsubscribe_token(uid)}">stop these emails</a>.')
+    return emails.page(picture, title, subject, body, footer)
 
 
 def _last_practice() -> datetime | None:
@@ -222,7 +259,7 @@ def _for_user(uid: str, email: str, now: datetime, dry_run: bool) -> str:
         if last_dt is not None and last_dt.tzinfo is None:
             last_dt = last_dt.replace(tzinfo=timezone.utc)
         if last_dt is None or now - last_dt >= DIGEST_EVERY - timedelta(hours=2):
-            digest = _week_digest(now)
+            digest = _week_digest(now, next_items)
             if not (digest["new"] or digest["proved"]):
                 digest = None
     if not queue and not quiet_days and not next_items and not digest:
@@ -232,10 +269,11 @@ def _for_user(uid: str, email: str, now: datetime, dry_run: bool) -> str:
         return why_not
     if last_practice and now - last_practice < RECENT_PRACTICE:
         return "skipped: practised in the last 12 hours"
-    subject, body = compose(uid, queue, quiet_days, next_items, digest)
+    subject, body, html = compose(uid, queue, quiet_days, next_items, digest)
     if dry_run:
         return f"would send: {subject}"
-    if not mailer.send_email(email, subject, body):
+    if not mailer.send_email(email, subject, body, html,
+                             unsubscribe=f"{_base_url()}/unsubscribe/reviews?t={unsubscribe_token(uid)}"):
         return "not sent: email is not configured or the send failed"
     settings.mark_review_email_sent(now.isoformat(timespec="seconds"))
     if quiet_days:
