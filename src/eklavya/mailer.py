@@ -18,6 +18,7 @@ import logging
 import os
 import smtplib
 from email.message import EmailMessage
+from email.utils import formataddr, parseaddr
 
 _log = logging.getLogger("eklavya.mailer")
 
@@ -51,8 +52,11 @@ def _smtp_send(cfg: dict, msg: EmailMessage) -> None:
         server.send_message(msg)
 
 
-def send_email(to: str, subject: str, body: str) -> bool:
-    """Send a plain-text email. Returns True if a send was attempted successfully.
+def send_email(to: str, subject: str, body: str, html: str = "", unsubscribe: str = "") -> bool:
+    """Send an email. Returns True if a send was attempted successfully.
+
+    `html` is the designed version (see emails.py); `body` is always there as plain text.
+    `unsubscribe` is the link behind the mail app's own Unsubscribe button.
 
     Safe no-op (returns False, logs at debug) when SMTP is unconfigured. Any error during the
     send is swallowed and logged (WITHOUT the password) so the caller — signup / approval —
@@ -63,10 +67,15 @@ def send_email(to: str, subject: str, body: str) -> bool:
         return False
     cfg = _cfg()
     msg = EmailMessage()
-    msg["From"] = cfg["from"]
+    name, address = parseaddr(cfg["from"])
+    msg["From"] = formataddr((name or "Ekalavya", address))
     msg["To"] = to
     msg["Subject"] = subject
+    if unsubscribe:
+        msg["List-Unsubscribe"] = f"<{unsubscribe}>"
     msg.set_content(body)
+    if html:
+        msg.add_alternative(html, subtype="html")
     try:
         _smtp_send(cfg, msg)
         _log.debug("sent email to %s via %s:%s", to, cfg["host"], cfg["port"])

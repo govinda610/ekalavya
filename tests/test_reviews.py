@@ -33,6 +33,10 @@ def mu(monkeypatch):
     auth._fails.clear()
 
 
+def _text(msg):
+    return msg.get_body(("plain",)).get_content()
+
+
 def _in_home(uid, fn):
     from eklavya import config
     from eklavya.db import init_db
@@ -164,10 +168,43 @@ def test_reminders_go_only_to_opted_in_learners_with_reviews_due(mu):
     assert len(mu) == 1
     msg = mu[0]
     assert msg["To"] == "alpha@example.com" and "1 review due" in msg["Subject"]
-    body = msg.get_content()
+    body = _text(msg)
     assert "dict ordering (Python Fundamentals)" in body
     assert "https://tutor.example.com/?reviews=1" in body
     assert "https://tutor.example.com/unsubscribe/reviews?t=" in body
+
+
+def test_the_reminder_is_designed_and_safe(mu):
+    """HTML beside the plain text: same content, escaped, pictures and links on our own address."""
+    from eklavya.reminders import send_due_reminders
+
+    uid = _user("look@example.com")
+    _in_home(uid, lambda: _card("<b>list</b> & tuple", NOW - timedelta(days=2)))
+    send_due_reminders(now=NOW)
+    html = mu[0].get_body(("html",)).get_content()
+    assert "2 reviews are ready" in html and "dict ordering" in html
+    assert "&lt;b&gt;list&lt;/b&gt; &amp; tuple" in html and "<b>list" not in html
+    assert "https://tutor.example.com/static/email/reviews.jpg" in html
+    assert "https://tutor.example.com/unsubscribe/reviews?t=" in html
+    assert mu[0]["List-Unsubscribe"].startswith("<https://tutor.example.com/unsubscribe/reviews?t=")
+    assert mu[0]["From"].startswith("Ekalavya <")
+
+
+def test_email_pictures_exist_and_open_signed_out(mu):
+    from eklavya.webapp import create_app
+
+    client = TestClient(create_app())
+    for name in ("reviews", "quiet", "path", "digest", "welcome"):
+        assert client.get(f"/static/email/{name}.jpg").status_code == 200
+
+
+def test_a_paper_kept_on_one_computer_is_not_linked():
+    from eklavya import emails
+
+    html = emails.path_items([{"title": "Local", "url": "file:///Users/me/a.pdf"},
+                              {"title": "Web", "url": "https://www.youtube.com/watch?v=VMj-3S1tku0"}])
+    assert "file://" not in html and 'href="https://www.youtube.com/watch?v=VMj-3S1tku0"' in html
+    assert "i.ytimg.com/vi/VMj-3S1tku0/" in html
 
 
 def test_at_most_one_a_day_and_not_after_recent_practice(mu):
@@ -286,7 +323,7 @@ def test_gone_quiet_note_goes_once_per_lapse(mu):
     _practised(uid, NOW - timedelta(days=5))
     first = dict(send_due_reminders(now=NOW))["q***@example.com"]
     assert first.startswith("sent") and "5 days" in first
-    assert "haven't practised in 5 days" in mu[-1].get_content()
+    assert "haven't practised in 5 days" in _text(mu[-1])
     later = dict(send_due_reminders(now=NOW + timedelta(days=2)))["q***@example.com"]
     assert later == "skipped: nothing due"                       # same lapse: never repeated
     assert len(mu) == 1
@@ -299,7 +336,7 @@ def test_one_email_carries_reviews_and_quiet_and_kinds_switch_off(mu):
     uid = _user("both@example.com")
     _practised(uid, NOW - timedelta(days=6))
     send_due_reminders(now=NOW)
-    body = mu[-1].get_content()
+    body = _text(mu[-1])
     assert "haven't practised in 6 days" in body and "ready for review" in body and len(mu) == 1
 
     uid2 = _user("off@example.com")
@@ -334,7 +371,8 @@ def test_the_email_carries_the_path_and_a_weekly_digest(mu):
         conn.close()
         path.save_projects([{"name": "full_control", "rank": 1, "horizon": "now"}])
         src = path.add_source("youtube_playlist", "PL1")
-        path.add_items(src["id"], [{"kind": "video", "external_id": "v1", "title": "Looped transformers", "minutes": 20}])
+        path.add_items(src["id"], [{"kind": "video", "external_id": "v1", "title": "Looped transformers", "minutes": 20}]
+                       + [{"kind": "video", "external_id": f"w{i}", "title": f"Later video {i}"} for i in range(3)])
         conn = connect()
         conn.execute("UPDATE path_items SET pillars = ?, projects = ?, classified_at = '2026-12-05 00:00:00', "
                      "created_at = '2026-12-05 00:00:00'", (json.dumps(["Transformers"]), json.dumps(["full_control"])))
@@ -344,8 +382,9 @@ def test_the_email_carries_the_path_and_a_weekly_digest(mu):
     _in_home(uid, seed)
     out = dict(send_due_reminders(now=NOW))["p***@example.com"]
     assert out.startswith("sent: Next on your Path: Looped transformers")
-    body = mu[-1].get_content()
+    body = _text(mu[-1])
     assert "Next on your Path:" in body and "for full_control" in body and "/feed" in body
+    assert body.count("Looped transformers") == 1                             # the digest doesn't repeat it
     assert "Your week in the field" in body                                   # first digest goes out
     later = dict(send_due_reminders(now=NOW + timedelta(days=1)))["p***@example.com"]
-    assert later.startswith("sent") and "week in the field" not in mu[-1].get_content()   # weekly, not daily
+    assert later.startswith("sent") and "week in the field" not in _text(mu[-1])   # weekly, not daily

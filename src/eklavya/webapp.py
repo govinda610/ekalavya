@@ -1489,7 +1489,7 @@ def create_app():
     async def admin_approve(request: Request) -> dict:
         from starlette.concurrency import run_in_threadpool
 
-        from . import auth, mailer
+        from . import auth, emails, mailer
 
         _require_admin()
         email = ((await request.json()).get("email") or "").strip()
@@ -1497,6 +1497,7 @@ def create_app():
         if ok:
             # tell the user they're in — best-effort, never blocks the approval.
             where = f"at {config.PUBLIC_URL}" if config.PUBLIC_URL else "at the sign-in page"
+            hello = "Your account is approved. Sign in and Ekalavya will ask what you want to learn, then plan it with you."
             # SMTP is synchronous and can stall on a slow server; run it off the event loop
             # so it never blocks the single worker.
             await run_in_threadpool(
@@ -1505,6 +1506,7 @@ def create_app():
                 "Your Ekalavya account is approved",
                 f"Good news — your Ekalavya account has been approved. "
                 f"You can now sign in {where}.",
+                emails.notice("welcome", "You're in", hello, "Sign in", config.PUBLIC_URL and f"{config.PUBLIC_URL}/login"),
             )
         return {"ok": ok}
 
@@ -1619,9 +1621,10 @@ def _mount_auth(app) -> None:
             # Best-effort: notify the owner that someone is awaiting approval. Never blocks signup.
             from starlette.concurrency import run_in_threadpool
 
-            from . import mailer
+            from . import emails, mailer
 
             if config.ADMIN_EMAIL:
+                who = email.strip().lower()
                 where = (f"{config.PUBLIC_URL}/admin" if config.PUBLIC_URL
                          else "the Admin page in the app")
                 # SMTP is synchronous and can stall; run it off the event loop.
@@ -1629,8 +1632,10 @@ def _mount_auth(app) -> None:
                     mailer.send_email,
                     config.ADMIN_EMAIL,
                     "New Ekalavya signup — awaiting your approval",
-                    f"{email.strip().lower()} just signed up and is awaiting your approval.\n\n"
+                    f"{who} just signed up and is awaiting your approval.\n\n"
                     f"Approve or reject them at {where}.",
+                    emails.notice("welcome", "Someone wants to join", f"{who} just signed up and is waiting for your approval.",
+                                  "Approve or reject", config.PUBLIC_URL and f"{config.PUBLIC_URL}/admin"),
                 )
             return RedirectResponse(
                 "/login?notice=" + quote("Your request has been sent to the owner — "
