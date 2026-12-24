@@ -130,11 +130,35 @@ def test_missing_pieces_are_named(home):
     assert "hidden tests" in tools.open_exercise("sums")
 
 
+def test_a_hidden_test_file_may_be_named_like_a_visible_one(home):
+    root = _write(home, "sums")
+    (root / ".hidden/tests_hidden/test_more.py").rename(
+        root / ".hidden/tests_hidden" / next((root / "tests").glob("test_*.py")).name)
+    out = tools.open_exercise("sums")
+    assert out.startswith(tools.EXERCISE_MARK), out
+    graded = exercises.submit("sums")
+    assert graded["total"] > len(exercises.run("sums", "tests")["tests"])  # the hidden ones ran too
+
+
 def test_unknown_names_list_the_labs_and_bad_names_are_safe(home):
     assert tools.open_exercise("").startswith("Labs: ")
     for name in ("nope", "../../etc"):
         out = tools.open_exercise(name)
         assert out.startswith("not opened") and LAB in out, out
+
+
+def test_the_tutor_and_the_learner_search_labs_the_same_way(home):
+    labs = exercises.list_labs()
+    anthropic = {x["slug"] for x in labs if "Anthropic" in x["reported_at"]}
+    assert len(anthropic) >= 10 and {x["slug"] for x in exercises.search_labs("anthropic")} == anthropic
+    out = tools.open_exercise("Anthropic")
+    assert out.startswith("not opened") and all(f"{slug} (" in out for slug in anthropic)
+    assert out.count("like rounds reported at") == len(anthropic)  # and no others
+    both = exercises.search_labs("OpenAI debugging")
+    assert both and all(x["kind"] == "debug" and "OpenAI" in x["reported_at"] for x in both)
+    assert exercises.search_labs("") == labs and exercises.search_labs("zebra") == []
+    assert "no lab matches" in tools.open_exercise("zebra")
+    assert exercises.search_labs("c++ (") is not None  # not read as a pattern
 
 
 def test_a_lab_whose_library_is_missing_says_so(home):

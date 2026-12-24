@@ -153,6 +153,49 @@ def test_is_transient_ignores_programming_errors():
     assert not is_transient(Exception("malformed prompt template"))
 
 
+@pytest.mark.parametrize("status, message, moves_on", [
+    (429, "slow down", True), (402, "Insufficient balance", True), (404, "model not found", True),
+    (400, "Your weekly usage limit has been reached", True),
+    (200, "Overloaded", True),                              # sent after the reply began
+    (200, "Usage limit reached for 5 hour", True),
+    (400, "tool_use ids must be unique", False),            # our mistake: every provider would refuse it
+])
+def test_which_provider_errors_move_to_the_next_provider(status, message, moves_on):
+    """Real SDK errors, from a local server that answers the way providers do."""
+    import http.server
+    import json
+    import threading
+
+    import anthropic
+
+    class Provider(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            body = json.dumps({"type": "error", "error": {"type": "e", "message": message}})
+            if status == 200:
+                body = f"event: error\ndata: {body}\n\n"
+            self.send_response(status)
+            self.send_header("content-type", "text/event-stream" if status == 200 else "application/json")
+            self.send_header("content-length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Provider)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        client = anthropic.Anthropic(api_key="x", base_url=f"http://127.0.0.1:{server.server_port}", max_retries=0)
+        with pytest.raises(anthropic.APIError) as caught:
+            list(client.messages.create(model="m", max_tokens=5, stream=True,
+                                        messages=[{"role": "user", "content": "hi"}]))
+        assert is_transient(caught.value) == moves_on
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
 # --- the fallback loop ------------------------------------------------------
 
 

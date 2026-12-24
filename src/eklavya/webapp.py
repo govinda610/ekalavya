@@ -498,6 +498,7 @@ def create_app():
         # safe, read-only command (whitelist) — resume in place and keep streaming — while any
         # other command still stops for the learner's explicit yes/no.
         current = inputs
+        speaking = None  # the message whose text is being streamed
         while True:
             try:
                 for chunk, _meta in agent.stream(current, config=config, stream_mode="messages"):
@@ -506,6 +507,7 @@ def create_app():
                     # deepagents' documented routing: tool result / tool call → trace;
                     # the assistant's own text (an AI chunk with no tool call) → the bubble.
                     if getattr(chunk, "type", None) == "tool":
+                        speaking = None
                         name = getattr(chunk, "name", "") or ""
                         content = str(chunk.content)
                         if name == "grade_rubric" or (name == "grade" and "rubric judge" in content[:80]):
@@ -533,6 +535,9 @@ def create_app():
                     else:
                         tok = _chunk_text(chunk)
                         if tok:
+                            if speaking and chunk.id != speaking:  # cut off; another provider starts over
+                                tok = "\n\n" + tok
+                            speaking = chunk.id
                             buf.append(tok)
                             yield json.dumps({"t": tok}) + "\n"
             except Exception:  # surface a generic error to the UI; log detail server-side
@@ -2229,6 +2234,8 @@ button:disabled{opacity:.42;cursor:default}
 .exl-filters button[aria-pressed="true"]{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.1)}
 .exl-firm{display:inline-flex;align-items:center;gap:8px;font-family:var(--f-body);font-size:14px;color:var(--parch-dim);margin-left:4px}
 .exl-firm select{font-family:var(--f-title);font-size:13px;color:var(--parch);background:#11172a;border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:6px 9px;max-width:190px}
+.exl-search{width:100%;max-width:640px;box-sizing:border-box;font-family:var(--f-body);font-size:15px;color:var(--parch);background:#11172a;border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:9px 12px}
+.exl-search::placeholder{color:var(--parch-mute)}
 .exl-src summary{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);cursor:pointer}
 .exl-src p{font-size:13.5px;margin-top:6px;overflow-wrap:anywhere}.exl-src a{color:var(--peacock-bright)}
 .exl-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}
@@ -3431,7 +3438,7 @@ body.reduce-motion .atl-glow{animation:none}
  body[data-view="practice"] .ex-loc{padding:10px 0}
  body[data-view="practice"] .exlist{padding:18px 14px}
  body[data-view="practice"] .col[data-ed^="lab"] .edtoolbar > .ghost:not(.labs){display:none}
- body[data-view="practice"] .exl-firm select{min-height:44px;font-size:16px}
+ body[data-view="practice"] .exl-firm select,body[data-view="practice"] .exl-search{min-height:44px;font-size:16px}
  body[data-view="practice"] .exl-src summary{padding:10px 0}
  body[data-view="practice"] .exl-filters button,body[data-view="practice"] .exl-acts button{min-height:44px}
  body[data-view="practice"] .exbar .ex-morewrap{flex:1 1 auto;display:flex}
@@ -6137,7 +6144,7 @@ function exShowPane(){
 }
 const EX_KIND={debug:'Find the bug', implementation:'Build it', dsa:'Algorithms', takehome:'Take-home'};
 const exMinutes=ms=>{ const m=Math.max(0,Math.ceil(ms/60000)); return m+(m===1?' minute':' minutes'); };
-let exFilter='all', exFirm='';
+let exFilter='all', exFirm='', exQuery='';
 function openLabsFromChooser(){ closeChooser(); showView('practice'); if(ex && ex.round){ exShowPane(); exView('lab'); } else openLabs(); }
 // Modes whose work happens in a lab open the labs view by themselves, on the kind that fits.
 const LAB_MODES={takehome:'takehome', aiinterview:'all'};
@@ -6157,8 +6164,10 @@ function renderLabs(labs){
   const all=labs, firms=[...new Set(all.flatMap(l=>l.reported_at))].sort();
   if(!firms.includes(exFirm)) exFirm='';
   if(exFirm) labs=all.filter(l=>l.reported_at.includes(exFirm));
+  const words=(exQuery.toLowerCase().match(/[\p{L}\p{N}_]+/gu)||[]);   // as exercises.search_labs
+  labs=labs.filter(l=>{ const text=l.search.split(/[^\p{L}\p{N}_]+/u); return words.every(w=>text.some(t=>t.startsWith(w))); });
   const groups=[['all','All',()=>true]].concat(Object.keys(EX_KIND).map(k=>[k,EX_KIND[k],l=>l.kind===k]), [['mine','Made for you',l=>l.made_for_you]])
-    .map(g=>[g[0],g[1],labs.filter(g[2])]).filter(g=>g[2].length);
+    .map(g=>[g[0],g[1],labs.filter(g[2])]).filter(g=>g[0]==='all'||g[2].length);
   if(!groups.some(g=>g[0]===exFilter)) exFilter='all';
   const card=l=>{
     const left=l.round ? l.round.deadline*1000-Date.now() : 0, last=l.last_result;
@@ -6176,12 +6185,15 @@ function renderLabs(labs){
   };
   box.innerHTML='<h2 class="exl-h">Labs</h2>'
     +'<p class="exl-sub">Small projects of a few files each, like a real interview round. Read the code, run the tests, fix or build what fails. Your changes save as you type. '+(mode==='takehome'?'Ekalavya can choose a take-home with you in the chat, or start a timed round here yourself.':mode==='aiinterview'?'Ekalavya can choose one with you in the chat, or start a timed round here yourself. The AI assistant above can see the lab you have open.':'Ask Ekalavya for one on anything you want to practise.')+'</p>'
+    +'<input type="search" id="exlsearch" class="exl-search" placeholder="Search labs: a firm, a topic, a kind" aria-label="Search labs" autocomplete="off" value="'+esc(exQuery)+'">'
     +'<div class="exl-filters" role="group" aria-label="Kind of lab">'+groups.map(g=>'<button data-f="'+g[0]+'" aria-pressed="'+(g[0]===exFilter)+'">'+g[1]+' '+g[2].length+'</button>').join('')
       +(firms.length?'<label class="exl-firm">Reported at <select id="exlfirm"><option value="">any firm</option>'+firms.map(f=>'<option'+(f===exFirm?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select></label>':'')+'</div>'
     +'<p class="exl-err" id="exlerr" role="alert" hidden></p>'
-    +groups.find(g=>g[0]===exFilter)[2].map(card).join('')
+    +(groups.find(g=>g[0]===exFilter)[2].map(card).join('') || '<p class="exl-sub" role="status">No lab matches. Try fewer words, or ask Ekalavya to write one for you.</p>')
     +'<button class="ghost" onclick="closeLabs()">'+(ex?'Back to the lab':'Back to the scratch editor')+'</button>';
   box.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{ exFilter=b.dataset.f; renderLabs(all); });
+  const find=document.getElementById('exlsearch');
+  find.oninput=()=>{ exQuery=find.value; const at=find.selectionStart; renderLabs(all); const f=document.getElementById('exlsearch'); f.focus(); f.setSelectionRange(at,at); };
   const firm=document.getElementById('exlfirm'); if(firm) firm.onchange=()=>{ exFirm=firm.value; renderLabs(all); };
   box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>labAction(labs.find(l=>l.slug===b.dataset.slug), b.dataset.act, b));
 }

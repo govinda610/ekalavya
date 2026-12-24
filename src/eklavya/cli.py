@@ -586,7 +586,7 @@ def assess(
 @app.command()
 def labs(
     action: str = typer.Argument("list", help="list, open (copy it and print its folder), test, submit or reset"),
-    name: str = typer.Argument("", help="the lab's name, from `eklavya labs`"),
+    name: str = typer.Argument("", help="the lab's name; with list: words to search for, like OpenAI"),
     timed: bool = typer.Option(False, "--timed", help="with open: start a timed round from the untouched starter"),
 ) -> None:
     """Multi-file labs: small codebases with failing tests to debug or build, in your own editor."""
@@ -598,7 +598,7 @@ def labs(
             table = Table(show_header=True, header_style="bold cyan", box=None, pad_edge=False)
             for column in ("name", "what", "level", "min", "practises", "last result"):
                 table.add_column(column)
-            for x in exercises.list_labs():
+            for x in exercises.search_labs(name):
                 last = x["last_result"]
                 table.add_row(x["slug"], exercises.KIND_NAMES[x["kind"]], str(x["difficulty"]),
                               str(x["time_limit_min"] or ""), ", ".join(x["concepts"]),

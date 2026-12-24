@@ -18,7 +18,9 @@ from .fallback import build_fallback_chat_model
 # each provider's documented maximum (providers.Provider.max_output) rather than a cap of our own.
 from .providers import MAX_OUTPUT as _MAX_TOKENS
 
-STREAM_STALL_SECONDS = 150   # build_agent: switch provider after this long with no new output
+# A provider that reports an error is left at once (fallback.is_transient). This is only for one that
+# goes silent: a slow first token is normal, so it is long.
+STREAM_STALL_SECONDS = 150
 
 # History: the tutor sees the WHOLE chat. Nothing is windowed or dropped. Only when a chat grows
 # past ~255K tokens does deepagents' built-in SummarizationMiddleware compact it: it triggers at
