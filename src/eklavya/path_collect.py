@@ -1,7 +1,8 @@
 """The daily refresh: pull what is new from every source a learner follows, through their own
 web-search profile (`ws`), then sort the new items into the skill map and make a few cards.
 
-Each source kind maps to one `ws` call whose plain-text output is parsed here. A source that
+Each source kind maps to one `ws` call whose plain-text output is parsed here; blogs and
+newsletters are read from their feeds instead (path_feeds). A source that
 fails (a site blocking reads, a deleted account) records its error and the rest carry on. Items
 already known are skipped by id, so a refresh never resets progress.
 """
@@ -11,14 +12,13 @@ from __future__ import annotations
 import re
 from datetime import datetime, timezone
 
-from . import wsclient
+from . import path_feeds, wsclient
 from .path import _conn, add_items
 
 # kind -> how many entries to ask for per refresh
 FETCH_N = {"youtube_playlist": 30, "youtube_channel": 20, "reddit": 15, "x": 15, "arxiv_query": 10,
-           "papers_trending": 10}
-NOT_YET = {"substack": "Substack and RSS feeds are not read yet", "rss": "RSS feeds are not read yet",
-           "instagram": "Instagram is not read yet", "local_folder": "local folders are read by `eklavya sync-local` on your computer",
+           "papers_trending": 10, "substack": 20, "rss": 20}
+NOT_YET = {"instagram": "Instagram is not read yet", "local_folder": "local folders are read by `eklavya sync-local` on your computer",
            "course": "courses are added by the tutor", "link": "single links are added once, not refreshed"}
 
 # "- URL · title · channel · m:ss" on playlists; channel pages leave the channel out ("- URL · title · m:ss")
@@ -174,14 +174,16 @@ def refresh_sources(run=None) -> list[dict]:
     report = []
     for src in sources:
         label = src["label"] or src["ref"]
+        is_feed = src["kind"] in ("rss", "substack")
         args = _target(src)
-        if args is None:
+        if args is None and not is_feed:
             why = NOT_YET.get(src["kind"]) if src["kind"] in NOT_YET else (
                 "followed by name: add its @handle to fetch new videos" if src["kind"] == "youtube_channel" else "not readable")
             report.append({"source": label, "new": 0, "error": None, "skipped": why})
             continue
         try:
-            items = _parse(src["kind"], run(*args))
+            items = (path_feeds.read(src["ref"], FETCH_N[src["kind"]]) if is_feed
+                     else _parse(src["kind"], run(*args)))
             new = add_items(src["id"], [i for i in items if i.get("external_id") and i.get("title")])
             _mark(src["id"], None)
             report.append({"source": label, "new": new, "error": None})
