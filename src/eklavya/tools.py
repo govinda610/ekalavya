@@ -1927,11 +1927,14 @@ def _open_exercise(name: str, timed: bool, ask) -> str:
     except exercises.ExerciseError as e:
         return f"{got}not opened: {e}"
     minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
+    where = (f"In another app there is no editor: tell them to open it from Labs at {config.PUBLIC_URL}, and grade it "
+             "when they say they are done." if config.DEPLOYED else
+             f"In a terminal there is no editor: tell them the folder is {exercises.exercise_dir(name)} and to run "
+             f"`eklavya labs test {name}`.")
     made = checked not in ("", "already checked")  # written this turn: see chatstore.transcript
     return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"]), "made": made}) + "\n"
             + (f"Checked: {checked}. " if checked else "")
-            + f'"{m["title"]}" is open in their editor.{minutes} In a terminal there is no editor: tell them the '
-            f"folder is {exercises.exercise_dir(name)} and to run `eklavya labs test {name}`.")
+            + f'"{m["title"]}" is open in their editor.{minutes} {where}')
 
 
 AGENT_TOOLS = [

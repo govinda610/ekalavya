@@ -1,0 +1,7 @@
+#!/bin/bash
+# Ekalavya's tools for an agent on your own computer (pi, Claude Code, ...), over SSH: one record, kept
+# on the server, whichever app you practise in. The SSH key is the login; nothing new listens.
+# Install on the server: sudo install -m 755 deploy/eklavya-mcp /usr/local/bin/
+# On your computer, as a stdio MCP server: ssh -T USER@SERVER eklavya-mcp YOUR-EMAIL
+exec sudo bash -c 'set -a; . /etc/eklavya.env; set +a; export EKLAVYA_DEPLOYED=1; cd /opt/eklavya/app
+exec sudo -E -H -u eklavya .venv/bin/eklavya --user "$1" mcp' _ "$1"
