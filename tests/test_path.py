@@ -484,7 +484,7 @@ def test_refresh_reads_each_source_and_a_failing_one_does_not_stop_the_rest(home
     path.add_source("x", "@karpathy")
     path.add_source("arxiv_query", "looped transformers")
     path.add_source("youtube_channel", "3Blue1Brown", "3Blue1Brown", flagged=True)     # a flag, no handle
-    path.add_source("substack", "https://example.substack.com")
+    path.add_source("instagram", "@someone")
     calls = []
 
     def fake_ws(*args):
@@ -495,7 +495,7 @@ def test_refresh_reads_each_source_and_a_failing_one_does_not_stop_the_rest(home
     report = {r["source"]: r for r in path_collect.refresh_sources(run=fake_ws)}
     assert report["Coding"]["new"] == 3 and report["r/LocalLLaMA"]["new"] == 2
     assert report["looped transformers"]["new"] == 2 and "429" in report["@karpathy"]["error"]
-    assert "handle" in report["3Blue1Brown"]["skipped"] and "not read yet" in report["https://example.substack.com"]["skipped"]
+    assert "handle" in report["3Blue1Brown"]["skipped"] and "not read yet" in report["@someone"]["skipped"]
     assert len(calls) == 4
     again = {r["source"]: r for r in path_collect.refresh_sources(run=fake_ws)}
     assert again["Coding"]["new"] == 0                                       # known items never re-added

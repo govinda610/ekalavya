@@ -1757,7 +1757,8 @@ def path_next(n: int = 5) -> str:
 def follow_source(kind: str, ref: str, label: str = "") -> str:
     """Start following a source for the learner's Path; it refreshes daily from then on.
     kind: youtube_playlist (ref = playlist id), youtube_channel (ref = @handle), reddit (r/name),
-    x (@handle), arxiv_query (ref = a topic to search papers for), substack or rss (URL),
+    x (@handle), arxiv_query (ref = a topic to search papers for), substack or rss (the
+    blog's or newsletter's address, or its feed's),
     course (URL), local_folder (a folder path on the learner's computer), link (ref = ONE page,
     article, repo or video URL; label = its title): a single link goes into their Path at once
     and is not refreshed.
