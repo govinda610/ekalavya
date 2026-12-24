@@ -5894,7 +5894,8 @@ async function consume(res, ui){
         traceLine(ui.tb,'call','→ '+prettyTool(o.tool)); ui.sum.textContent=prettyTool(o.tool)+'…'; scroll(); }
       else if(o.result){ traceLine(ui.tb,'res','✓ '+prettyTool(o.result.name)); }
       else if(o.edit){ addEditProposal(ui, o.edit); }
-      else if(o.exercise){ exOpenBySlug(o.exercise.slug, o.exercise.timed); }
+      else if(o.exercise){ if(o.exercise.made){ ui.buf=''; ui.reply.innerHTML=''; }   // what it said while writing the lab gives the bug away
+        exOpenBySlug(o.exercise.slug, o.exercise.timed); }
       else if(o.autorun){ ui.afterTool=true; clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
         traceLine(ui.tb,'call',(o.autorun.refused?'✗ not allowed · ':'⚡ ran (auto) · ')+((o.autorun.command||'command').slice(0,80))); ui.sum.textContent=o.autorun.refused?'working…':'ran a safe command…'; scroll(); }
       else if(o.approval){ await askApproval(ui, o.approval); }

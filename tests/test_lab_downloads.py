@@ -244,3 +244,22 @@ def test_the_shell_does_not_install_things(home, command, refused):
     if refused:
         assert approval_is_safe({"tool": "run_bash", "commands": [{"command": command}]})  # nothing to ask
         assert "exercise.json" in tools.run_bash(command, "install it")
+
+
+def test_what_the_tutor_said_while_writing_a_lab_is_not_kept(home, monkeypatch):
+    from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+
+    from eklavya import chatstore
+
+    def chat(result):
+        return [HumanMessage("make me a lab"), AIMessage("The bug is a reversed slice."),
+                ToolMessage(result, tool_call_id="1"), AIMessage("Your lab is open.")]
+
+    _write("one")
+    (exercises.exercise_dir("one") / "src/app/main.py").write_text("def answer():\n    return 0\n")
+    (exercises.exercise_dir("one") / ".hidden/solution/src/app/main.py").write_text("def answer():\n    return 1\n")
+    for expected in (["make me a lab", "Your lab is open."],                    # just written
+                     ["make me a lab", "The bug is a reversed slice.", "Your lab is open."]):  # opened again
+        out = tools._open_exercise("one", False, lambda d: True)
+        monkeypatch.setattr(chatstore, "_messages", lambda *a: chat(out))
+        assert [m["text"] for m in chatstore.transcript("t")] == expected
