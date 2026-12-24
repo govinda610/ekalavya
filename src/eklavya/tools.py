@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -639,6 +640,17 @@ def run_python(code: str, stdin: str = "") -> str:
     return _clip((out or "(no output)") + f"\n[exit {r.exit_code}, {r.seconds:.2f}s]")
 
 
+# Installing packages or cloning a repository from a shell: it could change the app's own Python, or
+# another one on this computer, and the learner would not see what arrives or how big it is.
+_INSTALLS = re.compile(r"\b(pip[\d.]*|uv|pipx|conda|mamba|poetry)\s[^|;&\n]*\b(install|add|sync)\b"
+                       r"|\b(curl|wget)\s[^|;&\n]*(\.tar\.gz|\.tgz|\.zip|\.whl|codeload)|\bensurepip\b|\bgit\s[^|;&\n]*\bclone\b", re.IGNORECASE)
+
+
+def is_install(command: str) -> bool:
+    """run_bash refuses this command because it downloads or installs something."""
+    return bool(_INSTALLS.search(command or ""))
+
+
 def run_bash(command: str, explanation: str) -> str:
     """Run a shell command in the learner's workspace. Use it to run/verify code,
     inspect files, or query the learner db with sqlite3 (the db is `eklavya.db` in the
@@ -646,7 +658,6 @@ def run_bash(command: str, explanation: str) -> str:
     does and why it's safe — the learner sees it and approves before it runs. The
     command runs with the workspace as its working directory.
     """
-    import re
     import subprocess
 
     deny = re.compile(
@@ -656,6 +667,10 @@ def run_bash(command: str, explanation: str) -> str:
     )
     if deny.search(command):
         return "Refused: this command matches a blocked destructive pattern."
+    if is_install(command):
+        return ("Refused: packages and repositories are not installed from here. For a lab, list them in its "
+                "exercise.json (`packages`, `repos`) and call `open_exercise`, which asks the learner, downloads "
+                "them and runs the checks. For the learner's own projects, give them the command to run themselves.")
 
     from .workspace import workspace_dir
 
@@ -1832,22 +1847,63 @@ def propose_edit(find: str, replace: str, why: str, path: str = "") -> str:
 EXERCISE_MARK = "EXERCISE_OPEN "
 
 
+def _ask_in_chat(download: dict) -> bool:
+    """Pause this turn until the learner has seen the download and decided, the way run_bash does."""
+    from langgraph.types import interrupt
+
+    answer = interrupt({"action_requests": [{"name": "open_exercise", "args": {
+        "command": download["what"], "explanation": download["why"]}}]})
+    return answer["decisions"][0]["type"] == "approve"
+
+
+def _get_downloads(name: str, ask) -> str:
+    """Fetch what the lab lists and does not have yet, if the learner agrees (else ExerciseError).
+    Returns what arrived, for the tutor, or ""."""
+    from . import exercises, lab_downloads
+
+    folder = exercises.exercise_dir(name)
+    try:
+        m = json.loads(((exercises.LABS_DIR / name if exercises.is_shipped(name) else folder)
+                        / "exercise.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return ""  # the checks that follow say what is wrong with it
+    download = lab_downloads.plan(m, folder) if isinstance(m, dict) else None
+    if not download:
+        return ""
+    if not ask(download):
+        raise exercises.ExerciseError("the learner has not agreed to this download:\n" + download["what"])
+    lab_downloads.fetch(m, folder)
+    files = [p.relative_to(folder).as_posix() for r in lab_downloads.repos(m)
+             for p in sorted((folder / r["folder"]).rglob("*")) if p.is_file()]
+    listed = f" Files: {', '.join(files[:80])}{' ...' if len(files) > 80 else ''}." if files else ""
+    return f"Downloaded and ready to use.{listed}\n"
+
+
 def open_exercise(name: str, timed: bool = False) -> str:
     """Open a multi-file exercise in the learner's editor: a lab that ships with the app, or one you
     just wrote under /workspace/exercises/<name>/ (read the exercise-authoring skill first).
     One you wrote is proved first: its starter must fail a visible test, your reference solution must
     pass every visible and hidden test, and both must behave the same on two runs. If not, nothing
-    opens and you are told what to fix. timed=True starts a timed round from the untouched starter
-    (interviews and take-homes, once they say they are ready): the server keeps the clock.
+    opens and you are told what to fix. Packages and GitHub repositories its exercise.json lists are
+    downloaded first, after the learner is shown them and agrees. timed=True starts a timed round from
+    the untouched starter (interviews and take-homes, once they say they are ready): the server keeps
+    the clock.
     An unknown name returns the list of labs."""
+    return _open_exercise(name, timed, _ask_in_chat)
+
+
+def _open_exercise(name: str, timed: bool, ask) -> str:
+    """open_exercise, with `ask(download) -> bool` to get the learner's yes."""
     from . import exercises
 
     name = (name or "").strip().strip("/").rsplit("/", 1)[-1]
-    checked = ""
+    checked = got = ""
     try:
         if not exercises.is_shipped(name):
             if not exercises.exercise_dir(name).is_dir():
                 raise exercises.ExerciseError("there is no exercise with that name.", 404)
+        got = _get_downloads(name, ask)
+        if not exercises.is_shipped(name):
             checked = exercises.prepare(name)
         m = exercises.start_lab(name, timed=timed)
     except exercises.ExerciseError as e:
@@ -1858,7 +1914,7 @@ def open_exercise(name: str, timed: bool = False) -> str:
                                          + (f"; like rounds reported at {', '.join(x['reported_at'])}"
                                             if x["reported_at"] else "") + ")"
                                          for x in exercises.list_labs() if not x["missing"])
-        return f"not opened: {e}{labs}" if name else labs.strip()  # no name: they asked for the list
+        return f"{got}not opened: {e}{labs}" if name else labs.strip()  # no name: they asked for the list
     minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
     return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"])}) + "\n"
             + (f"Checked: {checked}. " if checked else "")

@@ -12,7 +12,7 @@ import re
 import time
 from collections import OrderedDict
 
-from . import exercises
+from . import exercises, settings
 
 _AROUND = 100        # lines shown either side of the cursor when a file is first opened
 _DIFF_LINES = 200    # per message; a bigger rewrite is quicker read from the file itself
@@ -42,6 +42,20 @@ def _round_line(r: dict) -> str:
     clock = f"about {left:.0f} min left" if left >= 1 else ("under a minute left" if left > 0 else "time is up")
     return (f"TIMED ROUND, {clock}. Behave like the interviewer: no hints or fixes unless they ask, and if you "
             "give one, count it in `hints_given` when you grade. They end it with Submit.")
+
+
+def _tutor_watches(m: dict) -> bool:
+    """During a timed round: an interviewer in a live round watches the code and the test runs; with a
+    take-home nobody sees anything before it is handed in. The learner can choose otherwise."""
+    view = settings.get_all()["round_view"]
+    return view == "all" or (view == "real" and m["kind"] != "takehome")
+
+
+def _file_list(files: dict[str, str], m: dict) -> str:
+    """Every file with its length; a downloaded repository is one entry."""
+    folders = [r.get("folder") or "repo" for r in m.get("repos") or []]
+    own = [f"{rel} ({text.count(chr(10)) + 1} lines)" for rel, text in files.items() if rel.split("/")[0] not in folders]
+    return ", ".join(own + [f"{f}/ (a repository, {sum(rel.startswith(f + '/') for rel in files)} files)" for f in folders])
 
 
 def _run_lines(run: dict, graded: bool) -> list[str]:
@@ -79,10 +93,13 @@ def block(thread: str, lab: dict, graded: bool = False) -> str:
            "Files are saved as I type.)"]
     if s.get("round"):
         out.append(_round_line(s["round"]))
+        if not _tutor_watches(m):
+            out.append("You do not see their code or test runs until they submit. If they ask about "
+                       "something in it, read just that file.")
+            return "\n".join(out)
     if before is None:
         out.append(f"{exercises.KIND_NAMES[m['kind']]}. {exercises._summary(folder)}")
-        out.append("Files (read any of them with `read_file`): "
-                   + ", ".join(f"{rel} ({text.count(chr(10)) + 1} lines)" for rel, text in files.items()))
+        out.append("Files (read any of them with `read_file`): " + _file_list(files, m))
     else:
         for word, names in (("New", files.keys() - before["files"].keys()),
                             ("Deleted", before["files"].keys() - files.keys())):

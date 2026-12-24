@@ -17,6 +17,8 @@ EMAIL_FREQUENCIES = {"daily": 1, "weekdays": 1, "every2": 2, "every3": 3, "weekl
 EMAIL_KINDS = ("reviews", "quiet", "next", "digest")
 # need: what my projects need and where I'm weak, first; course: work through series in order.
 LEARNING_MODES = ("need", "course", "mixed")
+# what the tutor sees during a timed round: what a real interviewer would, everything, or nothing.
+ROUND_VIEWS = ("real", "all", "none")
 
 # provider defaults to None → "use the env default / auto-pick" (providers.pick).
 _DEFAULTS = {
@@ -33,6 +35,7 @@ _DEFAULTS = {
     "email_asked": False,        # the one-time "want a nudge?" question has been answered
     "learning_mode": "mixed",    # how the Path orders things: one of LEARNING_MODES
     "daily_topics": 2,           # how many Now topics lead each day, rotating daily (0 = mix them all)
+    "round_view": "real",        # one of ROUND_VIEWS
     "timezone": None,            # the learner's IANA zone (the web app sends the browser's)
 }
 
@@ -75,6 +78,8 @@ def update(**changes) -> dict:
             elif key in ("death_on_cheat", "reduced_motion", "guru_voice", "review_emails", "email_asked"):
                 data[key] = bool(changes[key])
             elif key == "learning_mode" and changes[key] in LEARNING_MODES:
+                data[key] = changes[key]
+            elif key == "round_view" and changes[key] in ROUND_VIEWS:
                 data[key] = changes[key]
             elif key == "daily_topics" and str(changes[key]).isdigit() and 0 <= int(changes[key]) <= 4:
                 data[key] = int(changes[key])

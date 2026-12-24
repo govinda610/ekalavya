@@ -82,7 +82,7 @@ class ApprovalScreen(ModalScreen[bool]):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="approve-box"):
-            yield Label("⏻ Run this command?", id="approve-title")
+            yield Label("⏻ Approve this?", id="approve-title")
             yield Static(self._command or "(empty command)", id="approve-cmd")
             if self._explanation:
                 yield Static(self._explanation, id="approve-why")

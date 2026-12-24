@@ -163,11 +163,14 @@ def build_server():
                            answers_revealed, pasted_solution, curriculum_concept), pasted_solution)
 
     @server.tool()
-    def open_exercise(name: str, timed: bool = False) -> str:
+    def open_exercise(name: str, timed: bool = False, download: bool = False) -> str:
         """Open a multi-file exercise (a small codebase with failing tests) for the learner: copies it
         into their workspace and says which folder to edit. An unknown name lists the labs there are.
-        timed=True starts a timed round. Grade it with grade(answer_type="project", answer=name)."""
-        return tools.open_exercise(name, timed).split("\n", 1)[-1]
+        timed=True starts a timed round. Grade it with grade(answer_type="project", answer=name).
+        If the lab needs packages or a GitHub repository, nothing is fetched: you get the list with
+        sizes. Show it to the learner, and call again with download=True only if they say yes."""
+        out = tools._open_exercise(name, timed, lambda _: download)
+        return out.split("\n", 1)[-1] if out.startswith(tools.EXERCISE_MARK) else out
 
     @server.tool()
     def schedule_review(concept: str, note: str = "") -> str:

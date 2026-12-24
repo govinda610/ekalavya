@@ -96,6 +96,7 @@ Caddy auto-provisions the TLS cert and adds the security headers. The app stays 
 - [x] **Login throttle** — per (email, ip); behind Caddy the ip is the proxy's, so it's effectively per-email, which is fine for the 2-user scope. *(Optional hardening: read `X-Forwarded-For` in the login route to restore per-source-IP.)*
 - [ ] **run_bash jail (#49)** — deferred for the private stage; **required before any public/untrusted exposure.**
 - Keep `uv sync` deps patched.
+- Lab downloads (packages from PyPI, code from GitHub, each approved by the learner) are off on a deployed server because they use its disk. To allow them: `EKLAVYA_LAB_DOWNLOADS=1` in `/etc/eklavya.env`. They are kept in `$EKLAVYA_DATA_ROOT/lab-packages` and run only inside the bubblewrap jail.
 
 ### Rollback
 Your original `~/.eklavya` is never modified by the migration. To roll back, stop the service and point back at single-user mode (unset `EKLAVYA_MULTIUSER`) — your laptop data is untouched.

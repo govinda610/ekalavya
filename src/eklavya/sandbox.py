@@ -54,9 +54,9 @@ _JAIL_MODE = os.environ.get("EKLAVYA_SANDBOX_JAIL", "auto").strip().lower()  # a
 
 
 def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
-                cwd: str | None = None) -> list[str]:
+                cwd: str | None = None, read_only: str = "") -> list[str]:
     """Wrap `inner` in a bubblewrap jail: a read-only view of the system + Python,
-    ONLY `workdir` writable, no network, and the home dir / .env / codebase simply
+    ONLY `workdir` writable (and `read_only`, one more folder, readable), no network, and the home dir / .env / codebase simply
     absent from the mount namespace."""
     ro: list[str] = ["--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache"]
     # System dirs — LITERAL paths (do NOT realpath: on usr-merged systems realpath
@@ -89,7 +89,7 @@ def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
         "--setenv", "PATH", _CLEAN_ENV["PATH"], "--setenv", "LANG", "C.UTF-8",
         "--setenv", "LC_ALL", "C.UTF-8", "--setenv", "HOME", workdir, "--setenv", "TMPDIR", workdir,
         *[a for k, v in (env_extra or {}).items() for a in ("--setenv", k, str(v))],
-        *ro,
+        *ro, *(["--ro-bind", read_only, read_only] if read_only else []),
         "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         "--bind", workdir, workdir, "--chdir", cwd or workdir,
         "--", *inner,
@@ -129,7 +129,7 @@ class RunResult:
 
 
 def _run_jailed(argv: list[str], workdir: str, *, timeout: float, stdin: str = "",
-                env_extra: dict | None = None, cwd: str | None = None) -> RunResult:
+                env_extra: dict | None = None, cwd: str | None = None, read_only: str = "") -> RunResult:
     """Run `argv` with only `workdir` writable: inside the bubblewrap jail when it works,
     else with process isolation (clean env, rlimits). The caller owns `workdir`.
 
@@ -150,7 +150,7 @@ def _run_jailed(argv: list[str], workdir: str, *, timeout: float, stdin: str = "
                 -1, 0.0,
             )
     env = dict(_CLEAN_ENV, HOME=workdir, TMPDIR=workdir, **(env_extra or {}))
-    cmd = _bwrap_argv(argv, workdir, env_extra, cwd) if jailed else argv
+    cmd = _bwrap_argv(argv, workdir, env_extra, cwd, read_only) if jailed else argv
     start = time.monotonic()
     timed_out = False
     # anonymous temp files: invisible to the learner's code, unlike files in its workdir
@@ -244,14 +244,15 @@ _REPORT_PLUGIN = os.path.join(os.path.dirname(__file__), "ek_report.py")
 
 
 def run_project(project_dir, *, target: str = "tests", path: str = "", test_timeout: float = 10,
-                overlays: tuple = (), args: tuple = ()) -> dict:
+                overlays: tuple = (), args: tuple = (), packages: str = "", repos: tuple = ()) -> dict:
     """Run a multi-file exercise in the sandbox: its tests under pytest (target="tests"), one of
     its files ("file") or one of its modules ("module"), with extra command-line `args`.
 
     The project folder is COPIED into a throwaway dir first, so the run can't change the
     learner's saved files. `overlays` are (folder, subpath) pairs copied on top of that copy
     (a reference solution, hidden tests). `path` is the file or module to run; the caller has
-    already confined it to the project. Each test gets `test_timeout` seconds
+    already confined it to the project. `packages` is a folder of installed packages to import from,
+    `repos` the project's folders that hold somebody else's repository. Each test gets `test_timeout` seconds
     (pytest-timeout fails just that test); the whole run gets 3x that, at most 60 s.
 
     Returns {ok, seconds, timed_out, exit_code, stdout, stderr, summary, tests}; `tests` has
@@ -270,7 +271,8 @@ def run_project(project_dir, *, target: str = "tests", path: str = "", test_time
         os.mkdir(plugin_dir)
         shutil.copy(_REPORT_PLUGIN, plugin_dir)
         report = os.path.join(workdir, "_ek", f"report-{secrets.token_hex(8)}.jsonl")
-        env = {"PYTHONPATH": f"{plugin_dir}:{proj}/src:{proj}", "PYTHONDONTWRITEBYTECODE": "1",
+        imports = [plugin_dir, f"{proj}/src", proj, *(f"{proj}/{r}{sub}" for r in repos for sub in ("/src", ""))]
+        env = {"PYTHONPATH": ":".join(imports + ([packages] if packages else [])), "PYTHONDONTWRITEBYTECODE": "1",
                "PYTHONHASHSEED": "0", "EK_REPORT": report}
         if target == "file":
             argv = [sys.executable, path, *args]
@@ -280,7 +282,7 @@ def run_project(project_dir, *, target: str = "tests", path: str = "", test_time
             argv = [sys.executable, "-m", "pytest", "-p", "ek_report", "-p", "no:cacheprovider",
                     "--rootdir", proj, "-q", f"--timeout={test_timeout:g}", *args]
         wall = min(60.0, 3 * test_timeout)
-        r = _run_jailed(argv, workdir, timeout=wall, env_extra=env, cwd=proj)
+        r = _run_jailed(argv, workdir, timeout=wall, env_extra=env, cwd=proj, read_only=packages)
         tests = _read_report(report) if target == "tests" else []
     finally:
         shutil.rmtree(workdir, ignore_errors=True)

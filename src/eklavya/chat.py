@@ -33,7 +33,8 @@ def _approve_bash(console: Console | None, appr: dict, status=None) -> str:
     if status is not None:
         status.stop()
     console.print(Panel(f"[bold]{appr['command']}[/]\n\n[dim]{appr['explanation']}[/]",
-                        title="[yellow]⏻ run this command?[/]", border_style="yellow", padding=(0, 2)))
+                        title="[yellow]⏻ download this for the lab?[/]" if appr.get("tool") == "open_exercise"
+                        else "[yellow]⏻ run this command?[/]", border_style="yellow", padding=(0, 2)))
     ans = console.input("[yellow]approve? [y/N] ›[/] ").strip().lower()
     if status is not None:
         status.start()
