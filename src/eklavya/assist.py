@@ -126,17 +126,33 @@ def _log(thread: str, prompt: str, reply: str, behavior: str, planted_bug: str |
         conn.close()
 
 
-def respond(thread: str, prompt: str, behavior: str | None = None) -> str:
+def lab_files(slug: str, active: str = "") -> str:
+    """The lab open in the candidate's editor, as such a tool would see it: every visible file."""
+    from . import exercises
+
+    try:
+        files = exercises._files(exercises.exercise_dir(slug))
+    except exercises.ExerciseError:
+        return ""
+    files.pop("exercise.json", None)
+    if not files:
+        return ""
+    return (f"The candidate's project is open in their editor; the open file is {active or 'README.md'}. Its files:\n\n"
+            + "\n\n".join(f"=== {rel}\n{text}" for rel, text in files.items()))[:120_000]
+
+
+def respond(thread: str, prompt: str, behavior: str | None = None, project: str = "") -> str:
     """Answer the candidate's assistant request — sometimes imperfectly — and log it.
 
     Returns only the candidate-visible reply (any grader marker is stripped).
-    `behavior` can be forced (for tests); otherwise it's chosen automatically.
+    `behavior` can be forced (for tests); otherwise it's chosen automatically. `project` is the
+    lab they are working in (see `lab_files`); it is sent along, not logged.
     """
     from .fallback import build_fallback_chat_model
 
     behavior = behavior or _pick_behavior(prompt, thread)
     system = {"plant": _PLANT, "withhold": _WITHHOLD}.get(behavior, _BASE)
-    messages = [("system", system), *_history(thread), ("human", prompt)]
+    messages = [("system", system), *_history(thread), ("human", f"{project}\n\n{prompt}" if project else prompt)]
     try:
         # Sticky-auto fallback: a transient provider outage fails over to another configured
         # provider so the assistant stays available instead of returning the unavailable note.

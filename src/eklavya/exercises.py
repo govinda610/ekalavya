@@ -314,6 +314,19 @@ def _refuse_symlinks(folder: Path) -> None:
             raise ExerciseError("This exercise contains a link to another file, which is not allowed.")
 
 
+def search(slug: str, text: str) -> list[dict]:
+    """Every line of the exercise that contains `text` (upper and lower case alike)."""
+    manifest(slug)
+    wanted, found = (text or "").strip().lower(), []
+    if len(wanted) < 2:
+        return []
+    for rel, content in _files(exercise_dir(slug)).items():
+        if rel != "exercise.json":
+            found += [{"path": rel, "line": n, "text": line.strip()[:200]}
+                      for n, line in enumerate(content.splitlines(), 1) if wanted in line.lower()]
+    return found[:200]
+
+
 def starter_text(slug: str, rel: str) -> str:
     """The first version of one file, for "what did I change"; "" for a file the learner added."""
     exercise_path(slug, rel)  # refuses anything that is not a plain path inside an exercise
@@ -431,6 +444,8 @@ def for_learner(slug: str) -> dict:
     m, s = manifest(slug), state(slug)
     out = {k: m.get(k) for k in ("slug", "title", "kind", "difficulty", "time_limit_min", "entry",
                                  "open_files", "protected", "concepts")}
+    if out["open_files"][:1] != ["README.md"]:  # the brief is always the first thing they see
+        out["open_files"] = ["README.md"] + [f for f in out["open_files"] if f != "README.md"]
     return {**out, "hints_total": len(m.get("hints") or []), "hints_used": s.get("hints_used", 0),
             "round": s.get("round"), "now": time.time()}
 
@@ -587,6 +602,10 @@ def _count_tests(*folders: Path) -> int:
                for f in folders if f.is_dir() for p in f.rglob("test_*.py"))
 
 
+# The folders are named so that a `testpaths` line in an exercise's pytest.ini cannot leave any out.
+_ALL_TESTS = ("tests", "tests_hidden")
+
+
 def _graded_run(slug: str) -> dict:
     """Run the visible and hidden tests on a clean copy of the learner's work. Returns the counts,
     the failures, and what a rubric judge needs (the diff and NOTES.md)."""
@@ -599,8 +618,8 @@ def _graded_run(slug: str) -> dict:
     with _run_slot(), tempfile.TemporaryDirectory(prefix="eklavya-submit-") as tmp:
         proj = Path(tmp) / "proj"
         _build_submission(slug, proj, m)
-        r = sandbox.run_project(proj, test_timeout=m["test_timeout_s"],
-                                overlays=((hidden, "tests_hidden"),) if hidden.is_dir() else ())
+        r = sandbox.run_project(proj, test_timeout=m["test_timeout_s"], args=_ALL_TESTS,
+                                overlays=((hidden, "tests_hidden"),))
     if not r["tests"] and "Sandbox unavailable" in r["stderr"]:
         raise ExerciseError(r["stderr"], 503)
     # a broken import reports one error for a whole test file: count the tests it should have had
@@ -676,6 +695,8 @@ def prepare(slug: str) -> str:
         raise ExerciseError("write the reference solution under .hidden/solution/ (same paths as the files it replaces).")
     if not (root / "README.md").is_file() or not any((root / "tests").glob("test_*.py")):
         raise ExerciseError("it needs a README.md (the brief) and visible tests in tests/test_*.py.")
+    if not any(hidden.glob("test_*.py")):
+        raise ExerciseError("it needs hidden tests in .hidden/tests_hidden/test_*.py: the README's rules on other inputs.")
     if m["kind"] == "takehome" and not (root / ".hidden" / "rubric.md").is_file():
         raise ExerciseError("a take-home needs .hidden/rubric.md: what a strong submission looks like.")
     mine = root.parent
@@ -686,7 +707,8 @@ def prepare(slug: str) -> str:
         raise ExerciseError(f"it is too big (at most {MAX_FILES} files and 3 MB).")
 
     def outcomes(overlays):
-        r = sandbox.run_project(root, test_timeout=m["test_timeout_s"], overlays=overlays)
+        r = sandbox.run_project(root, test_timeout=m["test_timeout_s"], overlays=overlays,
+                                args=_ALL_TESTS if overlays else ("tests",))
         if not r["tests"]:
             raise ExerciseError("no test ran: " + (r["stderr"] or r["stdout"])[-600:])
         return {t["id"]: t for t in r["tests"]}
@@ -697,7 +719,7 @@ def prepare(slug: str) -> str:
     def same(a, b):
         return {k: t["outcome"] for k, t in a.items()} == {k: t["outcome"] for k, t in b.items()}
 
-    solved = ((solution, ""),) + (((hidden, "tests_hidden"),) if hidden.is_dir() else ())
+    solved = ((solution, ""), (hidden, "tests_hidden"))
     with _run_slot():
         starter = outcomes(())
         broken = [t for t in starter.values() if "::" not in t["id"]]
@@ -714,4 +736,5 @@ def prepare(slug: str) -> str:
                                 "racing and randomness (use fakes with a fixed clock and seed).")
     shutil.copytree(root, root / ".ek" / "starter", ignore=_ignore())
     failing = sum(t["outcome"] != "passed" for t in starter.values())
-    return f"the starter fails {failing} of {len(starter)} visible tests; the reference passes all {len(good)}"
+    return (f"the starter fails {failing} of {len(starter)} visible tests; the reference passes all {len(good)}, "
+            f"{len(good) - len(starter)} of them hidden")

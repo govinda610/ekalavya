@@ -1,6 +1,6 @@
 # A small workflow engine
 
-You use LangGraph at work. Now build the core of it: named steps, a shared state, branches, loops, a stop for a human, and a way to continue after a crash. Tests are mandatory in this assignment, and so are notes.
+LangGraph and tools like it run a lot of agents. Build the core of one yourself: named steps, a shared state, branches, loops, a stop for a human, and a way to continue after a crash. Tests are mandatory in this assignment, and so are notes.
 
 ## Your job
 

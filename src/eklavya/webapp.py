@@ -798,13 +798,15 @@ def create_app():
     async def assist(request: Request):
         from starlette.concurrency import run_in_threadpool
 
-        from .assist import respond
+        from .assist import lab_files, respond
 
         body = await request.json()
         thread = body.get("thread") or ""
         _require_owner(thread)
         prompt = body.get("text", "")
-        reply = await run_in_threadpool(respond, thread, prompt)
+        lab = body.get("lab") if isinstance(body.get("lab"), dict) else {}
+        project = await run_in_threadpool(lab_files, lab.get("slug"), str(lab.get("active") or "")) if lab else ""
+        reply = await run_in_threadpool(respond, thread, prompt, None, project)
         return {"reply": reply}
 
     @app.post("/api/feedback")
@@ -1387,6 +1389,12 @@ def create_app():
 
         return await _ex(request, "read", 240, lambda: {"text": exercises.starter_text(slug, path)})
 
+    @app.get("/api/ex/search")
+    async def ex_search(request: Request, slug: str, q: str = ""):
+        from . import exercises
+
+        return await _ex(request, "read", 240, exercises.search, slug, q)
+
     @app.put("/api/ex/file")
     async def ex_save(request: Request):
         from . import exercises
@@ -1825,16 +1833,18 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 .acctmenu .am-logout:hover{background:rgba(214,59,42,.24)}
 #content{min-height:0;min-width:0;position:relative}
 #practice{display:grid;grid-template-columns:var(--chat-share,1fr) 1fr;height:100%}
+/* labs need room for the file list, the code and the results: about two thirds, with its own remembered size */
+#practice.labwide{grid-template-columns:var(--lab-chat-share,34%) 1fr}
 /* reading one artifact from the Library: the Canvas takes the whole page */
-body.art-reader #practice{grid-template-columns:1fr}
+body.art-reader #practice,body.art-reader #practice.labwide{grid-template-columns:1fr}
 body.art-reader #practice.nocode > .col:not(.chat){display:flex}
 body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #canvastabs{display:none}
 .readerbar{display:flex;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.6);flex-wrap:wrap}
 .readerbar .rb-title{flex:1;min-width:0;font-family:var(--f-title);font-size:15px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .readerbar button{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;color:var(--parch-dim);background:none;border:1px solid var(--line-gold);border-radius:6px;padding:8px 11px;cursor:pointer;min-height:36px}
 .readerbar button:hover{color:var(--gold-bright);border-color:var(--gold)}
-@media(max-width:900px){#practice{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
-#practice.nocode{grid-template-columns:1fr;grid-template-rows:1fr}       /* editor hidden → chat full width */
+@media(max-width:900px){#practice,#practice.labwide{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
+#practice.nocode,#practice.nocode.labwide{grid-template-columns:1fr;grid-template-rows:1fr}       /* editor hidden → chat full width */
 #practice.nocode > .col:not(.chat){display:none}
 #practice.nocode > .col.chat{border-right:none}
 .col{display:flex;flex-direction:column;min-height:0;min-width:0}
@@ -2132,14 +2142,14 @@ button:disabled{opacity:.42;cursor:default}
 .col[data-ed="lab"] .exbar,.col[data-ed="lab"] .extabs{display:flex}
 .col[data-ed="lab"].treeopen .extree{display:block}
 .col[data-ed="lab"] #exres:not(.hidden){display:flex}
-.col[data-ed="lab"] #edtests,.col[data-ed="lab"] .edtoolbar .run,.col[data-ed="lab"] .edtoolbar .submit{display:none}
+.col[data-ed="lab"] #edtests,.col[data-ed^="lab"] .edtoolbar .run,.col[data-ed^="lab"] .edtoolbar .submit{display:none}
 .col[data-ed="labs"] .exlist{display:flex}
 .col[data-ed="labs"] #edwrap,.col[data-ed="labs"] #edtests,.col[data-ed="labs"] #exres{display:none}
 .exbar{gap:8px;align-items:center;padding:7px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.35);flex:none}
 .exbar .grow{flex:1}
 .exbar .ex-title{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .exbar button{flex:none}
-.extree{width:180px;flex:none;overflow:auto;border-right:1px solid var(--line-soft);background:rgba(6,9,20,.55);padding:6px 0;font-family:var(--f-mono);font-size:12px}
+.extree{width:210px;flex:none;overflow:auto;border-right:1px solid var(--line-soft);background:rgba(6,9,20,.55);padding:6px 0;font-family:var(--f-mono);font-size:12px}
 .extree summary{list-style:none;cursor:pointer;color:var(--parch-mute);padding:5px 10px;white-space:nowrap}
 .extree summary::-webkit-details-marker{display:none}
 .extree summary::before{content:'▾';display:inline-block;width:12px;font-size:10px}
@@ -2189,6 +2199,26 @@ button:disabled{opacity:.42;cursor:default}
 .exl-card .submit{align-self:flex-start;margin-top:4px}
 .exl-err{font-family:var(--f-body);font-size:14px;color:#ff9aa9;margin:0}
 .exlist > .ghost{align-self:flex-start}
+.exbrief{flex:1;min-height:0;overflow-y:auto;padding:20px 26px 28px;outline:none}
+.exbrief[hidden]{display:none}
+.exbrief > *{max-width:760px}
+.exbrief h1{font-size:23px;margin-top:0}.exbrief h2{font-size:17px;margin-top:22px}.exbrief h3{font-size:15px}
+.exbrief p,.exbrief li{font-size:15.5px;line-height:1.6;color:var(--parch)}
+.exbrief ul,.exbrief ol{padding-left:24px;margin:0 0 14px}.exbrief li{margin:5px 0}
+.exbrief:not([hidden]) + #editor{display:none}
+#exfind{display:block;width:calc(100% - 16px);margin:4px 8px 8px;padding:6px 9px;font-family:var(--f-mono);font-size:12px;color:var(--parch);
+ background:rgba(0,0,0,.28);border:1px solid var(--line-gold);border-radius:6px}
+#exfind:focus-visible{outline:none;border-color:var(--gold)}
+#exfound button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--line-soft);padding:7px 10px;cursor:pointer;
+ font-family:var(--f-mono);font-size:11.5px;line-height:1.45;color:var(--parch-dim);overflow-wrap:anywhere}
+#exfound button b{display:block;font-weight:400;color:var(--peacock-bright)}
+#exfound button:hover{background:rgba(231,182,75,.08);color:var(--parch)}
+#exfound p{margin:0;padding:7px 10px;font-family:var(--f-body);font-size:13.5px;color:var(--parch-mute)}
+.asshead button{margin-left:auto;font-family:var(--f-title);font-size:12px;color:var(--parch-dim);background:none;border:1px solid var(--line-gold);border-radius:6px;padding:4px 10px;cursor:pointer}
+.col[data-ed^="lab"] #assistpanel{height:34%}
+.col[data-ed^="lab"] #assistpanel:has(.asslog:empty){height:auto}.col[data-ed^="lab"] .asslog:empty{display:none}
+#assistpanel.folded,.col[data-ed^="lab"] #assistpanel.folded{height:auto}
+#assistpanel.folded .asslog,#assistpanel.folded .assbar{display:none}
 .exl-filters{display:flex;flex-wrap:wrap;gap:7px}
 .exl-filters button{font-family:var(--f-title);font-size:13px;color:var(--parch-dim);background:none;border:1px solid var(--line-gold);
  border-radius:var(--r-pill);padding:6px 13px;cursor:pointer}
@@ -3396,6 +3426,7 @@ body.reduce-motion .atl-glow{animation:none}
  body[data-view="practice"] #exres{max-height:48%}
  body[data-view="practice"] .ex-loc{padding:10px 0}
  body[data-view="practice"] .exlist{padding:18px 14px}
+ body[data-view="practice"] .col[data-ed^="lab"] .edtoolbar > .ghost:not(.labs){display:none}
  body[data-view="practice"] .exl-firm select{min-height:44px;font-size:16px}
  body[data-view="practice"] .exl-src summary{padding:10px 0}
  body[data-view="practice"] .exl-filters button,body[data-view="practice"] .exl-acts button{min-height:44px}
@@ -3663,7 +3694,7 @@ body.reduce-motion .atl-glow{animation:none}
         </div>
       </div>
       <div id="assistpanel" class="hidden">
-        <div class="asshead"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span></div>
+        <div class="asshead"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3l1.8 6.2L20 11l-6.2 1.8L12 19l-1.8-6.2L4 11l6.2-1.8z" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>AI Assistant <span class="asshint">— allowed here, but it's imperfect. Verify it.</span><button type="button" onclick="assistFold(this)" aria-expanded="true">Hide</button></div>
         <div class="asslog" id="asslog"></div>
         <div class="assbar">
           <input id="assin" placeholder="ask the AI assistant for help…" autocomplete="off">
@@ -3675,6 +3706,7 @@ body.reduce-motion .atl-glow{animation:none}
         <span class="ex-title" id="extitle"></span>
         <span class="ex-clock" id="exclock" role="timer" hidden></span>
         <span class="grow"></span>
+        <button class="ghost" onclick="exCommand()" title="Type a command: pytest or python, with options">Command</button>
         <button class="ghost run" id="exrunfile" onclick="exRun('file')" title="Run the Python file that is open">▶ Run file</button>
         <button class="ghost run" id="exruntests" onclick="exRun('tests')" title="Save every file, then run all the tests">▶ Run tests</button>
         <button class="submit" id="exsubmit" onclick="exSubmit()" title="Run the hidden checks too, then Ekalavya grades it">Submit</button>
@@ -3683,10 +3715,15 @@ body.reduce-motion .atl-glow{animation:none}
       </div>
       <div class="exlist" id="exlist"></div>
       <div id="edwrap">
-        <nav class="extree" id="extree" aria-label="Lab files"></nav>
+        <nav class="extree" aria-label="Lab files">
+          <input id="exfind" type="search" placeholder="Find in all files" aria-label="Find in all files" autocomplete="off" spellcheck="false" oninput="exFind()">
+          <div id="exfound" hidden></div>
+          <div id="extree"></div>
+        </nav>
         <div id="edmain">
           <div class="extabs" id="extabs" role="tablist" aria-label="Open files"></div>
           <div class="exconflict" id="exconflict" role="alert" hidden></div>
+          <div class="exbrief art-md" id="exbrief" tabindex="0" aria-label="The brief" hidden></div>
           <div id="editor"></div>
         </div>
         <div class="exdiff" id="exdiff" hidden>
@@ -3975,17 +4012,19 @@ function railGo(v){ showView(v); }
 // Chat | editor divider: drag to resize (desktop). The chat's share is remembered per browser.
 (function(){
   const sp=document.getElementById('splitter'), pr=document.getElementById('practice'); if(!sp||!pr) return;
-  const apply=f=>{ if(f) pr.style.setProperty('--chat-share',(f*100).toFixed(1)+'%'); else pr.style.removeProperty('--chat-share'); };
-  try{ const f=parseFloat(localStorage.getItem('ek_chat_share')); if(f>0) apply(f); }catch(e){}
+  // the plain editor and the labs each remember their own size
+  const which=()=>pr.classList.contains('labwide') ? ['--lab-chat-share','ek_lab_chat_share'] : ['--chat-share','ek_chat_share'];
+  const apply=(f,name)=>{ name=name||which()[0]; if(f) pr.style.setProperty(name,(f*100).toFixed(1)+'%'); else pr.style.removeProperty(name); };
+  try{ [['--lab-chat-share','ek_lab_chat_share'],['--chat-share','ek_chat_share']].forEach(w=>{ const f=parseFloat(localStorage.getItem(w[1])); if(f>0) apply(f,w[0]); }); }catch(e){}
   sp.addEventListener('pointerdown',e=>{
     e.preventDefault(); sp.setPointerCapture(e.pointerId); sp.classList.add('drag');
     const box=pr.getBoundingClientRect(); let f=null;
-    const move=ev=>{ f=Math.min(.75,Math.max(.25,(ev.clientX-box.left)/box.width)); apply(f); };
+    const move=ev=>{ f=Math.min(.75,Math.max(.2,(ev.clientX-box.left)/box.width)); apply(f); };
     const up=()=>{ sp.classList.remove('drag'); sp.removeEventListener('pointermove',move); sp.removeEventListener('pointerup',up);
-      if(f){ try{ localStorage.setItem('ek_chat_share',String(f)); }catch(err){} } };
+      if(f){ try{ localStorage.setItem(which()[1],String(f)); }catch(err){} } };
     sp.addEventListener('pointermove',move); sp.addEventListener('pointerup',up);
   });
-  sp.addEventListener('dblclick',()=>{ apply(null); try{ localStorage.removeItem('ek_chat_share'); }catch(e){} });  // reset to 50/50
+  sp.addEventListener('dblclick',()=>{ apply(null); try{ localStorage.removeItem(which()[1]); }catch(e){} });  // back to the default
 })();
 /* Phones: the bottom bar keeps five slots; the other sections (Chats, Priorities, Leaderboard,
    Profile, Settings, Admin, Log out) live in a "More" sheet that opens above the bar. The bar and
@@ -6075,6 +6114,7 @@ let scratchModel = null, scratchView = null, exBusy = false, exClockTimer = 0, e
 const EX_LANG={py:'python',md:'markdown',json:'json',ini:'ini',cfg:'ini',toml:'ini',yaml:'yaml',yml:'yaml',sql:'sql'};
 const EX_LOCK='<svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-label="read-only"><rect x="5" y="11" width="14" height="10" rx="2" stroke="currentColor" stroke-width="2"/><path d="M8 11V8a4 4 0 018 0v3" stroke="currentColor" stroke-width="2"/></svg>';
 function exCol(){ return document.querySelector('#practice .col:not(.chat)'); }
+function exView(v){ exCol().dataset.ed=v; document.getElementById('practice').classList.toggle('labwide', !!v); if(editor) setTimeout(()=>editor.layout(),60); }   // '' scratch, 'labs' the list, 'lab' one lab
 async function exApi(url, opts){
   const r=await fetch(url, opts); const d=await r.json().catch(()=>({}));
   if(!r.ok) throw Object.assign(new Error(d.error||'Something went wrong. Try again.'), {status:r.status, data:d});
@@ -6088,9 +6128,15 @@ function exShowPane(){
 const EX_KIND={debug:'Find the bug', implementation:'Build it', dsa:'Algorithms', takehome:'Take-home'};
 const exMinutes=ms=>{ const m=Math.max(0,Math.ceil(ms/60000)); return m+(m===1?' minute':' minutes'); };
 let exFilter='all', exFirm='';
-function openLabsFromChooser(){ closeChooser(); showView('practice'); if(ex && ex.round){ exShowPane(); exCol().dataset.ed='lab'; } else openLabs(); }
+function openLabsFromChooser(){ closeChooser(); showView('practice'); if(ex && ex.round){ exShowPane(); exView('lab'); } else openLabs(); }
+// Modes whose work happens in a lab open the labs view by themselves, on the kind that fits.
+const LAB_MODES={takehome:'takehome', aiinterview:'all'};
+function labsForMode(){
+  if(LAB_MODES[mode]){ if(!ex && !ekMobile()){ exFilter=LAB_MODES[mode]; openLabs(); } }   // on a phone it would cover the chat
+  else if(!ex) exView('');
+}
 async function openLabs(){
-  exShowPane(); exCol().dataset.ed='labs';
+  exShowPane(); exView('labs');
   const box=document.getElementById('exlist');
   box.innerHTML='<h2 class="exl-h">Labs</h2><p class="exl-sub">Loading…</p>';
   try{ renderLabs(await exApi('/api/ex/catalog')); }
@@ -6109,7 +6155,7 @@ function renderLabs(labs){
     return '<div class="exl-card'+(l.round?' running':'')+'"><h3>'+esc(l.title)+'</h3>'
       +'<div class="exl-meta">'+esc([EX_KIND[l.kind]||l.kind, 'level '+l.difficulty+' of 5', l.time_limit_min?'about '+l.time_limit_min+' min':'', l.made_for_you?'made for you':''].filter(Boolean).join(' · '))+'</div>'
       +'<p>'+esc(l.summary)+'</p>'
-      +(l.concepts.length?'<div class="exl-meta">Practises: '+esc(l.concepts.map(c=>c.split(':')[0]).join(', '))+'</div>':'')
+      +(l.concepts.length?'<div class="exl-meta">Practises: '+esc(l.concepts.map(c=>{ const name=c.split(':')[0]; return name.length<12 ? c : name; }).join('; '))+'</div>':'')
       +(l.reported_at.length?'<details class="exl-src"><summary>Like rounds reported at '+esc(l.reported_at.join(', '))+'</summary><p>'+exLinks(l.source)+'</p></details>':'')
       +(l.missing?'<div class="exl-meta exl-last">'+esc(l.missing)+'</div></div>':'')
       +(l.missing?'':(l.round?'<div class="exl-meta exl-last">Timed round: '+(left>0?exMinutes(left)+' left':'time is up, open it to submit')+'</div>'
@@ -6119,7 +6165,7 @@ function renderLabs(labs){
       +(l.started && !l.round?'<button class="ghost" data-act="delete" data-slug="'+esc(l.slug)+'">'+(l.made_for_you?'Delete':'Delete my copy')+'</button>':'')+'</div></div>');
   };
   box.innerHTML='<h2 class="exl-h">Labs</h2>'
-    +'<p class="exl-sub">Small projects of a few files each, like a real interview round. Read the code, run the tests, fix or build what fails. Your changes save as you type. Ask Ekalavya for one on anything you want to practise.</p>'
+    +'<p class="exl-sub">Small projects of a few files each, like a real interview round. Read the code, run the tests, fix or build what fails. Your changes save as you type. '+(mode==='takehome'?'Ekalavya can choose a take-home with you in the chat, or start a timed round here yourself.':mode==='aiinterview'?'Ekalavya can choose one with you in the chat, or start a timed round here yourself. The AI assistant above can see the lab you have open.':'Ask Ekalavya for one on anything you want to practise.')+'</p>'
     +'<div class="exl-filters" role="group" aria-label="Kind of lab">'+groups.map(g=>'<button data-f="'+g[0]+'" aria-pressed="'+(g[0]===exFilter)+'">'+g[1]+' '+g[2].length+'</button>').join('')
       +(firms.length?'<label class="exl-firm">Reported at <select id="exlfirm"><option value="">any firm</option>'+firms.map(f=>'<option'+(f===exFirm?' selected':'')+'>'+esc(f)+'</option>').join('')+'</select></label>':'')+'</div>'
     +'<p class="exl-err" id="exlerr" role="alert" hidden></p>'
@@ -6130,7 +6176,7 @@ function renderLabs(labs){
   box.querySelectorAll('[data-act]').forEach(b=>b.onclick=()=>labAction(labs.find(l=>l.slug===b.dataset.slug), b.dataset.act, b));
 }
 function exLinks(text){ return esc(text).replace(/https:\/\/[^\s;]+/g, u=>'<a href="'+u+'" target="_blank" rel="noopener noreferrer">'+u.replace(/^https:\/\/(www\.)?/,'').split('/')[0]+'</a>'); }
-function closeLabs(){ exCol().dataset.ed = ex ? 'lab' : ''; if(editor) setTimeout(()=>editor.layout(),60); }
+function closeLabs(){ exView(ex ? 'lab' : ''); if(editor) setTimeout(()=>editor.layout(),60); }
 async function labAction(lab, act, btn){
   const err=document.getElementById('exlerr'), fail=m=>{ err.textContent=m; err.hidden=false; err.scrollIntoView({block:'nearest'}); };
   if(!window.monaco || !editor){ fail('The code editor is still loading. Try again in a moment.'); return; }
@@ -6140,7 +6186,7 @@ async function labAction(lab, act, btn){
   try{
     if(act==='delete'){
       if(ex && ex.slug===lab.slug) await closeExercise(true);
-      await exApi('/api/ex/delete', exJson('POST', {slug:lab.slug})); exCol().dataset.ed='labs'; await openLabs();
+      await exApi('/api/ex/delete', exJson('POST', {slug:lab.slug})); exView('labs'); await openLabs();
     } else if(act==='timed') await startRound(lab.slug);
     else await exOpenBySlug(lab.slug);
   }catch(e){ fail(e.message); }
@@ -6153,7 +6199,7 @@ async function startRound(slug){
 // Open a lab by name (from the list, or because the tutor opened one). A round the tutor just started
 // put the files back to the start, so an open copy of that lab is dropped rather than saved over them.
 async function exOpenBySlug(slug, timed){
-  if(ex && ex.slug===slug && (!timed || ex.round)){ exShowPane(); exCol().dataset.ed='lab'; return; }
+  if(ex && ex.slug===slug && (!timed || ex.round)){ exShowPane(); exView('lab'); return; }
   const same=ex && ex.slug===slug;
   if(same) await closeExercise(true);
   await openExercise(await exApi('/api/ex/start', exJson('POST', {slug})));
@@ -6167,7 +6213,7 @@ async function openExercise(m){
   ex={slug:m.slug, title:m.title, files:d.files, minutes:m.time_limit_min, round:m.round, skew:m.now*1000-Date.now(),
       hints:[m.hints_used, m.hints_total], tabs:[], active:null, pastes:{}, marks:{}};
   exShowPane();
-  const col=exCol(); col.dataset.ed='lab'; col.classList.toggle('treeopen', !ekMobile());   // phones: the file list is a drawer, closed until asked for
+  const col=exCol(); exView('lab'); col.classList.toggle('treeopen', !ekMobile());   // phones: the file list is a drawer, closed until asked for
   document.getElementById('extitle').textContent=m.title;
   renderExTree();
   let open=m.open_files, active=m.open_files[0];
@@ -6179,15 +6225,15 @@ async function openExercise(m){
 // Back to the scratch editor. Returns false (and keeps the lab open) if a file could not be saved.
 // `discard` drops the open copy without saving, for when the files on disk are being replaced.
 async function closeExercise(discard){
-  if(!ex){ exCol().dataset.ed=''; return true; }
+  if(!ex){ exView(''); return true; }
   if(discard){ const t=ex.tabs; t.forEach(x=>{ clearTimeout(x.timer); x.readonly=true; }); await Promise.all(t.map(x=>x.saving)); }
   else if(!(await Promise.all(ex.tabs.map(t=>exSave(t)))).every(Boolean)) return false;
   exRemember(); exCloseDiff();
   editor.setModel(scratchModel); if(scratchView) editor.restoreViewState(scratchView);
   editor.updateOptions({readOnly:false, wordWrap:'off'});
   ex.tabs.forEach(t=>t.model.dispose());
-  ex=null; exTick();
-  const col=exCol(); col.dataset.ed=''; col.classList.remove('treeopen');
+  ex=null; exTick(); document.getElementById('exbrief').hidden=true;
+  const col=exCol(); exView(''); col.classList.remove('treeopen');
   document.getElementById('exres').classList.add('hidden');
   document.getElementById('exconflict').hidden=true;
   document.getElementById('excmd').hidden=true;
@@ -6221,7 +6267,6 @@ function exMenu(e){
   const items=[
     left>0 && ['Show a hint ('+left+' left)', exHint],
     f && !f.readonly && ['What did I change in this file?', exCompare],
-    ['Run a command', ()=>{ document.getElementById('excmd').hidden=false; document.getElementById('excmdin').focus(); }],
     null,
     ['New file', exNewFile],
     theirs && ['Rename this file', exRenameFile],
@@ -6241,6 +6286,7 @@ function exMenu(e){
   });
   menu.hidden=false; btn.setAttribute('aria-expanded','true'); menu.querySelector('button').focus();
 }
+function exCommand(){ const c=document.getElementById('excmd'); c.hidden=!c.hidden; if(!c.hidden) document.getElementById('excmdin').focus(); if(editor) setTimeout(()=>editor.layout(),60); }
 function exMenuClose(){ document.getElementById('exmenu').hidden=true; document.getElementById('exmore').setAttribute('aria-expanded','false'); }
 document.addEventListener('click',e=>{ if(!e.target.closest('.ex-morewrap')) exMenuClose(); });
 document.getElementById('exmenu').addEventListener('keydown',e=>{
@@ -6253,6 +6299,22 @@ async function exHint(){
     const h=await exApi('/api/ex/hint', exJson('POST', {slug:ex.slug})); ex.hints[0]=h.used;
     exPanel('<div class="ed-tests-h"><span>Hint '+h.used+' of '+h.total+'</span>'+EX_HIDE+'</div><div class="ex-hint">'+esc(h.hint)+'</div>');
   }catch(e){ exNote(e.message); }
+}
+let exFindTimer=0;
+function exFind(){   // the lines that contain the text, in place of the file list
+  clearTimeout(exFindTimer);
+  const q=document.getElementById('exfind').value.trim(), box=document.getElementById('exfound'), tree=document.getElementById('extree');
+  if(q.length<2 || !ex){ box.hidden=true; tree.hidden=false; return; }
+  exFindTimer=setTimeout(async()=>{
+    try{
+      await Promise.all(ex.tabs.map(t=>exSave(t)));
+      const rows=await exApi('/api/ex/search?slug='+encodeURIComponent(ex.slug)+'&q='+encodeURIComponent(q));
+      if(document.getElementById('exfind').value.trim()!==q) return;
+      box.innerHTML=rows.length ? rows.map((r,i)=>'<button data-i="'+i+'"><b>'+esc(r.path)+':'+r.line+'</b>'+esc(r.text)+'</button>').join('') : '<p>Nothing found.</p>';
+      box.querySelectorAll('button').forEach(b=>b.onclick=()=>{ const r=rows[+b.dataset.i]; exOpenFile(r.path, r.line).catch(e=>exNote(e.message)); if(ekMobile()) exCol().classList.remove('treeopen'); });
+      box.hidden=false; tree.hidden=true;
+    }catch(e){ exNote(e.message); }
+  },200);
 }
 async function exReloadTree(){
   const d=await exApi('/api/ex/tree?slug='+encodeURIComponent(ex.slug)); ex.files=d.files; renderExTree();
@@ -6348,7 +6410,7 @@ async function exSubmitNow(sure){   // sure 0: the clock ran out
   if(!ex || exBusy) return;
   const slug=ex.slug, title=ex.title, timed=!!ex.round;
   // the cheat penalty covers graded work: a timed round here, as in the drill modes
-  const pasted=timed && deathOnCheat ? ex.tabs.filter(t=>looksPasted(t.model.getValue(), ex.pastes[t.path]||0)).map(t=>t.path) : [];
+  const pasted=timed && deathOnCheat && mode!=='aiinterview' && mode!=='onboard' ? ex.tabs.filter(t=>looksPasted(t.model.getValue(), ex.pastes[t.path]||0)).map(t=>t.path) : [];
   exSetBusy(true); exNote((sure?'':'Time is up. ')+'Saving and running every check…');
   let r=null;
   try{
@@ -6431,11 +6493,13 @@ function exActivate(path){
   const tab=ex && ex.tabs.find(t=>t.path===path); if(!tab) return;
   const cur=ex.tabs.find(t=>t.path===ex.active); if(cur && cur!==tab) cur.view=editor.saveViewState();
   ex.active=path;
+  const brief=document.getElementById('exbrief'), isBrief=path==='README.md';
+  brief.hidden=!isBrief; if(isBrief){ brief.innerHTML=renderMd(tab.model.getValue()); brief.scrollTop=0; }
   if(editor.getModel()!==tab.model){ editor.setModel(tab.model); if(tab.view) editor.restoreViewState(tab.view); }
   editor.updateOptions({readOnly:tab.readonly, wordWrap:tab.path.endsWith('.md')?'on':'off'});
   renderExTabs();
   document.querySelectorAll('#extree .ext-f').forEach(b=>b.classList.toggle('on', b.dataset.path===path));
-  exRemember();
+  exRemember(); setTimeout(()=>editor.layout(),0);
 }
 async function exCloseTab(path){
   const tab=ex.tabs.find(t=>t.path===path); if(!tab) return;
@@ -6602,6 +6666,8 @@ function submitCode(){
 
 // --- AI assistant panel (AI-enabled interview mode) ---
 let assbusy=false;
+function assistFold(btn){ const on=document.getElementById('assistpanel').classList.toggle('folded');
+  btn.textContent=on?'Show':'Hide'; btn.setAttribute('aria-expanded',on?'false':'true'); if(editor) setTimeout(()=>editor.layout(),60); }
 function applyMode(){  // show the AI-assistant drawer only in aiinterview mode
   document.getElementById('assistpanel').classList.toggle('hidden', mode!=='aiinterview');
   document.getElementById('resumebar').classList.toggle('hidden', mode!=='onboard');  // résumé upload only during onboarding
@@ -6643,12 +6709,13 @@ function addAssist(role, html){
   const d=document.createElement('div'); d.className='am '+role; d.innerHTML=html;
   const log=document.getElementById('asslog'); log.appendChild(d); log.scrollTop=log.scrollHeight; return d;
 }
-function sendAssist(){
+async function sendAssist(){
   const inp=document.getElementById('assin'); const t=inp.value.trim(); if(!t||assbusy)return;
   inp.value=''; addAssist('you', t.replace(/</g,'&lt;'));
   const b=addAssist('bot','<span class="dim">thinking…</span>'); assbusy=true;
+  const lab=await exForChat();   // like the assistants in real editors, it can see the open project
   fetch('/api/assist',{method:'POST',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify({thread,text:t})})
+    body:JSON.stringify({thread,text:t,lab:lab||undefined})})
    .then(r=>r.json()).then(d=>{ b.innerHTML=renderMd(d.reply||'');
      b.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(e){}});
      assbusy=false; document.getElementById('asslog').scrollTop=1e9; })
@@ -6664,7 +6731,7 @@ function newSession(){
   const er=document.getElementById('edrun'); if(er){ er.hidden=true; er.innerHTML=''; }
   document.getElementById('log').innerHTML=''; document.getElementById('asslog').innerHTML=''; showWelcome();
   showPane('editor');  // a fresh session starts on the editor, not a stale canvas
-  applyMode(); syncModeLabel();
+  applyMode(); syncModeLabel(); labsForMode();
 }
 
 // ===== visual game-mode chooser (the modes were buried in a 30px dropdown) =====
