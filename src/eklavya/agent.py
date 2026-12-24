@@ -261,7 +261,8 @@ def _is_readonly_sqlite(args: list[str]) -> bool:
 
 
 def pending_bash_approval(agent, config) -> dict | None:
-    """If the agent paused for run_bash approval, return what it wants to run; else None.
+    """If the agent paused for the learner's approval (a run_bash command, or a lab's download in
+    open_exercise), return what it wants to do; else None.
 
     The model can ask for several commands in one turn, and the agent then waits for one
     decision per command. `commands` lists them all and `count` says how many decisions the
@@ -283,9 +284,13 @@ def pending_bash_approval(agent, config) -> dict | None:
 
 
 def approval_is_safe(approval: dict) -> bool:
-    """Every waiting command is a safe read-only one, so all can run without asking."""
+    """Every waiting command is a safe read-only one, or an install that run_bash refuses by itself, so
+    there is nothing to ask the learner."""
+    from .tools import is_install
+    if approval.get("tool", "run_bash") != "run_bash":
+        return False  # a lab's download is always the learner's choice
     commands = approval.get("commands") or [{"command": approval.get("command", "")}]
-    return all(is_safe_bash(c.get("command", "")) for c in commands)
+    return all(is_safe_bash(c.get("command", "")) or is_install(c.get("command", "")) for c in commands)
 
 
 def resume_with(decision: str, count: int = 1):

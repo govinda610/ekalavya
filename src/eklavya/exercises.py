@@ -124,6 +124,13 @@ def validate_manifest(m: dict, folder: Path) -> dict:
         errors.append("'rubric' must be a list of {\"id\", \"description\", \"weight\"}")
     if m.get("kind") == "takehome" and not rubric:
         errors.append("a take-home needs a 'rubric'")
+    from . import lab_downloads
+
+    for read in (lab_downloads.packages, lab_downloads.repos):
+        try:
+            read(m)
+        except ExerciseError as e:
+            errors.append(str(e).rstrip("."))
     if errors:
         raise ExerciseError("This exercise is not set up correctly: " + "; ".join(errors) + ".")
     return {**m, "difficulty": difficulty, "test_timeout_s": timeout}
@@ -141,6 +148,14 @@ def load_manifest(folder: Path) -> dict:
 
 def manifest(slug: str) -> dict:
     return load_manifest(exercise_dir(slug))
+
+
+def _limits(m: dict) -> tuple[int, int]:
+    """The most files and bytes this exercise may hold: more when it brings a repository along."""
+    from . import lab_downloads
+
+    n = len(m.get("repos") or [])
+    return MAX_FILES + n * lab_downloads.MAX_REPO_FILES, MAX_TOTAL_BYTES + n * lab_downloads.MAX_REPO_BYTES
 
 
 def _is_protected(rel: str, m: dict) -> bool:
@@ -212,10 +227,11 @@ def write_file(slug: str, rel: str, text: str, if_match: str | None = None) -> d
     old = next((f for f in files if f["path"] == rel), None)
     if old and if_match is not None and old["mtime_ns"] != if_match:
         raise ExerciseError("This file changed on disk.", 409, mtime_ns=old["mtime_ns"])
-    if old is None and len(files) >= MAX_FILES:
-        raise ExerciseError(f"An exercise can have at most {MAX_FILES} files.", 413)
-    if sum(f["size"] for f in files) - (old["size"] if old else 0) + len(data) > MAX_TOTAL_BYTES:
-        raise ExerciseError("This exercise is too big (the limit is 3 MB).", 413)
+    max_files, max_bytes = _limits(manifest(slug))
+    if old is None and len(files) >= max_files:
+        raise ExerciseError(f"An exercise can have at most {max_files} files.", 413)
+    if sum(f["size"] for f in files) - (old["size"] if old else 0) + len(data) > max_bytes:
+        raise ExerciseError(f"This exercise is too big (the limit is {max_bytes // 1_000_000} MB).", 413)
     p.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(p, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o644)
     with os.fdopen(fd, "wb") as f:
@@ -361,7 +377,14 @@ def delete_exercise(slug: str) -> None:
     root = exercise_dir(slug)
     if root.is_symlink() or not root.is_dir():
         raise ExerciseError("There is no such exercise.", 404)
+    try:
+        m = manifest(slug)
+    except ExerciseError:
+        m = {}
     shutil.rmtree(root)
+    from . import lab_downloads
+
+    lab_downloads.drop_unused(m)
 
 
 # --- the list, and starting ---------------------------------------------------------------------
@@ -376,7 +399,11 @@ def _summary(folder: Path) -> str:
 
 
 def _missing(m: dict) -> str:
-    """Say which library this exercise needs that is not installed here ("" when it can run)."""
+    """Say what this exercise needs that is not here ("" when it can run)."""
+    from . import lab_downloads
+
+    if lab_downloads.missing({"packages": m.get("packages")}, exercise_dir(m["slug"])):
+        return "Needs packages that are not downloaded yet. Ask Ekalavya to open this lab; you will be asked first."
     names = [n for n in m.get("needs") or [] if importlib.util.find_spec(n) is None]
     return f"Needs {', '.join(names)}, which is not installed on this server." if names else ""
 
@@ -518,12 +545,20 @@ def _python_file(slug: str, rel: str) -> str:
     return p.relative_to(exercise_dir(slug).resolve()).as_posix()
 
 
+def _sandboxed(folder: Path, m: dict, **kw) -> dict:
+    """Run an exercise's code with the packages and repositories it asked for."""
+    from . import lab_downloads, sandbox
+
+    packages = lab_downloads.package_dir(m)
+    return sandbox.run_project(folder, test_timeout=m["test_timeout_s"],
+                               packages=os.path.realpath(packages) if packages else "",
+                               repos=tuple(r["folder"] for r in lab_downloads.repos(m)), **kw)
+
+
 def run(slug: str, target: str, path: str = "", test: str = "", command: str = "") -> dict:
     """Run the exercise's tests (target="tests", or just the one named by `test`), one Python file
     of it ("file"), or a typed command ("command"), in the sandbox. See sandbox.run_project for
     the result's shape. The last test run is remembered so the tutor can see it."""
-    from . import sandbox
-
     root = exercise_dir(slug)
     m = manifest(slug)
     _refuse_after_deadline(slug)
@@ -543,7 +578,9 @@ def run(slug: str, target: str, path: str = "", test: str = "", command: str = "
         raise ExerciseError("Choose to run the tests or a file.")
     _refuse_symlinks(root)
     with _run_slot():
-        r = sandbox.run_project(root, target=target, path=path, test_timeout=m["test_timeout_s"], args=args)
+        # a repository's own tests are not the exercise's
+        only = ("tests",) if target == "tests" and not args and m.get("repos") else ()
+        r = _sandboxed(root, m, target=target, path=path, args=args or only)
     if target == "tests":
         failing = [{"id": t["id"], "message": t.get("message", "")[:600], "crash": t.get("crash")}
                    for t in r["tests"] if t["outcome"] not in ("passed", "skipped")]
@@ -609,8 +646,6 @@ _ALL_TESTS = ("tests", "tests_hidden")
 def _graded_run(slug: str) -> dict:
     """Run the visible and hidden tests on a clean copy of the learner's work. Returns the counts,
     the failures, and what a rubric judge needs (the diff and NOTES.md)."""
-    from . import sandbox
-
     starter, hidden = starter_dir(slug), hidden_dir(slug) / "tests_hidden"
     m = load_manifest(exercise_dir(slug)) if not is_shipped(slug) else load_manifest(starter)
     _refuse_symlinks(exercise_dir(slug))
@@ -618,8 +653,7 @@ def _graded_run(slug: str) -> dict:
     with _run_slot(), tempfile.TemporaryDirectory(prefix="eklavya-submit-") as tmp:
         proj = Path(tmp) / "proj"
         _build_submission(slug, proj, m)
-        r = sandbox.run_project(proj, test_timeout=m["test_timeout_s"], args=_ALL_TESTS,
-                                overlays=((hidden, "tests_hidden"),))
+        r = _sandboxed(proj, m, args=_ALL_TESTS, overlays=((hidden, "tests_hidden"),))
     if not r["tests"] and "Sandbox unavailable" in r["stderr"]:
         raise ExerciseError(r["stderr"], 503)
     # a broken import reports one error for a whole test file: count the tests it should have had
@@ -681,8 +715,6 @@ def prepare(slug: str) -> str:
     """Prove a tutor-made exercise works, then keep its untouched starter. Raises ExerciseError with
     what to fix. The starter must fail at least one visible test (and import cleanly); with the
     reference solution on top, every visible and hidden test must pass; both twice, the same way."""
-    from . import sandbox
-
     root = exercise_dir(slug)
     if (root / ".ek" / "starter").is_dir():
         return "already checked"
@@ -703,12 +735,12 @@ def prepare(slug: str) -> str:
     if sum(1 for d in mine.iterdir() if d.is_dir()) > MAX_EXERCISES:
         raise ExerciseError(f"they already have {MAX_EXERCISES} exercises; ask them to delete one in Labs.")
     sizes = [p.stat().st_size for p in root.rglob("*") if p.is_file()]
-    if len(sizes) > MAX_FILES or sum(sizes) > MAX_TOTAL_BYTES:
-        raise ExerciseError(f"it is too big (at most {MAX_FILES} files and 3 MB).")
+    max_files, max_bytes = _limits(m)
+    if len(sizes) > max_files or sum(sizes) > max_bytes:
+        raise ExerciseError(f"it is too big (at most {max_files} files and {max_bytes // 1_000_000} MB).")
 
     def outcomes(overlays):
-        r = sandbox.run_project(root, test_timeout=m["test_timeout_s"], overlays=overlays,
-                                args=_ALL_TESTS if overlays else ("tests",))
+        r = _sandboxed(root, m, overlays=overlays, args=_ALL_TESTS if overlays else ("tests",))
         if not r["tests"]:
             raise ExerciseError("no test ran: " + (r["stderr"] or r["stdout"])[-600:])
         return {t["id"]: t for t in r["tests"]}

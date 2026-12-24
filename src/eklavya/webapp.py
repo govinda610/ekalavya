@@ -461,6 +461,7 @@ def create_app():
             email_asked=body.get("email_asked"),
             learning_mode=body.get("learning_mode"),
             daily_topics=body.get("daily_topics"),
+            round_view=body.get("round_view"),
             timezone=body.get("timezone"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
@@ -479,6 +480,7 @@ def create_app():
         """One agent run (a new turn OR a resume): route tool activity to the trace,
         stream the reply, and pause for run_bash approval (auto-approving safe read-only ones)."""
         from .agent import approval_is_safe, nested_model_output, resume_with
+        from .tools import is_install
         from .config import set_current_thread  # (the `config` param shadows the module here)
         from .verify import enabled as _verify_on, worth_checking
 
@@ -540,8 +542,10 @@ def create_app():
             approval = _pending_approval(agent, config)  # paused for run_bash?
             if not approval:
                 break
-            if approval_is_safe(approval) or thread in _trusted_threads:  # safe reads, or a chat they trust
-                yield json.dumps({"autorun": approval}) + "\n"  # trace shows it ran, no prompt
+            trusted = thread in _trusted_threads and approval["tool"] == "run_bash"  # never a download
+            if approval_is_safe(approval) or trusted:  # safe reads, or a chat they trust
+                refused = any(is_install(c["command"]) for c in approval["commands"])
+                yield json.dumps({"autorun": {**approval, "refused": refused}}) + "\n"  # in the trace, no prompt
                 current = resume_with("approve", approval["count"])
                 continue
             # A file the tutor wrote before pausing (e.g. a visualiser) shows up now, not only
@@ -4137,6 +4141,8 @@ function loadSettings(){
      "<div class='setrow' id='sr-cheat'><div class='si'><div class='st'>Cheat penalty</div><div class='sd'>Paste a full solution and the round is lost — merit drops, the streak breaks. Type it yourself to reclaim.</div></div>"+tog(s.death_on_cheat,true)+"</div>"+
      "<div class='setrow' id='sr-motion'><div class='si'><div class='st'>Reduced motion</div><div class='sd'>Stills the ceremony, bloom, and flame animations. Respects your OS setting by default.</div></div>"+tog(s.reduced_motion,false)+"</div>"+
      "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>Stone guru (stern, epic) vs. plain mentor. Same grading either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
+     "<div class='setrow' id='sr-round'><div class='si'><div class='st'>What Ekalavya sees in a timed lab</div><div class='sd'>Like the real round: in a live round it watches your code and the first line of each failing test, as an interviewer would. In a take-home it sees nothing until you submit.</div></div>"+
+     "<select id='roundselect'>"+[['real','Like the real round'],['all','Always my code and failures'],['none','Nothing until I submit']].map(o=>"<option value='"+o[0]+"'"+(o[0]===s.round_view?" selected":"")+">"+o[1]+"</option>").join('')+"</select></div>"+
      (s.email_available?emailSettingsRows(s,tog):"")+
      "<div class='setrow' id='sr-prov'><div class='si'><div class='st'>Provider</div><div class='sd'>Which model powers the tutor. Only providers with a key set are selectable.</div></div>"+
      "<select id='provselect'>"+provOpts+"</select></div>"+
@@ -4157,6 +4163,7 @@ function loadSettings(){
     wire('#sr-cheat','death_on_cheat',on=>{ deathOnCheat=on; updatePenaltyBtn(); });
     wire('#sr-motion','reduced_motion',on=>applyReducedMotion(on));
     wire('#sr-voice','guru_voice');
+    document.getElementById('roundselect').onchange=e=>saveSetting({round_view:e.target.value});
     if(s.email_available) wireEmailSettings(wire);
     const modelRow=document.getElementById('sr-model'), modelSel=document.getElementById('modelselect');
     const refreshWho=()=>fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
@@ -5779,7 +5786,7 @@ function prettyTool(name){
     run_bash:'Running a command',tavily_search:'Searching the web',tavily_extract:'Reading a page',
     'resolve-library-id':'Finding the docs','query-docs':'Reading the docs',read_file:'Reading a file',
     write_file:'Writing a file',edit_file:'Editing a file',ls:'Listing files',glob:'Finding files',
-    grep:'Searching files',write_todos:'Planning'};
+    grep:'Searching files',write_todos:'Planning',open_exercise:'Preparing the lab'};
   return M[name]||name;
 }
 function addAiMsg(){
@@ -5845,8 +5852,10 @@ function askApproval(ui, req){
     if(!ui.buf) ui.reply.innerHTML='';   // waiting on the learner, not thinking
     ui.trace.style.display='block';
     traceLine(ui.tb,'call','⏸ awaiting approval — '+req.command);
-    const card=el('approve');
-    card.innerHTML='<div class="ah">⏻ RUN THIS COMMAND?</div><div class="acmd"></div>'+
+    const card=el('approve'), download=req.tool==='open_exercise';
+    card.innerHTML=download ? '<div class="ah">DOWNLOAD THIS FOR THE LAB?</div><div class="acmd"></div><div class="awhy"></div>'+
+      '<div class="abtns"><button class="ok">Download</button><button class="no">Not now</button></div>' :
+      '<div class="ah">⏻ RUN THIS COMMAND?</div><div class="acmd"></div>'+
       '<div class="awhy"></div><div class="abtns">'+
       '<button class="ok">Approve &amp; run</button><button class="all" title="Run this and every later command in this chat without asking. Blocked commands stay blocked.">Allow all in this chat</button>'+
       '<button class="no">Reject</button></div>';
@@ -5864,7 +5873,7 @@ function askApproval(ui, req){
       resolve();
     };
     card.querySelector('.ok').onclick=()=>finish('approve');
-    card.querySelector('.all').onclick=()=>finish('approve_all');
+    if(!download) card.querySelector('.all').onclick=()=>finish('approve_all');
     card.querySelector('.no').onclick=()=>finish('reject');
   });
 }
@@ -5887,7 +5896,7 @@ async function consume(res, ui){
       else if(o.edit){ addEditProposal(ui, o.edit); }
       else if(o.exercise){ exOpenBySlug(o.exercise.slug, o.exercise.timed); }
       else if(o.autorun){ ui.afterTool=true; clearWelcome(); ui.m.style.display=''; ui.steps++; ui.trace.style.display='block';
-        traceLine(ui.tb,'call','⚡ ran (auto) · '+((o.autorun.command||'command').slice(0,80))); ui.sum.textContent='ran a safe command…'; scroll(); }
+        traceLine(ui.tb,'call',(o.autorun.refused?'✗ not allowed · ':'⚡ ran (auto) · ')+((o.autorun.command||'command').slice(0,80))); ui.sum.textContent=o.autorun.refused?'working…':'ran a safe command…'; scroll(); }
       else if(o.approval){ await askApproval(ui, o.approval); }
     }
   }
