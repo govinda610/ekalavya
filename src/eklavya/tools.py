@@ -1916,7 +1916,8 @@ def _open_exercise(name: str, timed: bool, ask) -> str:
                                          for x in exercises.list_labs() if not x["missing"])
         return f"{got}not opened: {e}{labs}" if name else labs.strip()  # no name: they asked for the list
     minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
-    return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"])}) + "\n"
+    made = checked not in ("", "already checked")  # written this turn: see chatstore.transcript
+    return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"]), "made": made}) + "\n"
             + (f"Checked: {checked}. " if checked else "")
             + f'"{m["title"]}" is open in their editor.{minutes} In a terminal there is no editor: tell them the '
             f"folder is {exercises.exercise_dir(name)} and to run `eklavya labs test {name}`.")

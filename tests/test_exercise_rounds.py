@@ -71,7 +71,7 @@ def test_a_sound_exercise_is_proved_opened_and_listed(home):
     assert "sums" not in {x["slug"] for x in exercises.list_labs()}  # unfinished ones are not shown
     out = tools.open_exercise("sums")
     assert out.startswith(tools.EXERCISE_MARK), out
-    assert json.loads(out[len(tools.EXERCISE_MARK):].split("\n", 1)[0]) == {"slug": "sums", "timed": False}
+    assert json.loads(out[len(tools.EXERCISE_MARK):].split("\n", 1)[0]) == {"slug": "sums", "timed": False, "made": True}
     assert "fails 1 of 2 visible tests; the reference passes all 3, 1 of them hidden" in out
     mine = next(x for x in exercises.list_labs() if x["slug"] == "sums")
     assert mine["made_for_you"] and mine["started"]

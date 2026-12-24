@@ -249,10 +249,19 @@ def transcript(thread_id: str, strict: bool = False) -> list[dict]:
 
     Tool calls / tool results are omitted here (they belong in the thinking trace, #22).
     `strict` raises on a read error instead of returning an empty chat.
+
+    When the tutor has just written a lab, what it said while writing goes: it tends to give the
+    bug away. The page drops the same text as the lab opens.
     """
+    from .tools import EXERCISE_MARK
+
     out = []
     for m in _messages(thread_id, strict):
         role = getattr(m, "type", None)  # 'human' | 'ai' | 'tool' | 'system'
+        if role == "tool" and _text(m).startswith(EXERCISE_MARK) and '"made": true' in _text(m).split("\n", 1)[0]:
+            while out and out[-1]["role"] == "ai":
+                out.pop()
+            continue
         if role not in ("human", "ai"):
             continue
         text = _text(m).strip()
