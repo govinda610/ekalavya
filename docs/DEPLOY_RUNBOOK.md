@@ -24,7 +24,7 @@ Deployed: 2026-08-16.
 | **App port** | `127.0.0.1:4646` (localhost only — never exposed) |
 | **Service** | `systemd` unit `eklavya.service` |
 | **Web/TLS** | nginx reverse proxy + certbot (Let's Encrypt); config `/etc/nginx/sites-available/eklavya` |
-| **Provider** | primary **Qwen**, sticky failover → Kimi → GLM → MiniMax (all keys set) |
+| **Provider** | primary **Qwen**, sticky failover → GLM → MiniMax → Kimi → Claude (all keys set; Claude bills per use, so it is last) |
 | **Admin** | `govindmittal610@gmail.com` (only this account sees the Admin page) |
 | **Signups** | approval-gated (new users land pending; admin approves) |
 | **Email** | Gmail SMTP (signup → admin, approval → user); no-ops if unset |
@@ -79,19 +79,22 @@ sudo journalctl -u eklavya -n 30         # confirm it came back
   (The Admin page also sends the approval email; the SQL path does not.)
 
 ### Change / add provider keys, SMTP, or any config
-Secrets live only in `/etc/eklavya.env`. Easiest = edit `~/eklavya-deploy.env` on the Mac, then re-push it:
+Secrets live only in `/etc/eklavya.env`; `~/eklavya-deploy.env` on the Mac is a copy, and copies go
+stale: check it matches the server before pushing the whole file back (on 24 Dec 2026 its secret key and
+provider order were old, and pushing it would have logged everyone out). To add one setting, append it on
+the server and restart:
 ```bash
-# on the Mac (never commit this file — it's in $HOME, outside the repo):
-cat ~/eklavya-deploy.env | ssh -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228 \
-  'sudo tee /etc/eklavya.env >/dev/null && sudo chmod 600 /etc/eklavya.env && sudo systemctl restart eklavya'
+# on the Mac; new.env holds just the new KEY=value line
+ssh -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228 \
+  'sudo tee -a /etc/eklavya.env >/dev/null && sudo systemctl restart eklavya' < new.env
 ```
 Or edit in place: `sudo nano /etc/eklavya.env` then `sudo systemctl restart eklavya`.
 (Keep `EKLAVYA_SECRET_KEY` stable — changing it logs everyone out.)
 
 ### Reminder emails
 Learners who turn on "Reminder emails" (in Settings, or when asked right after onboarding) get one
-short email that bundles what is due: spaced reviews, and a one-time note if they have gone quiet
-for 4 days. They pick the frequency (daily, weekdays, every 2 or 3 days, weekly) and the hour, in
+short email that bundles what is due: spaced reviews, the next items on their Path, a weekly digest,
+and a one-time note if they have gone quiet for 4 days. They pick the frequency (daily, weekdays, every 2 or 3 days, weekly) and the hour, in
 their own timezone; never twice a day, never if they practised in the last 12 hours. It reuses
 the SMTP settings above plus `EKLAVYA_PUBLIC_URL` (for the links). An hourly timer runs it (after
 changing the timer file, re-copy it and `daemon-reload`):
