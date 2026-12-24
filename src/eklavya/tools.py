@@ -1216,7 +1216,7 @@ def grade_project(pillar: str, axis: str, concept: str, slug: str, confidence: i
 _RUBRIC_TYPES = frozenset({"proof", "interpretation", "explanation", "essay"})
 
 # The review card grade() resolved for the attempt it is recording (see record_attempt).
-import contextvars as _cv
+import contextvars as _cv  # noqa: E402
 _REVIEW_REF: "_cv.ContextVar[str | None]" = _cv.ContextVar("review_ref", default=None)
 
 

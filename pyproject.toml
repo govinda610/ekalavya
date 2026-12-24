@@ -72,6 +72,8 @@ packages = ["src/eklavya"]
 [tool.ruff]
 line-length = 110
 target-version = "py311"
+# labs are practice material: starters keep unused imports and planted bugs on purpose
+extend-exclude = ["src/eklavya/exercises"]
 
 [tool.ruff.lint]
 # ruff's default bug-catching rules (syntax, undefined names, unused imports/variables)
