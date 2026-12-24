@@ -30,7 +30,7 @@ Deployed: 2026-08-16.
 | **Email** | Gmail SMTP (signup → admin, approval → user); no-ops if unset |
 
 Co-tenant services on the same box (do **not** disturb): `nginx`, `wedding_backend.service`,
-`srilanka.service`, `docker` (+ a librespeed container), the `govindkiginni.duckdns.org` site.
+`docker` (+ a librespeed container), the `govindkiginni.duckdns.org` site.
 
 ## 2. How it runs (request flow)
 
