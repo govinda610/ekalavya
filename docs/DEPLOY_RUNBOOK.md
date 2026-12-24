@@ -120,6 +120,10 @@ Claude Code on your own computer reads and writes the live record. Nothing is co
 ```bash
 ssh -T -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228 eklavya-mcp EMAIL   # a stdio MCP server
 ```
+The full app on a local port, still on the live record (a local `eklavya serve` has its own data and never syncs):
+```bash
+ssh -N -L 127.0.0.1:4799:127.0.0.1:4646 -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228   # http://localhost:4799
+```
 
 ### TLS
 Auto-renews. Check: `sudo certbot certificates`. Force test: `sudo certbot renew --dry-run`.
