@@ -191,6 +191,10 @@ def _reset_balancer_state() -> None:
 # HTTP statuses worth hopping to another provider for: rate-limit (429),
 # request-timeout (408), and the 5xx server-side family.
 _TRANSIENT_STATUS = {408, 409, 425, 429, 500, 502, 503, 504, 529}
+# Statuses that say our request itself is wrong, so another provider would refuse it too, unless
+# the message is about a limit: some providers report a used-up plan as a 400.
+_BAD_REQUEST_STATUS = {400, 413, 422}
+_LIMIT_WORDS = ("limit", "quota", "balance", "credit", "overloaded")
 
 
 def is_transient(exc: BaseException) -> bool:
@@ -218,7 +222,10 @@ def is_transient(exc: BaseException) -> bool:
         ):
             return True
         if isinstance(exc, anthropic.APIStatusError):
-            return exc.status_code in _TRANSIENT_STATUS
+            # anything else is this provider's problem: no balance (402), model gone (404), or an
+            # error sent after the reply began, which arrives with status 200
+            return (exc.status_code not in _BAD_REQUEST_STATUS
+                    or any(word in str(exc).lower() for word in _LIMIT_WORDS))
     except Exception:
         pass
 
@@ -307,11 +314,11 @@ class FallbackChatModel(BaseChatModel):
             return sticky_chain(self.preferred)
         return self.chain
 
-    def _note_failure(self, key: str, order: list[str]) -> None:
+    def _note_failure(self, key: str, order: list[str], exc: BaseException) -> None:
         """In sticky mode, cool the lead (sticky) provider down when it exhausts, so the next
         request advances off it. Only the current lead triggers a cooldown — a failover
         provider failing on one request shouldn't evict a still-warm lead."""
-        _log.warning("provider %s failed; trying the next one", key)
+        _log.warning("provider %s failed (%s: %.200s); trying the next one", key, type(exc).__name__, exc)
         if self.sticky and order and key == order[0]:
             mark_cooldown(key)
 
@@ -348,7 +355,7 @@ class FallbackChatModel(BaseChatModel):
             except Exception as exc:  # noqa: BLE001
                 if not is_transient(exc):
                     raise
-                self._note_failure(key, order)
+                self._note_failure(key, order, exc)
                 errors.append((key, exc))
         raise AllProvidersFailed(errors)
 
@@ -364,7 +371,7 @@ class FallbackChatModel(BaseChatModel):
             except Exception as exc:  # noqa: BLE001
                 if not is_transient(exc):
                     raise
-                self._note_failure(key, order)
+                self._note_failure(key, order, exc)
                 errors.append((key, exc))
         raise AllProvidersFailed(errors)
 
@@ -384,7 +391,7 @@ class FallbackChatModel(BaseChatModel):
             except Exception as exc:  # noqa: BLE001
                 if not is_transient(exc):
                     raise
-                self._note_failure(key, order)
+                self._note_failure(key, order, exc)
                 errors.append((key, exc))
                 continue
 
@@ -413,7 +420,7 @@ class FallbackChatModel(BaseChatModel):
             except Exception as exc:  # noqa: BLE001
                 if not is_transient(exc):
                     raise
-                self._note_failure(key, order)
+                self._note_failure(key, order, exc)
                 errors.append((key, exc))
                 continue
 

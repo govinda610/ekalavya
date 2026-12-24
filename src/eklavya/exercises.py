@@ -33,6 +33,8 @@ SLUG_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
 LABS_DIR = Path(__file__).parent / "exercises"
 KIND_NAMES = {"debug": "Find the bug", "implementation": "Build it", "dsa": "Algorithms", "takehome": "Take-home"}
 KINDS = tuple(KIND_NAMES)
+_KIND_WORDS = {"debug": "debugging", "implementation": "implement", "dsa": "dsa data structures leetcode",
+               "takehome": "takehome project"}  # other names people search for
 READONLY = ("README.md", "exercise.json")  # the brief and the manifest are not the learner's to edit
 WRITABLE_EXT = (".py", ".md", ".txt", ".json", ".jsonl", ".csv", ".toml", ".ini", ".cfg", ".yaml", ".yml", ".sql")
 MAX_FILE_BYTES = 200_000
@@ -411,11 +413,21 @@ def _missing(m: dict) -> str:
 def _card(m: dict, folder: Path, made_for_you: bool) -> dict:
     slug = m["slug"]
     s = state(slug)
+    summary, firms = _summary(folder), m.get("reported_at") or []
+    search = " ".join([slug, m["title"], KIND_NAMES[m["kind"]], _KIND_WORDS[m["kind"]], f"level {m['difficulty']}",
+                       summary, *m["concepts"], *firms, "made for you" if made_for_you else ""]).lower()
     return {"slug": slug, "title": m["title"], "kind": m["kind"], "difficulty": m["difficulty"],
             "time_limit_min": m.get("time_limit_min"), "concepts": m["concepts"],
-            "summary": _summary(folder), "started": exercise_dir(slug).is_dir(),
-            "reported_at": m.get("reported_at") or [], "source": m.get("source", ""), "missing": _missing(m),
+            "summary": summary, "search": search, "started": exercise_dir(slug).is_dir(),
+            "reported_at": firms, "source": m.get("source", ""), "missing": _missing(m),
             "made_for_you": made_for_you, "round": s.get("round"), "last_result": s.get("last_result")}
+
+
+def search_labs(query: str) -> list[dict]:
+    """The labs whose name, brief, kind, level, ideas or firms have every word of the query (or a word
+    that starts with it), in list order. An empty query finds them all. The page does the same."""
+    words = [re.compile(r"\b" + w) for w in re.findall(r"\w+", (query or "").lower())]
+    return [x for x in list_labs() if all(w.search(x["search"]) for w in words)]
 
 
 def list_labs() -> list[dict]:

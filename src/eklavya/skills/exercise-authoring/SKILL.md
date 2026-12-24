@@ -5,7 +5,7 @@ description: "Write a multi-file exercise that opens in the learner's editor: a 
 
 # Writing an exercise
 
-First call `open_exercise("")`: it lists the labs that already exist. Open one of those if it fits.
+First search the labs that already exist: `open_exercise("retries")`, or `""` for all. Open one of those if it fits.
 Write a new one when the learner needs something specific: their weak concept, their target role, a
 kind of bug they just missed.
 

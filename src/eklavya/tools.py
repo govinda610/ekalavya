@@ -1888,8 +1888,26 @@ def open_exercise(name: str, timed: bool = False) -> str:
     downloaded first, after the learner is shown them and agrees. timed=True starts a timed round from
     the untouched starter (interviews and take-homes, once they say they are ready): the server keeps
     the clock.
-    An unknown name returns the list of labs."""
+    Any other text searches the labs and opens nothing: a firm ("OpenAI"), a topic ("threads"), a kind
+    ("debugging"), or a mix ("OpenAI debugging"). "" lists them all."""
     return _open_exercise(name, timed, _ask_in_chat)
+
+
+def _search_labs(query: str) -> str:
+    from . import exercises
+
+    found = [x for x in exercises.search_labs(query) if not x["missing"]]
+    if not query:
+        said = "Labs: "
+    elif found:
+        said = f'not opened: that is not a lab\'s name. Labs that match "{query}": '
+    else:
+        said, found = "not opened: no lab matches. All labs: ", [x for x in exercises.list_labs() if not x["missing"]]
+    return said + "; ".join(
+        f"{x['slug']} ({exercises.KIND_NAMES[x['kind']].lower()}, level {x['difficulty']}, {x['time_limit_min']} min: "
+        f"{', '.join(x['concepts'])}"
+        + (f"; like rounds reported at {', '.join(x['reported_at'])}" if x["reported_at"] else "") + ")"
+        for x in found)
 
 
 def _open_exercise(name: str, timed: bool, ask) -> str:
@@ -1897,24 +1915,17 @@ def _open_exercise(name: str, timed: bool, ask) -> str:
     from . import exercises
 
     name = (name or "").strip().strip("/").rsplit("/", 1)[-1]
+    shipped = exercises.is_shipped(name)
+    if not shipped and not (exercises.SLUG_RE.match(name) and exercises.exercise_dir(name).is_dir()):
+        return _search_labs(name)
     checked = got = ""
     try:
-        if not exercises.is_shipped(name):
-            if not exercises.exercise_dir(name).is_dir():
-                raise exercises.ExerciseError("there is no exercise with that name.", 404)
         got = _get_downloads(name, ask)
-        if not exercises.is_shipped(name):
+        if not shipped:
             checked = exercises.prepare(name)
         m = exercises.start_lab(name, timed=timed)
     except exercises.ExerciseError as e:
-        labs = ""
-        if e.status == 404 or not name:
-            labs = " Labs: " + "; ".join(f"{x['slug']} ({exercises.KIND_NAMES[x['kind']].lower()}, level "
-                                         f"{x['difficulty']}, {x['time_limit_min']} min: {', '.join(x['concepts'])}"
-                                         + (f"; like rounds reported at {', '.join(x['reported_at'])}"
-                                            if x["reported_at"] else "") + ")"
-                                         for x in exercises.list_labs() if not x["missing"])
-        return f"{got}not opened: {e}{labs}" if name else labs.strip()  # no name: they asked for the list
+        return f"{got}not opened: {e}"
     minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
     made = checked not in ("", "already checked")  # written this turn: see chatstore.transcript
     return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"]), "made": made}) + "\n"

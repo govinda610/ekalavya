@@ -267,6 +267,8 @@ def run_project(project_dir, *, target: str = "tests", path: str = "", test_time
         for folder, sub in overlays:
             shutil.copytree(folder, os.path.join(proj, sub), dirs_exist_ok=True,
                             ignore=shutil.ignore_patterns("__pycache__"))
+            if sub:  # a package, or pytest refuses a hidden test file named like a visible one
+                open(os.path.join(proj, sub, "__init__.py"), "a").close()
         plugin_dir = os.path.join(workdir, "_ek")
         os.mkdir(plugin_dir)
         shutil.copy(_REPORT_PLUGIN, plugin_dir)
