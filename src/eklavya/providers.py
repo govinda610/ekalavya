@@ -107,11 +107,11 @@ PROVIDERS: dict[str, Provider] = {
         label="Claude (Anthropic)",
         base_url="https://api.anthropic.com",
         token_env=("EKLAVYA_ANTHROPIC_API_KEY",),
-        default_model="claude-opus-5-5",
+        default_model="claude-opus-5-6",
         max_output=128_000,  # Anthropic docs: 128K max output on all four current models
         sampling=False,      # sampling params return a 400 on current Claude models
         min_output=8_000,    # thinking is always on, and it shares the output budget
-        models=("claude-opus-5-5", "claude-sonnet-5-5", "claude-haiku-5-5", "claude-fable-5-1"),
+        models=("claude-opus-5-6", "claude-sonnet-5-6", "claude-haiku-5-5", "claude-fable-5-2"),
     ),
     "openai": Provider(
         key="openai",
