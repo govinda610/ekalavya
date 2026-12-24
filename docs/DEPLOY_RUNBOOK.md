@@ -107,6 +107,20 @@ sudo bash -c 'set -a; . /etc/eklavya.env; cd /opt/eklavya/app; EKLAVYA_DEPLOYED=
 ```
 The dry run lists each account (email masked) and what would happen; nothing is sent.
 
+### Daily refresh of the feed
+`eklavya-collect.timer` runs `eklavya collect` at 01:30 UTC. It reads each learner's sources through the `ws`
+command (`/usr/local/bin/ws`, copied from web-search-mcp) with their own profile token (`ws.env` in their data
+folder, set with `eklavya --user EMAIL ws-profile`). Learners without a profile are skipped. Give a profile of
+its own to this server, never the search server's owner token: that one opens the owner's logged-in browser.
+Run it now: `sudo systemctl start eklavya-collect`, then `journalctl -u eklavya-collect`.
+
+### Practise from another app, on the same record
+`deploy/eklavya-mcp` (installed in `/usr/local/bin`) runs Ekalavya's tools for one learner over SSH, so pi or
+Claude Code on your own computer reads and writes the live record. Nothing is copied, so nothing can drift.
+```bash
+ssh -T -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228 eklavya-mcp EMAIL   # a stdio MCP server
+```
+
 ### TLS
 Auto-renews. Check: `sudo certbot certificates`. Force test: `sudo certbot renew --dry-run`.
 

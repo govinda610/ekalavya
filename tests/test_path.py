@@ -442,6 +442,26 @@ D3: A Massive Dataset of Scholarly Metadata
   DBLP is the largest open-access repository of scientific articles on computer science."""
 
 
+_X_OUT = """@karpathy (Andrej Karpathy) · 4,566,436 followers · joined Tue Apr 21 06:49:15 +0000 2009
+
+
+--- Fri Dec 11 13:16:00 +0000 2026 https://x.com/DKThomp/status/2131377461447274550
+Today's post: THERE IS SOMETHING VERY STRANGE
+
+- 31 real data sources
+--- Thu Nov 26 02:31:52 +0000 2026 https://x.com/karpathy/status/2125779541952246039
+I asked Claude to populate a map"""
+
+
+def test_x_posts_are_read():
+    from eklavya import path_collect
+
+    posts = path_collect._parse("x", _X_OUT)
+    assert [p["published"] for p in posts] == ["2026-12-11", "2026-11-26"]
+    assert posts[0]["title"].startswith("Today's post") and "31 real data sources" in posts[0]["body"]
+    assert posts[1]["url"] == "https://x.com/karpathy/status/2125779541952246039" and posts[1]["author"] == "@karpathy"
+
+
 def test_parsers_read_real_ws_output():
     from eklavya import path_collect
 

@@ -148,6 +148,22 @@ def close_session(thread_id: str | None) -> dict:
     return {"session": sid, "minutes": minutes, "xp": int(xp or 0), "transcript": transcript_path, **summary}
 
 
+def close_with_note(note: str) -> dict:
+    """Close a sitting run by an outside agent (MCP). The app has no transcript of it to review, so
+    the agent writes the note for next time itself."""
+    from .progress import ensure_session
+
+    sid = ensure_session(30, "agent")
+    conn = connect()
+    try:
+        conn.execute("UPDATE sessions SET carryover_note = ?, extracted_at = ? WHERE id = ?",
+                     (" ".join(note.split()), datetime.now(timezone.utc).isoformat(timespec="seconds"), sid))
+        conn.commit()
+    finally:
+        conn.close()
+    return close_session(None)
+
+
 def next_time_note(sid: int) -> str | None:
     """The note for next time once the background review has written it (None while pending)."""
     conn = connect()

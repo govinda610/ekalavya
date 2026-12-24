@@ -54,7 +54,7 @@ def parse_youtube(text: str) -> list[dict]:
 
 
 def parse_posts(text: str) -> list[dict]:
-    """`ws social r/sub` or `@handle`: blocks of "- title", an indented URL, then "(u/x, score, …, date)"."""
+    """`ws social r/sub`: blocks of "- title", an indented URL, then "(u/x, score, …, date)"."""
     out, cur = [], None
     for raw in text.splitlines():
         line = raw.rstrip()
@@ -75,6 +75,26 @@ def parse_posts(text: str) -> list[dict]:
     if cur and cur.get("url"):
         out.append(cur)
     return out
+
+
+_X_POST = re.compile(r"^--- (\w{3} \w{3} \d+ [\d:]+ \+0000 \d{4}) (https://x\.com/\S+)$")
+
+
+def parse_x(text: str) -> list[dict]:
+    """`ws social @handle`: a line about the account, then each post as "--- date URL" and its text."""
+    account = re.match(r"@\w+", text.strip())
+    out: list[dict] = []
+    for line in text.splitlines():
+        m = _X_POST.match(line)
+        if m:
+            day = datetime.strptime(m.group(1), "%a %b %d %H:%M:%S %z %Y").date().isoformat()
+            out.append({"kind": "post", "external_id": m.group(2), "url": m.group(2), "title": "", "body": "",
+                        "author": account.group(0) if account else "", "published": day})
+        elif out and line.strip():
+            post = out[-1]
+            post["title"] = post["title"] or line.strip()[:140]
+            post["body"] = (post["body"] + " " + line.strip()).strip()[:4000]
+    return [p for p in out if p["title"]]
 
 
 def parse_papers(text: str) -> list[dict]:
@@ -126,7 +146,9 @@ def _target(src: dict) -> list[str] | None:
 def _parse(kind: str, text: str) -> list[dict]:
     if kind.startswith("youtube"):
         return parse_youtube(text)
-    if kind in ("reddit", "x"):
+    if kind == "x":
+        return parse_x(text)
+    if kind == "reddit":
         return parse_posts(text)
     return parse_papers(text)
 

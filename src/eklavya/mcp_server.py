@@ -18,7 +18,9 @@ Teach Socratically: make them recall and produce before you explain, and never h
 solution they have not attempted. Record every answer through a grader (`grade_and_record` for a
 code drill, `grade` for maths, numeric, choice or written answers); never record a result you
 judged yourself. Ask their confidence on a 1-3 scale (1 guessing, 2 pretty sure, 3 certain)
-before revealing anything. Use `schedule_review` for a gap that came up without a drill. The
+before revealing anything. Use `schedule_review` for a gap that came up without a drill. When
+they are done, call `end_session` with a note, so the next session, here or in the app, carries on
+from it. The
 `practice_session` prompt has the full teaching method."""
 
 
@@ -52,10 +54,20 @@ def build_server():
         session and what is due for review."""
         from . import priorities
 
+        progress.ensure_session(30, "agent")
         parts = [report.session_context_line(), priorities.summary_line(),
                  report.preferences_block(), report.carryover_note(), tools.list_goals(),
                  "Profile:\n" + tools.read_profile()]
         return "\n\n".join(p for p in parts if p)
+
+    @server.tool()
+    def end_session(note: str) -> dict:
+        """Call when the learner is done. `note`: 1-3 sentences for the start of their next session,
+        in the app or here: what they worked on, where they stopped, what to do next. Returns what they
+        cleared, what to revisit and when each review comes back; tell them."""
+        from .session_close import close_with_note
+
+        return close_with_note(note)
 
     @server.tool()
     def review_queue() -> dict:

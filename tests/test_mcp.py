@@ -78,3 +78,16 @@ async def test_priorities_can_be_set_through_server():
     pr = str(await server.call_tool("get_priorities", {}))
     assert "Shell, Bash & Linux" in pr and "next" in pr
     assert "not saved" in str(await server.call_tool("set_priorities", {"items": [{"pillar": "No such track", "horizon": "now"}]}))
+
+
+async def test_a_session_run_by_another_agent_hands_over_to_the_next_one():
+    server = build_server()
+    await server.call_tool("session_brief", {})
+    await server.call_tool("grade_and_record", {
+        "pillar": "Python Fundamentals", "axis": "syntax_recall", "concept": "double a number",
+        "code": "def d(x): return 2*x", "tests": "assert d(2) == 4", "confidence": 3, "reference": "def d(x): return 2*x"})
+    out = str(await server.call_tool("end_session", {"note": "Cleared doubling.\nNext: closures."}))
+    assert "double a number" in out
+    assert "Cleared doubling. Next: closures." in str(await server.call_tool("session_brief", {}))
+    from eklavya.report import carryover_note
+    assert "Next: closures." in carryover_note()                    # the app's own tutor reads the same note

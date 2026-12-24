@@ -1,0 +1,23 @@
+# The daily refresh of what learners follow (`eklavya collect`): new videos, posts and papers, sorted into
+# their Path. Started by eklavya-collect.timer. Needs the `ws` command (web-search-mcp) and a profile per learner:
+#   sudo -u eklavya ... eklavya --user EMAIL ws-profile --url https://SEARCH-SERVER/mcp
+# Install: sudo cp deploy/eklavya-collect.{service,timer} /etc/systemd/system/, daemon-reload, enable --now the timer
+# Check:   sudo -u eklavya ... eklavya collect --dry-run
+
+[Unit]
+Description=Ekalavya daily refresh of followed sources
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=eklavya
+WorkingDirectory=/opt/eklavya/app
+Environment=EKLAVYA_DEPLOYED=1
+Environment=EKLAVYA_DATA_ROOT=/var/lib/eklavya
+# provider keys: new items are sorted and summarised by a model
+EnvironmentFile=/etc/eklavya.env
+ExecStart=/opt/eklavya/app/.venv/bin/eklavya collect
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/eklavya
+PrivateTmp=true
