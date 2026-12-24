@@ -72,7 +72,7 @@ def test_a_sound_exercise_is_proved_opened_and_listed(home):
     out = tools.open_exercise("sums")
     assert out.startswith(tools.EXERCISE_MARK), out
     assert json.loads(out[len(tools.EXERCISE_MARK):].split("\n", 1)[0]) == {"slug": "sums", "timed": False}
-    assert "fails 1 of 2 visible tests; the reference passes all 3" in out
+    assert "fails 1 of 2 visible tests; the reference passes all 3, 1 of them hidden" in out
     mine = next(x for x in exercises.list_labs() if x["slug"] == "sums")
     assert mine["made_for_you"] and mine["started"]
     # opening it again later keeps the learner's work and does not re-check it
@@ -112,6 +112,12 @@ def test_an_exercise_that_behaves_differently_on_two_runs_is_refused(home, monke
     assert "different results on two runs" in tools.open_exercise("sums")
 
 
+def test_hidden_tests_run_whatever_pytest_ini_says(home):
+    _write(home, "sums", **{"pytest.ini": "[pytest]\ntestpaths = tests\n"})
+    assert "all 3, 1 of them hidden" in tools.open_exercise("sums")
+    assert exercises.submit("sums")["hidden"][1] == 1  # one hidden test ran
+
+
 def test_missing_pieces_are_named(home):
     root = _write(home, "sums")
     (root / "README.md").unlink()
@@ -119,10 +125,14 @@ def test_missing_pieces_are_named(home):
     import shutil
     shutil.rmtree(root / ".hidden" / "solution")
     assert ".hidden/solution/" in tools.open_exercise("sums")
+    root = _write(home, "sums")
+    (root / ".hidden/tests_hidden/test_more.py").unlink()
+    assert "hidden tests" in tools.open_exercise("sums")
 
 
 def test_unknown_names_list_the_labs_and_bad_names_are_safe(home):
-    for name in ("", "nope", "../../etc"):
+    assert tools.open_exercise("").startswith("Labs: ")
+    for name in ("nope", "../../etc"):
         out = tools.open_exercise(name)
         assert out.startswith("not opened") and LAB in out, out
 
@@ -146,6 +156,23 @@ def test_hints_and_the_manifest_stay_out_of_the_file_list(home):
     assert exercises.next_hint(LAB)["used"] == 2
     with pytest.raises(ExerciseError):
         exercises.next_hint(LAB)
+
+
+def test_find_in_files_and_the_brief_first(home):
+    m = exercises.start_lab(LAB)
+    assert m["open_files"][0] == "README.md"
+    found = exercises.search(LAB, "IDEMPOTENCY_KEY")
+    assert {f["path"] for f in found} >= {AGENT, "fakes/payment_api.py"} and all(f["line"] for f in found)
+    assert exercises.search(LAB, "x") == [] and exercises.search(LAB, "hints") == []
+
+
+def test_the_ai_assistant_sees_the_project_but_not_the_hidden_part(home):
+    from eklavya import assist
+
+    exercises.start_lab(LAB)
+    text = assist.lab_files(LAB, AGENT)
+    assert "=== " + AGENT in text and "uuid.uuid4()" in text and "tests_hidden" not in text and "hints" not in text
+    assert assist.lab_files("nope") == ""
 
 
 # --- files: reset, rename, delete ----------------------------------------------------------------
@@ -434,9 +461,9 @@ def test_propose_edit_in_a_lab_file(home):
 
 
 def test_only_teaching_modes_can_offer_edits_and_graded_drills_cannot_open_labs():
-    for mode in ("mock", "takehome"):
+    for mode in ("mock", "takehome", "aiinterview"):
         assert tools.open_exercise in tools.tools_for(mode) and tools.propose_edit not in tools.tools_for(mode)
-    for mode in ("gauntlet", "blitz", "boss", "aiinterview"):
+    for mode in ("gauntlet", "blitz", "boss"):
         assert tools.open_exercise not in tools.tools_for(mode)
 
 

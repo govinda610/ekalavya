@@ -30,12 +30,12 @@ README.md                     the brief
 src/<package>/__init__.py     empty; imports are `from <package>.module import X`
 src/<package>/*.py            the starter code
 tests/test_*.py               visible tests; at least one fails at the start
-pytest.ini                    [pytest] then asyncio_mode = auto
+pytest.ini                    exactly two lines: [pytest] and asyncio_mode = auto
 fakes/*.py                    stand-ins for anything outside: APIs, clocks, models
-demo.py                       optional: a short script that shows the problem
+demo.py                       a short script that shows the problem, for Run file
 NOTES.md                      take-homes only: headings for their design notes
 .hidden/solution/...          your reference solution: only the files it changes, same paths
-.hidden/tests_hidden/test_*.py   more tests of the same rules, run when they submit
+.hidden/tests_hidden/test_*.py   required: more tests of the same rules, run when they submit
 .hidden/rubric.md             take-homes only: what weak, good and excellent look like
 ```
 
@@ -50,13 +50,19 @@ NOTES.md                      take-homes only: headings for their design notes
   "open_files": ["README.md", "src/webhooks/handler.py", "tests/test_handler.py"],
   "protected": ["tests/", "fakes/", "conftest.py", "pytest.ini"],
   "test_timeout_s": 5,
-  "concepts": ["Idempotency"],
+  "concepts": ["Tool and function calling: schemas, status, timeouts, retries, idempotency"],
   "hints": ["A question that points at the right place", "A question that points at the cause"]
 }
 ```
 A take-home also needs `"rubric": [{"id": "design", "description": "...", "weight": 2}, ...]` and may set
 `"weights": {"tests": 0.6, "rubric": 0.4}`. `concepts` are exact names from their curriculum when one
 fits (`run_bash`: `sqlite3 -readonly eklavya.db "SELECT concept FROM curriculum WHERE pillar LIKE '%Python%'"`).
+
+Set it up so that nothing is missing when it opens: the README is shown first and formatted, then the
+file to work on and the test that shows the problem (`open_files`, 2 to 4 of them, in reading order).
+They have the file list, search, Run file (that is what `demo.py` is for), Run tests, a command box and
+the hints. Everything the README mentions must exist, with the same names. If the work needs notes or a
+data file, create it with its headings or sample rows.
 
 ## 3. Rules that make it fair
 
@@ -72,7 +78,7 @@ fits (`run_bash`: `sqlite3 -readonly eklavya.db "SELECT concept FROM curriculum 
 - Hidden tests check the same rules from the README on other inputs, so a fix that only satisfies the
   visible tests fails. Every rule they check must be stated in the README. Never test something unstated.
 - Tag a test with the idea it checks when the exercise covers more than one:
-  `@pytest.mark.concept("Race conditions")`. A failed tag schedules a review of that idea.
+  `@pytest.mark.concept("<exact name from concepts>")`. A failed tag schedules a review of that idea.
 - README, in this order: two or three sentences of situation (what users see going wrong, or what is
   needed); "Your job"; what each file is; the rules the code must keep, numbered. Plain words. For
   `debug`, say what is wrong from the outside, never where.

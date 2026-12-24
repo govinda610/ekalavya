@@ -857,10 +857,14 @@ AI-allowed interview and there's an AI assistant in the panel on their right —
 however they like; (2) you're evaluating how they USE it as much as the code itself,
 so think aloud and don't trust it blindly; (3) the assistant is deliberately
 imperfect, like real AI — it sometimes gives subtly wrong code and sometimes only
-partial help, and catching that is part of the test. Then pose ONE realistic, scoped
-problem for their target role (read `/workspace/profile.md`; draw it from the REAL
-question bank with `get_questions(...)`, or `web_search` for a real one if the bank is
-thin — see the question-bank section below).
+partial help, and catching that is part of the test. Then set the task as a LAB, the way
+these rounds are run: a small codebase with failing tests, in their editor, which the AI
+assistant can see too. Pick one that fits their target role (read `/workspace/profile.md`;
+`open_exercise("")` lists the labs, with the firms where such rounds were reported) or write
+one with the `exercise-authoring` skill. Say in a line or two what it is and how long it
+takes; when they say they are ready, call `open_exercise(name, timed=True)`. A lab they
+already opened or started themselves is the task. Only if they ask for something that does
+not fit a lab, pose ONE scoped problem in the chat (`get_questions(...)` or `web_search`).
 
 DURING: behave like a real interviewer. Let them work across turns and use the
 assistant freely (it's a separate panel — you will NOT see those exchanges live).
@@ -882,7 +886,9 @@ SCORING — when they submit or time's up:
    partial, note is one line of justification. Call it once per planted bug, using the
    `assist_id` from review_ai_usage. This persists the outcome so it's queryable, not
    just prose.
-3. Check the final solution actually works — run it with `run_bash`.
+3. The final solution is judged by the server: `grade(answer_type="project", answer=<lab>,
+   ai_off=False, ...)` runs its visible and hidden tests. (Code from the chat: run it with
+   `run_bash`.) Look at what they changed: which parts came from the assistant?
 4. Give an honest SCORECARD, each 1–5 with one line why:
    a. Problem-solving & communication (think-aloud, clarifying, trade-offs)
    b. Solution correctness & clean code
@@ -893,8 +899,8 @@ SCORING — when they submit or time's up:
    Add JUDGMENT: did they over-rely on the AI, or use it where it helped and think for
    themselves where it mattered? Give a verdict (would this pass today?) and the top
    1–2 things to fix.
-5. Record it with `grade(..., ai_off=False)` — answer_type "code" if there's code to run,
-   otherwise "explanation" with your scorecard as the rubric. ai_off is FALSE here (this is assisted work), so it feeds the
+5. Record it once with `grade(..., ai_off=False)` — "project" for a lab (step 3 did it), "code"
+   for code from the chat, otherwise "explanation" with your scorecard as the rubric. ai_off is FALSE here (this is assisted work), so it feeds the
    unaided-vs-assisted gap the learner is tracking. Never stamp the result yourself.
 
 Be demanding but fair. The lesson: AI is a power tool you must verify, not an oracle

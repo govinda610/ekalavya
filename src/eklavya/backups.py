@@ -69,14 +69,29 @@ def _prune() -> None:
         shutil.rmtree(config.BACKUPS_DIR / meta["id"], ignore_errors=True)
 
 
+def _copy(live: Path, dest: Path) -> None:
+    """Copy one state file with its sidecars. SQLite deletes them when its last connection closes,
+    folding their content into the main file; if that happens half-way, copy the file again."""
+    for last in (False, False, False, True):
+        files = _with_sidecars(live)
+        try:
+            for f in files:
+                shutil.copy2(f, dest / f.name)
+            return
+        except FileNotFoundError:
+            for f in files:
+                (dest / f.name).unlink(missing_ok=True)
+            if last:
+                raise
+
+
 def snapshot(reason: str = "") -> str:
     """Copy the current state into a new snapshot folder; return its id."""
     snap_id = f"snap_{time.time_ns()}"
     dest = config.BACKUPS_DIR / snap_id
     dest.mkdir(parents=True, exist_ok=True)
     for live in _state_files().values():
-        for f in _with_sidecars(live):
-            shutil.copy2(f, dest / f.name)
+        _copy(live, dest)
     meta = {"id": snap_id, "created_at": time.strftime("%Y-%m-%d %H:%M:%S"),
             "reason": reason, "state_hash": _state_hash()}
     (dest / "meta.json").write_text(json.dumps(meta, indent=2))

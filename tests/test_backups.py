@@ -79,3 +79,20 @@ def test_run_bash_snapshots_before_executing():
     out = tools.run_bash("echo hello", "print a greeting")
     assert "hello" in out
     assert len(bk.list_snapshots()) == 1  # a pre-write snapshot was taken
+
+
+def test_a_sidecar_that_vanishes_while_copying_does_not_break_the_snapshot(monkeypatch):
+    """SQLite deletes -wal/-shm when its last connection closes; that must not kill the tutor's turn."""
+    shm = config.DB_PATH.with_name(config.DB_PATH.name + "-shm")
+    shm.write_bytes(b"x")
+    real = shutil.copy2
+
+    def copy(src, dst):
+        if str(src).endswith("-shm"):
+            shm.unlink()  # gone just before it is read
+        return real(src, dst)
+
+    monkeypatch.setattr(bk.shutil, "copy2", copy)
+    snap = config.BACKUPS_DIR / bk.snapshot("race")
+    assert (snap / config.DB_PATH.name).read_bytes() == config.DB_PATH.read_bytes()
+    assert not (snap / shm.name).exists()

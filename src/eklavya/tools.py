@@ -1858,7 +1858,7 @@ def open_exercise(name: str, timed: bool = False) -> str:
                                          + (f"; like rounds reported at {', '.join(x['reported_at'])}"
                                             if x["reported_at"] else "") + ")"
                                          for x in exercises.list_labs() if not x["missing"])
-        return f"not opened: {e}{labs}"
+        return f"not opened: {e}{labs}" if name else labs.strip()  # no name: they asked for the list
     minutes = f" The {m['time_limit_min']}-minute clock is running." if m["round"] else ""
     return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"])}) + "\n"
             + (f"Checked: {checked}. " if checked else "")
@@ -1889,7 +1889,7 @@ _PATH_TOOLS = [path_next, follow_source, save_project]  # the learner's Path: ne
 _MODE_EXTRAS = {
     "onboard": [read_github] + _PATH_TOOLS + [propose_edit],
     "campaign": _QUESTION_TOOLS + _LAB_TOOLS + [read_github, propose_edit],
-    "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS,
+    "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS + _LAB_TOOLS,
     "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + [propose_edit],
     "practice": _QUESTION_TOOLS + _LAB_TOOLS + [propose_edit],
     "mock": _QUESTION_TOOLS + _LAB_TOOLS,
