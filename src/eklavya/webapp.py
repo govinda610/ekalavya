@@ -535,9 +535,10 @@ def create_app():
                     else:
                         tok = _chunk_text(chunk)
                         if tok:
-                            if speaking and chunk.id != speaking:  # cut off; another provider starts over
+                            message = getattr(chunk, "id", None)
+                            if speaking and message != speaking:  # cut off; another provider starts over
                                 tok = "\n\n" + tok
-                            speaking = chunk.id
+                            speaking = message
                             buf.append(tok)
                             yield json.dumps({"t": tok}) + "\n"
             except Exception:  # surface a generic error to the UI; log detail server-side
