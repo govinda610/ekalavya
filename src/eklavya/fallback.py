@@ -301,6 +301,11 @@ class FallbackChatModel(BaseChatModel):
         runnable = base
         for name, args, kwargs in self.binds:
             runnable = getattr(runnable, name)(*args, **kwargs)
+        if key == "claude" and self.binds:
+            # With tools this is the tutor, which resends ~32K tokens of instructions on every call,
+            # billed in full unless cached. An hour, not the default 5 minutes: a learner often
+            # thinks longer than that. One-off calls skip it, as writing the cache costs double.
+            runnable = runnable.bind(cache_control={"type": "ephemeral", "ttl": "1h"})
         return runnable
 
     def _order(self) -> list[str]:

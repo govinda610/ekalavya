@@ -225,7 +225,7 @@ GLM, MiniMax, Qwen and Kimi speak the Anthropic API, so the Claude client handle
 | MiniMax | `EKLAVYA_MINIMAX_API_KEY` | `MiniMax-M3` |
 | Qwen (Alibaba) | `EKLAVYA_QWEN_API_KEY` | `qwen3.8-flash` |
 | Kimi (Moonshot) | `EKLAVYA_KIMI_API_KEY` | `k3` |
-| Claude (Anthropic) | `EKLAVYA_ANTHROPIC_API_KEY` | `claude-opus-5-5` |
+| Claude (Anthropic) | `EKLAVYA_ANTHROPIC_API_KEY` | `claude-opus-5-6` |
 | OpenAI | `EKLAVYA_OPENAI_API_KEY` | `gpt-6.2-sol` |
 
 Claude and OpenAI read only the `EKLAVYA_`-prefixed key, so an `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` you exported for other tools is never picked up and billed by surprise.
