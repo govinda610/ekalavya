@@ -209,6 +209,37 @@ def test_truncate_rewinds_thread_state():
     assert r.json()["removed"] == 2 and _human_texts() == []
 
 
+def test_a_reply_cut_off_by_a_provider_error_is_not_glued_to_the_next_one(monkeypatch):
+    """A second message with no tool result before it means another provider started over."""
+    import json
+    from types import SimpleNamespace
+
+    from starlette.testclient import TestClient
+
+    from eklavya import agent as agent_mod
+
+    def said(id, text):
+        return SimpleNamespace(type="AIMessageChunk", id=id, content=text, tool_call_chunks=None), {}
+
+    class _FakeAgent:
+        def stream(self, inputs, config=None, stream_mode=None):
+            yield said("a", "Let me ")
+            yield said("a", "look.")
+            yield SimpleNamespace(type="tool", id="t", name="ls", content="x"), {}
+            yield said("b", " Half an ans")
+            yield said("c", "The full ")
+            yield said("c", "answer.")
+
+        def get_state(self, config):
+            return SimpleNamespace(interrupts=())
+
+    monkeypatch.setattr(agent_mod, "build_agent", lambda *a, **k: _FakeAgent())
+    with TestClient(create_app()).stream("POST", "/api/stream",
+                                         json={"mode": "practice", "thread": "cut-off", "text": "hi"}) as r:
+        said_all = "".join(json.loads(line).get("t", "") for line in r.iter_lines() if line)
+    assert said_all.startswith("Let me look. Half an ans\n\nThe full answer.")
+
+
 def test_selfcheck_receives_sandbox_run_output(monkeypatch):
     """#54 — the hallucination judge's context is enriched with the turn's actual sandbox
     output (grade_and_record / run_bash results), so it can catch a reply that contradicts
