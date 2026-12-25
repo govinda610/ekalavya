@@ -1133,6 +1133,14 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
             wrong = ""
         if wrong:
             line = f"{line}\n{wrong}"
+        try:
+            from . import learned
+
+            lately = learned.block()
+        except Exception:
+            lately = ""
+        if lately:
+            line = f"{line}\n{lately}"
     head = line
     if prefs:
         head = f"{head}\n{prefs}"

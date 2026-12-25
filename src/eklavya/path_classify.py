@@ -117,8 +117,8 @@ def _save(batch: list[dict], data: dict, pillars: list[str], projects: list[dict
     return done
 
 
-def classify_pending(max_calls: int | None = None, model=None) -> dict:
-    """Classify pending items, at most `max_calls` model calls. Returns what happened."""
+def classify_pending(max_calls: int | None = None, model=None, item_id: int | None = None) -> dict:
+    """Classify pending items (or just `item_id`), at most `max_calls` model calls. Returns what happened."""
     from langchain_core.messages import HumanMessage, SystemMessage
 
     pillars, projects = _context()
@@ -134,7 +134,7 @@ def classify_pending(max_calls: int | None = None, model=None) -> dict:
         try:
             batch = [dict(r) for r in conn.execute(
                 "SELECT id, title, author, minutes FROM path_items WHERE classified_at IS NULL "
-                "ORDER BY id LIMIT ?", (BATCH,))]
+                "AND (? IS NULL OR id = ?) ORDER BY id LIMIT ?", (item_id, item_id, BATCH))]
         finally:
             conn.close()
         if not batch:

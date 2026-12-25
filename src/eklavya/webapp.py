@@ -8,6 +8,7 @@ the TUI, so state stays in one place.
 Backend is a thin FastAPI layer; the agent streams tokens over a POST stream.
 """
 
+import contextlib
 import html
 import json
 import logging
@@ -241,6 +242,7 @@ def create_app():
     @app.get("/admin", response_class=HTMLResponse)
     @app.get("/feed", response_class=HTMLResponse)
     @app.get("/path", response_class=HTMLResponse)
+    @app.get("/learned", response_class=HTMLResponse)
     @app.get("/priorities", response_class=HTMLResponse)
     @app.get("/arena", response_class=HTMLResponse)
     @app.get("/me", response_class=HTMLResponse)
@@ -923,7 +925,7 @@ def create_app():
         from . import path_rank, settings
         mode = settings.get_all()["learning_mode"]
         items = path_rank.ranked(limit=max(1, min(n, 100)), mode=mode)
-        return {"mode": mode, "items": [{k: it[k] for k in ("id", "title", "author", "minutes", "url", "series",
+        return {"mode": mode, "items": [{k: it[k] for k in ("id", "title", "author", "minutes", "url", "series", "kind",
                                                              "pillars", "projects", "why", "status")} for it in items]}
 
     @app.get("/api/path/search")
@@ -987,6 +989,15 @@ def create_app():
             preparing = _prepare_cards_async(n - len(cards) + 2, mode)
         return {"mode": mode, "cards": cards, "preparing": preparing, "reviews": len(review_queue())}
 
+    @contextlib.contextmanager
+    def _plain_errors(status: int):
+        """A ValueError's message is written for the learner: send it as the error's detail."""
+        from fastapi import HTTPException
+        try:
+            yield
+        except (ValueError, TypeError) as e:
+            raise HTTPException(status_code=status, detail=str(e)) from e
+
     _card_jobs: set = set()
 
     def _prepare_cards_async(count: int, mode: str) -> bool:
@@ -1037,6 +1048,56 @@ def create_app():
         if status not in ("queued", "skipped", "seen", "new"):
             raise HTTPException(status_code=400, detail="status must be queued, skipped, seen or new")
         path.set_item_status(item_id, status)
+        return {"ok": True}
+
+    # --- what they already watched or read, and what they got out of it (learned.py) ---
+    @app.get("/api/learned")
+    def learned_list() -> dict:
+        from . import learned
+        found = learned.notes()
+        for n in found:
+            if n["state"] == "pending":      # a restart cut its check short: pick it up again
+                learned.start(n["id"])
+        return {"notes": [learned.public(n) for n in found]}
+
+    @app.get("/api/learned/{note_id}")
+    def learned_get(note_id: int) -> dict:
+        from . import learned
+        with _plain_errors(404):
+            return learned.public(learned.get(note_id))
+
+    @app.get("/api/learned/item/{item_id}")
+    def learned_item(item_id: int) -> dict:
+        """The note on a Path item, or null."""
+        from . import learned
+        note = learned.for_item(item_id)
+        return {"note": learned.public(note) if note else None}
+
+    @app.post("/api/learned")
+    def learned_save(payload: dict) -> dict:
+        """Save what they got from an item: {"item_id"} or {"what": link or name}, understood, takeaway, unclear,
+        test (true: also write a test)."""
+        from . import learned
+        with _plain_errors(400):
+            item = int(payload.get("item_id") or 0) or learned.add(str(payload.get("what") or ""))
+            note = learned.save(item, *(str(payload.get(k) or "") for k in ("understood", "takeaway", "unclear")),
+                                test=bool(payload.get("test")))
+        if note["state"] in ("pending", "waiting"):
+            learned.start(note["id"])
+        return learned.public(note)
+
+    @app.post("/api/learned/{note_id}/answer")
+    def learned_answer(note_id: int, payload: dict) -> dict:
+        from . import learned
+        with _plain_errors(400):
+            return learned.answer(note_id, int(payload.get("question", -1)), payload.get("answer"),
+                                  confidence=max(1, min(3, int(payload.get("confidence") or 2))))
+
+    @app.delete("/api/learned/{note_id}")
+    def learned_delete(note_id: int) -> dict:
+        from . import learned
+        with _plain_errors(404):
+            learned.remove(note_id)
         return {"ok": True}
 
     @app.post("/api/path/sources")
@@ -2588,6 +2649,37 @@ button:disabled{opacity:.42;cursor:default}
 .pv-group .pv-row{align-items:center;flex-wrap:nowrap;padding:3px 0}
 .pv-group .pv-side{margin-left:0;margin-top:0}
 .pv-topics + .pv-sub{margin-top:10px}
+/* what you've learned from: the list, and the note dialog */
+.pv-note{flex:none;min-height:44px;padding:4px 0 4px 10px;background:none;border:0;color:var(--gold);font:500 13.5px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pv-note:hover{color:var(--gold-bright)}
+.ln-row{display:block;width:100%;text-align:left;padding:13px 0;background:none;border:0;border-bottom:1px solid var(--line-soft);color:var(--parch);cursor:pointer;font:15px/1.5 var(--f-body)}
+.ln-row b{display:block;font-weight:600}.ln-row:hover b{color:var(--gold-bright)}
+.ln-row span{display:block;color:var(--parch-dim);font-size:14px}
+.ln-row .ln-tag,.ln-tag{display:inline-block;margin:0 8px 0 0;color:var(--parch-mute)}
+.ln-row .ln-tag.got,.ln-tag.got{color:var(--forest-lit)}.ln-row .ln-tag.partly,.ln-tag.partly{color:var(--gold-bright)}.ln-row .ln-tag.lost,.ln-tag.lost{color:var(--vermilion-glow)}
+#lndlg{width:min(640px,calc(100vw - 20px));max-width:none;max-height:min(88dvh,900px);padding:0;border:1px solid var(--line-gold);border-radius:var(--r-md);background:#0d1224;color:var(--parch);overflow:hidden}
+#lndlg[open]{display:flex;flex-direction:column}
+#lndlg::backdrop{background:rgba(4,6,14,.72)}
+.ln-top{display:flex;align-items:flex-start;gap:12px;padding:16px 18px 10px;flex:none}
+.ln-top h3{flex:1;margin:0;font:600 19px/1.3 var(--f-title);overflow-wrap:anywhere}
+.ln-x{flex:none;width:44px;height:44px;margin:-8px -10px 0 0;border:0;background:none;color:var(--parch-dim);font-size:22px;cursor:pointer}
+.ln-body{padding:0 18px 14px;overflow-y:auto;flex:1;min-height:0;font:15px/1.6 var(--f-body)}
+.ln-body h4{margin:18px 0 6px;font:600 15px var(--f-title);color:var(--gold-bright)}
+.ln-body p{margin:0 0 8px;color:var(--parch-dim);overflow-wrap:anywhere}.ln-body ul{margin:0;padding-left:20px;color:var(--parch-dim)}.ln-body li{margin-bottom:4px}
+.ln-body a{color:var(--gold-bright)}
+.ln-body label{display:block;margin:16px 0 6px;font-weight:600}
+.ln-body textarea{width:100%;box-sizing:border-box;min-height:84px;padding:10px 12px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:rgba(10,13,28,.7);color:var(--parch);font:16px/1.5 var(--f-body);resize:vertical}
+.ln-body textarea:focus-visible,.ln-lv button:focus-visible{outline:2px solid var(--peacock-bright);outline-offset:1px}
+.ln-lv{display:flex;flex-wrap:wrap;gap:8px}
+.ln-lv button{flex:1 1 84px;min-height:44px;padding:8px 12px;border:1px solid var(--line-soft);border-radius:var(--r-md);background:none;color:var(--parch);font:15px var(--f-body);cursor:pointer}
+.ln-lv button[aria-pressed=true]{border-color:var(--gold);color:var(--gold-bright);background:rgba(231,182,75,.08)}
+.ln-foot{display:flex;flex-wrap:wrap;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--line-soft);flex:none}
+.ln-foot .pv-err{flex-basis:100%;margin:0}
+.ln-q{padding:14px 0;border-top:1px solid var(--line-soft);display:flex;flex-direction:column;gap:8px}
+.ln-q:first-of-type{border-top:0}
+.ln-sure{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--parch-dim);font-size:14px}
+.ln-sure button{min-height:44px;padding:4px 12px;border:1px solid var(--line-soft);border-radius:var(--r-pill);background:none;color:var(--parch-dim);font:14px var(--f-body);cursor:pointer}
+.ln-sure button[aria-pressed=true]{border-color:var(--gold);color:var(--gold-bright)}
 @media (max-width:560px){.pv-add select,.pv-add input[name=ref]{flex:1 1 100%}}
 .admin-wrap{padding:26px 26px 60px;max-width:820px;margin:0 auto}
 .admin-wrap .stitle{font-family:var(--f-title);font-size:22px;color:var(--gold-bright);margin-bottom:4px}
@@ -4164,6 +4256,7 @@ function showView(v){
      && !confirm('Your changes to the profile are not saved. Leave without saving?')) return;
   const rail=v;                               // the nav entry to light up
   if(v==='path'){ _fd.tab='path'; v='feed'; } // the Path shares the Feed's container
+  else if(v==='learned'){ _fd.tab='learned'; v='feed'; }
   else if(v==='feed') _fd.tab='feed';
   const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block',feed:'flex'};
   for(const id of Object.keys(DISP)){ const el=document.getElementById(id); if(el) el.style.display = (id===v)?DISP[id]:'none'; }
@@ -4191,7 +4284,7 @@ function showView(v){
 }
 function railGo(v){ showView(v); }
 // Every section, and every chat, has its own address: Reload stays where you are and Back goes to the last page.
-const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',tree:'/forest',library:'/library',priorities:'/priorities',
+const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',learned:'/learned',tree:'/forest',library:'/library',priorities:'/priorities',
   prog:'/overview',profile:'/me',settings:'/settings',leaderboard:'/leaderboard',admin:'/admin'};
 let _booted=false;
 function noteAddress(rail){
@@ -4452,17 +4545,17 @@ let _fd={tab:'feed',cards:[],proved:0,answered:0,polls:0,first:0};
 function fdClock(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60).padStart(2,'0'); }
 function loadFeed(){
   const root=document.getElementById('feed');
-  const isPath=_fd.tab==='path';
-  root.innerHTML='<div class="fd-head"><p>'+(isPath
-      ? 'Everything you follow, in the order the Feed serves it: your Now topics and projects first, then the weak spots in your '
-      : 'Short cards from what you follow. Prove one and its topic grows in your ')+
-    '<a href="/forest" class="fd-forest">Forest Map</a>.'+(isPath?' <a href="/feed" class="fd-forest" data-go="feed">Open the Feed</a>':' <a href="/path" class="fd-forest" data-go="path">See your Path</a>')+'</p></div>'+
+  const go=(to,name)=>' <a href="/'+to+'" class="fd-forest" data-go="'+to+'">'+name+'</a>', forest='<a href="/forest" class="fd-forest">Forest Map</a>.';
+  root.innerHTML='<div class="fd-head"><p>'+{
+      path:'Everything you follow, in the order the Feed serves it: your Now topics and projects first, then the weak spots in your '+forest+go('feed','Open the Feed')+' ·'+go('learned','What you’ve learned from'),
+      learned:'What you watched or read, and what you got out of it. What was unclear shapes what comes next.'+go('feed','Open the Feed')+' ·'+go('path','See your Path'),
+      feed:'Short cards from what you follow. Prove one and its topic grows in your '+forest+go('path','See your Path')+' ·'+go('learned','What you’ve learned from')}[_fd.tab]+'</p></div>'+
     '<div id="fdbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
   root.querySelectorAll('.fd-forest').forEach(a=>a.onclick=e=>{ e.preventDefault(); railGo(a.dataset.go||'tree'); });
   fdTab();
 }
 function fdTab(){
-  if(_fd.tab==='feed') fdLoadCards(); else fdLoadPath();
+  ({feed:fdLoadCards, path:fdLoadPath, learned:lnLoad})[_fd.tab]();
 }
 function fdLoadCards(){
   const body=document.getElementById('fdbody');
@@ -4501,6 +4594,7 @@ function fdCard(c,i){
       (k.check?'<button class="fd-btn primary" data-test="'+c.id+'">'+FD_ICON.test+'Test me</button>':'')+
       '<button class="fd-btn'+(c.status==='queued'?' on':'')+'" data-save="'+c.id+'" aria-pressed="'+(c.status==='queued')+'">'+FD_ICON.save+(c.status==='queued'?'Saved':'Save')+'</button>'+
       '<button class="fd-btn" data-skip="'+c.id+'">'+FD_ICON.skip+'Not for me</button>'+
+      '<button class="fd-btn" data-ln="'+c.id+'" data-kind="'+c.kind+'" data-title="'+esc(c.title)+'">'+lnVerb(c.kind)+'</button>'+
       (c.url?'<a class="fd-btn" href="'+esc(c.url)+'" target="_blank" rel="noopener">'+FD_ICON.open+'Open</a>':'')+
     '</div></div></section>';
 }
@@ -4612,7 +4706,7 @@ function fdLoadPath(said){
         (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+(x.horizon==='now'?'Now':'Next')+' · '+x.sessions_30d+(x.sessions_30d===1?' session':' sessions')+' this month</span></div>').join('')
       : '<p class="pv-sub">No projects yet. Tell Ekalavya in the chat what you are building, and it goes here.</p>';
     const next=(nx.items||[]).length ? nx.items.map((x,i)=>'<div class="pv-row"><span class="pv-rank">'+(i+1)+'</span><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div>'+
-        '<div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':''].filter(Boolean).join(' · '))+(x.why.length?' — '+esc(x.why.join(', ')):'')+'</div></div></div>').join('')
+        '<div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':''].filter(Boolean).join(' · '))+(x.why.length?' — '+esc(x.why.join(', ')):'')+'</div></div>'+lnButton(x)+'</div>').join('')
       : '<p class="pv-sub">'+(!(p.items.total)
           ? 'Nothing to rank yet. Follow a playlist, channel, subreddit or account below, or ask Ekalavya in the chat to suggest sources for your goals.'
           : (p.items.unclassified ? 'Nothing ranked yet: new items are being sorted into your skill map.'
@@ -4642,7 +4736,7 @@ function fdLoadPath(said){
       if(q.length<2){ found.innerHTML=''; list.hidden=false; return; }
       findT=setTimeout(()=>fetch('/api/path/search?q='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{ if(find.value.trim()!==q) return;
         list.hidden=true;
-        found.innerHTML=d.items.length ? d.items.map(x=>'<div class="pv-row"><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div><div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':'', x.series, x.status==='proved'?'proved':''].filter(Boolean).join(' · '))+'</div></div></div>').join('')
+        found.innerHTML=d.items.length ? d.items.map(x=>'<div class="pv-row"><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div><div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':'', x.series, {proved:'proved',seen:lnDone(x.kind)}[x.status]].filter(Boolean).join(' · '))+'</div></div>'+lnButton(x)+'</div>').join('')
           : '<p class="pv-sub">Nothing you follow matches. Try fewer words.</p>'; }).catch(()=>{}),250); };
     const add=document.getElementById('pvadd'), hint=()=>{ add.ref.placeholder=FD_KINDS[add.kind.value][2]; };
     add.kind.onchange=hint; hint();
@@ -4657,6 +4751,146 @@ function fdLoadPath(said){
          [20000,60000,120000].forEach(t=>setTimeout(()=>{ if(here() && !(document.activeElement||{}).form && !document.getElementById('pvfind').value) fdLoadPath(); }, t)); })   // never under someone typing or searching
        .catch(e2=>{ err.textContent=e2.message; btn.disabled=false; }); };
   }).catch(()=>{ body.innerHTML='<div class="fd-empty">Your Path could not load. Check your connection and open it again.</div>'; });
+}
+/* ===== What you've learned from =====
+   One dialog does it all: say what you got from a video or article, see how that compares with the thing
+   itself, and take its short test. It opens from Feed cards, Your Path and the list at /learned. */
+const LN_SAYS={got:'Got it',partly:'Partly',lost:'Lost me'};
+let _ln={note:null, item:null, poll:0, sure:{}, drafts:{}};
+function lnDone(kind){ return kind==='video'?'watched':'read'; }
+function lnVerb(kind){ return 'I’ve '+lnDone(kind)+' this'; }
+function lnButton(x){ return '<button class="pv-note" data-ln="'+x.id+'" data-kind="'+x.kind+'" data-title="'+esc(x.title)+'" aria-label="'+lnVerb(x.kind)+': '+esc(x.title)+'">'+lnVerb(x.kind)+'</button>'; }
+function lnSend(url,body,method){
+  return fetch(url,{method:method||'POST',headers:{'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined})
+    .then(r=>r.json().catch(()=>({})).then(d=>{ if(!r.ok) throw new Error(d.detail||'That did not work. Check your connection and try again.'); return d; }),
+          ()=>{ throw new Error('That did not work. Check your connection and try again.'); });
+}
+function lnDialog(){
+  let d=document.getElementById('lndlg'); if(d) return d;
+  d=document.createElement('dialog'); d.id='lndlg'; d.setAttribute('aria-labelledby','lntitle');
+  document.body.appendChild(d);
+  d.addEventListener('cancel',e=>{ e.preventDefault(); lnClose(); });
+  d.addEventListener('click',lnClick);
+  return d;
+}
+function lnTyped(){ return [...document.querySelectorAll('#lndlg textarea')].some(t=>t.value.trim()!==(t.defaultValue||'').trim()); }
+function lnClose(){
+  if(lnTyped() && !confirm('What you typed is not saved. Close anyway?')) return;
+  clearTimeout(_ln.poll); lnDialog().close(); _ln.note=null; _ln.drafts={}; _ln.sure={};
+  if(document.body.dataset.rail==='learned') lnLoad(); else if(document.body.dataset.rail==='path' && _ln.saved && !document.getElementById('pvfind').value) fdLoadPath();
+  _ln.saved=false;
+}
+function lnShow(title,body,foot){
+  const d=lnDialog(), old=d.querySelector('.ln-body'), at=old?old.scrollTop:0;
+  d.innerHTML='<div class="ln-top"><h3 id="lntitle">'+esc(title)+'</h3><button class="ln-x" data-do="close" aria-label="Close">×</button></div><div class="ln-body">'+body+'</div><div class="ln-foot">'+foot+'<div class="pv-err" role="alert"></div></div>';
+  if(!d.open) d.showModal(); else d.querySelector('.ln-body').scrollTop=at;
+}
+function lnErr(t){ const e=document.querySelector('#lndlg .pv-err'); if(e) e.textContent=t; }
+function lnBtn(act,label,cls){ return '<button class="fd-btn '+(cls||'')+'" data-do="'+act+'">'+label+'</button>'; }
+// the form: item = {id} or {what}, with title and kind
+function lnForm(item,n){
+  _ln.item=item; n=n||{understood:'',takeaway:'',unclear:''};
+  lnShow(item.title,
+    '<p>All three are optional.</p><label id="lnlv">How well did you get it?</label><div class="ln-lv" role="group" aria-labelledby="lnlv">'+
+      Object.keys(LN_SAYS).map(k=>'<button data-lv="'+k+'" aria-pressed="'+(n.understood===k)+'">'+LN_SAYS[k]+'</button>').join('')+'</div>'+
+    '<label for="lntake">What did you take from it?</label><textarea id="lntake" placeholder="In your own words. A line or two is enough.">'+esc(n.takeaway)+'</textarea>'+
+    '<label for="lnunc">What didn’t make sense?</label><textarea id="lnunc" placeholder="A part, a word, a step you could not follow">'+esc(n.unclear)+'</textarea>'+
+    '<p style="margin-top:12px">Your note shapes what comes next. Only the test raises your level.</p>',
+    lnBtn('save','Save','primary')+lnBtn('savetest','Save and test me'));
+}
+function lnOpen(item){
+  lnShow(item.title,'<p>Opening…</p>','');
+  lnSend('/api/learned/item/'+item.id,null,'GET').then(d=>{ if(d.note) lnNote(d.note); else lnForm(item); }).catch(e=>lnErr(e.message));
+}
+function lnSave(test){
+  const v=document.querySelector('#lndlg [data-lv][aria-pressed=true]'), it=_ln.item;
+  const body={item_id:it.id||0, what:it.what||'', understood:v?v.dataset.lv:'', takeaway:document.getElementById('lntake').value, unclear:document.getElementById('lnunc').value, test:!!test};
+  document.querySelectorAll('#lndlg .ln-foot button').forEach(b=>b.disabled=true); lnErr('');
+  lnSend('/api/learned',body).then(n=>{ _ln.saved=true; _fd.cards=_fd.cards.filter(c=>c.id!==n.item_id);
+      document.querySelectorAll('.fcard [data-ln="'+n.item_id+'"]').forEach(b=>{ b.textContent='Your note'; }); lnNote(n); })
+    .catch(e=>{ document.querySelectorAll('#lndlg .ln-foot button').forEach(b=>b.disabled=false); lnErr(e.message); });
+}
+function lnList(title,items){ return items.length?'<h4>'+title+'</h4><ul>'+items.map(x=>'<li>'+x+'</li>').join('')+'</ul>':''; }
+function lnQuestion(q,i){
+  const d=q.done, sure=_ln.sure[i]||2;
+  let h='<div class="ln-q'+(d?' fc-check done':'')+'" data-q="'+i+'"><div class="fc-q">'+(i+1)+'. '+esc(q.q)+'</div>';
+  if(!d) h+='<div class="ln-sure" role="group" aria-label="How sure are you?">How sure are you? '+[[1,'Guessing'],[2,'Fairly'],[3,'Certain']].map(s=>'<button data-sure="'+s[0]+'" aria-pressed="'+(s[0]===sure)+'">'+s[1]+'</button>').join('')+'</div>';
+  if(q.kind==='choice') h+=q.options.map((o,j)=>'<button class="fd-opt'+(d&&j===d.answer?' right':d&&j===d.value?' wrong':'')+'" data-pick="'+j+'"'+(d?' disabled':'')+'>'+esc(o)+'</button>').join('');
+  else h+=d ? '<p>'+esc(d.value)+'</p>' : '<textarea data-open="'+i+'" aria-label="Your answer" placeholder="Answer in your own words"></textarea><div><button class="fd-btn" data-mark="'+i+'">Check my answer</button></div>';
+  if(d) h+='<div class="fc-explain">'+(d.score>=0.99?'<b>Right.</b> ':d.score>=0.5?'<b>Partly right.</b> ':'<b class="no">Not quite.</b> ')+(q.kind==='open'?'A good answer: ':'')+esc(d.explain)+'</div>'+
+    (d.points.length?'<ul>'+d.points.map(p=>'<li>'+(p.met>=1?'You said this: ':p.met?'You said part of this: ':'Missing: ')+esc(p.point)+'</li>').join('')+'</ul>':'');
+  return h+'</div>';
+}
+function lnNote(n){
+  _ln.note=n; clearTimeout(_ln.poll);
+  const f=n.feedback, left=n.questions.filter(q=>!q.done).length, r=n.result, busy=n.state==='pending';
+  let h='<p>'+[n.author?esc(n.author):'', /^https?:/.test(n.url||'')?'<a href="'+esc(n.url)+'" target="_blank" rel="noopener">Open it</a>':''].filter(Boolean).join(' · ')+'</p>';
+  if(n.understood) h+='<p><span class="ln-tag '+n.understood+'">'+LN_SAYS[n.understood]+'</span></p>';
+  if(n.takeaway) h+='<h4>What you took from it</h4><p style="white-space:pre-line">'+esc(n.takeaway)+'</p>';
+  if(n.unclear) h+='<h4>What didn’t make sense</h4><p style="white-space:pre-line">'+esc(n.unclear)+'</p>';
+  if(busy) h+='<p role="status"><span class="thinking">Ekalavya is reading it'+(n.takeaway?' and comparing your note with it':'')+'<i>.</i><i>.</i><i>.</i></span> This can take a minute or two. You can close this; it carries on.</p>';
+  if(n.state==='waiting') h+='<p class="pv-warn" role="status">'+esc(n.reason)+' Your note is saved, and Ekalavya tries again every day.</p>';
+  if(n.state==='unread') h+='<p class="pv-warn" role="status">'+esc(n.reason)+' Talk it through instead, and Ekalavya can ask you about it in the chat.</p>';
+  if(f) h+=lnList('What you got right',f.right.map(esc))+lnList('What it says differently',f.misread.map(m=>'You wrote: '+esc(m.said)+'<br>It says: '+esc(m.actually)))+lnList('Also worth taking from it',f.missed.map(esc));
+  if(n.gap && n.status!=='proved') h+='<h4>To work on</h4><p>'+esc(n.gap.name)+(n.gap.review?'. It is in your reviews.':'. Ekalavya will bring it up in your next session.')+'</p>';
+  if(!busy && n.status!=='proved' && (n.understood==='lost'||n.understood==='partly')) h+= n.helps.length
+    ? lnList(n.understood==='lost'?'Easier ways in, now at the top of your Path':'These may help, and moved up your Path',n.helps.map(x=>/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title)))
+    : '<p>Nothing you follow explains this more simply. <a href="#" data-do="find">Ask Ekalavya to find something</a></p>';
+  if(n.holds_series) h+='<p>The next part of '+esc(n.series)+' waits until this is clearer. <a href="#" data-do="carryon">Carry on with it anyway</a></p>';
+  if(n.questions.length) h+='<h4>Test</h4>'+n.questions.map(lnQuestion).join('');
+  else if(n.state==='ready') h+='<p>There was nothing in it to test you on.</p>';
+  if(r && !left) h+='<p role="status"><b>'+(r.passed?'Passed: '+r.right+' of '+r.total+'.':r.right+' of '+r.total+'. Not passed yet.')+'</b> '+(r.passed?(n.pillars.length?'This counts towards '+esc(n.pillars[0])+' on your Forest Map.':'This one has no topic on your Forest Map, so your level stays the same.'):'What you missed comes back in your reviews.')+'</p>';
+  lnShow(n.title,h,
+    (!busy && !left && n.state!=='unread' ? lnBtn('test',r||n.questions.length?'New test':'Test me','primary') : '')+
+    lnBtn('talk','Talk it through')+lnBtn('edit','Edit')+lnBtn('delete','Delete'));
+  Object.keys(_ln.drafts).forEach(i=>{ const t=document.querySelector('#lndlg [data-open="'+i+'"]'); if(t) t.value=_ln.drafts[i]; });
+  if(busy) _ln.poll=setTimeout(()=>lnSend('/api/learned/'+n.id,null,'GET').then(x=>{ if(_ln.note && _ln.note.id===n.id && _ln.note.state==='pending') lnNote(x); }).catch(()=>{ if(_ln.note===n) lnNote(n); }),3000);
+}
+function lnAnswer(i,value){
+  const n=_ln.note, box=document.querySelector('#lndlg [data-q="'+i+'"]'); box.querySelectorAll('button,textarea').forEach(b=>b.disabled=true); lnErr('');
+  const mark=box.querySelector('[data-mark]'); if(mark) mark.textContent='Checking…';
+  lnSend('/api/learned/'+n.id+'/answer',{question:i,answer:value,confidence:_ln.sure[i]||2}).then(d=>{
+    delete _ln.drafts[i]; if(!_ln.note||_ln.note.id!==n.id) return;
+    document.querySelectorAll('#lndlg [data-open]').forEach(t=>{ if(+t.dataset.open!==i) _ln.drafts[t.dataset.open]=t.value; });
+    lnNote(d.note); if(typeof refreshHud==='function') refreshHud();
+  }).catch(e=>{ if(mark) mark.textContent='Check my answer'; box.querySelectorAll('button,textarea').forEach(b=>b.disabled=false); lnErr(e.message); });
+}
+function lnChat(text){
+  document.querySelectorAll('#lndlg textarea').forEach(t=>t.value=t.defaultValue); lnClose();
+  showView('practice'); pickMode('chat');
+  setTimeout(()=>{ document.getElementById('chatin').value=text; sendChat(); },300);
+}
+function lnClick(e){
+  const b=e.target.closest('button,a[data-do]'); if(!b) return; const n=_ln.note, act=b.dataset.do;
+  if(b.dataset.lv!==undefined){ const on=b.getAttribute('aria-pressed')==='true'; b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b&&!on)); return; }
+  if(b.dataset.sure){ _ln.sure[b.closest('[data-q]').dataset.q]=+b.dataset.sure; b.parentNode.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b)); return; }
+  if(b.dataset.pick!==undefined) return lnAnswer(+b.closest('[data-q]').dataset.q,+b.dataset.pick);
+  if(b.dataset.mark!==undefined) return lnAnswer(+b.dataset.mark,b.closest('.ln-q').querySelector('textarea').value);
+  if(!act) return; e.preventDefault();
+  if(act==='close') return lnClose();
+  if(act==='save'||act==='savetest') return lnSave(act==='savetest');
+  const again=x=>lnSend('/api/learned',Object.assign({item_id:n.item_id,understood:n.understood,takeaway:n.takeaway,unclear:n.unclear},x)).then(m=>{ _ln.sure={}; _ln.drafts={}; _ln.saved=true; lnNote(m); }).catch(x2=>lnErr(x2.message));
+  if(act==='test') again({test:true});
+  else if(act==='carryon') again({understood:'partly'});
+  else if(act==='edit') lnForm({id:n.item_id,title:n.title,kind:n.kind},n);
+  else if(act==='talk') lnChat('I '+lnDone(n.kind)+' “'+n.title+'”.'+(n.takeaway?' What I took from it: '+n.takeaway:'')+(n.unclear?' What I did not get: '+n.unclear:'')+' Let’s talk it through.');
+  else if(act==='find') lnChat('“'+n.title+'” '+(n.understood==='lost'?'lost me':'was only partly clear')+(n.gap?', mostly on '+n.gap.name:'')+'. Please find something that explains it more simply and add it to my Path.');
+  else if(act==='delete' && confirm('Delete your note on “'+n.title+'”? Answers you already gave stay in your history.'))
+    lnSend('/api/learned/'+n.id,null,'DELETE').then(()=>{ _ln.saved=true; lnClose(); }).catch(x=>lnErr(x.message));
+}
+document.addEventListener('click',e=>{ const b=e.target.closest && e.target.closest('[data-ln]'); if(b) lnOpen({id:+b.dataset.ln,title:b.dataset.title,kind:b.dataset.kind}); });
+function lnLoad(){
+  const body=document.getElementById('fdbody');
+  if(!document.getElementById('lnadd')) body.innerHTML='<div class="pathv"><section><h3>Add something you watched or read</h3><form class="pv-add" id="lnadd"><input name="what" aria-label="Its link, or its name" placeholder="Paste its link, or write the name of a book or talk" autocomplete="off" required><button class="fd-btn" type="submit">Add</button></form></section>'+
+    '<section><h3>What you’ve learned from</h3><div id="lnlist"><p class="pv-sub">Loading…</p></div></section></div>';
+  document.getElementById('lnadd').onsubmit=e=>{ e.preventDefault(); const f=e.target, w=f.what.value.trim(); if(!w) return; f.reset(); lnForm({what:w,title:w,kind:/youtu\.?be/.test(w)?'video':'article'}); };
+  lnSend('/api/learned',null,'GET').then(d=>{ const list=document.getElementById('lnlist'); if(!list) return;
+    list.innerHTML=d.notes.length ? d.notes.map(n=>'<button class="ln-row" data-ln="'+n.item_id+'" data-kind="'+n.kind+'" data-title="'+esc(n.title)+'"><b>'+esc(n.title)+'</b><span>'+
+        (n.understood?'<i class="ln-tag '+n.understood+'">'+LN_SAYS[n.understood]+'</i>':'')+
+        esc([n.result?(n.result.passed?'Test passed, ':'Test not passed yet, ')+n.result.right+' of '+n.result.total:'', {pending:'Being checked',waiting:'Waiting to be read',unread:'Could not be read'}[n.state], n.author, n.updated_at.slice(0,10)].filter(Boolean).join(' · '))+'</span>'+
+        (n.unclear?'<span>Unclear: '+esc(n.unclear.length>160?n.unclear.slice(0,160)+'…':n.unclear)+'</span>':n.takeaway?'<span>'+esc(n.takeaway.length>160?n.takeaway.slice(0,160)+'…':n.takeaway)+'</span>':'')+'</button>').join('')
+      : '<p class="pv-sub">Nothing here yet. Press “I’ve watched this” or “I’ve read this” on a card in your Feed or an item in Your Path, or add something above.</p>'; })
+   .catch(e=>{ const list=document.getElementById('lnlist'); if(list) list.innerHTML='<p class="pv-err">'+esc(e.message)+'</p>'; });
 }
 function loadPriorities(){
   const root=document.getElementById('priorities');
@@ -5701,7 +5935,7 @@ function addForestReadyCard(){
   document.getElementById('log').appendChild(d); scroll();
 }
 // Links the tutor writes to app pages (e.g. [your Forest Map](/forest)) switch views in place.
-const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path'};
+const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path','/learned':'learned'};
 document.addEventListener('click',function(e){
   const a=e.target.closest && e.target.closest('#log a[href]'); if(!a) return;
   const v=_APP_LINKS[a.getAttribute('href')]; if(!v) return;
@@ -5784,6 +6018,7 @@ function openGuide(){
       row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Tap a grove to see what is inside.')+
       row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
       row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a blog, a subreddit, an X account or a paper topic here. Your Now topics come first.')+
+      row('What you’ve learned from (linked from Feed and Your Path)','Say what you already watched or read, what you took from it and what lost you. Ekalavya reads it too, tells you what you missed or misread, and gives you a short test. What was unclear goes into your reviews and moves helpful things up your Path. Only the test raises your level.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+
       row('Overview (Progress on phones)','Level, streak, goals and how much you have improved.')+
@@ -6046,7 +6281,7 @@ function prettyTool(name){
     run_bash:'Running a command',tavily_search:'Searching the web',tavily_extract:'Reading a page',
     'resolve-library-id':'Finding the docs','query-docs':'Reading the docs',read_file:'Reading a file',
     write_file:'Writing a file',edit_file:'Editing a file',ls:'Listing files',glob:'Finding files',
-    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',write_todos:'Planning',open_exercise:'Preparing the lab'};
+    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',log_learned:'Noting what you learned from',answer_learned:'Marking your answer',write_todos:'Planning',open_exercise:'Preparing the lab'};
   return M[name]||(name.charAt(0).toUpperCase()+name.slice(1)).replace(/[_-]+/g,' ');
 }
 function addAiMsg(){
@@ -6924,7 +7159,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden && ex) ex.
 // dismissed first and swallows the key, so Esc never also aborts the in-flight reply. Only when
 // nothing is open does Esc cancel a stream (and never while editing a past turn).
 document.addEventListener('keydown',function(e){
-  if(e.key!=='Escape') return;
+  if(e.key!=='Escape' || document.querySelector('dialog[open]')) return;   // an open dialog closes itself
   const chooser=document.getElementById('chooser-ov');
   // the post-login chooser takes precedence when open — dismiss it and swallow the key so it
   // never also aborts an in-flight reply. Only when it's closed do the other handlers run.

@@ -240,3 +240,32 @@ def test_a_search_in_your_path_survives_the_refresh_after_following(browser, ser
     page.wait_for_timeout(800)
     assert page.input_value("#pvfind") == "attention"
     ctx.close()
+
+
+@pytest.mark.parametrize("viewport", [{"width": 390, "height": 844}, {"width": 1440, "height": 900}])
+def test_a_note_on_something_watched_fits_the_screen_and_is_not_lost_by_accident(browser, server, viewport):
+    ctx, page = open_app(browser, server, viewport)
+    page.evaluate("closeChooser(); railGo('learned')")
+    page.fill("#lnadd [name=what]", "Designing Data-Intensive Applications")
+    page.click("#lnadd [type=submit]")
+    page.wait_for_selector("#lndlg[open] #lntake")
+    box = page.evaluate("(()=>{const r=document.getElementById('lndlg').getBoundingClientRect(); return [r.left,r.top,innerWidth-r.right,innerHeight-r.bottom]})()")
+    assert min(box) >= 0
+    assert page.evaluate("[...document.querySelectorAll('#lndlg button')].every(b=>b.getBoundingClientRect().height>43.4)")
+    page.click("[data-lv=got]")
+    page.fill("#lntake", "logs")
+    asked = []
+    page.once("dialog", lambda d: (asked.append(d.message), d.dismiss()))
+    page.keyboard.press("Escape")
+    page.wait_for_timeout(300)
+    assert asked and page.input_value("#lntake") == "logs"
+    page.fill("#lntake", "")                                          # nothing written: saved at once, no model call
+    page.click("#lndlg [data-do=save]")
+    page.wait_for_selector("#lndlg [data-do=delete]")
+    page.click("#lndlg [data-do=close]")
+    page.wait_for_selector(".ln-row:has-text('Designing Data-Intensive')")
+    page.once("dialog", lambda d: d.accept())
+    page.click(".ln-row")
+    page.click("#lndlg [data-do=delete]")
+    page.wait_for_selector("#lnlist:has-text('Nothing here yet')")
+    ctx.close()

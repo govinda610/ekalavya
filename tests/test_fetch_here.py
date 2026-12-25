@@ -88,3 +88,11 @@ def test_the_computer_runs_ws_only_for_allowed_reads_and_sends_the_text(monkeypa
     assert [c[0] for c in calls[1:]] == [["ws", "social", "r/leetcode", "-n", "15"],
                                          ["ssh", "server", "eklavya-mcp", "me@example.com", "collect-here"]]
     assert json.loads(calls[-1][1]) == [{"args": ["social", "r/leetcode", "-n", "15"], "output": POSTS}]
+
+
+def test_only_a_youtube_videos_words_may_be_read_besides_posts():
+    allowed = _script().allowed
+    assert allowed(["transcript", "https://www.youtube.com/watch?v=aircAruvnKk"])
+    for bad in (["transcript", "https://evil.example/watch?v=aircAruvnKk"], ["fetch", "https://www.youtube.com/watch?v=aircAruvnKk"],
+                ["transcript", "https://www.youtube.com/watch?v=aircAruvnKk --episode x"], ["transcript"]):
+        assert not allowed(bad)

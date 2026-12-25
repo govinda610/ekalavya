@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Read, on your own computer, the subreddits and X accounts the Ekalavya server could not, and send the text to
+"""Read, on your own computer, the subreddits, X accounts and video transcripts the Ekalavya server could not, and send the text to
 your record there. Uses your own `ws` (web-search-mcp), so your site logins never leave this computer.
 
     eklavya-fetch-here EMAIL ssh -T USER@SERVER
 """
 import fcntl
 import json
+import os
 import re
 import subprocess
 import sys
@@ -15,10 +16,14 @@ from pathlib import Path
 
 
 def allowed(args) -> bool:
-    """Only "read this subreddit" or "read this X account": the list comes from the server, and must never be
+    """Only "read this subreddit", "read this X account" or "read this YouTube video's words": the list comes from the server, and must never be
     able to run anything else in the browser that is signed in here."""
-    return (isinstance(args, list) and len(args) == 4 and all(isinstance(a, str) for a in args)
-            and args[0] == "social" and args[2] == "-n" and re.fullmatch(r"\d{1,2}", args[3]) is not None
+    if not isinstance(args, list) or not all(isinstance(a, str) for a in args):
+        return False
+    if len(args) == 2:
+        return (args[0] == "transcript"
+                and re.fullmatch(r"https://www\.youtube\.com/watch\?v=[\w-]{11}", args[1], re.ASCII) is not None)
+    return (len(args) == 4 and args[0] == "social" and args[2] == "-n" and re.fullmatch(r"\d{1,2}", args[3]) is not None
             and re.fullmatch(r"r/\w{1,30}|@\w{1,30}", args[1], re.ASCII) is not None)
 
 
@@ -37,7 +42,8 @@ def main(email: str, server: list[str]) -> int:
     reads = []
     for args in filter(allowed, json.loads(needed.stdout.strip().splitlines()[-1])):
         try:
-            done = subprocess.run(["ws", *args], capture_output=True, text=True, timeout=180)
+            done = subprocess.run(["ws", *args], capture_output=True, text=True, timeout=180,
+                                  env={**os.environ, "WS_MAX_CHARS": "200000"})   # inline, not saved to a file
         except subprocess.TimeoutExpired:
             print(f"{args[1]}: timed out here too")
             continue

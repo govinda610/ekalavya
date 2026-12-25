@@ -1776,6 +1776,82 @@ def follow_source(kind: str, ref: str, label: str = "") -> str:
     return f"following {src['label'] or src['ref']} ({src['kind']}); new items arrive with the daily refresh"
 
 
+def log_learned(what: str, understood: str = "", takeaway: str = "", unclear: str = "", new: bool = False) -> str:
+    """The learner has ALREADY watched or read something: record it and what they got out of it. what: its
+    link, or words from its title. understood: got, partly or lost ("" if they did not say). takeaway and
+    unclear: in THEIR words, never yours. Ekalavya then reads the thing itself, compares the note with it
+    and writes a short test. Call again with only `what` a little later to see how it compares and to get
+    the test questions (mark their answers with answer_learned). A gap they name is recorded with its
+    review here, so do not also call schedule_review for it. If several items match, ask which one.
+    new=True: only for something with no link that is not on their Path (a book, a talk)."""
+    from . import learned
+
+    hits = learned.find(what)
+    if len(hits) > 1:
+        return "Which one? Call again with its link or full title:\n" + "\n".join(
+            f"- {h['title']} ({h['author']}) {h['url']}" for h in hits[:8])
+    is_link = what.strip().startswith(("http://", "https://"))
+    if not hits and not is_link and not new:
+        return ("Nothing on their Path matches. Ask for its link and pass that; if it has none (a book, a talk), "
+                "call again with new=True.")
+    try:
+        item = hits[0]["id"] if hits else learned.add(what)
+        note = learned.for_item(item)
+        if note is None or understood or takeaway or unclear:
+            old = note or {"understood": "", "takeaway": "", "unclear": ""}
+            note = learned.save(item, understood or old["understood"], takeaway or old["takeaway"], unclear or old["unclear"])
+        elif note["state"] == "saved":                 # noted without a word: now they want its test
+            note = learned.save(item, note["understood"], note["takeaway"], note["unclear"], test=True)
+    except ValueError as e:
+        return f"not saved: {e}"
+    if note["state"] in ("pending", "waiting"):
+        learned.start(note["id"])
+        return (f"saved: “{note['title']}”. Being read and compared with their note now; this takes up to a minute or two. "
+                "Meanwhile work on what they said was unclear.")
+    return _learned_report(note)
+
+
+def _learned_report(note: dict) -> str:
+    from . import learned
+
+    lines = [learned._line(note)]
+    if note["reason"]:
+        lines.append(note["reason"])
+    if note["feedback"]:
+        lines += [f"right: {x}" for x in note["feedback"]["right"]] + [f"missed: {x}" for x in note["feedback"]["missed"]]
+    for i, q in enumerate(learned.public(note)["questions"], 1):
+        options = "".join(f"\n   {n}. {o}" for n, o in enumerate(q["options"], 1))
+        lines.append(f"question {i}" + (" (answered)" if q.get("done") else "") + f": {q['q']}{options}")
+    if note["questions"]:
+        lines.append("Ask one question at a time, with how sure they are, then answer_learned.")
+    return "\n".join(lines)
+
+
+def answer_learned(what: str, question: int, answer: str, confidence: int = 2) -> str:
+    """Mark and record the learner's answer to one test question from log_learned. what: the same link or title.
+    question: its number. answer: the option's number, or their own words exactly as they gave them.
+    confidence: 1 guessing, 2 pretty sure, 3 certain (ask before revealing anything). The server marks it."""
+    from . import learned
+
+    hits = learned.find(what)
+    note = learned.for_item(hits[0]["id"]) if len(hits) == 1 else None
+    if note is None:
+        return "not marked: call log_learned first, and pass its link or full title here"
+    try:
+        i = int(question) - 1
+        choice = 0 <= i < len(note["questions"]) and note["questions"][i]["kind"] == "choice"
+        out = learned.answer(note["id"], i, int(answer) - 1 if choice else answer, max(1, min(3, int(confidence))))
+    except ValueError as e:
+        return f"not marked: {e}"
+    done = out["note"]["questions"][i]["done"]
+    said = "right" if out["correct"] else "not right"
+    lines = [f"{said} ({done['score']:.0%})" + ("" if out["recorded"] else "; not counted, because this item has no topic on their map"),
+             done["explain"]] + [f"{'made' if p['met'] >= 1 else 'partly made' if p['met'] else 'missing'}: {p['point']}" for p in done["points"]]
+    if (r := out["note"]["result"]) and all(q.get("done") for q in out["note"]["questions"]):
+        lines.append(f"Test finished: {r['right']} of {r['total']}, " + ("passed." if r["passed"] else "not passed yet; go over the missed ones."))
+    return "\n".join(lines)
+
+
 def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goal: str = "") -> str:
     """Save one of the learner's own projects for their Path, or update it. name: the project
     (its folder name if they gave one). rank: 1 = most important (0 = leave as is). horizon:
@@ -1938,7 +2014,7 @@ AGENT_TOOLS = [
     grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
     review_ai_usage, record_bug_verdict, run_bash, run_python, remember_preference, check_scene,
-    path_next, follow_source, save_project, propose_edit, open_exercise,
+    path_next, follow_source, save_project, log_learned, answer_learned, propose_edit, open_exercise,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
@@ -1951,6 +2027,7 @@ _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden p
 
 _LAB_TOOLS = [open_exercise]  # multi-file exercises: only the server can prove one and open it
 _PATH_TOOLS = [path_next, follow_source, save_project]  # the learner's Path: next, sources, projects
+_LEARNED_TOOLS = [log_learned, answer_learned]  # what they already watched or read, and its test
 
 # propose_edit (a change to the learner's editor) is only for modes that teach; graded rounds
 # (mock, gauntlet, blitz, boss, take-home, AI interview) never get it.
@@ -1958,8 +2035,8 @@ _MODE_EXTRAS = {
     "onboard": [read_github] + _PATH_TOOLS + [propose_edit],
     "campaign": _QUESTION_TOOLS + _LAB_TOOLS + [read_github, propose_edit],
     "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS + _LAB_TOOLS,
-    "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + [propose_edit],
-    "practice": _QUESTION_TOOLS + _LAB_TOOLS + [propose_edit],
+    "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + _LEARNED_TOOLS + [propose_edit],
+    "practice": _QUESTION_TOOLS + _LAB_TOOLS + _LEARNED_TOOLS + [propose_edit],
     "mock": _QUESTION_TOOLS + _LAB_TOOLS,
     "takehome": _QUESTION_TOOLS + _LAB_TOOLS,
 }

@@ -10,6 +10,7 @@ that each come with a plain-English reason, so the feed can say *why* a card is 
   flagged   it comes from a channel or account you flagged
   saved     you saved it to your Path yourself
   fresh     it was published in the last two weeks
+  help      it explains something the learner said was unclear in, or lost them in, another item
 
 The learning mode sets the weights: "need" puts priorities, projects and gaps first, "course"
 puts series first, "mixed" balances them.
@@ -79,6 +80,7 @@ def _series_next(conn) -> set[int]:
 def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pillar: str | None = None) -> list[dict]:
     """The top `limit` items with their score and the reasons behind it (only those teaching
     `pillar`, when given: what a Forest grove shows under "Learn it from what you follow")."""
+    from . import learned
     from .priorities import todays_focus
 
     w = MODE_WEIGHTS.get(mode, MODE_WEIGHTS["mixed"])
@@ -93,6 +95,7 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         horizons = _pillar_horizons(conn)
         gaps = _pillar_gaps(conn)
         series_next = _series_next(conn)
+        helps, held = learned.standing(conn)
         flagged = [s["label"].lower() for s in conn.execute(
             "SELECT label FROM sources WHERE flagged = 1 AND label <> ''")]
         rows = [dict(r) for r in conn.execute(
@@ -109,12 +112,17 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         if (it["series"] and it["position"] is not None and it["status"] != "queued"
                 and it["position"] > first_open[it["series"]]):
             continue                                     # a later part waits until the earlier ones are done
+        if it["status"] != "queued" and it["id"] not in helps and learned.waits(it, held):
+            continue                                     # an earlier part lost them: help with that comes first
         pillars, projects = json.loads(it["pillars"] or "[]"), json.loads(it["projects"] or "[]")
         if pillar is not None and pillar not in pillars:
             continue
         if not pillars and not projects:
             continue                                     # learning, but nothing of yours it serves
         score, why = 0.0, []
+        if it["id"] in helps:
+            score, reason = helps[it["id"]]
+            why.append(reason)
         top = max(pillars, key=lambda p: HORIZON_WEIGHT.get(horizons.get(p), 0.0), default=None)
         if top and horizons.get(top) in ("now", "next"):
             score += w["priority"] * HORIZON_WEIGHT[horizons[top]]
