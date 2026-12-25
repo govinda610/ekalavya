@@ -4598,7 +4598,7 @@ function fdLoadPath(said){
        .then(r=>r.ok?r.json():r.json().then(x=>{ throw new Error(x.detail||'Could not follow that.'); }))
        .then(x=>{ _fd.open.add(x.kind==='substack'?'rss':x.kind); const name=x.label||x.ref, here=()=>_fd.tab==='path' && document.body.dataset.view==='feed';
          fdLoadPath(x.kind==='link' ? 'Added '+name+' to your Path.' : 'Following '+name+'. Reading its newest items now; this takes a minute or two.');
-         [20000,60000,120000].forEach(t=>setTimeout(()=>{ if(here() && !(document.activeElement||{}).form) fdLoadPath(); }, t)); })
+         [20000,60000,120000].forEach(t=>setTimeout(()=>{ if(here() && !(document.activeElement||{}).form && !document.getElementById('pvfind').value) fdLoadPath(); }, t)); })   // never under someone typing or searching
        .catch(e2=>{ err.textContent=e2.message; btn.disabled=false; }); };
   }).catch(()=>{ body.innerHTML='<div class="fd-empty">Your Path could not load. Check your connection and open it again.</div>'; });
 }
