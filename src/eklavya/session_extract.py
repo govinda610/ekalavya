@@ -325,6 +325,7 @@ def _build_prompt(batch: list[dict], attempts: list[tuple], prefs: dict, open_wr
         "   Only moves clearly present in the transcript. Omit chit-chat.\n"
         '2. "carryover_note": 1-3 sentences for the START of the learner\'s NEXT session — what they\n'
         "   were working on, what stalled them, what unlocked it, and the single best next step.\n"
+        "   The learner reads it too: address them as \"you\", never as he, she or by name.\n"
         "   Empty string if there is nothing worth carrying over.\n"
         '3. "preferences": durable things the LEARNER said about how they want to be taught or how '
         "they learn (style, pace, examples, hints, language, revision, what bores or overwhelms "

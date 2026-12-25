@@ -42,7 +42,7 @@ _SESSION_MODES = ("chat", "practice", "mock", "aiinterview", "takehome", "gauntl
 _GRADED_MODES = ("mock", "takehome", "aiinterview", "gauntlet", "blitz", "boss")  # the tutor assesses, not teaches
 _MODE_LABEL = {"chat": "Free chat", "practice": "Practice session", "mock": "Mock interview",
                "aiinterview": "AI-enabled interview", "gauntlet": "The Gauntlet",
-               "blitz": "Blitz", "boss": "Boss fight",
+               "blitz": "Rapid recall", "boss": "Trial of mastery",
                "takehome": "Take-home", "campaign": "Interview campaign",
                "onboard": "Onboarding", "assess": "Ability test"}
 
@@ -180,6 +180,16 @@ def create_app():
             response.headers["Pragma"] = "no-cache"
         return response
 
+    @app.exception_handler(404)
+    async def _not_found(request: Request, exc):
+        """A mistyped address gets a page with a way back; the app's own calls keep their JSON."""
+        if request.url.path.startswith(("/api/", "/static/")) or "text/html" not in request.headers.get("accept", ""):
+            return JSONResponse({"detail": getattr(exc, "detail", "Not Found")}, status_code=404)
+        return HTMLResponse("<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width'>"
+                            "<title>Ekalavya</title><body style='background:#0a0d1c;color:#e9e4d6;font:18px Georgia,serif;"
+                            "display:grid;place-items:center;min-height:90vh'><p style='max-width:30em;text-align:center'>"
+                            "There is no page at this address.<br><a href='/' style='color:#f7d98a'>Open Ekalavya</a></p>", status_code=404)
+
     @app.exception_handler(json.JSONDecodeError)
     async def _bad_json(request: Request, exc: json.JSONDecodeError):
         """A malformed/empty JSON body on any POST/PUT should be a clean 400, not a
@@ -232,6 +242,8 @@ def create_app():
     @app.get("/feed", response_class=HTMLResponse)
     @app.get("/path", response_class=HTMLResponse)
     @app.get("/priorities", response_class=HTMLResponse)
+    @app.get("/arena", response_class=HTMLResponse)
+    @app.get("/me", response_class=HTMLResponse)
     def spa_view() -> str:
         return _INDEX
 
@@ -409,10 +421,10 @@ def create_app():
     def reviews_due() -> dict:
         """The spaced-review queue: what is due now, most overdue first, plus the opener that
         starts a review session over it."""
-        from .scheduling import review_kickoff, review_queue, session_minutes
+        from .scheduling import SESSION_SIZE, review_kickoff, review_queue, session_minutes
 
         queue = review_queue()
-        return {"count": len(queue), "minutes": session_minutes(len(queue)), "items": queue,
+        return {"count": len(queue), "session": min(len(queue), SESSION_SIZE), "minutes": session_minutes(len(queue)), "items": queue,
                 "kickoff": review_kickoff(queue) if queue else ""}
 
     @app.get("/unsubscribe/reviews", response_class=HTMLResponse)
@@ -913,6 +925,12 @@ def create_app():
         items = path_rank.ranked(limit=max(1, min(n, 100)), mode=mode)
         return {"mode": mode, "items": [{k: it[k] for k in ("id", "title", "author", "minutes", "url", "series",
                                                              "pillars", "projects", "why", "status")} for it in items]}
+
+    @app.get("/api/path/search")
+    def path_search(q: str = "") -> dict:
+        """Items the learner follows whose title, author or series has every word of `q`."""
+        from . import path
+        return {"items": path.search_items(q)}
 
     @app.get("/api/path/pillar")
     def path_pillar(name: str, n: int = 4) -> dict:
@@ -1456,6 +1474,13 @@ def create_app():
         body = await request.json()
         return await _ex(request, "edit", 60, exercises.delete_exercise, body.get("slug"))
 
+    @app.post("/api/ex/stop")
+    async def ex_stop(request: Request):
+        from . import exercises
+
+        body = await request.json()
+        return await _ex(request, "edit", 60, exercises.stop_round, body.get("slug"))
+
     @app.post("/api/ex/hint")
     async def ex_hint(request: Request):
         from . import exercises
@@ -1968,6 +1993,7 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 .inbar{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line-soft);background:rgba(6,9,20,.5)}
 .inbar textarea{flex:1;background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:6px;color:var(--parch);
 padding:11px 14px;font-family:var(--f-body);font-size:14px;resize:none;max-height:150px;line-height:1.45;overflow-y:auto;outline:none;transition:.2s}
+@media (min-width:901px) and (max-width:1700px){#practice:not(.nocode) .rw-t{display:none} #practice:not(.nocode) .rewind{font-size:17px;padding-left:11px;padding-right:11px}}
 .inbar textarea:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(231,182,75,.14)}
 .inbar textarea::placeholder{color:var(--parch-mute)}
 button.attach{flex:none;align-self:stretch;min-width:44px;display:flex;align-items:center;justify-content:center;
@@ -1993,9 +2019,9 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .msg.you .editbtn{position:absolute;top:-9px;right:8px;font-family:var(--f-mono);font-size:10px;letter-spacing:.08em;
  text-transform:uppercase;color:var(--peacock-bright);background:rgba(6,9,20,.9);border:1px solid rgba(46,163,160,.4);
  border-radius:4px;padding:2px 8px;cursor:pointer;opacity:0;transition:.16s}
-.msg.you:hover .editbtn{opacity:1}
+.msg.you:hover .editbtn,.msg.you .editbtn:focus-visible{opacity:1}
 .msg.you .editbtn:hover{color:var(--peacock-bright);border-color:var(--peacock)}
-.msg.you.editing{outline:1px dashed var(--gold-deep);outline-offset:3px}
+.msg.you.editing{outline:1px dashed var(--gold-deep);outline-offset:3px;width:88%}
 .edaside{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:6px 14px;border-bottom:1px solid var(--line-soft);background:rgba(231,182,75,.07);color:var(--parch-dim);font-size:14px}
 .edaside[hidden],.col[data-ed^="lab"] .edaside{display:none}
 .edaside span{flex:1 1 auto}
@@ -2013,7 +2039,9 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .edtoolbar{display:flex;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.5)}
 .edtoolbar select{background:rgba(6,9,20,.7);color:var(--parch);border:1px solid var(--line-gold);border-radius:5px;padding:6px 9px;font-family:var(--f-mono);font-size:11px}
 .edtoolbar .grow{flex:1}
-@media (min-width:901px){ .edtoolbar{flex-wrap:wrap} .edtoolbar button,.edtoolbar .seg span{white-space:nowrap} }   /* a narrow pane gets a second row, never a cut-off Submit */
+@media (min-width:901px){ .edtoolbar{flex-wrap:wrap} .edtoolbar button,.edtoolbar .seg span{white-space:nowrap} }
+@media (min-width:901px) and (max-width:1250px){ header .hud .prog,header .hud .rank{display:none} header button{white-space:nowrap} }   /* the ring still shows the level */
+@media (min-width:901px) and (max-width:1560px){ .edtoolbar{gap:6px;padding-left:10px;padding-right:10px} .edtoolbar .grow{min-width:0;margin:0 -6px} .edtoolbar button{padding-left:10px !important;padding-right:10px !important} .edtoolbar .seg span{padding-left:8px;padding-right:8px} }   /* a narrow pane gets a second row, never a cut-off Submit */
 /* ===== visual game-mode chooser ===== */
 .modelaunch{background:linear-gradient(180deg,rgba(231,182,75,.14),rgba(20,15,10,.5));color:var(--gold-bright);
   border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:7px 12px;font-family:var(--f-title);font-size:12px;
@@ -2252,7 +2280,7 @@ button:disabled{opacity:.42;cursor:default}
 .exbrief h1{font-size:23px;margin-top:0}.exbrief h2{font-size:17px;margin-top:22px}.exbrief h3{font-size:15px}
 .exbrief p,.exbrief li{font-size:15.5px;line-height:1.6;color:var(--parch)}
 .exbrief ul,.exbrief ol{padding-left:24px;margin:0 0 14px}.exbrief li{margin:5px 0}
-.exbrief:not([hidden]) + #editor{display:none}
+.exbrief:not([hidden]) ~ #editor{display:none}
 #exfind{display:block;width:calc(100% - 16px);margin:4px 8px 8px;padding:6px 9px;font-family:var(--f-mono);font-size:12px;color:var(--parch);
  background:rgba(0,0,0,.28);border:1px solid var(--line-gold);border-radius:6px}
 #exfind:focus-visible{outline:none;border-color:var(--gold)}
@@ -3029,7 +3057,7 @@ body.reduce-motion .atl-glow{animation:none}
 .fbrow.done{color:var(--forest-lit)}
 /* Inside the guru's light parchment bubble the dark-theme washes above turn muddy grey with
    low-contrast text, so the label, step list and feedback row get parchment inks instead. */
-.msg.ai .who{background:none;border:none;padding:0;border-radius:0}
+.msg .who{background:none;border:none;padding:0;border-radius:0}
 .msg.ai .trace{background:rgba(255,250,236,.55);border-color:#c6ac7d}
 .msg.ai .trace .tsum{color:#5f3d10}
 .msg.ai .trace .tsum:before{color:#8a5e1f}
@@ -3716,11 +3744,11 @@ body.reduce-motion .atl-glow{animation:none}
       <div class="attachrow" id="attachrow" hidden></div>
       <div class="mpop" id="mpop" role="dialog" aria-label="Choose the AI model" hidden></div>
       <div class="inbar">
-        <button class="rewind" id="rewindbtn" title="Rewind — drop the last exchange and try again (its message returns to the box)" onclick="rewind()" hidden>↶ Rewind</button>
+        <button class="rewind" id="rewindbtn" title="Rewind — drop the last exchange and try again (its message returns to the box)" onclick="rewind()" aria-label="Rewind the last exchange" hidden>↶<span class="rw-t"> Rewind</span></button>
         <input type="file" id="attachfile" hidden multiple onchange="attachFiles()" accept=".pdf,.txt,.md,.csv,.json,.py,.ipynb,.tex,.png,.jpg,.jpeg,.webp,.gif">
         <button class="attach" id="attachbtn" title="Attach a file (PDF, text, code, data, image)" aria-label="Attach a file" onclick="document.getElementById('attachfile').click()"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M20 11.5l-7.8 7.8a5 5 0 01-7.1-7.1l8.5-8.5a3.3 3.3 0 014.7 4.7l-8.5 8.5a1.7 1.7 0 01-2.4-2.4l7.8-7.8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
         <button type="button" class="modelpick" id="modelpick" onclick="openModelPicker(event)" aria-haspopup="dialog" aria-controls="mpop" title="Which AI answers: tap to change the provider or model"><span id="modelpicklbl">AI</span><span class="ml-caret">▾</span></button>
-        <textarea id="chatin" rows="1" placeholder="type your answer…  (Shift+Enter for a new line)" autocomplete="off"></textarea>
+        <textarea id="chatin" rows="1" placeholder="Type your answer…" title="Enter sends; Shift+Enter starts a new line" autocomplete="off"></textarea>
         <button class="send" onclick="sendOrStop()" aria-label="Send">Send</button>
       </div>
     </div>
@@ -4093,6 +4121,7 @@ function showView(v){
   syncMoreNav();   // phones: light up "More" when the active view lives in its sheet
   // re-apply the mobile chat-first Practice layout every time Practice is (re-)shown — this setup
   // used to run once at boot, so reaching Practice AFTER landing on the Forest left it broken.
+  noteAddress(rail);
   if(v==='practice'){ if(typeof syncMobilePractice==='function') syncMobilePractice(); }
   if(v==='prog') document.getElementById('progframe').src='/progress';   // reload → latest metrics
   if(v==='profile') document.getElementById('pframe').src='/profile';  // reload → latest profile/goals
@@ -4105,6 +4134,22 @@ function showView(v){
   if(v==='admin') loadAdmin();
 }
 function railGo(v){ showView(v); }
+// Every section, and every chat, has its own address: Reload stays where you are and Back goes to the last page.
+const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',tree:'/forest',library:'/library',priorities:'/priorities',
+  prog:'/overview',profile:'/me',settings:'/settings',leaderboard:'/leaderboard',admin:'/admin'};
+let _booted=false;
+function noteAddress(rail){
+  if(!_booted || _ekHistNav || !ADDRESS[rail]) return;
+  const chat=rail==='practice' && document.querySelector('#log .msg'), to=ADDRESS[rail]+(chat?'?chat='+thread:'');
+  if(to===location.pathname+location.search) return;
+  const st=history.state||{}, same=location.pathname===ADDRESS[rail];   // the same page: only the chat became known
+  history[st.ek!=='chooser' && (!st.v || same) ? 'replaceState' : 'pushState']({ek:'app',v:rail},'',to);
+}
+function openAddress(){   // show what the address names (Back, Forward)
+  const v=Object.keys(ADDRESS).find(k=>ADDRESS[k]===location.pathname)||'tree', chat=new URLSearchParams(location.search).get('chat');
+  if(v==='practice' && chat && chat!==thread) openChat(chat);
+  else if(v!==document.body.dataset.rail) showView(v);
+}
 document.querySelectorAll('#prail .rail-item').forEach(x=>{ x.tabIndex=0; x.setAttribute('role','button');
   x.addEventListener('keydown',e=>{ if(e.target===x && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); x.click(); } }); });
 // Chat | editor divider: drag to resize (desktop). The chat's share is remembered per browser.
@@ -4344,7 +4389,7 @@ const FD_ICON={
   skip:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>',
   open:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M14 5h5v5M19 5l-8 8M17 14v5H5V7h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   test:'<svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M5 12.5l4.5 4.5L19 7.5" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>'};
-const FD_MODES=[['need','Need first','What your projects need now and where you are weak come first. The rest waits in the library.'],
+const FD_MODES=[['need','Need first','What your projects need now and where you are weak come first. The rest waits further down.'],
   ['mixed','Mixed','Your needs first, while keeping series you started moving.'],
   ['course','Course order','Work through series and courses in order, part by part.']];
 let _fd={tab:'feed',cards:[],proved:0,answered:0,polls:0,first:0};
@@ -4406,7 +4451,7 @@ function fdCard(c,i){
 function fdEndCard(){
   return '<section class="fcard"><div class="fc-in fc-end" id="fdend"><h3 class="fc-hook">That is today’s set</h3>'+
     '<p class="fc-idea" id="fdendtxt"></p><div class="fc-actions" style="justify-content:center">'+
-    (_fd.reviews?'<button class="fd-btn primary" onclick="startReviews()">'+FD_ICON.test+'Do '+_fd.reviews+' review'+(_fd.reviews>1?'s':'')+'</button>':'')+
+    (_fd.reviews?'<button class="fd-btn primary" onclick="startReviews()">'+FD_ICON.test+'Start reviews ('+_fd.reviews+' due)</button>':'')+
     '<button class="fd-btn" onclick="railGo(\'path\')">See your Path</button></div></div></section>';
 }
 function fdEndText(){
@@ -4466,7 +4511,7 @@ function loadGroveLearn(pillar){
         (x.url && !x.url.startsWith('file:')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':'<span class="ap-p" style="margin:0">'+esc(x.title)+'</span>')+
         (x.has_card?'<button class="ap-lt" data-act="feedcard" data-id="'+x.id+'">Test me</button>':'')+
         '<span class="ap-lm">'+esc([x.author, x.minutes?x.minutes+' min':'', x.kind==='paper'?'paper':''].concat(x.why).filter(Boolean).join(' · '))+'</span></div>').join('')+
-      '<p class="ap-lc">'+d.total+' item'+(d.total===1?'':'s')+' in your library teach this'+(d.proved?'; you have proved '+d.proved:'')+'.</p>';
+      '<p class="ap-lc">'+d.total+' item'+(d.total===1?'':'s')+' you follow teach this'+(d.proved?'; you have proved '+d.proved:'')+'.</p>';
   }).catch(()=>{ const box=document.getElementById('apLearn'); if(box) box.innerHTML=''; });
 }
 const FD_KINDS={   // [name in the list, name in the picker, what to type]
@@ -4520,7 +4565,8 @@ function fdLoadPath(said){
     body.innerHTML='<div class="pathv">'+
       '<section><h3>How your Path is ordered</h3>'+modes+topics+'</section>'+
       '<section><h3>Your projects</h3><p class="pv-sub">The Path serves these first, in this order.</p>'+projects+'</section>'+
-      '<section><h3>Next up</h3><p class="pv-sub">'+(p.items.total||0)+' items in all; '+(p.items.unclassified||0)+' still being sorted.</p>'+next+'</section>'+
+      '<section><h3>Next up</h3><p class="pv-sub">'+(p.items.total||0)+' items in all; '+(p.items.unclassified||0)+' still being sorted.</p>'+
+        '<input type="search" id="pvfind" class="exl-search" placeholder="Search everything you follow: a title, a person, a topic" aria-label="Search everything you follow" autocomplete="off"><div id="pvfound" aria-live="polite"></div><div id="pvnext">'+next+'</div></section>'+
       '<section><h3>What you follow</h3><p class="pv-sub">Ekalavya reads these every day, sorts what is new into your topics, and turns the best of it into Feed cards.</p>'+
         '<form class="pv-add" id="pvadd"><select name="kind" aria-label="What to follow">'+kinds+'</select>'+
         '<input name="ref" aria-label="Its handle, link or topic" autocapitalize="off" autocomplete="off" spellcheck="false" required>'+
@@ -4535,6 +4581,13 @@ function fdLoadPath(said){
       b.disabled=true;
       fetch('/api/path/sources/'+b.dataset.stop+'/active',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"active":false}'})
         .then(r=>{ if(!r.ok) throw 0; fdLoadPath('Stopped following '+b.dataset.name+'.'); }).catch(()=>{ b.disabled=false; }); });
+    let findT=0; const find=document.getElementById('pvfind'), found=document.getElementById('pvfound'), list=document.getElementById('pvnext');
+    find.oninput=()=>{ clearTimeout(findT); const q=find.value.trim();
+      if(q.length<2){ found.innerHTML=''; list.hidden=false; return; }
+      findT=setTimeout(()=>fetch('/api/path/search?q='+encodeURIComponent(q)).then(r=>r.json()).then(d=>{ if(find.value.trim()!==q) return;
+        list.hidden=true;
+        found.innerHTML=d.items.length ? d.items.map(x=>'<div class="pv-row"><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div><div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':'', x.series, x.status==='proved'?'proved':''].filter(Boolean).join(' · '))+'</div></div></div>').join('')
+          : '<p class="pv-sub">Nothing you follow matches. Try fewer words.</p>'; }).catch(()=>{}),250); };
     const add=document.getElementById('pvadd'), hint=()=>{ add.ref.placeholder=FD_KINDS[add.kind.value][2]; };
     add.kind.onchange=hint; hint();
     body.querySelectorAll('.pv-mode').forEach(b=>b.onclick=()=>saveSetting({learning_mode:b.dataset.mode}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
@@ -5687,7 +5740,7 @@ function openGuide(){
       row('✓ Submit code','Sends your code to Ekalavya to be graded.')+
       row('↻ New','Starts a new session in the same mode.')+
       row('Timer','An optional focus timer. It never ends the session by itself.')+
-      row('Cheat penalty','When on, pasting a full solution into the chat costs you XP and your streak.')+
+      row('Cheat penalty','When on, pasting in a finished solution (in the chat, the editor or a timed lab) costs you XP and your streak.')+
       row('End session','Ends the session. Ekalavya sums up and saves your progress.')+
       row('↶ Rewind','Removes the last exchange so you can try again.')+
       row('📎 Attach','Give Ekalavya a PDF, notes, code, data or a picture to read.')+
@@ -5707,7 +5760,7 @@ function openGuide(){
       '</div>';
     document.body.appendChild(ov);
   }
-  ov.classList.add('on');
+  ov.classList.add('on'); ov.querySelector('.gd-x').focus({preventScroll:true});
 }
 function closeGuide(){ const ov=document.getElementById('guideov'); if(ov) ov.classList.remove('on'); }
 
@@ -5807,7 +5860,7 @@ function showWelcome(sub){ const l=document.getElementById('log'); if(!document.
     pk.title=window._firstRun?'Unlocks once onboarding is done: Ekalavya has to learn where you stand first.':''; }
   const rv=document.querySelector('#arenawelcome .aw-review');
   if(rv){ const n=(window._reviews||{}).count||0; rv.hidden=!n || !!window._firstRun || mode==='onboard';
-    rv.textContent='⟳ '+n+' review'+(n===1?'':'s')+' due · about '+((window._reviews||{}).minutes||0)+' min'; }
+    rv.textContent='⟳ '+reviewsLine(); }
   if(mode==='onboard' && !sub){ const s=document.getElementById('awsub');
     if(s) s.textContent='Press Begin onboarding, or just say hello below.'; }
   if(sub){ const s=document.getElementById('awsub'); if(s) s.textContent=sub; } }
@@ -5937,8 +5990,8 @@ function prettyTool(name){
     run_bash:'Running a command',tavily_search:'Searching the web',tavily_extract:'Reading a page',
     'resolve-library-id':'Finding the docs','query-docs':'Reading the docs',read_file:'Reading a file',
     write_file:'Writing a file',edit_file:'Editing a file',ls:'Listing files',glob:'Finding files',
-    grep:'Searching files',write_todos:'Planning',open_exercise:'Preparing the lab'};
-  return M[name]||name;
+    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',write_todos:'Planning',open_exercise:'Preparing the lab'};
+  return M[name]||(name.charAt(0).toUpperCase()+name.slice(1)).replace(/[_-]+/g,' ');
 }
 function addAiMsg(){
   const m=el('msg ai'); const who=el('who'); who.textContent='Ekalavya';
@@ -6081,6 +6134,7 @@ async function stream(text, code){
   streaming=true; setBusy(true);
   clearWelcome();   // the reply bubble (with "thinking…") shows at once, even for an opener the guru sends
   const ui=addAiMsg();
+  if(document.body.dataset.view==='practice') noteAddress('practice');
   if(turns.length && !turns[turns.length-1].ai) turns[turns.length-1].ai=ui.m;  // pair with its user turn
   let failed=false, aborted=false;
   streamAbort=new AbortController();          // Esc → abort this fetch (server stops on disconnect)
@@ -6126,7 +6180,7 @@ function renderTurnCtl(){
 }
 function attachEdit(turn){
   if(!turn.you || turn.code || turn.you.querySelector('.editbtn')) return;   // code submits: no inline edit
-  const btn=el('editbtn'); btn.textContent='edit';
+  const btn=document.createElement('button'); btn.type='button'; btn.className='editbtn'; btn.textContent='edit';
   btn.onclick=()=>{ const i=turns.indexOf(turn); if(i>=0) startEdit(i); };   // index resolved live (shifts on rewind)
   turn.you.appendChild(btn);
 }
@@ -6321,6 +6375,8 @@ function renderLabs(labs){
   const groups=[['all','All',()=>true]].concat(Object.keys(EX_KIND).map(k=>[k,EX_KIND[k],l=>l.kind===k]), [['mine','Made for you',l=>l.made_for_you]])
     .map(g=>[g[0],g[1],labs.filter(g[2])]).filter(g=>g[0]==='all'||g[2].length);
   if(!groups.some(g=>g[0]===exFilter)) exFilter='all';
+  labs=labs.slice().sort((a,b)=>(!!b.round-!!a.round)||(!!b.started-!!a.started));   // what you have begun comes first
+  groups.forEach(g=>g[2].sort((a,b)=>(!!b.round-!!a.round)||(!!b.started-!!a.started)));
   const card=l=>{
     const left=l.round ? l.round.deadline*1000-Date.now() : 0, last=l.last_result;
     return '<div class="exl-card'+(l.round?' running':'')+'"><h3>'+esc(l.title)+'</h3>'
@@ -6421,6 +6477,11 @@ async function exResumeRound(){
     if(running && !ex) await exOpenBySlug(running.slug);
   }catch(_){}
 }
+async function exStopRound(){
+  if(!confirm('Stop the timed round? Nothing is submitted or graded. Your files stay as they are.')) return;
+  try{ await exApi('/api/ex/stop', exJson('POST', {slug:ex.slug})); ex.round=null; exTick(); exNote('The round is stopped. Nothing was graded, and your files are still here.'); }
+  catch(e){ exNote(e.message); }
+}
 function exTick(){   // the round's clock, once a second; at zero the work is submitted
   clearTimeout(exClockTimer);
   const box=document.getElementById('exclock'), line=document.getElementById('chooserLabsLine');
@@ -6449,6 +6510,7 @@ function exMenu(e){
     ['Reset the whole lab', ()=>exReset('')],
     null,
     !ex.round && ex.minutes && ['Start a timed round, '+ex.minutes+' min', ()=>{ if(confirm('A timed round starts from the untouched files, so your current changes will be gone. Start the '+ex.minutes+'-minute clock?')) startRound(ex.slug).catch(x=>exNote(x.message)); }],
+    ex.round && ['Stop the round without submitting', exStopRound],
     ['All labs', openLabs],
     ['Close the lab', ()=>closeExercise()],
   ].filter(x=>x!==false && x!==0 && x!==undefined);
@@ -6866,7 +6928,7 @@ function showThreshold(){
     "<div class='onb-h'>You stand at the <span class='em'>forest's edge</span>.</div>"+
     "<div class='onb-deva'>प्रवेश · welcome</div>"+
     "<div class='onb-sub'>Before Ekalavya can teach you, it needs to know you: your goal, what you already know, and where you get stuck. Answer a few questions. Nothing here is a test.</div>"+
-    "<div class='onb-steps'><i class='on'></i><i></i><i></i><i></i><i></i></div></div>");
+    "</div>");
 }
 function uploadResume(){
   const inp=document.getElementById('resumefile'); const hint=document.getElementById('resumehint');
@@ -6955,6 +7017,7 @@ const MODES=[
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
  {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',   d:'Prep a real role end to end, round by round.',      c:'gold'},
 ];
+const modeName=v=>v==='onboard'?'Onboarding':v==='assess'?'Ability test':(MODES.find(x=>x.v===v)||{t:v||''}).t;
 function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); const t=mode==='onboard' ? 'Onboarding' : mode==='assess' ? 'Ability test' : (m && m.t);
   if(t){ document.getElementById('modelabel').textContent=t;
   document.querySelectorAll('.hdr-modelabel').forEach(x=>x.textContent=t); } }  // .hdr-modelabel: the phone ⋯ menu copy  // .hdr-modelabel: the phone ⋯ menu copy
@@ -6985,7 +7048,7 @@ function _ekKal(){ return '<svg class="ekch-kal tl" viewBox="0 0 16 16" aria-hid
 var _ekHistNav=false;
 window.addEventListener('popstate', function(e){
   var st=e.state||{}; _ekHistNav=true;
-  try{ if(st.ek==='chooser'){ showChooser(); } else if(st.ek==='app'){ closeChooser(); } }
+  try{ if(st.ek==='chooser'){ showChooser(); } else { closeChooser(); openAddress(); } }
   finally{ _ekHistNav=false; }
 });
 function showChooser(){
@@ -7008,7 +7071,7 @@ function showChooser(){
   var rvb=document.getElementById('chooserReviews'); if(rvb) rvb.hidden=true;
   if(!window._firstRun) loadReviews().then(function(r){
     if(!rvb || !r.count) return;
-    rvb.innerHTML='<span class="ekch-rv-g">'+_EKGLYPH.review+'</span><span><b>'+r.count+' review'+(r.count===1?'':'s')+' due</b> · about '+r.minutes+' min</span><span class="ekch-rv-go">Start reviews →</span>';
+    rvb.innerHTML='<span class="ekch-rv-g">'+_EKGLYPH.review+'</span><span>'+reviewsLine().replace(/^[^·]*(?= ·)/,'<b>$&</b>')+'</span><span class="ekch-rv-go">Start reviews →</span>';
     rvb.hidden=false;
   });
   loadChooserCampaigns();  // populate the "resume a campaign" strip (read-only, best-effort)
@@ -7018,6 +7081,8 @@ function showChooser(){
   // the GPU compositor and causing the flicker / "things disappear" on real hardware. Restored in
   // closeChooser (and its callers). display:none = zero rendering for that subtree, guaranteed.
   var _m=document.querySelector('main'); if(_m) _m.style.display='none';
+  document.querySelector('header').inert=true; document.getElementById('mnav').inert=true;   // Tab stays on this screen
+  var _first=ov.querySelector('.ekch-panel'); if(_first && !ekMobile()) _first.focus({preventScroll:true});
   // Grove chips — real curriculum data, so the map's pillars + progress show here too and update as
   // the curriculum grows. Best-effort: the overlay is already shown; a fetch hiccup just omits chips.
   var box=document.getElementById('chooserGroves'); if(!box) return;
@@ -7056,6 +7121,7 @@ function showChooser(){
 function closeChooser(){ var o=document.getElementById('chooser-ov');
   var wasOpen=o && o.classList.contains('on'); if(o) o.classList.remove('on');
   if(wasOpen && !_ekHistNav){ history.pushState({ek:'app'}, ''); }
+  document.querySelector('header').inert=false; document.getElementById('mnav').inert=false;
   var _m=document.querySelector('main'); if(_m) _m.style.display=''; }  // restore the forest/app behind
 function pickChooserMode(v, kickoff){
   // Prepare a FRESH session (new thread, cleared log, welcome) and show Practice. Nothing is sent
@@ -7081,6 +7147,8 @@ const PICK_KICKOFF="Pick my weakest spot right now and work on it with me — te
 // Spaced reviews due now (GET /api/reviews): a tile in the chooser, a button on the welcome,
 // and the target of the reminder email's link (/?reviews=1).
 window._reviews={count:0};
+function reviewsLine(){ const r=window._reviews, n=r.count, first=r.session||n;
+  return n+' review'+(n===1?'':'s')+' due · '+(first<n ? 'the first '+first+' take' : 'about')+(first<n ? ' about ' : ' ')+r.minutes+' min'; }
 function loadReviews(){
   return fetch('/api/reviews').then(r=>r.json()).then(d=>{ window._reviews=d||{count:0};
     if(document.getElementById('arenawelcome')) showWelcome(); return window._reviews; })
@@ -7184,7 +7252,7 @@ async function loadChats(){
     for(const c of l){
       const it=el('chatitem'); if(c.thread_id===thread) it.classList.add('active');
       const ci=el('ci'), ct=el('ct'), cm=el('cm');
-      ct.textContent=c.title||'(untitled)'; cm.textContent=(c.mode||'')+' · '+rel(c.updated_at);
+      ct.textContent=c.title||'(untitled)'; cm.textContent=modeName(c.mode)+' · '+rel(c.updated_at);
       ci.appendChild(ct); ci.appendChild(cm);
       const ed=document.createElement('button'); ed.className='cedit'; ed.title='rename';
       ed.innerHTML="<svg class='bico' viewBox='0 0 24 24' fill='none' aria-hidden='true'><path d='M4 20l1-4L16 5l3 3L8 19z' stroke='currentColor' stroke-width='1.5' stroke-linejoin='round'/><path d='M14 7l3 3' stroke='currentColor' stroke-width='1.5'/></svg>";
@@ -7204,7 +7272,9 @@ async function openChat(id){
   if(streaming) await leaveReply();
   if(document.body.dataset.view!=='practice') railGo('practice');  // opened from the rail on another page
   try{
-    const c=await (await fetch('/api/chats/'+id)).json();
+    const got=await fetch('/api/chats/'+id);
+    if(!got.ok){ closeDrawer(); newSession(); noteAddress('practice'); return; }   // deleted, or not yours
+    const c=await got.json();
     thread=id; mode=c.mode||mode; lastSentCode=''; document.getElementById('mode').value=mode; applyMode(); syncModeLabel();
     const log=document.getElementById('log'); log.innerHTML=''; turns=[];
     for(const m of (c.transcript||[])){
@@ -7215,7 +7285,7 @@ async function openChat(id){
       try{ await mermaid.run({nodes:b.querySelectorAll('.mermaid')}); }catch(e){}
       hydrateScenes(b);
     }
-    renderTurnCtl();
+    renderTurnCtl(); noteAddress('practice');
     document.getElementById('asslog').innerHTML=''; closeDrawer(); scroll(); refreshHud();
     if(c.approval){ resumePaused(c.approval); }   // it was waiting on you: ask again
   }catch(e){}
@@ -7237,7 +7307,7 @@ function renameChat(id, cur){
 }
 function deleteChat(id, title){
   if(!window.confirm('Delete "'+(title||'untitled')+'"? This removes the chat and its history.')) return;
-  fetch('/api/chats/'+id,{method:'DELETE'}).then(()=>loadChats()).catch(()=>{});
+  fetch('/api/chats/'+id,{method:'DELETE'}).then(()=>{ if(id===thread) newSession(); loadChats(); }).catch(()=>{});
 }
 
 // render the provider chip as a compact label (verbose "rotates across N" → tooltip only)
@@ -7390,10 +7460,14 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   if(document.getElementById('arenawelcome')) showWelcome();  // redraw the welcome for this learner's state
   // #78 — default home: a NEW user starts in the onboarding CHAT; an already-onboarded
   // returning user opens on the reworked Forest Map (unless the URL deep-links elsewhere).
-  const _deep={'/feed':'feed','/path':'path','/priorities':'priorities','/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
+  let _deep=Object.keys(ADDRESS).find(k=>ADDRESS[k]===location.pathname);
+  if(_deep==='leaderboard' && !_deployed) _deep='prog';
   const _landing = _deep || ((!c.first_run && location.pathname==='/') ? 'tree' : 'practice');
   window._kickoffCfg = c.kickoff;   // the opener the welcome button sends
   if(_landing!=='practice') showView(_landing);
+  _booted=true;
+  const _chat=new URLSearchParams(location.search).get('chat');
+  if(_landing==='practice' && _chat) openChat(_chat);
   // Post-login choice screen: a returning user lands on the Forest Map; surface the mode
   // chooser ("what do you want to do?") on top so it's an explicit choice, not the silent map.
   // Dismiss (click outside) to explore the map instead. First-run onboarding is unaffected;
@@ -7406,7 +7480,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   }
   if(!c.first_run) loadReviews();
   try{ if(!c.first_run && !localStorage.getItem('ek_tour_seen')) document.querySelectorAll('.helpbtn').forEach(b=>b.classList.add('pulse')); }catch(e){}
-  if(_landing==='tree' && !c.first_run){ try{ showChooser(); }catch(e){} }
+  if(location.pathname==='/' && !c.first_run){ try{ showChooser(); }catch(e){} }
 });
 // deep-link handling for client-only routes now runs inside the /api/config callback above.
 </script></body></html>"""
@@ -7898,6 +7972,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
  .auth-hero .hero-sub{margin-bottom:8px;font-size:clamp(14px,4vw,20px)}
  .auth-hero .hero-meta{display:none}   /* the four meta chips are decorative — drop them so the card rises */
  .auth-sec{padding-top:8px}
+ .auth-hero .scrollcue{display:none !important}   /* the form is already in view */
  .scrollcue{display:inline-block;margin-top:10px;padding:8px 18px;border-radius:999px;
    color:var(--gold-bright);background:rgba(9,12,24,.6);border:1px solid var(--line-gold);
    box-shadow:0 6px 18px -8px rgba(0,0,0,.8);animation:cuebob 1.6s ease-in-out infinite}
@@ -7913,7 +7988,8 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
     <div class="brand"><svg width="22" height="26" viewBox="0 0 58 76"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="3.4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.4"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2" stroke-linecap="round"/></svg> EKALAVYA</div>
     <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a><a href="/story" style="color:inherit;text-decoration:none">The Story</a></div>
     <span style="flex:1"></span>
-    <a class="btn btn-ghost" style="padding:9px 18px" href="#auth">Log in</a>
+    <a class="btn btn-ghost" style="padding:9px 18px" href="#auth" onclick="authMode('login')">Log in</a>
+    <a class="btn btn-ghost" style="padding:9px 18px" href="#auth" onclick="authMode('signup')">Sign up</a>
   </div>
 
   <!-- ============================================================
@@ -7948,7 +8024,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
         <span class="on" id="tab-login" role="tab" tabindex="0" aria-selected="true" onclick="authMode('login')">Log in</span>
         <span id="tab-signup" role="tab" tabindex="0" aria-selected="false" onclick="authMode('signup')">Sign up</span>
       </div>
-      <div class="ah" id="auth-h">Welcome back, devotee</div>
+      <div class="ah" id="auth-h">Welcome</div>
       <div class="asub" id="auth-sub">The forest remembers where you left the string.</div>
       {{notice}}
       {{error}}
@@ -7976,7 +8052,7 @@ function authMode(m){
   document.getElementById('tab-login').setAttribute('aria-selected',login);
   document.getElementById('tab-signup').classList.toggle('on',!login);
   document.getElementById('tab-signup').setAttribute('aria-selected',!login);
-  document.getElementById('auth-h').textContent = login ? 'Welcome back, devotee' : 'Raise your own statue';
+  document.getElementById('auth-h').textContent = login ? 'Welcome' : 'Raise your own statue';
   document.getElementById('auth-sub').textContent = login
     ? 'The forest remembers where you left the string.'
     : 'The one refused a teacher taught himself. Begin the same way.';
@@ -8101,7 +8177,7 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
       <h4>Grades what you can do alone</h4><p>Ekalavya measures your <b>unaided</b> accuracy and separates it from AI-assisted — so you always know your real, portable skill. Paste a full answer and the round is lost; type it yourself and reclaim your merit.</p></div>
     <div class="frame feat"><div class="corner-tr"></div><div class="corner-bl"></div>
       <div class="fi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3 L20 8 V16 L12 21 L4 16 V8 Z" stroke="#e7b64b" stroke-width="1.6"/></svg></div>
-      <h4>A forest to walk</h4><p>17 learning groves on a winding path — not a 197-node hairball. Master one, the next lights up.</p></div>
+      <h4>A forest to walk</h4><p>Your topics on a winding path, not a tangle of hundreds. Master one, the next lights up.</p></div>
     <div class="frame feat"><div class="corner-tr"></div><div class="corner-bl"></div>
       <div class="fi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="#57d3ce" stroke-width="1.6"/></svg></div>
       <h4>A guru that writes</h4><p>Lessons, diagrams, and interactive visuals authored right in your canvas — and saved to a library you revisit.</p></div>

@@ -68,9 +68,13 @@ _MODE_META = {
     "mock":       ("user",    "Mock interview"),
     "aiinterview": ("scale",  "Interview with AI help"),
     "gauntlet":   ("sword",   "The Gauntlet"),
-    "blitz":      ("flame",   "Blitz"),
-    "boss":       ("crown",   "Boss fight"),
+    "blitz":      ("flame",   "Rapid recall"),
+    "boss":       ("crown",   "Trial of mastery"),
     "takehome":   ("scroll",  "Take-home"),
+    "campaign":   ("compass", "Interview campaign"),
+    "chat":       ("user",    "Free chat"),
+    "assess":     ("scale",   "Ability test"),
+    "agent":      ("compass", "Session in another app"),
     "onboard":    ("compass", "Onboarding"),
 }
 
@@ -316,7 +320,7 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
     else:
         quest = "Finish your first-time setup chat with Ekalavya to map your skills — then your quests appear here."
     due = (f"<button type='button' class='ov-go' onclick='if(parent!==window&&parent.startReviews)parent.startReviews()'>"
-           f"Do {ov['due']} review{'' if ov['due'] == 1 else 's'}</button>" if ov.get("due")
+           f"Start reviews ({ov['due']} due)</button>" if ov.get("due")
            else "<span class='muted'>no reviews due — learn something new</span>")
 
     goals = "".join(
@@ -326,7 +330,7 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
         + (f'<span class="muted qd">· {html.escape(x["deadline"])}</span>' if x.get("deadline") else "")
         + "</div>"
         for x in ov["goals"]
-    ) or '<span class="muted">No quests yet.</span>'
+    ) or '<span class="muted">No goals yet: tell Ekalavya what you are aiming for.</span>'
 
     return f"""
   <section class="ov-band">
@@ -338,7 +342,7 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
       <div class="qmeta">{due}</div>
     </section>
     <div class="ov-next">
-      <section class="card ov-quests"><h2>{_icon("target")} Active quests</h2>
+      <section class="card ov-quests"><h2>{_icon("target")} Your goals</h2>
         <div class="quests">{goals}</div></section>
       {_about_card()}
     </div>
@@ -495,7 +499,7 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
         clarity = max(0, min(100, round((1 - cal["brier"]) * 100)))
         cw = cal.get("confidently_wrong", 0)
         cal_html = (f'<div class="efbig">{clarity}</div>'
-                    f'<div class="muted">out of 100 · {cw} time(s) you were sure, yet wrong</div>')
+                    f'<div class="muted">out of 100 · {cw} {"time" if cw == 1 else "times"} you were sure, yet wrong</div>')
     else:
         cal_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
                     '<span>Answer drills with a confidence level to see how well you know '

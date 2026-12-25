@@ -784,3 +784,13 @@ def test_a_proved_item_stays_proved_and_a_missed_one_comes_back(home):
     for status in ("seen", "queued", "new"):
         path.set_item_status(1, status)
         assert path.item_counts()["by_status"] == {"proved": 1}
+
+
+def test_searching_everything_you_follow(home):
+    from eklavya import path
+    src = path.add_source("youtube_playlist", "PL1")
+    path.add_items(src["id"], [{"kind": "video", "external_id": "a", "title": "Speculative decoding explained", "author": "Ana"},
+                               {"kind": "video", "external_id": "b", "title": "100% attention", "author": "Bo"}])
+    assert [x["title"] for x in path.search_items("ana DECOD")] == ["Speculative decoding explained"]
+    assert [x["title"] for x in path.search_items("100%")] == ["100% attention"]      # % and _ are plain characters
+    assert path.search_items("_") == path.search_items("  ") == path.search_items("ana attention") == []

@@ -229,6 +229,22 @@ def set_item_status(item_id: int, status: str) -> None:
         conn.close()
 
 
+def search_items(query: str, limit: int = 40) -> list[dict]:
+    """Items whose title, author or series contains every word of `query`, newest first."""
+    words = query.lower().split()
+    if not words:
+        return []
+    where = " AND ".join(["lower(title || ' ' || author || ' ' || COALESCE(series, '')) LIKE ? ESCAPE '\\'"] * len(words))
+    like = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
+    conn = _conn()
+    try:
+        rows = conn.execute(f"SELECT id, title, author, url, minutes, series, status FROM path_items WHERE {where} "
+                            "ORDER BY COALESCE(published, created_at) DESC LIMIT ?", (*like, limit)).fetchall()
+    finally:
+        conn.close()
+    return [dict(r) for r in rows]
+
+
 def item_counts() -> dict:
     """How many items there are in each status, and how many still await classification."""
     conn = _conn()
