@@ -1,0 +1,58 @@
+#!/usr/bin/env python3
+"""Read, on your own computer, the subreddits and X accounts the Ekalavya server could not, and send the text to
+your record there. Uses your own `ws` (web-search-mcp), so your site logins never leave this computer.
+
+    eklavya-fetch-here EMAIL ssh -T USER@SERVER
+"""
+import fcntl
+import json
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+
+def allowed(args) -> bool:
+    """Only "read this subreddit" or "read this X account": the list comes from the server, and must never be
+    able to run anything else in the browser that is signed in here."""
+    return (isinstance(args, list) and len(args) == 4 and all(isinstance(a, str) for a in args)
+            and args[0] == "social" and args[2] == "-n" and re.fullmatch(r"\d{1,2}", args[3]) is not None
+            and re.fullmatch(r"r/\w{1,30}|@\w{1,30}", args[1], re.ASCII) is not None)
+
+
+def main(email: str, server: list[str]) -> int:
+    lock = open(Path(tempfile.gettempdir()) / "eklavya-fetch-here.lock", "w")
+    try:
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        print("already running")
+        return 0
+    remote = [*server, "eklavya-mcp", email, "collect-here"]
+    needed = subprocess.run([*remote, "--needed"], capture_output=True, text=True, timeout=120)
+    if needed.returncode:
+        print(f"the server did not answer: {needed.stderr.strip()[-300:]}")
+        return 1
+    reads = []
+    for args in filter(allowed, json.loads(needed.stdout.strip().splitlines()[-1])):
+        try:
+            done = subprocess.run(["ws", *args], capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            print(f"{args[1]}: timed out here too")
+            continue
+        if done.returncode or done.stdout.startswith("Error"):
+            print(f"{args[1]}: {(done.stderr or done.stdout).strip()[:200]}")
+        else:
+            reads.append({"args": args, "output": done.stdout})
+        time.sleep(2)
+    if not reads:
+        print("nothing to send")
+        return 0
+    return subprocess.run(remote, input=json.dumps(reads), text=True, timeout=3600).returncode
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 3:
+        sys.exit(__doc__)
+    sys.exit(main(sys.argv[1], sys.argv[2:]))

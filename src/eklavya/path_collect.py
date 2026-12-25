@@ -163,16 +163,19 @@ def _mark(source_id: int, error: str | None) -> None:
         conn.close()
 
 
-def refresh_sources(run=None) -> list[dict]:
-    """Read every active source once. Returns one {source, new, error} per source."""
-    run = run or wsclient.run
+def _active_sources() -> list[dict]:
     conn = _conn()
     try:
-        sources = [dict(r) for r in conn.execute("SELECT * FROM sources WHERE active = 1 ORDER BY flagged DESC, id")]
+        return [dict(r) for r in conn.execute("SELECT * FROM sources WHERE active = 1 ORDER BY flagged DESC, id")]
     finally:
         conn.close()
+
+
+def refresh_sources(run=None, sources: list[dict] | None = None) -> list[dict]:
+    """Read every active source once (or just `sources`). Returns one {source, new, error} per source."""
+    run = run or wsclient.run
     report = []
-    for src in sources:
+    for src in _active_sources() if sources is None else sources:
         label = src["label"] or src["ref"]
         is_feed = src["kind"] in ("rss", "substack")
         args = _target(src)
@@ -191,6 +194,19 @@ def refresh_sources(run=None) -> list[dict]:
             _mark(src["id"], str(exc)[:300])
             report.append({"source": label, "new": 0, "error": str(exc)[:160]})
     return report
+
+
+def failed_reads() -> list[list[str]]:
+    """The `ws` arguments of every source whose last read failed here. Some sites refuse servers but
+    not the learner's own computer, which can read these instead (deploy/eklavya-fetch-here)."""
+    return [args for src in _active_sources() if src["last_error"] and (args := _target(src))]
+
+
+def store_reads(reads: list[dict]) -> list[dict]:
+    """Take in what the learner's computer read: [{"args": [...], "output": text}]. Same report as a refresh."""
+    outputs = {tuple(r["args"]): r["output"] for r in reads}
+    sources = [s for s in _active_sources() if tuple(_target(s) or ()) in outputs]
+    return refresh_sources(run=lambda *args: outputs[args], sources=sources)
 
 
 CLASSIFY_CALLS_PER_DAY = 10   # about 250 new items a day; the rest wait for tomorrow
