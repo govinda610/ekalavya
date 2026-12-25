@@ -3,5 +3,7 @@
 # on the server, whichever app you practise in. The SSH key is the login; nothing new listens.
 # Install on the server: sudo install -m 755 deploy/eklavya-mcp /usr/local/bin/
 # On your computer, as a stdio MCP server: ssh -T USER@SERVER eklavya-mcp YOUR-EMAIL
+# Another eklavya command for that learner: eklavya-mcp YOUR-EMAIL COMMAND [ARGS] (default: mcp)
+[ $# -ge 2 ] || set -- "$1" mcp
 exec sudo bash -c 'set -a; . /etc/eklavya.env; set +a; export EKLAVYA_DEPLOYED=1; cd /opt/eklavya/app
-exec sudo -E -H -u eklavya .venv/bin/eklavya --user "$1" mcp' _ "$1"
+exec sudo -E -H -u eklavya .venv/bin/eklavya --user "$@"' _ "$@"

@@ -125,6 +125,12 @@ The full app on a local port, still on the live record (a local `eklavya serve` 
 ssh -N -L 127.0.0.1:4799:127.0.0.1:4646 -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228   # http://localhost:4799
 ```
 
+Some sites (Reddit, at times X) refuse servers. `deploy/eklavya-fetch-here`, run on your own computer, reads what the
+last refresh could not, with your own `ws`, and sends only the text to the live record. No login leaves your computer.
+```bash
+deploy/eklavya-fetch-here EMAIL ssh -T -i ~/.ssh/LightsailDefaultKey-ap-south-1.pem ubuntu@43.205.76.228
+```
+
 ### TLS
 Auto-renews. Check: `sudo certbot certificates`. Force test: `sudo certbot renew --dry-run`.
 

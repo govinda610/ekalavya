@@ -1,0 +1,90 @@
+"""Sources a server can't read, read on the learner's own computer (deploy/eklavya-fetch-here)."""
+
+import importlib.machinery
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+from typer.testing import CliRunner
+
+from eklavya import path, path_collect
+
+SCRIPT = Path(__file__).parent.parent / "deploy" / "eklavya-fetch-here"
+POSTS = """(via agent Chrome)
+- Best strategy to avoid small mistakes?
+  https://www.reddit.com/r/leetcode/comments/1ysxvj2/best_strategy/
+  (u/tangertale, score 4, 2 comments, 2026-12-24 23:20 UTC)
+"""
+
+
+@pytest.fixture
+def home(tmp_path, monkeypatch):
+    monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path))
+    return tmp_path
+
+
+def _script():
+    loader = importlib.machinery.SourceFileLoader("fetch_here", str(SCRIPT))
+    module = importlib.util.module_from_spec(importlib.util.spec_from_loader("fetch_here", loader))
+    loader.exec_module(module)
+    return module
+
+
+def _follow_with_reddit_blocked():
+    path.add_source("reddit", "r/leetcode")
+    path.add_source("x", "@karpathy")
+
+    def blocked(*args):
+        if args[1] == "r/leetcode":
+            raise RuntimeError("Reddit unreadable")
+        return ""
+    path_collect.refresh_sources(run=blocked)
+
+
+def test_only_failed_sources_are_asked_for_and_storing_one_clears_its_error(home):
+    _follow_with_reddit_blocked()
+    (args,) = path_collect.failed_reads()
+    assert args == ["social", "r/leetcode", "-n", "15"]
+    checked = {s["ref"]: s["last_checked"] for s in path.list_sources()}
+    report = path_collect.store_reads([{"args": args, "output": POSTS}, {"args": ["social", "r/unknown", "-n", "15"], "output": POSTS}])
+    assert report == [{"source": "r/leetcode", "new": 1, "error": None}]      # a source not followed is ignored
+    assert path_collect.failed_reads() == []
+    assert {s["ref"]: s["last_checked"] for s in path.list_sources()}["@karpathy"] == checked["@karpathy"]
+
+
+def test_the_command_lists_and_takes_in_reads(home, monkeypatch):
+    from eklavya import cli, path_classify
+
+    monkeypatch.setattr(cli, "_bind_account", lambda user: None)
+    monkeypatch.setattr(path_classify, "classify_pending", lambda max_calls: {"classified": 1, "pending": 0})
+    _follow_with_reddit_blocked()
+    run = CliRunner().invoke
+    needed = json.loads(run(cli.app, ["collect-here", "--needed"]).stdout.splitlines()[-1])
+    out = run(cli.app, ["collect-here"], input=json.dumps([{"args": needed[0], "output": POSTS}]))
+    assert out.exit_code == 0 and "r/leetcode: 1 new" in out.stdout and "sorted 1" in out.stdout
+
+
+@pytest.mark.parametrize("args,ok", [
+    (["social", "r/LocalLLaMA", "-n", "15"], True), (["social", "@karpathy", "-n", "15"], True),
+    (["browse", "open", "-n", "15"], False), (["social", "https://mail.google.com", "-n", "15"], False),
+    (["social", "r/x; rm -rf ~", "-n", "15"], False), (["social", "@me\n", "-n", "15"], False),
+    (["social", "r/x", "--out", "15"], False), (["social", "r/x", "-n", "15", "--extra"], False), ("social", False)])
+def test_the_computer_only_reads_subreddits_and_x_accounts(args, ok):
+    assert _script().allowed(args) is ok
+
+
+def test_the_computer_runs_ws_only_for_allowed_reads_and_sends_the_text(monkeypatch, tmp_path):
+    fetch, calls = _script(), []
+    monkeypatch.setattr(fetch.tempfile, "gettempdir", lambda: str(tmp_path))
+    monkeypatch.setattr(fetch.time, "sleep", lambda s: None)
+
+    def fake_run(cmd, input=None, **kw):
+        calls.append((cmd, input))
+        out = json.dumps([["social", "r/leetcode", "-n", "15"], ["browse", "open", "https://x.y"]]) if "--needed" in cmd else POSTS
+        return fetch.subprocess.CompletedProcess(cmd, 0, stdout=out, stderr="")
+    monkeypatch.setattr(fetch.subprocess, "run", fake_run)
+    assert fetch.main("me@example.com", ["ssh", "server"]) == 0
+    assert [c[0] for c in calls[1:]] == [["ws", "social", "r/leetcode", "-n", "15"],
+                                         ["ssh", "server", "eklavya-mcp", "me@example.com", "collect-here"]]
+    assert json.loads(calls[-1][1]) == [{"args": ["social", "r/leetcode", "-n", "15"], "output": POSTS}]

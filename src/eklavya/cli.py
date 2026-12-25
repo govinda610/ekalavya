@@ -432,6 +432,28 @@ def collect(
         console.print(f"{who}: {outcome}")
 
 
+@app.command("collect-here")
+def collect_here(
+    needed: bool = typer.Option(False, "--needed", help="print what this server could not read, as JSON"),
+) -> None:
+    """Take in sources read on the learner's own computer (JSON on stdin), then sort the new items.
+    For sites that refuse a server; run by deploy/eklavya-fetch-here."""
+    import json as _json
+    import sys
+
+    from . import path_classify, path_collect
+
+    if needed:
+        print(_json.dumps(path_collect.failed_reads()))
+        return
+    report = path_collect.store_reads(_json.load(sys.stdin))
+    for r in report:
+        print(f"{r['source']}: {r['error'] or str(r['new']) + ' new'}")
+    if any(r["new"] for r in report):
+        done = path_classify.classify_pending(max_calls=path_collect.CLASSIFY_CALLS_PER_DAY)
+        print(f"sorted {done['classified']} into the skill map, {done['pending']} left for the next refresh")
+
+
 @app.command("sync-local")
 def sync_local(
     folder: list[Path] = typer.Option([], "--folder", help="a folder of paper PDFs to follow (repeatable)"),
