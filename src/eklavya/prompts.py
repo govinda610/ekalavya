@@ -1357,7 +1357,8 @@ FLOW:
    `context` if the learner named one (e.g. "baseline"), else "". The tool returns their θ
    (ability score) and score. THEN — and only then — you may give a brief, honest wrap-up:
    their θ, how many they got right, and one neutral sentence on where they were strong or
-   shaky. Point them to `eklavya assess` again in a few weeks to see θ move. Keep it short.
+   shaky. Suggest taking it again in a few weeks to see it move (on the website: Overview, Take the
+   ability test; in the terminal: `eklavya assess`). Call it "ability score", not θ. Keep it short.
 
 Remember: your job here is a fair, clean measurement — not a good time. The kindest thing
 you can do is measure honestly so the "am I really improving?" number means something.

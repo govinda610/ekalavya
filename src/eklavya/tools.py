@@ -1971,6 +1971,8 @@ def tools_for(mode: str) -> list:
     Unlisted modes (gauntlet, blitz, boss) get the base set plus the
     question-bank tools; interview-only and GitHub tools are not sent to them, which keeps
     every request smaller."""
+    if mode == "assess":
+        return ASSESSMENT_TOOLS
     return _BASE_TOOLS + _MODE_EXTRAS.get(mode, _QUESTION_TOOLS)
 
 

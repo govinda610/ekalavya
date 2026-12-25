@@ -77,8 +77,8 @@ def render() -> str:
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>My Profile</title>
 <link rel="stylesheet" href="/static/fonts.css">
-<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<script src="/static/marked.min.js"></script>
+<script src="/static/purify.min.js"></script>
 <style>{_CSS}{MAP_CSS}{_PCSS}</style></head><body><div class="wrap">
   <header class="hero"><div class="brand"><div class="logo"><span class="bowmark">{_BOW}</span> <span class="g">MY PROFILE</span></div>
     <div class="creed" style="font-family:var(--f-serif);font-style:italic">what Ekalavya knows about you</div></div></header>
@@ -116,6 +116,8 @@ def render() -> str:
 </div>
 <script>
 const ta=document.getElementById('pedit'), view=document.getElementById('pview');
+let savedText=ta.value;
+function unsaved(){{ return !ta.classList.contains('hidden') && ta.value!==savedText; }}   // the page around this one asks before leaving
 const nav=document.getElementById('pnav'), acc=document.getElementById('paccordion');
 function slugify(s){{return s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');}}
 const toc=document.getElementById('ptoc'), title=document.getElementById('ptitle');
@@ -255,7 +257,7 @@ async function saveProfile(){{
     const r=await fetch('/api/profile',{{method:'PUT',headers:{{'Content-Type':'application/json'}},
       body:JSON.stringify({{text:ta.value}})}});
     if(!r.ok) throw new Error(r.status);
-    stopEdit(); paint();
+    savedText=ta.value; stopEdit(); paint();
     const s=document.getElementById('psaved'); s.classList.remove('hidden');
     setTimeout(()=>s.classList.add('hidden'),1800);
   }}catch(e){{ alert('Could not save your profile.'); }}

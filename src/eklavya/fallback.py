@@ -171,6 +171,11 @@ def _note_served(provider_key: str) -> None:
         pass
 
 
+def forget_served() -> None:
+    """The learner chose another provider: who answered before says nothing about it."""
+    _served.pop(str(config.paths().home), None)
+
+
 def served_provider() -> str | None:
     """The provider that answered this user's latest model call, or None if none yet."""
     try:

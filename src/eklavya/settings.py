@@ -125,18 +125,23 @@ def learner_today():
     return learner_now().date()
 
 
-def learner_day(stamp: str | None) -> str | None:
-    """The learner's calendar day (YYYY-MM-DD) of a stored UTC timestamp."""
+def learner_time(stamp: str | None):
+    """A stored UTC timestamp as a datetime in the learner's timezone; None when it can't be read."""
     from datetime import datetime, timezone
 
+    try:
+        dt = datetime.fromisoformat(stamp or "")
+    except ValueError:
+        return None
+    return (dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt).astimezone(learner_tz())
+
+
+def learner_day(stamp: str | None) -> str | None:
+    """The learner's calendar day (YYYY-MM-DD) of a stored UTC timestamp."""
     if not stamp:
         return None
-    try:
-        dt = datetime.fromisoformat(stamp)
-    except ValueError:
-        return stamp[:10]
-    dt = dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
-    return dt.astimezone(learner_tz()).date().isoformat()
+    at = learner_time(stamp)
+    return at.date().isoformat() if at else stamp[:10]
 
 
 def get_death_on_cheat() -> bool:

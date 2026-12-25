@@ -57,3 +57,9 @@ def test_checkpointer_sets_busy_timeout():
     saver = chatstore.get_checkpointer()
     timeout_ms = saver.conn.execute("PRAGMA busy_timeout").fetchone()[0]
     assert timeout_ms >= 5000
+
+
+def test_the_open_lab_added_below_a_message_is_not_shown_as_the_learners_words():
+    from eklavya.chatstore import _strip_ctx
+    sent = '[session context — today is Fri]\nwhy does this fail?\n\n(For context: the lab "Clocks" is open in my editor, in /workspace/exercises/clocks/.)\nFiles: a.py'
+    assert _strip_ctx(sent) == "why does this fail?"

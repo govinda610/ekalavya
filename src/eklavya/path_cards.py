@@ -183,5 +183,5 @@ def answer(item_id: int, choice: int, confidence: int = 2) -> dict:
         record_attempt(pillars[0], "recall", f"{row['title']}: {chk['q']}"[:200], confidence=confidence,
                        correct=correct, subject=row["subject"] or "coding", answer_type="choice",
                        item_grader="choice", item_content=json.dumps(chk, sort_keys=True))
-    set_item_status(item_id, "proved" if correct else "seen")
+    set_item_status(item_id, "proved" if correct else "queued")   # a missed one is kept for another try
     return {"correct": correct, "answer": chk["answer"], "explain": chk.get("explain", "")}

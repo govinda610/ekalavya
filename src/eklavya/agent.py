@@ -200,7 +200,8 @@ def is_safe_bash(command: str) -> bool:
 
 def _pipeline_stages(cmd: str) -> list[list[str]] | None:
     """The command split into pipeline stages by the shell's own rules (quotes respected), with a
-    trailing `2>/dev/null` dropped; None when it uses any other operator (; && || & < > >>)."""
+    trailing `2>/dev/null` dropped; None when it uses any other operator (; || & < > >>). `a && b` counts as
+    two stages: it only runs both, and every stage has to be safe on its own."""
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
         lex.whitespace_split = True
@@ -210,7 +211,7 @@ def _pipeline_stages(cmd: str) -> list[list[str]] | None:
     stages, cur, i = [], [], 0
     while i < len(tokens):
         t = tokens[i]
-        if t == "|":
+        if t in ("|", "&&"):
             if not cur:
                 return None
             stages.append(cur)

@@ -126,7 +126,7 @@ def _rank_ring(level: int, into: int) -> str:
         '<svg class="rank-ring" viewBox="0 0 104 104" aria-label="XP '
         f'{into}% to next rank"><g transform="rotate(-90 52 52)">'
         '<circle cx="52" cy="52" r="46" fill="none" stroke="rgba(231,182,75,.16)" stroke-width="5"/>'
-        '<circle class="arc" cx="52" cy="52" r="46" fill="none" stroke="url(#ringGrad)" '
+        '<circle class="arc" cx="52" cy="52" r="46" fill="none" stroke="#e7b64b" '
         f'stroke-width="5" stroke-linecap="round" stroke-dasharray="{C}" stroke-dashoffset="{off}"/>'
         '</g><circle cx="52" cy="52" r="34" fill="#101528" stroke="#f7d98a" stroke-width="2"/></svg>'
     )
@@ -503,9 +503,9 @@ h2 .ic{width:16px;height:16px}
 .rank-medallion{position:relative;width:84px;height:84px;flex:none}
 .rank-medallion .rank-ring{width:84px;height:84px;display:block;filter:drop-shadow(0 0 18px rgba(231,182,75,.4))}
 .rank-medallion .rank-ring .arc{transition:stroke-dashoffset 1.2s cubic-bezier(.22,.7,.25,1)}
-.rank-medallion .rmlabel{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.rank-medallion .rmlabel{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center}
 .rank-medallion .rmnum{font-family:var(--f-display);font-size:30px;font-weight:800;line-height:1;color:var(--gold-bright);text-shadow:0 2px 8px rgba(231,182,75,.4)}
-.rank-medallion .rmtag{font-family:var(--f-mono);font-size:11px;letter-spacing:.2em;color:var(--parch-mute);margin-top:1px}
+.rank-medallion .rmtag{font-family:var(--f-mono);font-size:9px;letter-spacing:.12em;color:var(--parch-mute);margin-top:1px}
 .charmid{min-width:260px}
 .rank{font-family:var(--f-title);font-size:22px;font-weight:600;letter-spacing:.06em;color:var(--gold-bright)}
 .prog-line{font-family:var(--f-mono);font-size:13px;color:var(--parch-dim);margin:8px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}

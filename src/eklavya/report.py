@@ -983,6 +983,11 @@ def preferences_block() -> str:
     # one line (a newline inside a value would break the block apart)
     items = "; ".join(f"{r['key']}: {' '.join((r['value'] or '').split())}"
                       for r in rows if (r["value"] or "").strip())
+    from . import settings
+
+    if not settings.get_all()["guru_voice"]:   # the "Guru voice" switch in Settings
+        plain = "voice: a plain, friendly mentor; no archery, forest, guru or epic language"
+        items = f"{plain}; {items}" if items else plain
     if not items:
         return ""
     return "[Learner preferences — " + items + "]"

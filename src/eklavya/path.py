@@ -221,7 +221,9 @@ def set_item_status(item_id: int, status: str) -> None:
         raise ValueError(f"status must be one of {', '.join(ITEM_STATUSES)}")
     conn = _conn()
     try:
-        conn.execute("UPDATE path_items SET status = ? WHERE id = ?", (status, item_id))
+        # what you proved stays proved: watching or saving it again never takes that back
+        conn.execute("UPDATE path_items SET status = ? WHERE id = ? AND (status <> 'proved' OR ? = 'skipped')",
+                     (status, item_id, status))
         conn.commit()
     finally:
         conn.close()

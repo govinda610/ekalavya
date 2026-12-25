@@ -32,7 +32,7 @@ import bisect
 import html
 from datetime import timedelta
 
-from . import effectiveness, journey, priorities, report, subjects
+from . import effectiveness, journey, priorities, report, settings, subjects
 from .dashboard import (
     AXIS_COLOR, STATE_COLOR, _BOW, _CSS, _calibration, _icon, axis_label, cell_tip, state_legend,
     _pct, _rank, _rank_ring,
@@ -315,7 +315,8 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
                  f"{html.escape(axis_label(weakest[1]))}</b> — your weakest skill right now.")
     else:
         quest = "Finish your first-time setup chat with Ekalavya to map your skills — then your quests appear here."
-    due = (f"<span class='due'>{ov['due']} review(s) due</span>" if ov.get("due")
+    due = (f"<button type='button' class='ov-go' onclick='if(parent!==window&&parent.startReviews)parent.startReviews()'>"
+           f"Do {ov['due']} review{'' if ov['due'] == 1 else 's'}</button>" if ov.get("due")
            else "<span class='muted'>no reviews due — learn something new</span>")
 
     goals = "".join(
@@ -399,6 +400,11 @@ def _mastery_band(ov: dict, shown: dict) -> str:
 
 # --- effectiveness band (aggregate cards + per-subject strips) ---------------
 
+_TAKE_TEST = ('<button type="button" class="ov-go" onclick="if(parent!==window&&parent.pickChooserMode)'
+              "parent.pickChooserMode('assess')\">Take the ability test</button>"
+              '<span class="muted" style="font-size:12px"> 8 questions, about 15 minutes, no help</span>')
+
+
 def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
     u, el, cal, ret, ds = (eff["unaided"], eff["elo"], eff["calibration"],
                            eff["retention"], eff["dose"])
@@ -446,8 +452,8 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
     else:
         bm_html = ('<div class="ov-empty"><span class="ov-dash">—</span>'
                    f'<span>No ability score yet — a short test, with no AI help, of {bm["bank_size"]} fixed '
-                   f'questions you retake now and then to see real progress (terminal app: '
-                   f'<code>eklavya assess</code>).</span></div>')
+                   f'questions you retake now and then to see real progress.</span></div>')
+    bm_html += _TAKE_TEST
 
     # dependency gap
     if u["gap"] is not None:
@@ -599,7 +605,7 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
                       f'<span class="muted ss-theta-s">tested {bm["n_assessments"]}× · {bm["bank_size"]} fixed questions</span>')
     else:
         theta_spark = ('<div class="ov-spark-empty muted">no ability score yet — '
-                       'a short test with no AI help (terminal app: <code>eklavya assess</code>)</div>')
+                       'take the ability test below</div>')
         theta_head = '<span class="ss-theta muted">ability score —</span>'
 
     if u["unaided_n"] and u["unaided_slope"] is not None:
@@ -725,23 +731,19 @@ def _chronicle(sessions: list[dict]) -> str:
         mode = x["mode"] or "practice"
         icon, label = _MODE_META.get(mode, ("target", mode.capitalize()))
         started = (x["started_at"] or "")
-        day = html.escape(started[:10])
-        clock = html.escape(started[11:16])
-        planned = x["planned_min"]
-        dur = f'{int(planned)} min' if planned else "—"
+        at = settings.learner_time(started)
+        day, clock = (at.strftime("%Y-%m-%d"), at.strftime("%H:%M")) if at else (html.escape(started[:10]), "")
+        end = settings.learner_time(x["ended_at"])
+        dur = f'{max(1, round((end - at).total_seconds() / 60))} min' if at and end and end >= at else ''
 
         stored = int(x["xp"] or 0)
         live = int(ledger.get(started, 0))
         xp = live if live else stored          # live ledger wins; stored is the fallback
-        # note when the row is showing live-ledger XP a still-open sitting never stored
-        live_flag = (live and not stored)
         xp_cls = "xp-pos" if xp > 0 else ("xp-neg" if xp < 0 else "xp-zero")
         sign = "+" if xp >= 0 else ""
 
-        tags = (f'<span class="ctag">{_icon("hourglass", 11)} {dur}</span>'
+        tags = ((f'<span class="ctag">{_icon("hourglass", 11)} {dur}</span>' if dur else '') +
                 f'<span class="ctag">{_icon("calendar", 11)} {day}</span>')
-        if live_flag:
-            tags += '<span class="ctag ctag-live" title="counted live from the XP ledger">live</span>'
 
         rows += (
             f'<div class="crow">'
@@ -1133,7 +1135,8 @@ _OVCSS = """
 .ctag{font-family:var(--f-mono);font-size:10px;color:var(--parch-dim);display:inline-flex;align-items:center;gap:4px;
   background:rgba(6,9,20,.4);border:1px solid var(--line-soft);border-radius:20px;padding:2px 8px}
 .ctag .ic{width:11px;height:11px;color:var(--parch-mute)}
-.ctag-live{color:var(--peacock-bright);border-color:rgba(87,211,206,.4)}
+.ov-go{min-height:40px;padding:8px 16px;margin-top:8px;border-radius:999px;border:1px solid var(--line-gold);background:none;color:var(--gold-bright);font:600 14px var(--f-title);cursor:pointer}
+.ov-go:hover{border-color:var(--gold-bright)}
 /* XP: a prominent pill, not a table cell */
 .cxp{flex:none;font-family:var(--f-display);font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;
   line-height:1;padding:8px 12px;border-radius:10px;display:flex;align-items:baseline;gap:3px;
