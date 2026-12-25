@@ -751,12 +751,13 @@ def test_something_unreadable_is_refused_with_what_to_type(home, kind, typed):
 def test_without_web_search_blogs_are_still_read_daily(home, monkeypatch):
     import contextvars
 
-    from eklavya import config, path_cards, path_classify, path_feeds, wsclient
+    from eklavya import config, path_cards, path_classify, path_feeds, path_texts, wsclient
     (home / "workspace").mkdir(exist_ok=True)
     monkeypatch.setattr(config, "user_home", lambda uid: home)
     monkeypatch.setattr(wsclient, "available", lambda: False)
     monkeypatch.setattr(path_classify, "classify_pending", lambda max_calls: {"classified": 1})
     monkeypatch.setattr(path_cards, "prepare", lambda **kw: 1)
+    monkeypatch.setattr(path_texts, "read_ahead", lambda **kw: 0)
     monkeypatch.setattr(path_feeds, "read", lambda url, n: [{"kind": "article", "external_id": "link:1", "title": "T"}])
     # in a context of its own, as collect_all does, so the bound account does not leak into later tests
     contextvars.copy_context().run(_read_blogs_without_web_search, home)

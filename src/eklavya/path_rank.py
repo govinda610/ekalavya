@@ -64,9 +64,11 @@ def _pillar_gaps(conn) -> dict[str, float]:
 
 
 def _series_next(conn) -> set[int]:
-    """Ids of the next unseen part of every series the learner has started."""
+    """Ids of the next unseen part of every series the learner has started, or follows as a course."""
     started = {r["series"] for r in conn.execute(
-        "SELECT DISTINCT series FROM path_items WHERE series IS NOT NULL AND status IN ('seen', 'proved')")}
+        "SELECT DISTINCT series FROM path_items WHERE series IS NOT NULL AND status IN ('seen', 'proved') "
+        "UNION SELECT i.series FROM path_items i JOIN sources s ON s.id = i.source_id "
+        "WHERE s.kind = 'course' AND s.active = 1 AND i.series IS NOT NULL")}
     nxt = set()
     for series in started:
         row = conn.execute(

@@ -4672,8 +4672,8 @@ const FD_KINDS={   // [name in the list, name in the picker, what to type]
   x:['X accounts','X account','@handle, or the account’s link'],
   arxiv_query:['Paper topics','Paper topic','A topic, such as speculative decoding'],
   link:['Single pages and videos','One page or video','Its full link'],
-  papers_trending:['Trending papers'], course:['Courses'], local_folder:['Folders on your computer'], instagram:['Instagram (cannot be read yet)']};
-const FD_DAILY=['youtube_channel','youtube_playlist','rss','substack','reddit','x','arxiv_query','papers_trending'];   // read again every day
+  papers_trending:['Trending papers'], course:['Courses','Course (a YouTube playlist, in order)','The playlist’s link'], local_folder:['Folders on your computer'], instagram:['Instagram (cannot be read yet)']};
+const FD_DAILY=['course','youtube_channel','youtube_playlist','rss','substack','reddit','x','arxiv_query','papers_trending'];   // read again every day
 function fdSourceNote(x){
   if(x.last_error) return '<span class="pv-warn">Could not be read last time. Ekalavya tries again every day.</span>';
   if(x.kind==='youtube_channel' && !/^(@|UC)/.test(x.ref)) return '<span class="pv-warn">Known by name only. Follow it again by its @handle to get new videos.</span>';
@@ -6017,7 +6017,7 @@ function openGuide(){
       row('Chats','Your past sessions; open one to continue.')+
       row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Tap a grove to see what is inside.')+
       row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
-      row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a blog, a subreddit, an X account or a paper topic here. Your Now topics come first.')+
+      row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a course (its lectures stay in order), a blog, a subreddit, an X account or a paper topic here. Your Now topics come first.')+
       row('What you’ve learned from (linked from Feed and Your Path)','Say what you already watched or read, what you took from it and what lost you. Ekalavya reads it too, tells you what you missed or misread, and gives you a short test. What was unclear goes into your reviews and moves helpful things up your Path. Only the test raises your level.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+
@@ -6281,7 +6281,7 @@ function prettyTool(name){
     run_bash:'Running a command',tavily_search:'Searching the web',tavily_extract:'Reading a page',
     'resolve-library-id':'Finding the docs','query-docs':'Reading the docs',read_file:'Reading a file',
     write_file:'Writing a file',edit_file:'Editing a file',ls:'Listing files',glob:'Finding files',
-    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',log_learned:'Noting what you learned from',answer_learned:'Marking your answer',write_todos:'Planning',open_exercise:'Preparing the lab'};
+    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',read_source:'Reading what it says',log_learned:'Noting what you learned from',answer_learned:'Marking your answer',write_todos:'Planning',open_exercise:'Preparing the lab'};
   return M[name]||(name.charAt(0).toUpperCase()+name.slice(1)).replace(/[_-]+/g,' ');
 }
 function addAiMsg(){

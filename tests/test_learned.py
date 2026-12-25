@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from eklavya import learned, path, path_rank, tools, verify
+from eklavya import learned, path, path_rank, path_texts, tools, verify
 from eklavya.db import connect, init_db
 
 TEXT = "[0:04] Attention lets every token look at every other token and weigh it. " * 12
@@ -45,8 +45,8 @@ def home(tmp_path, monkeypatch):
     conn.execute("UPDATE path_items SET classified_at = 'x', pillars = '[]' WHERE id = 4")
     conn.commit()
     conn.close()
-    monkeypatch.setattr(learned.wsclient, "available", lambda: True)
-    monkeypatch.setattr(learned.wsclient, "transcript", lambda url: TEXT)
+    monkeypatch.setattr(path_texts.wsclient, "available", lambda: True)
+    monkeypatch.setattr(path_texts.wsclient, "transcript", lambda url: TEXT)
     monkeypatch.setattr(learned, "start", lambda note_id: None)
     return tmp_path
 
@@ -148,15 +148,15 @@ def test_when_marking_fails_nothing_is_recorded_and_it_can_be_tried_again(home, 
 def test_a_blocked_video_waits_without_being_judged_and_is_finished_later(home, monkeypatch):
     def blocked(url):
         raise RuntimeError("YouTube is blocking requests")
-    monkeypatch.setattr(learned.wsclient, "transcript", blocked)
+    monkeypatch.setattr(path_texts.wsclient, "transcript", blocked)
     model = Model(ANSWER)
     note = learned.work(learned.save(1, "partly", "It sorts", "softmax")["id"], model=model)
     assert note["state"] == "waiting" and note["feedback"] is None and note["questions"] == [] and note["gap"]
     assert learned.retry_waiting(model=model) == 0 and len(model.prompts) == 1    # no second call while still blocked
-    assert learned.wanted_transcripts() == [["transcript", "https://www.youtube.com/watch?v=vid00000001"]]
-    assert learned.take_transcripts([{"args": learned.wanted_transcripts()[0], "output": TEXT}], model=model) == 1
+    assert path_texts.wanted()[0] == ["transcript", "https://www.youtube.com/watch?v=vid00000001"]
+    assert path_texts.take([{"args": path_texts.wanted()[0], "output": TEXT}]) == 1 and learned.retry_waiting(model=model) == 1
     note = learned.for_item(1)
-    assert note["state"] == "ready" and len(note["questions"]) == 3 and learned.wanted_transcripts() == []
+    assert note["state"] == "ready" and len(note["questions"]) == 3 and note["url"] not in str(path_texts.wanted())
     assert rows("SELECT COUNT(*) FROM misconceptions") == [(1,)] and rows("SELECT lapses FROM cards") == [(1,)]
 
 
@@ -293,7 +293,7 @@ def test_an_arxiv_link_is_read_in_full_and_named_from_its_page(home, monkeypatch
     pages = {"https://arxiv.org/abs/2309.06180": "<title>[2309.06180] Paged attention</title>",
              "https://arxiv.org/pdf/2309.06180": f"<main>{TEXT}</main>"}
     monkeypatch.setattr(path_feeds, "fetch", lambda url: (pages[url].encode(), url))
-    title, text = learned._read_page("https://arxiv.org/pdf/2309.06180.pdf")
+    title, text = path_texts._read_page("https://arxiv.org/pdf/2309.06180.pdf")
     assert title == "Paged attention" and "weigh it" in text
 
 
@@ -301,3 +301,61 @@ def test_asking_again_about_something_unreadable_says_so_instead_of_reading_it_a
     tools.log_learned("A book with no link", "partly", unclear="quorums", new=True)
     note = learned.work(1, model=Model(ANSWER))
     assert "could not read" in tools.log_learned("A book with no link") and learned.get(1)["rev"] == note["rev"]
+
+
+COURSE = """YouTube Modern Transformers: 3 items
+- https://www.youtube.com/watch?v=vid00000004 · Start here · 16:53
+- https://www.youtube.com/watch?v=vid00000005 · Rotary positions · 13:39
+- https://www.youtube.com/watch?v=vid00000006 · Experts · 31:46
+"""
+
+
+def test_a_course_is_kept_in_order_read_ahead_and_offered_part_by_part(home, monkeypatch):
+    from eklavya import path_collect
+
+    src = path.follow("course", "https://www.youtube.com/playlist?list=PLdUcsPPD8lGzctkU")
+    assert src["ref"] == "PLdUcsPPD8lGzctkU"
+    with pytest.raises(ValueError, match="playlist"):
+        path.follow("course", "https://example.com/course")
+    asked = []
+    path_collect.refresh_sources(run=lambda *a: asked.append(a) or COURSE)
+    assert asked[0][1].endswith("list=PLdUcsPPD8lGzctkU") and path.list_sources()[0]["label"] == "Modern Transformers"
+    assert rows("SELECT id, position FROM path_items WHERE series = 'Modern Transformers' ORDER BY position") == [(4, 1), (5, 2), (6, 3)]
+    conn = path._conn()
+    conn.execute("UPDATE path_items SET classified_at = 'x', pillars = '[\"Transformers\"]' WHERE id > 3")
+    conn.commit()
+    conn.close()
+    top = path_rank.ranked()
+    assert "next in Modern Transformers" in next(i for i in top if i["id"] == 4)["why"] and 5 not in [i["id"] for i in top]
+    read = []
+    monkeypatch.setattr(path_texts.wsclient, "transcript", lambda url: read.append(url[-1]) or TEXT)
+    assert path_texts.read_ahead(limit=3, spacing=0) == 3 and read == ["4", "5", "6"]     # the course, in order, first
+    assert "Modern Transformers, part 2: Rotary positions" in tools.read_source("Modern Transformers")
+
+
+def test_the_tutor_reads_what_was_really_said_and_reads_it_only_once(home, monkeypatch):
+    long = "\n".join(f"[{m}:00] " + ("Softmax makes the weights add up to one. " if m == 40 else "Filler about vectors. ") * 12 for m in range(60))
+    calls = []
+    monkeypatch.setattr(path_texts.wsclient, "transcript", lambda url: calls.append(url) or long)
+    found = tools.read_source("Attention, visually", find="softmax weights")
+    assert "[40:00] Softmax" in found and "[3:00]" not in found
+    page = tools.read_source("Attention, visually")
+    assert "more with start=12000" in page and "[59:00]" in tools.read_source("Attention, visually", start=12000)
+    assert len(calls) == 1 and "never mentions" in tools.read_source("Attention, visually", find="quaternions")
+
+    def blocked(url):
+        raise RuntimeError("Too many requests")
+    monkeypatch.setattr(path_texts.wsclient, "transcript", blocked)
+    assert "Do not guess" in tools.read_source("Vectors for beginners")
+
+
+def test_everything_a_page_or_video_says_is_asked_for_not_its_first_page(home, monkeypatch):
+    from eklavya import wsclient
+
+    monkeypatch.undo()
+    asked = []
+    monkeypatch.setattr(wsclient, "run", lambda *a: asked.append(a) or TEXT)
+    wsclient.transcript("https://youtu.be/x")
+    wsclient.page("https://example.com")
+    assert [a[:2] for a in asked] == [("call", "transcript"), ("call", "fetch_page")]
+    assert all(json.loads(a[2])["max_chars"] == wsclient.MAX_CHARS for a in asked)

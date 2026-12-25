@@ -113,10 +113,17 @@ def build_server():
     @server.tool()
     def follow_source(kind: str, ref: str, label: str = "") -> str:
         """Follow a source for the learner's Path (youtube_playlist id, youtube_channel @handle,
-        reddit r/name, x @handle, arxiv_query topic, substack/rss/course URL, local_folder path)."""
+        reddit r/name, x @handle, arxiv_query topic, substack/rss URL, course = a YouTube playlist to take in order, local_folder path)."""
         from . import tools
 
         return tools.follow_source(kind, ref, label)
+
+    @server.tool()
+    def read_source(what: str, find: str = "", start: int = 0) -> str:
+        """What a video, paper or article on their Path actually says (a video's full transcript). Read it before
+        you explain it or test them on it. what: link, title words, or a course's name to list its lectures.
+        find: return only the passages about these words. start: next page."""
+        return tools.read_source(what, find, start)
 
     @server.tool()
     def log_learned(what: str, understood: str = "", takeaway: str = "", unclear: str = "", new: bool = False) -> str:

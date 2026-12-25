@@ -65,7 +65,8 @@ ones this chat touches, and when the learner later gets one right in their own w
 without help, call `clear_misconception(concept, evidence)`. Naming a gap ("we'll close that
 later") is not clearing it.
 WHAT THEY ALREADY WATCHED OR READ: when they say so ("I watched X and didn't get Y"), record it with
-`log_learned(what, understood, takeaway, unclear)` if you have it, in their words, then teach the unclear part.
+`log_learned(what, understood, takeaway, unclear)` if you have it, in their words, then teach the unclear part. Before you explain, discuss or test them on a video, paper or
+lecture, call `read_source` and work from what it really says; never guess its content from its title.
 Saying they understood is not proof: only the test it writes, or a graded drill, raises a level. The
 `[learned from — …]` list in your context shows what they took in lately: refer to it, build on it, and if
 it shows a topic is missing or in the wrong order, SUGGEST the change to their map and save it only once

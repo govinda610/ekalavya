@@ -9,6 +9,7 @@ learner can never end up using another's logins.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import shutil
@@ -72,4 +73,14 @@ def run(*args: str, timeout: int = 240) -> str:
 
 def transcript(url: str) -> str:
     """A video's or podcast episode's words, with [m:ss] time marks."""
-    return run("transcript", url)
+    return _whole("transcript", url)
+
+
+def page(url: str) -> str:
+    """A web page's text, for pages a plain read can't get."""
+    return _whole("fetch_page", url)
+
+
+def _whole(tool: str, url: str) -> str:
+    """Everything a reading tool has: the short commands stop at the first page of 6,000-8,000 characters."""
+    return run("call", tool, json.dumps({"url": url, "max_chars": MAX_CHARS}))

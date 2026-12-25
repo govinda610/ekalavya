@@ -4,6 +4,7 @@ import importlib.machinery
 import importlib.util
 import json
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 from typer.testing import CliRunner
@@ -20,7 +21,10 @@ POSTS = """(via agent Chrome)
 
 @pytest.fixture
 def home(tmp_path, monkeypatch):
+    from eklavya.db import init_db
+
     monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path))
+    init_db()
     return tmp_path
 
 
@@ -96,3 +100,20 @@ def test_only_a_youtube_videos_words_may_be_read_besides_posts():
     for bad in (["transcript", "https://evil.example/watch?v=aircAruvnKk"], ["fetch", "https://www.youtube.com/watch?v=aircAruvnKk"],
                 ["transcript", "https://www.youtube.com/watch?v=aircAruvnKk --episode x"], ["transcript"]):
         assert not allowed(bad)
+
+
+def test_captions_become_timed_lines(monkeypatch, tmp_path):
+    script = _script()
+    events = [{"tStartMs": 65_000, "segs": [{"utf8": "Hello "}, {"utf8": "there"}]}, {"tStartMs": 66_000, "segs": [{"utf8": "\n"}]},
+              {"tStartMs": 70_000, "segs": [{"utf8": "again"}]}, {"tStartMs": 99_000, "segs": [{"utf8": "later"}]}, {"tStartMs": 1}]
+
+    def run(cmd, **k):
+        Path(cmd[cmd.index("-o") + 1] + ".en-orig.json3").write_text(json.dumps({"events": events}))
+        return SimpleNamespace(stderr=said)
+    said = ""
+    monkeypatch.setattr(script.shutil, "which", lambda name: "/bin/yt-dlp")
+    monkeypatch.setattr(script.subprocess, "run", run)
+    assert script.captions("https://www.youtube.com/watch?v=aircAruvnKk") == "[1:05] Hello there again\n[1:39] later"
+    said = "HTTP Error 429: Too Many Requests"
+    with pytest.raises(script.Refused):
+        script.captions("https://www.youtube.com/watch?v=aircAruvnKk")

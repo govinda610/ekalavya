@@ -441,7 +441,7 @@ def collect_here(
     import json as _json
     import sys
 
-    from . import learned, path_classify, path_collect
+    from . import learned, path_classify, path_collect, path_texts
 
     if needed:
         print(_json.dumps(path_collect.failed_reads()))
@@ -450,8 +450,8 @@ def collect_here(
     report = path_collect.store_reads(reads)
     for r in report:
         print(f"{r['source']}: {r['error'] or str(r['new']) + ' new'}")
-    if (checked := learned.take_transcripts(reads)):
-        print(f"{checked} notes checked against their video")
+    if (kept := path_texts.take(reads)):
+        print(f"{kept} transcripts kept, {learned.retry_waiting()} waiting notes checked")
     if any(r["new"] for r in report):
         done = path_classify.classify_pending(max_calls=path_collect.CLASSIFY_CALLS_PER_DAY)
         print(f"sorted {done['classified']} into the skill map, {done['pending']} left for the next refresh")
