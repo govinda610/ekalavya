@@ -223,3 +223,20 @@ def test_a_lab_shows_its_brief_formatted_and_only_once(browser, server):
     page.wait_for_function("document.getElementById('exbrief').hidden")
     assert page.locator("#editor").is_visible()
     ctx.close()
+
+
+def test_a_search_in_your_path_survives_the_refresh_after_following(browser, server):
+    ctx, page = open_app(browser, server, {"width": 1440, "height": 900})
+    page.route("**/api/path/sources", lambda r: r.fulfill(json={"id": 1, "kind": "rss", "ref": "https://a.example", "label": "A"}))
+    page.evaluate("closeChooser(); railGo('path')")
+    page.wait_for_selector("#pvadd")
+    page.evaluate("window._late=[]; window._st=setTimeout; setTimeout=(f,t,...a)=>t>=20000 ? _late.push(f) : _st(f,t,...a)")
+    page.select_option("#pvadd select", "rss")
+    page.fill("#pvadd [name=ref]", "https://a.example")
+    page.click("#pvadd [type=submit]")
+    page.wait_for_function("_late.length===3 && document.querySelector('.pv-said').textContent")
+    page.fill("#pvfind", "attention")
+    page.evaluate("document.activeElement.blur(); _late.forEach(f=>f())")
+    page.wait_for_timeout(800)
+    assert page.input_value("#pvfind") == "attention"
+    ctx.close()
