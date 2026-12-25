@@ -68,6 +68,8 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 🟩 **A skill map coloured by evidence, not guesses** — each square is *untested* until you attempt it, then *learning*, *shaky* (your latest try was wrong), *solid* (right without help on two different days) or *mastered* (still right a month later). Onboarding's estimate only picks the starting difficulty; hover a square to see why it has its colour. XP is kept separate and only measures effort, so its ranks (Seeker → Regular → Committed → Devoted → Tireless → Unwavering) name how much you practise, never how good you are.
 - ⚖️ **Multi-provider with failover + load-balancing** — Claude, OpenAI, GLM, MiniMax, Qwen and Kimi. Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
 - 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus blitz/gauntlet/boss drills.
+- 🧪 **Labs** — 45 small multi-file codebases to debug, build or finish as a take-home, modelled on publicly reported interview rounds. Run the visible tests as often as you like, submit against hidden checks, or start a timed round. Search by firm, topic or kind, or ask the guru to write one for you.
+- 📰 **Your Path and the Feed** — follow YouTube channels and playlists, blogs, subreddits, X accounts and paper topics. New items are read daily, sorted into your skill map and ranked by your Now topics and projects; the best become short cards with one question each. Blogs work out of the box; the other sources need the `ws` command from [web-search-mcp](https://github.com/govinda610/web-search-mcp).
 - 🧭 **Vision, goals and priorities** — you say where you want to end up (a *vision* with no deadline) and your long, medium and short goals. Tracks are set to Now, Next, Later or Paused, each with its reason, and practice draws from what is Now. A warning shows when a track sits ahead of its prerequisite, unless its reason already explains why.
 - 📚 **Artifacts library** (the Scriptorium) — durable lessons, code, HTML, and visuals the tutor authors, grouped by pillar and kept for you.
 - 📄 **Notes on your PDFs** — open a book or paper from the Library, read it beside a notes panel, and keep notes page by page. They are saved as plain markdown in your workspace, and the tutor reads them, so a question you wrote on page 40 can become tomorrow's drill.
@@ -206,6 +208,8 @@ uv run eklavya tui
 | `eklavya practice --minutes N` | A plain-CLI practice session |
 | `eklavya mock --minutes N` | A mock technical interview with an honest scorecard |
 | `eklavya takehome --minutes N` | A simulated company take-home, reviewed like the real thing |
+| `eklavya labs` | Multi-file labs in your own editor: `list`, `start`, `test`, `submit` |
+| `eklavya collect` | Refresh what you follow (run daily by a timer on a server) |
 | `eklavya assess` | An AI-off sitting on the frozen benchmark → your ability score θ |
 | `eklavya scan PATH` | Tailor your pillars to a repo you work on (asks first) |
 | `eklavya mcp` | Run as an MCP server so another agent can drive your practice |

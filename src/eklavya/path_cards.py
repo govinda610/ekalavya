@@ -102,7 +102,7 @@ def make_card(item_id: int, model=None, fetch=None) -> dict:
             # YouTube blocks bursts of transcript requests, and a video may simply have no captions
             # yet. Either way, make no card now and try again on a later run, rather than storing a
             # title-only card for good. A video that says it has no captions at all gets one.
-            if "blocking" in str(exc).lower() or "too many" in str(exc).lower() or "timed out" in str(exc).lower():
+            if any(w in str(exc).lower() for w in ("blocking", "too many", "timed out", "no web-search")):
                 raise RateLimited(str(exc)[:200]) from exc
             text = ""
     card = None

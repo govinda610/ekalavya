@@ -1764,19 +1764,15 @@ def follow_source(kind: str, ref: str, label: str = "") -> str:
     and is not refreshed.
     Use it when the learner names something they follow or want to learn from, or when you find
     a source that serves their projects: you may add sources yourself."""
-    import hashlib
-
     from . import path
 
     try:
-        src = path.add_source(kind, ref, label, added_by="tutor")
+        src = path.follow(kind, ref, label, added_by="tutor")
     except ValueError as e:
         return f"not followed: {e}"
     if src["kind"] == "link":
-        url = src["ref"].strip()
-        added = path.add_items(src["id"], [{"kind": "article", "url": url, "title": (label or url).strip(),
-                                            "external_id": "link:" + hashlib.sha1(url.encode()).hexdigest()[:16]}])
-        return (f"added {label or url} to their Path" if added else f"{label or url} is already in their Path")
+        name = label or src["ref"]
+        return f"added {name} to their Path" if src["added"] else f"{name} is already in their Path"
     return f"following {src['label'] or src['ref']} ({src['kind']}); new items arrive with the daily refresh"
 
 

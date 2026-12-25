@@ -209,6 +209,21 @@ def store_reads(reads: list[dict]) -> list[dict]:
     return refresh_sources(run=lambda *args: outputs[args], sources=sources)
 
 
+def readable_kinds() -> list[str]:
+    """What this learner can follow and have read. Blogs and single links are fetched directly; the rest
+    needs a web-search connection, which not every account has."""
+    direct = ["rss", "link"]
+    return ["youtube_channel", "youtube_playlist", "rss", "reddit", "x", "arxiv_query", "link"] if wsclient.available() else direct
+
+
+def read_now(source_id: int) -> None:
+    """A source just followed: read it and sort what it brought, without waiting for the daily refresh."""
+    from . import path_classify
+
+    refresh_sources(sources=[s for s in _active_sources() if s["id"] == source_id and s["kind"] != "link"])
+    path_classify.classify_pending(max_calls=2)
+
+
 CLASSIFY_CALLS_PER_DAY = 10   # about 250 new items a day; the rest wait for tomorrow
 CARDS_PER_DAY = 10
 
@@ -220,19 +235,17 @@ def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
     if not (home / "workspace").exists():
         return "skipped: no data yet"
     config.set_current_home(home)
-    if not wsclient.available():
-        return "skipped: no web-search profile set up"
+    sources = _active_sources()
+    if not wsclient.available():   # blogs and newsletters need no web search
+        sources = [s for s in sources if s["kind"] in ("rss", "substack")]
+        if not sources:
+            return "skipped: nothing to read without a web-search profile"
     today = now.astimezone(settings.learner_tz()).date().isoformat()
     if settings.last_collect() == today and not force:
         return "skipped: already refreshed today"
     if dry_run:
-        conn = _conn()
-        try:
-            n = conn.execute("SELECT COUNT(*) FROM sources WHERE active = 1").fetchone()[0]
-        finally:
-            conn.close()
-        return f"would refresh {n} sources"
-    report = refresh_sources()
+        return f"would refresh {len(sources)} sources"
+    report = refresh_sources(sources=sources)
     new = sum(r["new"] for r in report)
     errors = [f"{r['source']}: {r['error']}" for r in report if r.get("error")]
     sorted_out = path_classify.classify_pending(max_calls=CLASSIFY_CALLS_PER_DAY)
