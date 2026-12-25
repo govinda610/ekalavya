@@ -169,3 +169,31 @@ def test_desktop_keeps_the_rail_and_hides_phone_chrome(browser, server):
         assert page.evaluate("getComputedStyle(document.getElementById('prail')).display") != "none"
     finally:
         ctx.close()
+
+
+@pytest.mark.parametrize("width,height", [(1440, 789), (1366, 768), (1280, 720), (1180, 720)])
+def test_a_laptop_window_shows_the_chat_box_the_whole_menu_and_submit(browser, server, width, height):
+    ctx, page = open_app(browser, server, {"width": width, "height": height})
+    page.evaluate("closeChooser(); document.querySelectorAll('[data-rail][hidden]').forEach(x=>x.hidden=false); showView('practice')")
+    page.wait_for_function("!!editor")
+    if page.evaluate("document.getElementById('practice').classList.contains('nocode')"):
+        page.evaluate("toggleEditor()")
+    page.wait_for_timeout(400)
+    for selector in ("#chatin", "#acctbtn", ".edtoolbar .submit"):
+        box = page.locator(selector).bounding_box()
+        assert box["y"] + box["height"] <= height and box["x"] + box["width"] <= width, selector
+    ctx.close()
+
+
+def test_scratch_code_survives_a_reload_and_a_new_session(browser, server):
+    ctx, page = open_app(browser, server, {"width": 1440, "height": 900})
+    page.wait_for_function("!!editor && _scratchReady")
+    page.evaluate("editor.setValue('x = 41 + 1')")
+    page.reload()
+    page.wait_for_function("!!editor && _scratchReady")
+    assert page.evaluate("editor.getValue()") == "x = 41 + 1"
+    page.evaluate("closeChooser(); showView('practice'); newSession(); if(document.getElementById('practice').classList.contains('nocode')) toggleEditor()")
+    assert page.evaluate("isStub(editor.getValue())")
+    page.click("#edaside button")
+    assert page.evaluate("editor.getValue()") == "x = 41 + 1"
+    ctx.close()

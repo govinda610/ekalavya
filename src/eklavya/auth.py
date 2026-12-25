@@ -94,7 +94,7 @@ def create_user(email: str, password: str, status: str = "active") -> str:
         )
         conn.commit()
     except sqlite3.IntegrityError as exc:
-        raise ValueError(f"an account already exists for {email}") from exc
+        raise ValueError(f"an account already exists for {email}: log in instead") from exc
     finally:
         conn.close()
     return uid

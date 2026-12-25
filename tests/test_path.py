@@ -749,16 +749,24 @@ def test_something_unreadable_is_refused_with_what_to_type(home, kind, typed):
 
 
 def test_without_web_search_blogs_are_still_read_daily(home, monkeypatch):
-    from datetime import datetime, timezone
+    import contextvars
 
-    from eklavya import config, path, path_cards, path_classify, path_collect, path_feeds, wsclient
+    from eklavya import config, path_cards, path_classify, path_feeds, wsclient
     (home / "workspace").mkdir(exist_ok=True)
     monkeypatch.setattr(config, "user_home", lambda uid: home)
     monkeypatch.setattr(wsclient, "available", lambda: False)
-    config.set_current_home(home)
     monkeypatch.setattr(path_classify, "classify_pending", lambda max_calls: {"classified": 1})
     monkeypatch.setattr(path_cards, "prepare", lambda **kw: 1)
     monkeypatch.setattr(path_feeds, "read", lambda url, n: [{"kind": "article", "external_id": "link:1", "title": "T"}])
+    # in a context of its own, as collect_all does, so the bound account does not leak into later tests
+    contextvars.copy_context().run(_read_blogs_without_web_search, home)
+
+
+def _read_blogs_without_web_search(home):
+    from datetime import datetime, timezone
+
+    from eklavya import config, path, path_collect
+    config.set_current_home(home)
     path.add_source("x", "@karpathy")
     now = datetime(2026, 12, 25, tzinfo=timezone.utc)
     assert "nothing to read" in path_collect._for_user("u", now, False, False)
@@ -766,3 +774,13 @@ def test_without_web_search_blogs_are_still_read_daily(home, monkeypatch):
     assert path_collect._for_user("u", now, False, False).startswith("1 new items from 1 sources")
     assert path_collect.readable_kinds() == ["rss", "link"]                       # only what works is offered
     assert [s["last_error"] for s in path.list_sources()] == [None, None]         # and X is not marked as failed
+
+
+def test_a_proved_item_stays_proved_and_a_missed_one_comes_back(home):
+    from eklavya import path
+    src = path.add_source("youtube_playlist", "PL1")
+    path.add_items(src["id"], [{"kind": "video", "external_id": "a", "title": "A"}])
+    path.set_item_status(1, "proved")
+    for status in ("seen", "queued", "new"):
+        path.set_item_status(1, status)
+        assert path.item_counts()["by_status"] == {"proved": 1}

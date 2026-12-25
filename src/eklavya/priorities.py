@@ -7,6 +7,7 @@ The table is created on first use (additive; nothing existing is altered).
 
 from __future__ import annotations
 
+import re
 from datetime import datetime, timezone
 
 from .db import connect
@@ -92,14 +93,22 @@ def save_priorities(items: list[dict]) -> int:
                 continue
             if horizon not in HORIZONS:
                 raise ValueError(f"horizon must be one of {', '.join(HORIZONS)} or none (got '{horizon}')")
+            old = conn.execute("SELECT horizon, note FROM pillar_priorities WHERE pillar_id = ?", (row["id"],)).fetchone()
+            note = str(it.get("note") or "")
+            if not note and old:     # moved on the page: the reason is kept, marked with where it was written
+                note = re.sub(r"^\(from \w+\) ", "", old["note"] or "")
+                if note and old["horizon"] != horizon:
+                    note = f"(from {old['horizon'].capitalize()}) {note}"
+            rank = it.get("rank")
+            if rank is None:         # a single move goes to the end; a whole list is in the order given
+                rank = i if len(items) > 1 else conn.execute(
+                    "SELECT COALESCE(MAX(rank), -1) + 1 FROM pillar_priorities WHERE horizon = ? AND pillar_id <> ?",
+                    (horizon, row["id"])).fetchone()[0]
             conn.execute(
                 "INSERT INTO pillar_priorities(pillar_id, horizon, rank, note, updated_at) "
                 "VALUES(?, ?, ?, ?, ?) ON CONFLICT(pillar_id) DO UPDATE SET horizon = excluded.horizon, "
-                "rank = excluded.rank, updated_at = excluded.updated_at, "
-                # a reorder from the page sends no note: keep the reason; a new horizon clears it
-                "note = CASE WHEN excluded.note <> '' THEN excluded.note "
-                "WHEN pillar_priorities.horizon = excluded.horizon THEN pillar_priorities.note ELSE '' END",
-                (row["id"], horizon, int(it.get("rank", i)), str(it.get("note") or ""), now),
+                "rank = excluded.rank, updated_at = excluded.updated_at, note = excluded.note",
+                (row["id"], horizon, int(rank), note, now),
             )
             changed += 1
         conn.commit()

@@ -45,6 +45,10 @@ def test_metacharacters_still_blocked():
     assert ag.is_safe_bash("cat `echo x`") is False
     assert ag.is_safe_bash("ls > out.txt") is False                 # redirect writes a file
     assert ag.is_safe_bash("ls && rm x") is False
+    assert ag.is_safe_bash("ls && cat notes.md | wc -l") is True     # two reads in one line are still only reads
+    assert ag.is_safe_bash("ls & rm x") is False
+    assert ag.is_safe_bash("ls && cat /etc/passwd") is False
+    assert ag.is_safe_bash("ls &&") is False
     assert ag.is_safe_bash("ls | sh") is False                      # piping into a non-read verb
     assert ag.is_safe_bash("cat sol.py | python3") is False
     assert ag.is_safe_bash("ls | head ../../etc") is False          # every stage stays in the workspace

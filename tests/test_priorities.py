@@ -129,12 +129,21 @@ def test_priority_prompt_uses_the_vision():
     assert "vision" in rule
 
 
-def test_reordering_keeps_the_reason_and_moving_horizon_clears_it():
+def test_moving_a_topic_never_loses_its_reason():
     priorities.save_priorities([{"pillar": "Calculus", "horizon": "now", "note": "week 1 of the core"}])
     priorities.save_priorities([{"pillar": "Calculus", "horizon": "now", "rank": 3}])  # ↑/↓ from the page
     assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == "week 1 of the core"
-    priorities.save_priorities([{"pillar": "Calculus", "horizon": "later"}])
-    assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == ""
+    for horizon, note in (("later", "(from Now) week 1 of the core"), ("next", "(from Later) week 1 of the core")):
+        priorities.save_priorities([{"pillar": "Calculus", "horizon": horizon}])
+        assert next(p for p in priorities.list_priorities() if p["name"] == "Calculus")["note"] == note
+
+
+def test_one_topic_moved_goes_to_the_end_of_its_new_list():
+    names = [p["name"] for p in priorities.list_priorities()][:3]
+    priorities.save_priorities([{"pillar": n, "horizon": "next"} for n in names[:2]])
+    priorities.save_priorities([{"pillar": names[2], "horizon": "next"}])
+    ranked = sorted((p for p in priorities.list_priorities() if p["horizon"] == "next"), key=lambda p: p["rank"])
+    assert [p["name"] for p in ranked][-3:] == names
 
 
 def test_forest_puts_the_learner_on_their_first_now_grove_not_the_last_touched_one():

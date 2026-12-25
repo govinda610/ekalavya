@@ -21,7 +21,7 @@ _PROMPTS = {"practice": prompts.SESSION, "mock": prompts.MOCK,
             "aiinterview": prompts.AI_INTERVIEW, "gauntlet": prompts.GAUNTLET,
             "blitz": prompts.BLITZ, "boss": prompts.BOSS,
             "takehome": prompts.TAKEHOME, "campaign": prompts.CAMPAIGN,
-            "onboard": prompts.ONBOARDING, "chat": prompts.CHAT}
+            "onboard": prompts.ONBOARDING, "chat": prompts.CHAT, "assess": prompts.ASSESSMENT}
 _KICKOFF = {
     "practice": "Start today's practice session. I have 30 minutes.",
     "chat": "Hi! I'm not sure yet what I want to do today.",
@@ -33,6 +33,7 @@ _KICKOFF = {
     "takehome": "Give me a take-home assignment. I have 90 minutes.",
     "campaign": "Start an interview campaign — help me plan and prep for a role end to end.",
     "onboard": "Begin my first-time onboarding — I'm brand new here.",
+    "assess": "Begin my ability test now.",
 }
 _SESSION_MIN = {"chat": 60, "practice": 30, "mock": 45, "aiinterview": 45, "takehome": 90,
                 "gauntlet": 20, "blitz": 7, "boss": 30, "campaign": 60}
@@ -43,7 +44,7 @@ _MODE_LABEL = {"chat": "Free chat", "practice": "Practice session", "mock": "Moc
                "aiinterview": "AI-enabled interview", "gauntlet": "The Gauntlet",
                "blitz": "Blitz", "boss": "Boss fight",
                "takehome": "Take-home", "campaign": "Interview campaign",
-               "onboard": "Onboarding"}
+               "onboard": "Onboarding", "assess": "Ability test"}
 
 
 def _pending_approval(agent, config) -> dict | None:
@@ -230,6 +231,7 @@ def create_app():
     @app.get("/admin", response_class=HTMLResponse)
     @app.get("/feed", response_class=HTMLResponse)
     @app.get("/path", response_class=HTMLResponse)
+    @app.get("/priorities", response_class=HTMLResponse)
     def spa_view() -> str:
         return _INDEX
 
@@ -448,6 +450,10 @@ def create_app():
 
         body = await request.json()
         # legacy shape ({"death_on_cheat": bool}) still works; new keys are optional.
+        if body.get("provider"):
+            from .fallback import forget_served
+
+            forget_served()
         updated = settings.update(
             death_on_cheat=body.get("death_on_cheat"),
             reduced_motion=body.get("reduced_motion"),
@@ -1734,6 +1740,8 @@ background:none;border:1px solid transparent;padding:7px 13px;border-radius:4px;
 /* header overflow menu — desktop-neutral: the tray is display:contents (no box, no layout
    change) and the ⋯ button is hidden. Both only come alive inside the phone media query. */
 .hdr-tray{display:contents}
+/* these act on the chat, so they show only where the chat is */
+body:not([data-view="practice"]) #wrapbtn,body:not([data-view="practice"]) #edtoggle{display:none}
 .hdr-more{display:none}
 .hdr-mode{display:none}   /* phones only: the mode picker inside the ⋯ menu */
 .mmore{display:none}       /* phones only: the bottom nav's More sheet */
@@ -1761,6 +1769,19 @@ button.who{cursor:pointer} button.who:hover{color:var(--gold-bright)}
 .mpop select{font:inherit;font-size:13px;color:var(--parch);background:#0a0d1c;border:1px solid var(--line-soft);border-radius:6px;padding:7px 8px}
 .mpop .mp-note{font-size:12px;color:var(--parch-mute);line-height:1.45}
 main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
+@media (min-width:901px){
+ main{grid-template-rows:minmax(0,1fr)}   /* the window's height, however tall the sidebar is; the sidebar scrolls */
+ #prail{overflow-y:auto;scrollbar-width:none}
+ #prail::-webkit-scrollbar{display:none}
+ #prail>*{flex-shrink:0}
+}
+@media (min-width:901px) and (max-height:880px){   /* a laptop: the whole menu fits without scrolling */
+ #prail{padding-top:12px !important;padding-bottom:8px !important;gap:1px !important}
+ #prail .rail-sub{display:none !important}
+ #prail .rail-item{padding-top:7px !important;padding-bottom:7px !important}
+ #prail .rail-group{margin:8px 12px 4px !important}
+ #prail .rail-new{margin-bottom:6px !important}
+}
 /* ashram left rail — the SINGLE desktop nav (top tabs removed). Warm indigo panel with a
    hairline-gold right edge + faint atmospheric glow, grouped Practice / Progress. */
 #prail{width:190px;padding:20px 14px 16px;display:flex;flex-direction:column;gap:3px;position:relative;
@@ -1975,6 +1996,10 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .msg.you:hover .editbtn{opacity:1}
 .msg.you .editbtn:hover{color:var(--peacock-bright);border-color:var(--peacock)}
 .msg.you.editing{outline:1px dashed var(--gold-deep);outline-offset:3px}
+.edaside{display:flex;align-items:center;flex-wrap:wrap;gap:4px 14px;padding:6px 14px;border-bottom:1px solid var(--line-soft);background:rgba(231,182,75,.07);color:var(--parch-dim);font-size:14px}
+.edaside[hidden],.col[data-ed^="lab"] .edaside{display:none}
+.edaside span{flex:1 1 auto}
+.edaside button{min-height:32px;background:none;border:0;color:var(--gold-bright);font:14px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .msg.you .editarea{width:100%;min-height:60px;background:rgba(6,9,20,.7);border:1px solid var(--line-gold);border-radius:6px;
  color:var(--parch);padding:9px 11px;font-family:var(--f-body);font-size:14px;resize:vertical;outline:none}
 .msg.you .editbtns{display:flex;gap:8px;margin-top:8px}
@@ -1988,6 +2013,7 @@ button.rewind:disabled{opacity:.4;cursor:default}
 .edtoolbar{display:flex;gap:8px;align-items:center;padding:9px 14px;border-bottom:1px solid var(--line-soft);background:rgba(6,9,20,.5)}
 .edtoolbar select{background:rgba(6,9,20,.7);color:var(--parch);border:1px solid var(--line-gold);border-radius:5px;padding:6px 9px;font-family:var(--f-mono);font-size:11px}
 .edtoolbar .grow{flex:1}
+@media (min-width:901px){ .edtoolbar{flex-wrap:wrap} .edtoolbar button,.edtoolbar .seg span{white-space:nowrap} }   /* a narrow pane gets a second row, never a cut-off Submit */
 /* ===== visual game-mode chooser ===== */
 .modelaunch{background:linear-gradient(180deg,rgba(231,182,75,.14),rgba(20,15,10,.5));color:var(--gold-bright);
   border:1px solid var(--line-gold);border-radius:var(--r-sm);padding:7px 12px;font-family:var(--f-title);font-size:12px;
@@ -2435,6 +2461,7 @@ button:disabled{opacity:.42;cursor:default}
 .fd-btn.primary{background:linear-gradient(180deg,var(--gold-bright),var(--gold));color:#2a1c07;border-color:var(--gold);font-weight:600}
 .fd-btn:hover{border-color:var(--gold-bright)}
 .fd-btn.on{color:var(--gold-bright);border-color:var(--gold)}
+.fc-explain{scroll-margin-bottom:90px}   /* clear of the buttons stuck to the bottom */
 .fc-end{text-align:center;align-items:center}
 .fc-end .fc-hook{font-family:var(--f-display);letter-spacing:.03em}
 .fd-empty{margin:auto;max-width:34em;padding:24px;text-align:center;color:var(--parch-dim);line-height:1.6}
@@ -3252,7 +3279,6 @@ body.reduce-motion .atl-glow{animation:none}
  body:not([data-view="practice"]) #edtoggle,
  body:not([data-view="practice"]) #penaltybtn,
  body:not([data-view="practice"]) .timerwrap,
- body:not([data-view="practice"]) #wrapbtn,
  body:not([data-view="practice"]) #hud{display:none}
  /* #1 — the Forest gets a full-height pane: no header chrome above it (per the rule above), and
     the map fills the viewport minus the bottom nav so it's actually usable, not a thin strip. */
@@ -3713,6 +3739,7 @@ body.reduce-motion .atl-glow{animation:none}
           <option value="takehome">Take-home</option>
           <option value="campaign">Interview campaign</option>
           <option value="onboard">First-time setup</option>
+          <option value="assess">Ability test</option>
         </select>
         <div class="seg" id="rightseg" role="tablist" aria-label="Right pane">
           <span class="on" data-pane="editor" onclick="showPane('editor')" role="tab" tabindex="0" aria-selected="true">▤ Editor</span>
@@ -3761,6 +3788,7 @@ body.reduce-motion .atl-glow{animation:none}
           <div class="extabs" id="extabs" role="tablist" aria-label="Open files"></div>
           <div class="exconflict" id="exconflict" role="alert" hidden></div>
           <div class="exbrief art-md" id="exbrief" tabindex="0" aria-label="The brief" hidden></div>
+          <div class="edaside" id="edaside" hidden><span>Your code from last time was put aside.</span><button type="button" onclick="takeScratch(true)">Bring it back</button><button type="button" onclick="takeScratch(false)">Discard</button></div>
           <div id="editor"></div>
         </div>
         <div class="exdiff" id="exdiff" hidden>
@@ -3988,6 +4016,7 @@ if(window.mermaid){ mermaid.initialize({startOnLoad:false, theme:'dark', securit
   flowchart:{useMaxWidth:true, htmlLabels:true}}); }
 else { console.warn('mermaid failed to load — diagrams will show as code'); window.mermaid={run:function(){}, initialize:function(){}}; }
 let thread = crypto.randomUUID(), mode = 'practice', editor = null, streaming = false;
+let _leaving = null;      // while a reply is being left for another chat: resolves when it has stopped
 let streamAbort = null;   // AbortController for the in-flight /api/stream (Esc cancels)
 let turns = [];           // one entry per user turn: {text, you, ai} DOM handles, for rewind/edit
 let biggestPaste = 0, deathOnCheat = false;  // anti-cheat: size of the largest paste; whether a trigger penalises
@@ -4004,6 +4033,33 @@ function looksPasted(code, biggest){
 let biggestChatPaste = 0;
 const CHAT_GUARDED = new Set(['practice','gauntlet','blitz','boss','mock']);
 function looksChatPasted(text, biggest){ return looksPasted(text, biggest) && /\b(def|class)\s+\w+/.test(text||''); }
+// The scratch editor's code is kept in this browser as it is typed, per account, so a reload never loses it.
+// A new session starts with an empty editor; what was there is put aside and one click brings it back.
+let _me=null, _scratchReady=false, _scratchTimer=0;
+const _scratchKey=which=>'ek_scratch_'+which+':'+_me;
+function scratchText(){ const m=ex ? scratchModel : (editor && editor.getModel()); return m ? m.getValue() : ''; }
+function isStub(c){ return !c.trim() || c.trim()===STUB.trim(); }
+function saveScratch(){ if(!_scratchReady) return; try{ localStorage.setItem(_scratchKey('now'), scratchText()); }catch(_){} }
+function restoreScratch(){   // needs both the editor and to know whose code it is
+  if(_scratchReady || !editor || _me===null) return; _scratchReady=true;
+  let c=''; try{ c=localStorage.getItem(_scratchKey('now'))||''; }catch(_){}
+  if(!isStub(c) && isStub(scratchText())) (ex ? scratchModel : editor).setValue(c);
+  offerScratch();
+}
+function putScratchAside(){
+  const c=scratchText();
+  if(!isStub(c)){ try{ localStorage.setItem(_scratchKey('aside'), c); }catch(_){} }
+  (ex ? scratchModel : editor).setValue(STUB); saveScratch(); offerScratch();
+}
+function offerScratch(){
+  let c=''; try{ c=localStorage.getItem(_scratchKey('aside'))||''; }catch(_){}
+  document.getElementById('edaside').hidden=isStub(c);
+}
+function takeScratch(back){
+  let c=''; try{ c=localStorage.getItem(_scratchKey('aside'))||''; localStorage.removeItem(_scratchKey('aside')); }catch(_){}
+  if(back && !isStub(c)){ const now=scratchText(); (ex ? scratchModel : editor).setValue(isStub(now) ? c : now.replace(/\s*$/,'\n\n\n')+c); saveScratch(); }
+  document.getElementById('edaside').hidden=true;
+}
 let lastSentCode = '';   // editor code the agent has already seen this chat — avoids re-sending unchanged code
 function editorCode(){ if(!editor || ex) return ''; const c=editor.getValue(); return c.trim()===STUB.trim()?'':c; }
 
@@ -4011,7 +4067,7 @@ function editorCode(){ if(!editor || ex) return ''; const c=editor.getValue(); r
 // (the chat row and the session row are created then, not on page load); this is the welcome
 // button, for a learner who would rather be led: it sends the mode's canned opener.
 function beginSession(){
-  if(streaming) return;
+  if(streaming && !_leaving) return;
   const k=window._kickoffCfg && window._kickoffCfg[mode];
   if(k) stream(k);
 }
@@ -4019,6 +4075,9 @@ function beginSession(){
 // The rail carries Practice/Overview(prog)/Forest Map(tree)/Library/Settings.
 // Dashboard+Journey+Effectiveness are now ONE unified Overview.
 function showView(v){
+  const pf=document.getElementById('pframe');
+  if(document.body.dataset.view==='profile' && pf.contentWindow && pf.contentWindow.unsaved && pf.contentWindow.unsaved()
+     && !confirm('Your changes to the profile are not saved. Leave without saving?')) return;
   const rail=v;                               // the nav entry to light up
   if(v==='path'){ _fd.tab='path'; v='feed'; } // the Path shares the Feed's container
   else if(v==='feed') _fd.tab='feed';
@@ -4046,6 +4105,8 @@ function showView(v){
   if(v==='admin') loadAdmin();
 }
 function railGo(v){ showView(v); }
+document.querySelectorAll('#prail .rail-item').forEach(x=>{ x.tabIndex=0; x.setAttribute('role','button');
+  x.addEventListener('keydown',e=>{ if(e.target===x && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); x.click(); } }); });
 // Chat | editor divider: drag to resize (desktop). The chat's share is remembered per browser.
 (function(){
   const sp=document.getElementById('splitter'), pr=document.getElementById('practice'); if(!sp||!pr) return;
@@ -4111,7 +4172,8 @@ function _osReduceMotion(){ return !!(window.matchMedia && window.matchMedia('(p
 function applyReducedMotion(on){ document.body.classList.toggle('reduce-motion', !!on || _osReduceMotion()); }
 function saveSetting(patch){
   return fetch('/api/settings',{method:'PUT',headers:{'Content-Type':'application/json'},
-    body:JSON.stringify(patch)}).then(r=>{ if(!r.ok) throw new Error('save failed'); return r.json(); });
+    body:JSON.stringify(patch)}).then(r=>{ if(!r.ok) throw new Error('save failed'); return r.json(); })
+    .catch(e=>{ if(document.body.dataset.view==='settings'){ alert('That setting could not be saved. Check your connection and try again.'); loadSettings(); } throw e; });
 }
 function modelOpts(models,active){
   return (models||[]).map(m=>"<option value=\""+esc(m)+"\""+(m===active?" selected":"")+">"+esc(m)+"</option>").join('');
@@ -4173,7 +4235,7 @@ function loadSettings(){
      "<div class='set-sec'><div class='set-sechd'>The discipline</div>"+
      "<div class='setrow' id='sr-cheat'><div class='si'><div class='st'>Cheat penalty</div><div class='sd'>Paste a full solution and the round is lost — merit drops, the streak breaks. Type it yourself to reclaim.</div></div>"+tog(s.death_on_cheat,true)+"</div>"+
      "<div class='setrow' id='sr-motion'><div class='si'><div class='st'>Reduced motion</div><div class='sd'>Stills the ceremony, bloom, and flame animations. Respects your OS setting by default.</div></div>"+tog(s.reduced_motion,false)+"</div>"+
-     "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>Stone guru (stern, epic) vs. plain mentor. Same grading either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
+     "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>On: the forest guru, with archery and epic talk. Off: a plain, friendly mentor. Grading is the same either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
      "<div class='setrow' id='sr-round'><div class='si'><div class='st'>What Ekalavya sees in a timed lab</div><div class='sd'>Like the real round: in a live round it watches your code and the first line of each failing test, as an interviewer would. In a take-home it sees nothing until you submit.</div></div>"+
      "<select id='roundselect'>"+[['real','Like the real round'],['all','Always my code and failures'],['none','Nothing until I submit']].map(o=>"<option value='"+o[0]+"'"+(o[0]===s.round_view?" selected":"")+">"+o[1]+"</option>").join('')+"</select></div>"+
      (s.email_available?emailSettingsRows(s,tog):"")+
@@ -4230,7 +4292,7 @@ function loadAdmin(){
     // hostile email string can never break out of an attribute and execute as JS in the admin session.
     root.querySelectorAll('.p-approve').forEach(function(b){ b.addEventListener('click',function(){ adminApprove(b.getAttribute('data-email')); }); });
     root.querySelectorAll('.p-reject').forEach(function(b){ b.addEventListener('click',function(){ adminReject(b.getAttribute('data-email')); }); });
-  }).catch(()=>{ root.innerHTML="<div class='admin-wrap'><div class='admin-empty'>Could not load pending signups.</div></div>"; });
+  }).catch(()=>{ root.innerHTML="<div class='admin-wrap'><div class='admin-empty'>Only the owner of this site can see this page.</div></div>"; });
 }
 function adminApprove(email){
   fetch('/api/admin/approve',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email})})
@@ -4315,7 +4377,7 @@ function fdLoadCards(){
     }
     _fd.polls=0;
     body.innerHTML='<div class="feedlist" id="feedlist">'+_fd.cards.map(fdCard).join('')+fdEndCard()+'</div>';
-    fdWire();
+    fdWire(); fdEndText();
   }).catch(()=>{ body.innerHTML='<div class="fd-empty">The feed could not load. Check your connection and open it again.</div>'; });
 }
 function fdThumb(c){ return c.kind==='video' && /^[\w-]{11}$/.test(c.external_id) ? 'https://i.ytimg.com/vi/'+c.external_id+'/hqdefault.jpg' : ''; }
@@ -4350,7 +4412,7 @@ function fdEndCard(){
 function fdEndText(){
   const t=document.getElementById('fdendtxt'); if(!t) return;
   t.textContent=_fd.answered
-    ? 'You proved '+_fd.proved+' of '+_fd.answered+' idea'+(_fd.answered>1?'s':'')+' today. Each one grew its grove in your Forest.'
+    ? 'You proved '+_fd.proved+' of '+_fd.answered+' idea'+(_fd.answered>1?'s':'')+' today.'+(_fd.proved?' Each one you proved grew its topic in your Forest.':' The ones you missed come back later.')
     : 'Ten good ideas is a good day. Come back tomorrow for fresh ones from the people you follow.';
 }
 function fdById(id){ return _fd.cards.find(c=>String(c.id)===String(id)); }
@@ -4361,7 +4423,7 @@ function fdWire(){
     if(b.dataset.play){ const c=fdById(b.dataset.play), m=b.closest('.fc-media'), clip=(c.card||{}).clip;
       const q='?autoplay=1&rel=0&modestbranding=1'+(clip?'&start='+clip.start+'&end='+clip.end:'');
       m.innerHTML='<iframe src="https://www.youtube-nocookie.com/embed/'+c.external_id+q+'" title="'+esc(c.title)+'" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>';
-      fetch('/api/feed/'+c.id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:c.status==='queued'?'queued':'seen'})}); }
+      if(!(c.card||{}).check && c.status!=='queued') fetch('/api/feed/'+c.id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"status":"seen"}'}); }   // a card with a check is done when you answer it
     else if(b.dataset.test) fdAsk(b.dataset.test, b);
     else if(b.dataset.save){ const c=fdById(b.dataset.save), on=b.getAttribute('aria-pressed')!=='true';
       fetch('/api/feed/'+c.id+'/status',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:on?'queued':'new'})});
@@ -4559,7 +4621,7 @@ function renderLeaderboard(d){
     banner="<div class='lb-banner'><span class='lb-rank-n'>#"+me.rank+"</span>"+
       "<span>You are ranked <b>#"+me.rank+"</b> of <b>"+total+"</b> — "+esc(me.handle||'')+".</span></div>";
   } else {
-    banner="<div class='lb-banner cta' onclick=\"railGo('settings')\">"+
+    banner="<div class='lb-banner cta' onclick=\"railGo('settings');setTimeout(()=>{const x=document.getElementById('sr-lb'); if(x) x.scrollIntoView({block:'center'});},700)\">"+
       "<span>You're not on the board yet — opt in from Settings to compete.</span>"+
       "<span class='lb-cta-link'>Open Settings →</span></div>";
   }
@@ -4642,7 +4704,7 @@ function libCard(a, feat){
     try{ const sp=JSON.parse(a.content), st=sp.steps||[], cap=(st.find(x=>x.caption)||{}).caption||'';
       preview=(a.dimension||'2D')+' interactive scene · '+st.length+' steps'+(cap?' · '+cap:''); }catch(e){ preview='Interactive scene'; }
   }
-  const when=(a.updated_at||'').replace('T',' ').slice(0,16);
+  const when=rel(a.updated_at);
   return "<div class='artcard"+(feat?' feat':'')+"' role='button' tabindex='0' aria-label='"+esc(a.title)+"' onclick='openArtifact("+a.id+")'>"+
     "<button class='apin"+(a.pinned?' on':'')+"' title='"+(a.pinned?'Unpin':'Pin')+"' onclick='event.stopPropagation();togglePin("+a.id+","+(a.pinned?0:1)+")'>"+(a.pinned?'★':'☆')+"</button>"+
     "<div class='atype "+a.kind+"'>"+glyph+" "+klabel+(a.pinned?' · pinned':'')+"</div>"+
@@ -4688,7 +4750,8 @@ function loadLibrary(){
     const dimPills=_libFilter!=='scene'?'':['','2D','3D'].map(d=>"<span class='lib-pill"+(d===_libDim?' on':'')+"' role='button' tabindex='0' aria-current='"+(d===_libDim?'true':'false')+"' onclick=\"setLibDim('"+d+"')\">"+(d||'Any')+"</span>").join('');
     const sortPills=[['newest','Newest'],['oldest','Oldest'],['title','A-Z']].map(x=>"<span class='lib-pill"+(x[0]===_libSort?' on':'')+"' role='button' tabindex='0' aria-current='"+(x[0]===_libSort?'true':'false')+"' onclick=\"setLibSort('"+x[0]+"')\">"+x[1]+"</span>").join('');
     let body;
-    if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>Your Library is empty — Ekalavya hasn't saved anything here yet. Ask for a lesson and it'll appear here."+
+    if(!list.length && (_libFilter||_libQuery)){ body="<div class='lib-grid'><div class='lib-empty'>Nothing in your Library matches. Try fewer words or another filter.</div></div>"; }
+    else if(!list.length){ body="<div class='lib-grid'><div class='lib-empty'>Your Library is empty — Ekalavya hasn't saved anything here yet. Ask for a lesson and it'll appear here."+
       "<div class='empty-cta-wrap'><button class='empty-cta' onclick=\"showView('practice')\">Ask Ekalavya for your first lesson</button></div></div></div>"; }
     else {
       // group by PILLAR or by CHAT (toggle). Unfiled → 'General'/'Unfiled', sorted last.
@@ -5061,13 +5124,14 @@ function renderArtifact(a){
     typesetMath(body);  // render LaTeX in a saved lesson
     hydrateScenes(body);
   }
-  body.appendChild(document.getElementById('selpop'));  // keep the popover inside the scroll box
+  body.appendChild(SELPOP);  // keep the popover inside the scroll box
 }
+const SELPOP=document.getElementById('selpop');   // held here: showing another page empties the box it sits in
 function openCanvas(id){ showPane('canvas'); loadCanvas(id); }
 // highlight-to-ask: selecting text in a renderable artifact raises the "Ask about this ✦"
 // popover; clicking it sends the selection to the guru as labelled context.
 function onCanvasSelect(){
-  const pop=document.getElementById('selpop'); const sel=window.getSelection();
+  const pop=SELPOP, sel=window.getSelection();
   const body=document.getElementById('canvasbody');
   const txt=(sel&&sel.toString()||'').trim();
   const inCanvas=sel && sel.anchorNode && body.contains(sel.anchorNode);
@@ -5082,7 +5146,7 @@ document.addEventListener('selectionchange',()=>{ if(document.querySelector('#pr
 function askSelection(){
   if(!_selText) return;
   const art=_artifacts.find(a=>a.id===_curArt);
-  document.getElementById('selpop').classList.remove('on');
+  SELPOP.classList.remove('on');
   // echo the asked-about selection in chat (template's .art-echo), then ask the guru
   clearWelcome();
   const echo=el('art-echo');
@@ -5416,18 +5480,14 @@ function showGrove(pillar){
 function practisePillar(pillar){
   showView('practice');
   newSession();
-  const ta=document.getElementById('chatin');
   const ask="Let's work on "+pillar+". Teach me first if it's new to me, then test me.";
-  if(ta){ ta.value=ask; ta.focus(); }
   if(typeof stream==='function') stream(ask);
 }
 // Dive from a grove's concept node straight into the Practice arena, seeded on it.
 function diveIntoConcept(concept,pillar){
   showView('practice');
   newSession();            // fresh chat for this topic, not the last-open one
-  const ta=document.getElementById('chatin');
   const ask="Let's work on “"+concept+"” from "+pillar+". Teach me first if it's new to me, then test me.";
-  if(ta){ ta.value=ask; ta.focus(); }
   if(typeof stream==='function' && !window.__diving){ window.__diving=true;
     try{ stream(ask); } finally { setTimeout(()=>{window.__diving=false;},50); } }
 }
@@ -5468,6 +5528,8 @@ if(window.require){
         if(ex && ex.active){ ex.pastes[ex.active]=Math.max(n, ex.pastes[ex.active]||0); }
         else if(n>biggestPaste) biggestPaste=n; }catch(_){}
     });
+    restoreScratch();
+    editor.onDidChangeModelContent(()=>{ if(!ex){ clearTimeout(_scratchTimer); _scratchTimer=setTimeout(saveScratch,300); } });
     editor.onDidChangeModelContent(()=>{  // pasted block deleted → forget it (avoids false positives)
       const len=editor.getValue().length;
       if(ex && ex.active){ if(len < (ex.pastes[ex.active]||0)) ex.pastes[ex.active]=0; }
@@ -5936,8 +5998,10 @@ function attachFeedback(ui){
   });
   ui.m.appendChild(row); scroll();
 }
+let _dropApproval=null;   // leaves an approval card unanswered, so its chat asks again when reopened
 function askApproval(ui, req){
   return new Promise(resolve=>{
+    _dropApproval=()=>{ _dropApproval=null; resolve(); };
     if(!ui.buf) ui.reply.innerHTML='';   // waiting on the learner, not thinking
     ui.trace.style.display='block';
     traceLine(ui.tb,'call','⏸ awaiting approval — '+req.command);
@@ -5952,7 +6016,7 @@ function askApproval(ui, req){
     card.querySelector('.awhy').textContent=req.explanation||'';
     ui.m.insertBefore(card, ui.reply); scroll();
     const finish=async(decision)=>{
-      card.remove();
+      _dropApproval=null; card.remove();
       traceLine(ui.tb,'res',(decision==='reject'?'✗ rejected: ':decision==='approve_all'?'✓ approved (and the rest of this chat): ':'✓ approved: ')+req.command);
       try{
         const res=await fetch('/api/resume',{method:'POST',headers:{'Content-Type':'application/json'},
@@ -6008,8 +6072,13 @@ function addErrorCard(desc, onRetry){
   d.querySelector('button').onclick=()=>{ d.remove(); onRetry(); };
   document.getElementById('log').appendChild(d); scroll(); return d;
 }
+function leaveReply(){
+  if(!_leaving) _leaving=new Promise(done=>{ const t=setInterval(()=>{ if(!streaming){ clearInterval(t); _leaving=null; done(); } },30); });
+  if(_dropApproval) _dropApproval(); cancelStream(); return _leaving;
+}
 async function stream(text, code){
-  if(streaming) return; streaming=true; setBusy(true);
+  if(streaming){ if(!_leaving) return; const to=thread; await _leaving; if(streaming || thread!==to) return; }
+  streaming=true; setBusy(true);
   clearWelcome();   // the reply bubble (with "thinking…") shows at once, even for an opener the guru sends
   const ui=addAiMsg();
   if(turns.length && !turns[turns.length-1].ai) turns[turns.length-1].ai=ui.m;  // pair with its user turn
@@ -6025,7 +6094,7 @@ async function stream(text, code){
   if(aborted){                                               // learner pressed Esc — stop cleanly
     if(ui.buf.trim() || ui.steps>0){ ui.m.style.display=''; finalizeMsg(ui);
       const n=el('cancelnote'); n.textContent='◦ stopped'; ui.reply.appendChild(n); }
-    else { ui.m.remove(); }
+    else { ui.m.remove(); if(!document.querySelector('#log .msg')) showWelcome(); }
     if(queued && queued.you){ queued.you.remove(); }         // drop the message typed mid-stream, unsent
     queued=null; queuedSubmit=false; renderTurnCtl(); refreshHud(); return;
   }
@@ -6083,7 +6152,7 @@ function startEdit(idx){
   you.classList.add('editing');
   const body=you.querySelector('.body'); const orig=body.innerHTML;
   body.innerHTML='';
-  const ta=el('editarea'); ta.value=turn.text;
+  const ta=document.createElement('textarea'); ta.className='editarea'; ta.setAttribute('aria-label','Edit your message'); ta.value=turn.text;
   const bar=el('editbtns');
   const save=document.createElement('button'); save.className='save'; save.textContent='Re-run';
   const cancel=document.createElement('button'); cancel.textContent='Cancel';
@@ -6156,6 +6225,7 @@ function renderRunPane(r){
   let html='<div class="rohead">'+head+' · '+(r.seconds||'0')+'s</div>';
   if(r.stdout) html+='<pre class="rostd">'+esc(r.stdout)+'</pre>';
   if(r.stderr) html+='<pre class="roerr">'+esc(r.stderr)+'</pre>';
+  if(/EOFError/.test(r.stderr||'')) html+='<div class="roempty">Your code asked for input(), and there is no one to type here. Put the value in the code instead, for example: name = "Asha"</div>';
   if(!r.stdout && !r.stderr) html+='<div class="roempty">(no output)</div>';
   const box=document.getElementById('edrun'); box.innerHTML=html; box.hidden=false;
   document.getElementById('edtests').classList.remove('hidden');
@@ -6723,6 +6793,7 @@ function exRenderResult(r, target, command){
     exSay('In the lab, the test `'+t.id+'` fails and I am not sure why:\n\n> '+(t.message||t.outcome).split('\n').slice(0,3).join('\n> ')+'\n\nHelp me work it out without giving me the fix.'); });
   box.querySelectorAll('.ex-loc').forEach(b=>b.onclick=()=>exOpenFile(b.dataset.path, +b.dataset.line).catch(e=>exNote(e.message)));
 }
+window.addEventListener('pagehide',saveScratch);
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && ex) ex.tabs.forEach(t=>exSave(t)); });
 (function(){const ta=document.getElementById('chatin');
   ta.addEventListener('input',()=>{ta.style.height='auto';ta.style.height=Math.min(ta.scrollHeight,150)+'px';
@@ -6741,6 +6812,11 @@ document.addEventListener('keydown',function(e){
   // never also aborts an in-flight reply. Only when it's closed do the other handlers run.
   if(chooser && chooser.classList.contains('on')){ e.preventDefault(); e.stopPropagation(); closeChooser(); return; }
   const modes=document.getElementById('modes'), drawer=document.getElementById('drawer');
+  const guide=document.getElementById('guideov'), wrap=document.getElementById('wrapcard');
+  if(guide && guide.classList.contains('on')){ e.preventDefault(); closeGuide(); return; }
+  if(wrap.classList.contains('on')){ e.preventDefault(); dismissWrap(); return; }
+  if(document.getElementById('death').classList.contains('on')){ e.preventDefault(); dismissDeath(); return; }
+  if(document.body.dataset.view==='tree' && !document.getElementById('atlasPanel').hidden){ e.preventDefault(); closeAtlasPanel(); return; }
   if(modes && modes.classList.contains('on')){ e.preventDefault(); closeModes(); return; }
   if(drawer && drawer.classList.contains('open')){ e.preventDefault(); closeDrawer(); return; }
   if(streaming && !document.querySelector('.msg.editing')){ e.preventDefault(); cancelStream(); }
@@ -6755,12 +6831,12 @@ function submitCode(){
   if(guarded && deathOnCheat && looksPasted(code, biggestPaste)){  // penalty on + a big paste dominates → flag, keep the code
     flagCheat('A full solution was pasted into the editor'); return;
   }
-  if(guarded){
+  if(guarded && code.length>=80){   // a real answer, not a one-liner
     fetch('/api/reclaim',{method:'POST'}).then(r=>r.json()).then(d=>{  // typed it yourself → reclaim
       if(d.reclaimed>0) showReclaim(d.reclaimed); setHud(d.stats); }).catch(()=>{});
   }
   biggestPaste = 0;
-  const msg="Here is my code:\n```python\n"+code+"\n```";
+  const msg="Here is my code from the editor:\n```python\n"+code+"\n```";
   const body=addMsg('you','<pre><code class="language-python">'+code.replace(/</g,'&lt;')+'</code></pre>');
   body.querySelectorAll('pre code').forEach(c=>{try{hljs.highlightElement(c);}catch(e){}});  // only the new bubble
   turns.push({text:msg, you:body.closest('.msg'), ai:null, code:true}); renderTurnCtl();  // code submit: no inline edit
@@ -6830,7 +6906,8 @@ document.getElementById('assin').addEventListener('keydown',e=>{if(e.key==='Ente
 function newSession(){
   mode=document.getElementById('mode').value; thread=crypto.randomUUID(); biggestPaste=0; biggestChatPaste=0; lastSentCode='';
   turns=[]; renderTurnCtl();
-  if(editor) (ex ? scratchModel : editor).setValue(STUB);   // an open lab file is never wiped
+  if(streaming) leaveReply();                      // the reply under way belongs to the chat being left
+  if(editor) putScratchAside();                    // an open lab file is never touched
   const et=document.getElementById('edtests'); if(et) et.classList.add('hidden');   // drop stale run output
   const er=document.getElementById('edrun'); if(er){ er.hidden=true; er.innerHTML=''; }
   document.getElementById('log').innerHTML=''; document.getElementById('asslog').innerHTML=''; showWelcome();
@@ -6878,7 +6955,7 @@ const MODES=[
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
  {v:'campaign',   g:_EKGLYPH.campaign,   t:'Interview campaign',   d:'Prep a real role end to end, round by round.',      c:'gold'},
 ];
-function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); const t=mode==='onboard' ? 'Onboarding' : (m && m.t);
+function syncModeLabel(){ const m=MODES.find(x=>x.v===mode); const t=mode==='onboard' ? 'Onboarding' : mode==='assess' ? 'Ability test' : (m && m.t);
   if(t){ document.getElementById('modelabel').textContent=t;
   document.querySelectorAll('.hdr-modelabel').forEach(x=>x.textContent=t); } }  // .hdr-modelabel: the phone ⋯ menu copy  // .hdr-modelabel: the phone ⋯ menu copy
 function openModes(){
@@ -6998,7 +7075,6 @@ function pickWeakest(){ if(streaming) return; document.getElementById('mode').va
 // learner names. Nothing is set aside up front, so leaving half-way loses nothing.
 const UPDATE_KICKOFF="I'd like to update my onboarding: some things have changed.";
 function updateOnboarding(){
-  if(streaming) return;
   document.getElementById('mode').value='onboard'; newSession(); showView('practice'); stream(UPDATE_KICKOFF);
 }
 const PICK_KICKOFF="Pick my weakest spot right now and work on it with me — teach it first if it's new to me.";
@@ -7011,7 +7087,7 @@ function loadReviews(){
     .catch(()=>window._reviews);
 }
 function startReviews(){
-  const r=window._reviews||{}; if(streaming || !r.count) return;
+  const r=window._reviews||{}; if(!r.count) return;
   pickChooserMode('practice', r.kickoff);
 }
 // Pick a GROVE (pillar) instead of a mode → drill into that grove on the Forest Map (existing flow).
@@ -7091,7 +7167,14 @@ function reviewPastCampaign(file, role, company){
 }
 
 // --- chats drawer (persistent history) ---
-function rel(s){ return (s||'').replace('T',' ').slice(0,16); }
+// a stored time (UTC) in the learner's own time: "today 14:05", "yesterday 09:10", "12 Dec 18:30"
+function rel(s){
+  s=(s||'').replace(' ','T').slice(0,19); if(!s) return '';
+  const t=new Date(s.length>10 ? s+'Z' : s+'T00:00:00'); if(isNaN(t)) return s;
+  const days=Math.round((new Date(new Date().toDateString())-new Date(t.toDateString()))/864e5), now=new Date();
+  const day=days===0?'today':days===1?'yesterday':t.toLocaleDateString(undefined,{day:'numeric',month:'short',year:t.getFullYear()===now.getFullYear()?undefined:'numeric'});
+  return s.length>10 ? day+' '+t.toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit',hour12:false}) : day;
+}
 async function loadChats(){
   const box=document.getElementById('chatlist');
   try{
@@ -7118,7 +7201,7 @@ async function loadChats(){
 function openDrawer(){ loadChats(); document.getElementById('drawer').classList.add('open'); document.getElementById('drawerscrim').classList.add('open'); }
 function closeDrawer(){ document.getElementById('drawer').classList.remove('open'); document.getElementById('drawerscrim').classList.remove('open'); }
 async function openChat(id){
-  if(streaming) return;
+  if(streaming) await leaveReply();
   if(document.body.dataset.view!=='practice') railGo('practice');  // opened from the rail on another page
   try{
     const c=await (await fetch('/api/chats/'+id)).json();
@@ -7159,6 +7242,7 @@ function deleteChat(id, title){
 
 // render the provider chip as a compact label (verbose "rotates across N" → tooltip only)
 function setWho(c){
+  if(_me===null){ _me=c.email||'local'; restoreScratch(); }
   const rn=document.getElementById('railname');
   if(rn){ const local=(c.email||'').split('@')[0]; rn.textContent=local||'You'; rn.title=c.email||''; }
   const ae=document.getElementById('am_email'); if(ae) ae.textContent=c.email||'(local session)';
@@ -7262,7 +7346,7 @@ function showWrap(d){
   fill('wrapback', d.comes_back||[], x=>"<span>"+esc(x.concept)+"</span><span class='d'>"+esc(_wrapDate(x.due))+"</span>");
   const n=(d.cleared||[]).length;
   document.getElementById('wraptitle').textContent = n ? (n===1?'One idea cleared':n+' ideas cleared') : 'Session complete';
-  document.getElementById('wrapstats').textContent = [d.minutes?d.minutes+' minutes':'', d.xp?'+'+d.xp+' XP':''].filter(Boolean).join(' · ');
+  document.getElementById('wrapstats').textContent = [d.minutes?d.minutes+(d.minutes===1?' minute':' minutes'):'', d.xp?'+'+d.xp+' XP':''].filter(Boolean).join(' · ');
   document.getElementById('wraptx').textContent = d.transcript ? 'The chat is saved for next time.' : '';
   const nx=document.getElementById('wrapnext'); nx.classList.add('pending'); nx.textContent='Writing the note for next time…';
   card.classList.add('on'); card.querySelector('.wrapbox').scrollTop=0; card.querySelector('button').focus({preventScroll:true});
@@ -7306,7 +7390,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   if(document.getElementById('arenawelcome')) showWelcome();  // redraw the welcome for this learner's state
   // #78 — default home: a NEW user starts in the onboarding CHAT; an already-onboarded
   // returning user opens on the reworked Forest Map (unless the URL deep-links elsewhere).
-  const _deep={'/feed':'feed','/path':'path','/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
+  const _deep={'/feed':'feed','/path':'path','/priorities':'priorities','/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/leaderboard':(_deployed?'leaderboard':'prog'),'/admin':'admin'}[location.pathname];
   const _landing = _deep || ((!c.first_run && location.pathname==='/') ? 'tree' : 'practice');
   window._kickoffCfg = c.kickoff;   // the opener the welcome button sends
   if(_landing!=='practice') showView(_landing);
@@ -7844,7 +7928,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
       </g>
     </svg>
     <div class="hero-copy">
-      <div class="hero-tag">The Merge — Cinematic Forest</div>
+      <div class="hero-tag">An AI tutor for the self-taught</div>
       <h1 class="eka">EKALAVYA</h1>
       <div class="eka-deva">एकलव्य · स्वाध्याय</div>
       <p class="hero-sub">The <b>hall was closed</b> to him — so he walked into the forest, raised a statue of the guru who refused him, and taught himself to outshoot the princes. An AI coding tutor for <b>the self-taught, the boundary-crossers, the ones told they couldn't be taught.</b></p>
@@ -7856,7 +7940,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
       </div>
     </div>
     <!-- ↓ scrolls the auth card UP over the same scene (no page/scene reload) -->
-    <a class="scrollcue" href="#auth" style="text-decoration:none">↓ enter the forest</a>
+    <a class="scrollcue" href="#auth" style="text-decoration:none">↓ log in or sign up</a>
   </header>
   <section class="auth-sec" id="auth">
     <div class="glass auth-form">
@@ -7876,7 +7960,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
           <input id="password" class="inp" name="password" type="password" autocomplete="current-password" required></div>
         <div class="field" id="confirm-field" style="display:none"><label class="field-lbl" for="confirm">Confirm password</label>
           <input id="confirm" class="inp" name="confirm" type="password" autocomplete="new-password"></div>
-        <div class="signup-note" id="pw-hint" style="display:none;font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-dim);margin:-2px 0 14px">At least 10 characters. Your password is hashed with argon2 — never stored in the clear.</div>
+        <div class="signup-note" id="pw-hint" style="display:none;font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-dim);margin:-2px 0 14px">At least 10 characters. We never store your password itself, only a scrambled form of it.</div>
         <button type="submit" class="btn btn-gold" id="auth-submit" style="width:100%;justify-content:center;margin-top:8px">Sign in — draw the string</button>
       </form>
     </div>
@@ -7905,7 +7989,10 @@ function authMode(m){
   document.getElementById('client-err').style.display='none';
 }
 // client-side guard on signup: length + match, so obvious mistakes never round-trip.
+try{ if(hasError()) document.getElementById('email').value=sessionStorage.getItem('ek_login_email')||''; }catch(_){}
+function hasError(){ return [...document.querySelectorAll('.err')].some(x=>x.id!=='client-err' && x.textContent.trim()); }
 document.getElementById('authform').addEventListener('submit',function(e){
+  try{ sessionStorage.setItem('ek_login_email', document.getElementById('email').value); }catch(_){}
   if((this.getAttribute('action')||'').indexOf('/signup')>=0){
     const p=document.getElementById('password').value, c=document.getElementById('confirm').value;
     const msg = p.length<10 ? 'Password must be at least 10 characters.' : (p!==c ? 'Passwords do not match.' : '');
@@ -7994,7 +8081,7 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
     <div class="hero-scrim"></div>
 
     <div class="hero-copy">
-      <div class="hero-tag">The Merge — Cinematic Forest</div>
+      <div class="hero-tag">An AI tutor for the self-taught</div>
       <h1 class="eka">EKALAVYA</h1>
       <div class="eka-deva">एकलव्य · स्वाध्याय</div>
       <p class="hero-sub">The <b>hall was closed</b> to him — so he walked into the forest, raised a statue of the guru who refused him, and taught himself to outshoot the princes. An AI coding tutor for <b>the self-taught, the boundary-crossers, the ones told they couldn't be taught.</b></p>
