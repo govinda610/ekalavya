@@ -115,7 +115,7 @@ def test_chat_rename_and_delete_are_visible_and_tappable(browser, server, viewpo
             const r=b.getBoundingClientRect(); return [parseFloat(getComputedStyle(b).opacity), r.width, r.height]; })""")
         assert len(sizes) == 2 * len(CHATS)
         for opacity, w, h in sizes:
-            assert opacity > 0.5 and w >= 44 and h >= 44
+            assert opacity > 0.5 and round(w, 2) >= 44 and round(h, 2) >= 44   # the browser reports 43.99999 at times
     finally:
         ctx.close()
 
