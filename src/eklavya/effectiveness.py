@@ -665,7 +665,7 @@ _EFCSS = """
 .efpn{font-family:var(--f-title);font-size:14px;color:var(--parch);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .efpr{font-family:var(--f-mono);font-size:14px;font-variant-numeric:tabular-nums;flex:none}
 .efpill.strong .efpr{color:var(--gold-bright)}.efpill.weak .efpr{color:var(--vermilion-glow)}
-.drow{display:grid;grid-template-columns:repeat(5,1fr);gap:10px}
+.drow{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:10px}
 .dcell{background:var(--panel-inner);box-shadow:var(--panel-inner-lift);border:1px solid var(--line-soft);border-radius:12px;padding:12px 10px;
   display:flex;flex-direction:column;gap:2px;min-width:0}
 .dico{color:var(--gold-bright)}.dico .ic{color:var(--gold-bright)}

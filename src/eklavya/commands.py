@@ -99,14 +99,14 @@ def handle_slash(text: str) -> str | None:
                    if on else "Nothing is checked or penalised.")
                 + ("" if arg in ("on", "off") else " Use `/penalty on` or `/penalty off`."))
     if name == "reviews":
-        from .scheduling import review_kickoff, review_queue, session_minutes
+        from .scheduling import SESSION_SIZE, review_kickoff, review_queue, session_minutes
 
         queue = review_queue()
         if not queue:
             return "Nothing is due for review right now."
         if len(text.split()) > 1 and text.split()[1].lower() == "start":
             return SEND + review_kickoff(queue)
-        lines = [f"{len(queue)} review(s) due, most overdue first (a session takes the first ten, about {session_minutes(len(queue))} min):"]
+        lines = [f"{len(queue)} review{'' if len(queue) == 1 else 's'} due, most overdue first (a session takes the first {SESSION_SIZE}, about {session_minutes(len(queue))} min):"]
         for q in queue[:12]:
             where = f" ({q['pillar']})" if q["pillar"] else ""
             late = f", {q['days_overdue']}d overdue" if q["days_overdue"] else ""

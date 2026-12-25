@@ -43,7 +43,7 @@ def _seed():
 
 # -- landmarks that prove each former view's content is present in the one page --
 DASHBOARD_LANDMARKS = ["illusion of knowing", "Skill map", "Your skills",
-                       "On your own", "Achievements", "Chronicle", "TODAY'S QUEST", "Active quests"]
+                       "On your own", "Achievements", "Chronicle", "TODAY'S QUEST", "Your goals"]
 JOURNEY_LANDMARKS = ["Milestones", "Activity", "XP over time", "last 12 weeks"]
 EFFECTIVENESS_LANDMARKS = ["Ability score", "Own vs with AI help", "Skill rating over time",
                            "Retention", "Knowing what you know", "Effort so far", "Real-world outcomes",

@@ -19,7 +19,7 @@ SERIF = "font-family:Spectral,Georgia,'Times New Roman',serif"
 
 
 def base_url() -> str:
-    return (config.PUBLIC_URL or "http://localhost:4700").rstrip("/")
+    return (config.PUBLIC_URL or "http://localhost:4646").rstrip("/")
 
 
 def _link(url: str | None, inner: str, style: str = "") -> str:

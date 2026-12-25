@@ -52,4 +52,4 @@ def test_signup_rejects_short_password_and_duplicate_email(client):
 
 def test_login_page_still_works(client):
     r = client.get("/login")
-    assert r.status_code == 200 and "Welcome back" in r.text
+    assert r.status_code == 200 and "Log in" in r.text

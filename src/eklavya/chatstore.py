@@ -286,7 +286,10 @@ def auto_title(thread_id: str, limit: int = 48, skip: set | None = None) -> str 
         raw = _strip_ctx(_text(m)).strip()   # title from the real message, not the ctx briefing
         if not raw or raw in skip:
             continue
-        first = " ".join(raw.splitlines()[0].split())
+        # their words, not the code that came with them
+        lines = _re.sub(r"```.*?```", "", raw, flags=_re.S).splitlines()
+        first = next((" ".join(x.split()) for x in lines if _re.search(r"[^\W\d_]{2}", x)
+                      and not x.startswith(("#", "Here is my code"))), "")
         if first:
             return first[:limit] + ("…" if len(first) > limit else "")
     return None

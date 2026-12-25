@@ -1009,7 +1009,7 @@ def carryover_note() -> str:
     note = " ".join(((row["carryover_note"] if row else "") or "").split())
     if not note:
         return ""
-    return "[carryover — " + note + "]"
+    return "[carryover — (\"you\" here is the learner) " + note + "]"
 
 
 def open_misconceptions_block() -> str:

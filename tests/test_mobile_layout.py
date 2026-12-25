@@ -197,3 +197,29 @@ def test_scratch_code_survives_a_reload_and_a_new_session(browser, server):
     page.click("#edaside button")
     assert page.evaluate("editor.getValue()") == "x = 41 + 1"
     ctx.close()
+
+
+def test_every_page_has_an_address_that_reload_and_back_keep(browser, server):
+    ctx, page = open_app(browser, server, {"width": 1440, "height": 900})
+    page.evaluate("closeChooser(); railGo('feed')")
+    page.evaluate("railGo('settings')")
+    assert page.url.endswith("/settings")
+    page.reload()
+    page.wait_for_function("document.body.dataset.view === 'settings'")
+    assert not page.evaluate("document.getElementById('chooser-ov').classList.contains('on')")
+    page.go_back()
+    page.wait_for_function("document.body.dataset.view === 'feed'")
+    ctx.close()
+
+
+def test_a_lab_shows_its_brief_formatted_and_only_once(browser, server):
+    ctx, page = open_app(browser, server, {"width": 1440, "height": 900})
+    page.wait_for_function("!!editor")
+    page.evaluate("closeChooser(); openLabsFromChooser()")
+    page.click(".exl-card [data-act=open]")
+    page.wait_for_selector("#exbrief h1")
+    assert not page.locator("#editor").is_visible()
+    page.evaluate("exOpenFile(ex.files.find(f=>f.path.endsWith('.py')).path)")
+    page.wait_for_function("document.getElementById('exbrief').hidden")
+    assert page.locator("#editor").is_visible()
+    ctx.close()

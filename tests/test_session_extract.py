@@ -189,9 +189,9 @@ def test_carryover_folds_into_context_and_is_stripped_for_display():
     finally:
         connect_.close()
 
-    assert report.carryover_note() == "[carryover — Pick up with list comprehensions.]"
+    assert report.carryover_note() == "[carryover — (\"you\" here is the learner) Pick up with list comprehensions.]"
     folded = report.with_session_context("my question")
-    assert "[carryover — Pick up with list comprehensions.]" in folded
+    assert "[carryover — (\"you\" here is the learner) Pick up with list comprehensions.]" in folded
     # the learner-facing transcript stripper removes it along with the other private blocks
     assert _strip_ctx(folded).strip() == "my question"
 

@@ -478,6 +478,13 @@ def start_lab(slug: str, timed: bool = False) -> dict:
     return for_learner(slug)
 
 
+def stop_round(slug: str) -> dict:
+    """Give up a timed round: the clock goes, nothing is graded, the files stay as they are."""
+    if round_running(slug):
+        _set_state(slug, round=None)
+    return for_learner(slug)
+
+
 def for_learner(slug: str) -> dict:
     """The manifest as the browser gets it: no hint texts, no rubric; plus the round's clock."""
     m, s = manifest(slug), state(slug)

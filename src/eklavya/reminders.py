@@ -191,7 +191,7 @@ def _designed(uid: str, subject: str, queue: list[dict], quiet_days: int | None,
     picture, title, body = parts[0]
     body += "".join(emails.heading(t) + html for _, t, html in parts[1:])
     link = 'style="color:#f7d98a"'
-    footer = (f'You get this because you turned on reminder emails. <a {link} href="{root}/">Change how often</a> in Settings, '
+    footer = (f'You get this because you turned on reminder emails. <a {link} href="{root}/settings">Change how often</a> in Settings, '
               f'or <a {link} href="{root}/unsubscribe/reviews?t={unsubscribe_token(uid)}">stop these emails</a>.')
     return emails.page(picture, title, subject, body, footer)
 

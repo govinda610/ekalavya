@@ -579,3 +579,11 @@ def test_endpoints_files_and_hints(web):
     assert web.get("/api/ex/tree", params={"slug": LAB}).status_code == 404
     for path in ("start", "submit", "reset", "delete", "hint", "run", "file/delete", "file/rename"):
         assert web.post("/api/ex/" + path, json={"slug": "../../x"}).status_code == 400, path
+
+
+def test_a_round_can_be_stopped_without_being_graded(home):
+    from eklavya import exercises
+    slug = next(x["slug"] for x in exercises.list_labs() if x["time_limit_min"])
+    assert exercises.start_lab(slug, timed=True)["round"]
+    assert exercises.stop_round(slug)["round"] is None
+    assert exercises.state(slug).get("last_result") is None

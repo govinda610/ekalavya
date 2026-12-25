@@ -356,7 +356,7 @@ def review(
 def reminders(
     dry_run: bool = typer.Option(False, "--dry-run", help="show what would be sent; send nothing"),
 ) -> None:
-    """Email every learner who opted in and has reviews due (run once a day by a timer)."""
+    """Email every learner who opted in and has reviews due (run every hour by a timer; each learner chooses the hour)."""
     from .reminders import send_due_reminders
 
     for who, outcome in send_due_reminders(dry_run=dry_run):
@@ -406,7 +406,7 @@ def path_classify_cmd(
     max_calls: int = typer.Option(None, "--max-calls", help="stop after this many model calls"),
     dry_run: bool = typer.Option(False, "--dry-run", help="only say how many items and calls it would take"),
 ) -> None:
-    """Sort new Path items into your skill map (each item is read once, 25 per model call)."""
+    """Sort new Path items into your skill map (each item is read once, 20 per model call)."""
     from . import path_classify
 
     n, calls = path_classify.pending_count(), path_classify.calls_needed()
