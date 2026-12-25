@@ -27,7 +27,7 @@ Deployed: 2026-08-16.
 | **Provider** | primary **Qwen**, sticky failover → GLM → MiniMax → Kimi → Claude (all keys set; Claude bills per use, so it is last) |
 | **Admin** | `govindmittal610@gmail.com` (only this account sees the Admin page) |
 | **Signups** | approval-gated (new users land pending; admin approves) |
-| **Email** | Gmail SMTP (signup → admin, approval → user); no-ops if unset |
+| **Email** | Gmail SMTP (signup → admin, approval → user, forgotten password → a one-hour link; that one also needs `EKLAVYA_PUBLIC_URL`); no-ops if unset |
 
 Co-tenant services on the same box (do **not** disturb): `nginx`, `wedding_backend.service`,
 `docker` (+ a librespeed container), the `govindkiginni.duckdns.org` site.

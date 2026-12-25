@@ -1581,15 +1581,16 @@ def _mount_auth(app) -> None:
 
     _secret()
 
-    def _auth_page(start: str, error: str, notice: str = "") -> str:
-        # one themed template serves both tabs; `start` picks which is active on load.
-        # `start_is_signup` lets the client reveal the auth card + jump to it straightaway when
-        # the visitor arrives on /signup (or bounces back with an error), skipping the hero scroll.
+    def _auth_page(start: str, error: str, notice: str = "", token: str = "") -> str:
+        # one themed template serves both tabs and the two password-reset steps; `start` picks which is active on load.
+        # `open_on_form` lets the client reveal the auth card + jump to it straightaway when
+        # the visitor arrives anywhere but /login (or bounces back with an error), skipping the hero scroll.
         # error/notice come from the query string (pre-auth) — HTML-escape before injecting.
         esc_error = html.escape(error)
         esc_notice = html.escape(notice)
         return (_LOGIN.replace("{{start}}", start)
-                .replace("{{start_is_signup}}", "true" if start == "signup" else "false")
+                .replace("{{open_on_form}}", "false" if start == "login" else "true")
+                .replace("{{token}}", html.escape(token))
                 .replace("{{error}}", esc_error and f'<div class="err">{esc_error}</div>' or "")
                 .replace("{{notice}}", esc_notice and f'<div class="notice">{esc_notice}</div>' or ""))
 
@@ -1679,6 +1680,61 @@ def _mount_auth(app) -> None:
                                          "you'll get an email once it's approved."),
                 status_code=303)
         return _begin_session(uid)
+
+    @app.get("/forgot", response_class=HTMLResponse)
+    def forgot_form(error: str = "", notice: str = "") -> str:
+        return _auth_page("forgot", error, notice)
+
+    @app.post("/forgot")
+    async def forgot_submit(request: Request):
+        from urllib.parse import quote
+
+        from starlette.background import BackgroundTask
+
+        from . import emails, mailer, ratelimit
+
+        if not (mailer.email_enabled() and config.PUBLIC_URL):   # the link never uses the Host header: a visitor can set that
+            return RedirectResponse("/forgot?error=" + quote("This server can't send email yet. Ask the person who runs it."),
+                                    status_code=303)
+        if not ratelimit.allow("forgot:" + client_ip(request), rate=5, per=3600, burst=5):
+            return RedirectResponse("/forgot?error=" + quote("Too many attempts. Please try again in an hour."), status_code=303)
+        email = ((await request.form()).get("email") or "").strip().lower()
+        user, send = auth.get_user_by_email(email), None
+        if user and user["status"] == "active" and ratelimit.allow("forgot-to:" + user["id"], rate=3, per=3600, burst=3):
+            link = f"{config.PUBLIC_URL.rstrip('/')}/reset?token={auth.reset_token(user['id'])}"
+            text = ("Use this link to choose a new password. It works once, for one hour. "
+                    "If you did not ask for it, ignore this email: your password stays as it is.")
+            send = BackgroundTask(mailer.send_email, user["email"], "Choose a new Ekalavya password", f"{text}\n\n{link}",
+                                  emails.notice("welcome", "Choose a new password", text, "Choose a new password", link))
+        # The same answer, equally fast, whether or not the account exists: the email goes out afterwards.
+        return RedirectResponse("/forgot?notice=" + quote("If that email has an account, a link is on its way. It works for one hour. Check your spam folder too."),
+                                status_code=303, background=send)
+
+    @app.get("/reset", response_class=HTMLResponse)
+    def reset_form(token: str = "", error: str = ""):
+        from urllib.parse import quote
+
+        if auth.uid_from_reset_token(token) is None:
+            return RedirectResponse("/forgot?error=" + quote("That link has expired or was already used. Ask for a new one."), status_code=303)
+        return _auth_page("reset", error, token=token)
+
+    @app.post("/reset")
+    async def reset_submit(request: Request):
+        from urllib.parse import quote
+
+        form = await request.form()
+        token, password = form.get("token") or "", form.get("password") or ""
+        uid = auth.uid_from_reset_token(token)
+        if uid is None:
+            return reset_form(token)
+        try:
+            auth.set_password(uid, password)
+        except ValueError as exc:
+            return RedirectResponse(f"/reset?token={quote(token)}&error={quote(str(exc))}", status_code=303)
+        auth.reset_failures(auth.get_user(uid)["email"], client_ip(request))
+        resp = RedirectResponse("/login?notice=" + quote("Your password is changed. Log in with the new one."), status_code=303)
+        clear_session(resp)
+        return resp
 
     @app.post("/logout")
     def logout():
@@ -8020,7 +8076,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
   </header>
   <section class="auth-sec" id="auth">
     <div class="glass auth-form">
-      <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+      <div class="auth-tabs" id="auth-tabs" role="tablist" aria-label="Authentication mode">
         <span class="on" id="tab-login" role="tab" tabindex="0" aria-selected="true" onclick="authMode('login')">Log in</span>
         <span id="tab-signup" role="tab" tabindex="0" aria-selected="false" onclick="authMode('signup')">Sign up</span>
       </div>
@@ -8030,14 +8086,16 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
       {{error}}
       <div class="err" id="client-err" style="display:none"></div>
       <form method="post" action="/login" id="authform">
-        <div class="field"><label class="field-lbl" for="email">Email</label>
+        <input type="hidden" name="token" value="{{token}}">
+        <div class="field" id="email-field"><label class="field-lbl" for="email">Email</label>
           <input id="email" class="inp" name="email" type="email" autocomplete="username" required></div>
-        <div class="field"><label class="field-lbl" for="password">Password</label>
+        <div class="field" id="password-field"><label class="field-lbl" for="password" id="password-lbl">Password</label>
           <input id="password" class="inp" name="password" type="password" autocomplete="current-password" required></div>
         <div class="field" id="confirm-field" style="display:none"><label class="field-lbl" for="confirm">Confirm password</label>
           <input id="confirm" class="inp" name="confirm" type="password" autocomplete="new-password"></div>
         <div class="signup-note" id="pw-hint" style="display:none;font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-dim);margin:-2px 0 14px">At least 10 characters. We never store your password itself, only a scrambled form of it.</div>
         <button type="submit" class="btn btn-gold" id="auth-submit" style="width:100%;justify-content:center;margin-top:8px">Sign in — draw the string</button>
+        <p style="margin:18px 0 0;text-align:center;font-family:var(--f-body);font-size:15px"><a id="auth-other" href="/forgot" style="color:var(--gold-bright);text-underline-offset:4px;display:inline-block;padding:8px">Forgot your password?</a></p>
       </form>
     </div>
   </section>
@@ -8045,31 +8103,40 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
 <script>
 // Visual Log-in ↔ Sign-up toggle. Auth is email/password only (no OAuth). Both tabs post a
 // REAL form — login → /login, signup → /signup (which creates the account) — sharing one
-// themed form; the signup tab reveals a confirm field + a password hint.
+// themed form; the signup tab reveals a confirm field + a password hint. /forgot (email only)
+// and /reset (new password twice) are the same form with other fields showing.
 function authMode(m){
-  const login=m==='login';
+  const login=m==='login', forgot=m==='forgot', reset=m==='reset', newpw=m==='signup'||reset;
+  const show=(id,on)=>{ document.getElementById(id).style.display=on?'':'none'; };
+  show('auth-tabs',login||m==='signup'); show('email-field',!reset); show('password-field',!forgot);
+  document.getElementById('email').required=!reset; document.getElementById('password').required=!forgot;
+  document.getElementById('password-lbl').textContent=reset?'New password':'Password';
+  const other=document.getElementById('auth-other'); other.textContent=login?'Forgot your password?':'Back to log in';
+  other.href=login?'/forgot':'/login'; other.parentNode.style.display=m==='signup'?'none':'';
   document.getElementById('tab-login').classList.toggle('on',login);
   document.getElementById('tab-login').setAttribute('aria-selected',login);
   document.getElementById('tab-signup').classList.toggle('on',!login);
   document.getElementById('tab-signup').setAttribute('aria-selected',!login);
-  document.getElementById('auth-h').textContent = login ? 'Welcome' : 'Raise your own statue';
+  document.getElementById('auth-h').textContent = login ? 'Welcome' : forgot ? 'Forgot your password?' : reset ? 'Choose a new password' : 'Raise your own statue';
   document.getElementById('auth-sub').textContent = login
     ? 'The forest remembers where you left the string.'
+    : forgot ? 'Enter your email and we will send you a link to choose a new one.'
+    : reset ? 'You will be signed out everywhere else.'
     : 'The one refused a teacher taught himself. Begin the same way.';
-  document.getElementById('confirm-field').style.display = login ? 'none' : 'block';
-  document.getElementById('pw-hint').style.display = login ? 'none' : 'block';
-  document.getElementById('confirm').required = !login;
+  document.getElementById('confirm-field').style.display = newpw ? 'block' : 'none';
+  document.getElementById('pw-hint').style.display = newpw ? 'block' : 'none';
+  document.getElementById('confirm').required = newpw;
   document.getElementById('password').setAttribute('autocomplete', login ? 'current-password' : 'new-password');
-  document.getElementById('authform').setAttribute('action', login ? '/login' : '/signup');
-  document.getElementById('auth-submit').textContent = login ? 'Sign in — draw the string' : 'Raise your statue — begin';
+  document.getElementById('authform').setAttribute('action', '/'+m);
+  document.getElementById('auth-submit').textContent = login ? 'Sign in — draw the string' : forgot ? 'Send me a link' : reset ? 'Save the new password' : 'Raise your statue — begin';
   document.getElementById('client-err').style.display='none';
 }
-// client-side guard on signup: length + match, so obvious mistakes never round-trip.
+// client-side guard on a new password: length + match, so obvious mistakes never round-trip.
 try{ if(hasError()) document.getElementById('email').value=sessionStorage.getItem('ek_login_email')||''; }catch(_){}
 function hasError(){ return [...document.querySelectorAll('.err')].some(x=>x.id!=='client-err' && x.textContent.trim()); }
 document.getElementById('authform').addEventListener('submit',function(e){
   try{ sessionStorage.setItem('ek_login_email', document.getElementById('email').value); }catch(_){}
-  if((this.getAttribute('action')||'').indexOf('/signup')>=0){
+  if(document.getElementById('confirm').required){
     const p=document.getElementById('password').value, c=document.getElementById('confirm').value;
     const msg = p.length<10 ? 'Password must be at least 10 characters.' : (p!==c ? 'Passwords do not match.' : '');
     if(msg){ e.preventDefault(); const el=document.getElementById('client-err'); el.textContent=msg; el.style.display='block'; }
@@ -8085,11 +8152,11 @@ document.getElementById('authform').addEventListener('submit',function(e){
   // a SERVER-rendered error/notice means the visitor already submitted — jump to the card.
   // (Ignore the always-present, hidden #client-err validation placeholder.)
   const hasMsg=[...card.querySelectorAll('.err, .notice')].some(el=>el.id!=='client-err' && el.textContent.trim());
-  const openOnAuth = location.hash==='#auth' || {{start_is_signup}} || hasMsg;
+  const openOnAuth = location.hash==='#auth' || {{open_on_form}} || hasMsg;
   if(openOnAuth){
     card.classList.add('in');
     auth.scrollIntoView({block:'center'});   // over the SAME fixed scene — no reload
-    document.getElementById('email').focus({preventScroll:true});
+    document.getElementById('{{start}}'==='reset' ? 'password' : 'email').focus({preventScroll:true});
   } else if('IntersectionObserver' in window){
     const io=new IntersectionObserver(function(es){
       es.forEach(function(en){ if(en.isIntersecting){ card.classList.add('in'); io.disconnect(); } });

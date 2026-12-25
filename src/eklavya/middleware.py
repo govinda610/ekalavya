@@ -31,7 +31,7 @@ COOKIE_MAX_AGE = 14 * 24 * 3600  # 14 days
 
 # routes reachable without a session (the login + signup forms and their POSTs, the logout
 # POST, and the public marketing landing + About pages)
-_OPEN_PATHS = {"/login", "/signup", "/logout", "/welcome", "/about", "/story", "/unsubscribe/reviews"}
+_OPEN_PATHS = {"/login", "/signup", "/logout", "/forgot", "/reset", "/welcome", "/about", "/story", "/unsubscribe/reviews"}
 
 # Baseline security headers (SECURITY_AUDIT_2026-08-01b N5). SAMEORIGIN, not DENY, because
 # the SPA embeds its own dashboard/journey/profile routes in same-origin iframes. CSP is
@@ -101,18 +101,19 @@ def clear_session(response) -> None:
     response.delete_cookie(COOKIE_NAME, path="/")
 
 
-def read_uid(request: Request) -> str | None:
-    """The verified uid from the request's session cookie, or None if absent/invalid."""
+def read_session(request: Request) -> tuple[str | None, float]:
+    """The verified uid from the request's session cookie and when it was signed (unix
+    seconds), or (None, 0) if absent/invalid."""
     from itsdangerous import BadSignature, SignatureExpired
 
     raw = request.cookies.get(COOKIE_NAME)
     if not raw:
-        return None
+        return None, 0
     try:
-        uid = _signer().unsign(raw, max_age=COOKIE_MAX_AGE).decode()
+        uid, signed_at = _signer().unsign(raw, max_age=COOKIE_MAX_AGE, return_timestamp=True)
     except (BadSignature, SignatureExpired):
-        return None
-    return uid or None
+        return None, 0
+    return uid.decode() or None, signed_at.timestamp()
 
 
 class AuthMiddleware(BaseHTTPMiddleware):
@@ -122,14 +123,14 @@ class AuthMiddleware(BaseHTTPMiddleware):
         from . import auth
 
         path = request.url.path
-        uid = read_uid(request)
+        uid, signed_at = read_session(request)
 
         # A signature-valid cookie only grants access to an existing, ACTIVE account —
-        # a since-deleted user (N4) or one still awaiting approval is treated as
-        # unauthenticated.
+        # a since-deleted user (N4), one still awaiting approval, or a cookie from
+        # before the password was changed is treated as unauthenticated.
         if uid is not None:
             u = auth.get_user(uid)
-            if u is None or u.get("status") != "active":
+            if u is None or u.get("status") != "active" or signed_at < (u["password_changed_at"] or 0):
                 uid = None
 
         if uid is not None:
