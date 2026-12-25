@@ -1,12 +1,13 @@
 """The Path: what a learner should consume and do next, drawn from the sources they follow and
 the projects they work on (see docs/plans/2026-12-22-path-and-feed.md).
 
-Four tables, created on first use (additive; nothing existing is altered):
+Five tables, created on first use (additive; nothing existing is altered):
   sources     what the learner follows: a YouTube playlist or channel, a subreddit, an X or
               Instagram account, a Substack, a paper feed, a local folder, a course
   path_items  single things from those sources: a video, a paper, a post, a course unit
   projects    the learner's own projects, in priority order, with why they matter
   path_notes  what the learner got out of an item they watched or read (see learned.py)
+  path_texts  what an item actually says, read once and kept (see path_texts.py)
 
 Items are tied to Forest pillars. Reading an item does not grow the Forest; answering its quick
 check does, through the ordinary attempts table.
@@ -83,7 +84,6 @@ _TABLES = (
         acted_rev  INTEGER NOT NULL DEFAULT -1,
         state      TEXT NOT NULL DEFAULT 'saved',
         reason     TEXT NOT NULL DEFAULT '',
-        content    TEXT,
         feedback   TEXT,
         gap        TEXT,
         helps      TEXT,
@@ -93,6 +93,11 @@ _TABLES = (
         result     TEXT,
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS path_texts (
+        item_id    INTEGER PRIMARY KEY REFERENCES path_items(id),
+        text       TEXT NOT NULL,
+        fetched_at TEXT NOT NULL
     )""",
 )
 
@@ -151,10 +156,11 @@ def add_source(kind: str, ref: str, label: str = "", *, flagged: bool = False, a
 
 
 _ADDRESSES = {   # what people paste, and the part of it a source is known by
-    "youtube_playlist": r"[?&]list=([\w-]+)", "youtube_channel": r"youtube\.com/(?:channel/)?(@[\w.-]+|UC[\w-]{22})",
+    "youtube_playlist": r"[?&]list=([\w-]+)", "course": r"[?&]list=([\w-]+)", "youtube_channel": r"youtube\.com/(?:channel/)?(@[\w.-]+|UC[\w-]{22})",
     "reddit": r"reddit\.com/(r/\w+)", "x": r"(?:twitter|x)\.com/@?(\w+)"}
 _VALID = {
     "youtube_playlist": (r"[\w-]{2,}", "Paste the playlist's link from YouTube."),
+    "course": (r"[\w-]{12,}", "Paste the link of the course's YouTube playlist. For a course elsewhere, add its page as one page."),
     "youtube_channel": (r"@[\w.-]+|UC[\w-]{22}", "Paste the channel's link, or its @handle."),
     "reddit": (r"r/\w+", "Write the subreddit as r/name, or paste its link."),
     "x": (r"@\w+", "Write the account as @handle, or paste its link."),
@@ -238,6 +244,18 @@ def add_items(source_id: int | None, items: list[dict]) -> int:
     return added
 
 
+def order_course(source_id: int, name: str, items: list[dict]) -> None:
+    """Make items the numbered parts of a course, including any the learner already had from elsewhere."""
+    conn = _conn()
+    try:
+        for n, it in enumerate(items, 1):
+            conn.execute("UPDATE path_items SET source_id = ?, series = ?, position = ? WHERE kind = ? AND external_id = ? "
+                         "AND (position IS NULL OR series = ?)", (source_id, name, n, it["kind"], it["external_id"], name))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def set_item_status(item_id: int, status: str) -> None:
     if status not in ITEM_STATUSES:
         raise ValueError(f"status must be one of {', '.join(ITEM_STATUSES)}")
@@ -260,7 +278,7 @@ def search_items(query: str, limit: int = 40) -> list[dict]:
     like = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
     conn = _conn()
     try:
-        rows = conn.execute(f"SELECT id, kind, title, author, url, minutes, series, status FROM path_items WHERE {where} "
+        rows = conn.execute(f"SELECT id, kind, title, author, url, minutes, series, position, status FROM path_items WHERE {where} "
                             "ORDER BY COALESCE(published, created_at) DESC LIMIT ?", (*like, limit)).fetchall()
     finally:
         conn.close()

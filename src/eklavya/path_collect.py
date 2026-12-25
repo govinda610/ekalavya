@@ -13,13 +13,13 @@ import re
 from datetime import datetime, timezone
 
 from . import path_feeds, wsclient
-from .path import _conn, add_items
+from .path import _conn, add_items, add_source, order_course
 
 # kind -> how many entries to ask for per refresh
-FETCH_N = {"youtube_playlist": 30, "youtube_channel": 20, "reddit": 15, "x": 15, "arxiv_query": 10,
+FETCH_N = {"youtube_playlist": 30, "course": 200, "youtube_channel": 20, "reddit": 15, "x": 15, "arxiv_query": 10,
            "papers_trending": 10, "substack": 20, "rss": 20}
 NOT_YET = {"instagram": "Instagram is not read yet", "local_folder": "local folders are read by `eklavya sync-local` on your computer",
-           "course": "courses are added by the tutor", "link": "single links are added once, not refreshed"}
+           "link": "single links are added once, not refreshed"}
 
 # "- URL · title · channel · m:ss" on playlists; channel pages leave the channel out ("- URL · title · m:ss")
 _YT_LINE = re.compile(r"^- (https?://\S*youtube\.com/watch\?v=([\w-]{11})\S*) · (.+?)(?: · (.*?))? · ([\d:]+)\s*$")
@@ -126,7 +126,7 @@ def parse_papers(text: str) -> list[dict]:
 def _target(src: dict) -> list[str] | None:
     """The `ws` arguments that read a source, or None when the source can't be read this way."""
     kind, ref, n = src["kind"], src["ref"], str(FETCH_N.get(src["kind"], 10))
-    if kind == "youtube_playlist":
+    if kind == "youtube_playlist" or (kind == "course" and "/" not in ref):
         return ["social", f"https://www.youtube.com/playlist?list={ref}", "-n", n]
     if kind == "youtube_channel":
         if ref.startswith("UC"):
@@ -144,7 +144,7 @@ def _target(src: dict) -> list[str] | None:
 
 
 def _parse(kind: str, text: str) -> list[dict]:
-    if kind.startswith("youtube"):
+    if kind.startswith("youtube") or kind == "course":
         return parse_youtube(text)
     if kind == "x":
         return parse_x(text)
@@ -185,9 +185,14 @@ def refresh_sources(run=None, sources: list[dict] | None = None) -> list[dict]:
             report.append({"source": label, "new": 0, "error": None, "skipped": why})
             continue
         try:
-            items = (path_feeds.read(src["ref"], FETCH_N[src["kind"]]) if is_feed
-                     else _parse(src["kind"], run(*args)))
+            text = "" if is_feed else run(*args)
+            items = path_feeds.read(src["ref"], FETCH_N[src["kind"]]) if is_feed else _parse(src["kind"], text)
+            if src["kind"] == "course" and not src["label"] and (named := re.search(r"^YouTube (.+): \d+ items", text, re.M)):
+                label = named[1]
+                add_source("course", src["ref"], label)
             new = add_items(src["id"], [i for i in items if i.get("external_id") and i.get("title")])
+            if src["kind"] == "course":
+                order_course(src["id"], label, items)
             _mark(src["id"], None)
             report.append({"source": label, "new": new, "error": None})
         except Exception as exc:  # noqa: BLE001 — one failing source never stops the rest
@@ -199,9 +204,9 @@ def refresh_sources(run=None, sources: list[dict] | None = None) -> list[dict]:
 def failed_reads() -> list[list[str]]:
     """The `ws` arguments of every source whose last read failed here. Some sites refuse servers but
     not the learner's own computer, which can read these instead (deploy/eklavya-fetch-here)."""
-    from . import learned
+    from . import path_texts
 
-    return [args for src in _active_sources() if src["last_error"] and (args := _target(src))] + learned.wanted_transcripts()
+    return [args for src in _active_sources() if src["last_error"] and (args := _target(src))] + path_texts.wanted()
 
 
 def store_reads(reads: list[dict]) -> list[dict]:
@@ -215,15 +220,16 @@ def readable_kinds() -> list[str]:
     """What this learner can follow and have read. Blogs and single links are fetched directly; the rest
     needs a web-search connection, which not every account has."""
     direct = ["rss", "link"]
-    return ["youtube_channel", "youtube_playlist", "rss", "reddit", "x", "arxiv_query", "link"] if wsclient.available() else direct
+    return ["course", "youtube_channel", "youtube_playlist", "rss", "reddit", "x", "arxiv_query", "link"] if wsclient.available() else direct
 
 
 def read_now(source_id: int) -> None:
     """A source just followed: read it and sort what it brought, without waiting for the daily refresh."""
-    from . import path_classify
+    from . import path_classify, path_texts
 
     refresh_sources(sources=[s for s in _active_sources() if s["id"] == source_id and s["kind"] != "link"])
     path_classify.classify_pending(max_calls=2)
+    path_texts.read_ahead(limit=30)      # a course just followed: the tutor should know what it teaches
 
 
 CLASSIFY_CALLS_PER_DAY = 10   # about 250 new items a day; the rest wait for tomorrow
@@ -231,7 +237,7 @@ CARDS_PER_DAY = 10
 
 
 def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
-    from . import config, learned, path_cards, path_classify, settings
+    from . import config, learned, path_cards, path_classify, path_texts, settings
 
     home = config.user_home(uid)
     if not (home / "workspace").exists():
@@ -252,7 +258,9 @@ def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
     errors = [f"{r['source']}: {r['error']}" for r in report if r.get("error")]
     sorted_out = path_classify.classify_pending(max_calls=CLASSIFY_CALLS_PER_DAY)
     learned.retry_waiting()             # before the cards: what the learner is waiting for gets the transcripts first
-    cards = path_cards.prepare(n=CARDS_PER_DAY, mode=settings.get_all()["learning_mode"])
+    mode = settings.get_all()["learning_mode"]
+    cards = path_cards.prepare(n=CARDS_PER_DAY, mode=mode)
+    path_texts.read_ahead(mode=mode)
     settings.mark_collected(today)
     return (f"{new} new items from {len(report)} sources; sorted {sorted_out['classified']}; {cards} new cards"
             + (f"; {len(errors)} source errors ({'; '.join(errors)[:300]})" if errors else ""))

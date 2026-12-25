@@ -8,6 +8,7 @@ import fcntl
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,6 +28,35 @@ def allowed(args) -> bool:
             and re.fullmatch(r"r/\w{1,30}|@\w{1,30}", args[1], re.ASCII) is not None)
 
 
+class Refused(RuntimeError):
+    """YouTube has had enough requests from this address for now."""
+
+
+def captions(url: str) -> str:
+    """A video's own captions as "[m:ss] words" lines, read by yt-dlp when it is installed ("" if not, or if there
+    are none). YouTube refuses servers far more often than a home connection; when it refuses this one too, raises Refused."""
+    if not shutil.which("yt-dlp"):
+        return ""
+    with tempfile.TemporaryDirectory() as folder:
+        done = subprocess.run(["yt-dlp", "-q", "--skip-download", "--write-subs", "--write-auto-subs", "--sub-langs", ".*-orig",
+                        "--sub-format", "json3", "-o", f"{folder}/v", url], capture_output=True, text=True, timeout=120)
+        if "429" in (done.stderr or ""):
+            raise Refused
+        found = sorted(Path(folder).glob("*.json3"))
+        events = json.loads(found[0].read_text())["events"] if found else []
+    lines, since = [], None
+    for e in events:
+        words = " ".join("".join(s.get("utf8", "") for s in e.get("segs") or []).split())
+        if not words:
+            continue
+        at = e.get("tStartMs", 0) // 1000
+        if since is None or at - since >= 30:
+            lines.append(f"[{at // 60}:{at % 60:02d}]")
+            since = at
+        lines[-1] += " " + words
+    return "\n".join(lines)
+
+
 def main(email: str, server: list[str]) -> int:
     lock = open(Path(tempfile.gettempdir()) / "eklavya-fetch-here.lock", "w")
     try:
@@ -39,11 +69,24 @@ def main(email: str, server: list[str]) -> int:
     if needed.returncode:
         print(f"the server did not answer: {needed.stderr.strip()[-300:]}")
         return 1
-    reads = []
+    reads, refused = [], False
     for args in filter(allowed, json.loads(needed.stdout.strip().splitlines()[-1])):
+        if refused and args[0] == "transcript":
+            continue
         try:
-            done = subprocess.run(["ws", *args], capture_output=True, text=True, timeout=180,
+            if args[0] == "transcript" and (text := captions(args[1])):
+                reads.append({"args": args, "output": text})
+                time.sleep(15)                   # about four a minute: a burst gets this address refused for hours
+                continue
+            command = ["ws", *args]
+            if args[0] == "transcript":          # all of it: the short command stops at the first page
+                command = ["ws", "call", "transcript", json.dumps({"url": args[1], "max_chars": 200_000})]
+            done = subprocess.run(command, capture_output=True, text=True, timeout=180,
                                   env={**os.environ, "WS_MAX_CHARS": "200000"})   # inline, not saved to a file
+        except Refused:
+            print("YouTube is refusing more captions for now; the rest wait for the next run")
+            refused = True
+            continue
         except subprocess.TimeoutExpired:
             print(f"{args[1]}: timed out here too")
             continue

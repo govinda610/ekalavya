@@ -18,22 +18,19 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
-import io
 import json
 import logging
 import re
 import threading
 import time
 
-from . import config, wsclient
+from . import config, path_texts
 from .path import _conn, _now, add_items, set_item_status
 
 _log = logging.getLogger(__name__)
 
 UNDERSTOOD = ("", "got", "partly", "lost")
 PASS = 0.7                   # share of the test needed to count the item as proved
-MIN_TEXT = 250               # characters: less than this is a stub, not something to test on
-MAX_TEXT = 200_000           # what `ws` returns inline; about a four-hour talk
 SAYS = {"": "", "got": "got it", "partly": "partly got it", "lost": "it lost them"}
 
 _SYS = """A learner watched or read ONE thing and wrote what they took from it. Compare their note with its
@@ -64,10 +61,6 @@ Return JSON only:
   nothing that can be tested, []."""
 
 _NO_CONTENT = "(could not be read: leave right, missed, misread and questions empty; choose gap and helps from the title and note)"
-
-
-class Blocked(RuntimeError):
-    """The source can't be read right now, but may be later."""
 
 
 # --- finding the thing they mean ---------------------------------------------------------
@@ -230,104 +223,6 @@ def remove(note_id: int) -> None:
         conn.close()
 
 
-# --- reading the thing itself ----------------------------------------------------------------
-
-
-def _page_text(content: bytes) -> tuple[str, str]:
-    """(title, readable text) of a fetched page or PDF."""
-    from .path_feeds import _plain
-
-    if content[:5] == b"%PDF-":
-        from pypdf import PdfReader
-
-        reader = PdfReader(io.BytesIO(content))
-        return "", "\n".join(p.extract_text() or "" for p in reader.pages)
-    page = content.decode("utf-8", "replace")
-    title = re.search(r"(?is)<title[^>]*>(.*?)</title>", page)
-    body = re.sub(r"(?is)<!--.*?-->|<(script|style|noscript|nav|header|footer|aside|form|svg)\b.*?</\1>", " ", page)
-    for tag in ("article", "main", "body"):
-        if (m := re.search(rf"(?is)<{tag}\b[^>]*>(.*)</{tag}>", body)) and len(text := _plain(m[1])) >= MIN_TEXT:
-            return _plain(title[1]) if title else "", text
-    return _plain(title[1]) if title else "", _plain(body)
-
-
-def _read_video(note: dict) -> str:
-    if not wsclient.available():
-        return ""
-    try:
-        text = wsclient.transcript(note["url"])
-        problem = text if text.startswith("Error") else ""
-    except Exception as exc:  # noqa: BLE001
-        text, problem = "", str(exc)
-    if any(w in problem.lower() for w in ("blocking", "too many", "timed out")):
-        raise Blocked("YouTube is not giving out this video's words right now.")
-    return "" if problem else text
-
-
-def _read_page(url: str) -> tuple[str, str]:
-    from . import path_feeds
-
-    title = text = ""
-    try:
-        if (m := re.search(r"arxiv\.org/(?:abs|pdf|html)/([\w.\-/]+?)(?:\.pdf)?/?$", url)):
-            url = f"https://arxiv.org/pdf/{m[1]}"    # the whole paper; its name is on the page about it
-            title = _page_text(path_feeds.fetch(f"https://arxiv.org/abs/{m[1]}")[0])[0]
-            title = re.sub(r"^\[[^\]]*\]\s*", "", title)
-        name, text = _page_text(path_feeds.fetch(url)[0])
-        title = title or name
-    except Exception as exc:  # noqa: BLE001
-        _log.info("could not read a noted page directly: %s", type(exc).__name__)
-    if len(text) < MIN_TEXT and wsclient.available():   # built by scripts, or refuses plain readers
-        try:
-            text = wsclient.run("fetch", url)
-            text = "" if text.startswith("Error") else text
-        except Exception:  # noqa: BLE001
-            text = ""
-    return title, text
-
-
-def _read(note: dict) -> str:
-    """The item's own words, or "" when it can't be read. Fills in the title of a pasted link."""
-    title = author = ""
-    if note["kind"] == "video":
-        if note["title"] == note["url"] or note["title"].startswith("http"):
-            title, author = _video_title(note["url"])
-            _name_item(note, title, author)
-        return _read_video(note)
-    text = note["body"] or ""
-    if note["url"].startswith(("http://", "https://")) and (note["kind"] != "post" or len(text) < MIN_TEXT):
-        title, page = _read_page(note["url"])
-        if note["title"].startswith("http"):
-            _name_item(note, title, "")
-        text = max(text, page, key=len)
-    return text
-
-
-def _video_title(url: str) -> tuple[str, str]:
-    from urllib.parse import quote
-
-    from .path_feeds import fetch
-
-    try:
-        d = json.loads(fetch("https://www.youtube.com/oembed?format=json&url=" + quote(url, safe=""))[0])
-        return str(d.get("title") or ""), str(d.get("author_name") or "")
-    except Exception:  # noqa: BLE001 — a private or removed video keeps its link as its name
-        return "", ""
-
-
-def _name_item(note: dict, title: str, author: str) -> None:
-    if not title:
-        return
-    conn = _conn()
-    try:
-        conn.execute("UPDATE path_items SET title = ?, author = CASE WHEN author = '' THEN ? ELSE author END WHERE id = ?",
-                     (title[:300], author, note["item_id"]))
-        conn.commit()
-    finally:
-        conn.close()
-    note["title"] = title[:300]
-
-
 # --- comparing the note with it, and writing the test ------------------------------------------
 
 
@@ -352,7 +247,7 @@ def _prompt(note: dict, text: str, others: list[dict], names: list[str]) -> str:
              "", "OTHER ITEMS:", *(f"{o['id']}. {o['title']} ({o['author']})" for o in others)]
     if note["asked"]:
         lines += ["", "ALREADY ASKED (write different questions):", note["asked"]]
-    return "\n".join([*lines, "", "CONTENT:", text[:MAX_TEXT] if text else _NO_CONTENT])
+    return "\n".join([*lines, "", "CONTENT:", text or _NO_CONTENT])
 
 
 def _strings(value, most: int) -> list[str]:
@@ -461,14 +356,11 @@ def work(note_id: int, model=None) -> dict:
         if note["state"] not in ("pending", "waiting"):
             return note
         blocked = ""
-        text = note["content"] or ""
-        if not text:
-            try:
-                text = _read(note).strip()
-            except Blocked as exc:
-                blocked = str(exc)
-        if len(text) < MIN_TEXT:
-            text = ""
+        try:
+            text = path_texts.get(note["item_id"])
+        except path_texts.Blocked as exc:
+            text, blocked = "", str(exc)
+        note["title"] = get(note_id)["title"]          # a pasted link gets its name when it is read
         if blocked and note["acted_rev"] == note["rev"]:
             return note                                # already did what can be done without it
         if model is None:
@@ -485,11 +377,11 @@ def work(note_id: int, model=None) -> dict:
             _log.warning("checking a note failed: %s", type(exc).__name__)
             found = None
         if found is None:
-            done = _write(note, state="waiting", reason="Ekalavya could not check this just now.", content=text or None)
+            done = _write(note, state="waiting", reason="Ekalavya could not check this just now.")
         else:
             state, reason = ("waiting", blocked) if blocked else ("ready", "") if text else (
                 "unread", "Ekalavya could not read this one, so it has not checked your note against it.")
-            done = _write(note, state=state, reason=reason, content=text or None, acted_rev=note["rev"],
+            done = _write(note, state=state, reason=reason, acted_rev=note["rev"],
                           feedback=found["feedback"], helps=found["helps"], questions=found["questions"])
             if done:
                 _write(note, gap=_open_gap(note, found))
@@ -532,20 +424,6 @@ def retry_waiting(limit: int = 5, model=None) -> int:
         done += after["state"] in ("ready", "unread")
         if "YouTube" in after["reason"]:
             break                                      # it is refusing this server: asking more only prolongs that
-    return done
-
-
-def wanted_transcripts() -> list[list[str]]:
-    """`ws` arguments for the videos this server was refused, for the learner's own computer to read."""
-    return [["transcript", n["url"]] for n in notes() if n["state"] == "waiting" and n["kind"] == "video" and not n["content"]]
-
-
-def take_transcripts(reads: list[dict], model=None) -> int:
-    """Take in transcripts read on the learner's own computer. Returns how many notes they completed."""
-    texts, done = {r["args"][1]: r["output"] for r in reads if r["args"][0] == "transcript"}, 0
-    for note in notes():
-        if note["state"] == "waiting" and note["url"] in texts and _write(note, content=texts[note["url"]][:MAX_TEXT]):
-            done += work(note["id"], model=model)["state"] == "ready"
     return done
 
 

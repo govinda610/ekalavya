@@ -14,11 +14,10 @@ from __future__ import annotations
 import json
 import re
 
-from . import wsclient
+from . import path_texts, wsclient
 from .path import _conn, set_item_status
 from .session_extract import _parse, _text_of
 
-MAX_TRANSCRIPT = 14_000      # characters of transcript the card model reads
 
 _SYS = """You turn one video, paper or post into a single feed card for a learner, using ONLY its
 content below (a video's transcript, a paper's abstract, a post's text).
@@ -97,7 +96,7 @@ def make_card(item_id: int, model=None, fetch=None) -> dict:
     text = it.get("body") or ""                         # a paper's abstract or a post's text
     if it["kind"] == "video" and it["url"]:
         try:
-            text = (fetch or wsclient.transcript)(it["url"])
+            text = path_texts.stored(item_id) or path_texts.store(item_id, (fetch or wsclient.transcript)(it["url"]))
         except Exception as exc:  # noqa: BLE001
             # YouTube blocks bursts of transcript requests, and a video may simply have no captions
             # yet. Either way, make no card now and try again on a later run, rather than storing a
@@ -114,7 +113,7 @@ def make_card(item_id: int, model=None, fetch=None) -> dict:
         try:
             resp = model.invoke([SystemMessage(content=_SYS), HumanMessage(
                 content=f"TITLE: {it['title']}\nBY: {it['author']}\nKIND: {it['kind']}\n\n"
-                        f"{'TRANSCRIPT' if it['kind'] == 'video' else 'CONTENT'}:\n{text[:MAX_TRANSCRIPT]}")])
+                        f"{'TRANSCRIPT' if it['kind'] == 'video' else 'CONTENT'}:\n{text}")])
             card = _valid(_parse(_text_of(resp)) or {})
             if card:
                 card = _shuffle(card, item_id)
