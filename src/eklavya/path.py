@@ -128,6 +128,43 @@ def add_source(kind: str, ref: str, label: str = "", *, flagged: bool = False, a
     return dict(row)
 
 
+_ADDRESSES = {   # what people paste, and the part of it a source is known by
+    "youtube_playlist": r"[?&]list=([\w-]+)", "youtube_channel": r"youtube\.com/(?:channel/)?(@[\w.-]+|UC[\w-]{22})",
+    "reddit": r"reddit\.com/(r/\w+)", "x": r"(?:twitter|x)\.com/@?(\w+)"}
+_VALID = {
+    "youtube_playlist": (r"[\w-]{2,}", "Paste the playlist's link from YouTube."),
+    "youtube_channel": (r"@[\w.-]+|UC[\w-]{22}", "Paste the channel's link, or its @handle."),
+    "reddit": (r"r/\w+", "Write the subreddit as r/name, or paste its link."),
+    "x": (r"@\w+", "Write the account as @handle, or paste its link."),
+    "rss": (r"https?://\S+\.\S+", "Paste the address of the blog or newsletter."),
+    "link": (r"https?://\S+\.\S+", "Paste the full link of the page or video.")}
+
+
+def follow(kind: str, ref: str, label: str = "", *, flagged: bool = False, added_by: str = "learner") -> dict:
+    """Follow what a person typed or pasted: a link becomes the handle or id it holds, and something that
+    could never be read is refused with what to type instead. A single link goes into the Path at once."""
+    import hashlib
+    import re
+
+    ref = ref.strip()
+    if (found := re.search(_ADDRESSES.get(kind, "(?!)"), ref, re.ASCII)):
+        ref = found[1]
+    if kind == "x" and re.fullmatch(r"\w+", ref, re.ASCII):
+        ref = "@" + ref
+    if kind == "reddit":
+        ref = "r/" + re.sub(r"^/?r/", "", ref).strip("/")
+    if kind in ("rss", "substack", "link") and "." in ref and "://" not in ref:
+        ref = "https://" + ref
+    pattern, hint = _VALID.get("rss" if kind == "substack" else kind, (r".+", ""))
+    if ref and not re.fullmatch(pattern, ref, re.ASCII if kind in _ADDRESSES else 0):
+        raise ValueError(hint)
+    src = add_source(kind, ref, label, flagged=flagged, added_by=added_by)
+    if kind == "link":
+        src["added"] = add_items(src["id"], [{"kind": "article", "url": ref, "title": label.strip() or ref,
+                                              "external_id": "link:" + hashlib.sha1(ref.encode()).hexdigest()[:16]}])
+    return src
+
+
 def list_sources(active_only: bool = True) -> list[dict]:
     conn = _conn()
     try:

@@ -888,7 +888,7 @@ def create_app():
     # --- the Path: sources the learner follows, their items, and the learner's projects ---
     @app.get("/api/path")
     def path_get() -> dict:
-        from . import path, priorities, settings
+        from . import path, path_collect, priorities, settings
         try:
             today = priorities.todays_focus()
         except Exception:   # no priorities table yet
@@ -897,7 +897,7 @@ def create_app():
         return {"sources": path.list_sources(), "projects": path.list_projects(),
                 "items": path.item_counts(), "mode": prefs["learning_mode"],
                 "daily_topics": prefs["daily_topics"], "today": today,
-                "source_kinds": list(path.SOURCE_KINDS)}
+                "source_kinds": path_collect.readable_kinds()}
 
     @app.get("/api/path/next")
     def path_next(n: int = 30) -> dict:
@@ -957,8 +957,9 @@ def create_app():
             cards.remove(lead_card)
             cards.insert(0, lead_card)
         preparing = False
-        waiting = any(not t.get("card") for t in top)   # ranked items with no card yet
-        if len(cards) < n and waiting and wsclient.available():
+        readable = wsclient.available()                  # a video needs its transcript; a post carries its own text
+        waiting = any(not t.get("card") and (readable or t["kind"] != "video") for t in top)
+        if len(cards) < n and waiting:
             preparing = _prepare_cards_async(n - len(cards) + 2, mode)
         return {"mode": mode, "cards": cards, "preparing": preparing, "reviews": len(review_queue())}
 
@@ -967,26 +968,29 @@ def create_app():
     def _prepare_cards_async(count: int, mode: str) -> bool:
         """Make cards for the top of this learner's Path on a background thread (one at a time
         per learner). Returns whether a job is running."""
+        from . import path_cards
+        _in_background("cards", lambda: path_cards.prepare(n=count, mode=mode))   # if it fails, the next feed load tries again
+        return True
+
+    def _in_background(name: str, work) -> None:
+        """Run `work` for this learner on a thread, unless the same job is already running for them."""
         import contextvars
         import threading
 
         from . import config as _config
-        key = str(_config.paths().home)
+        key = (str(_config.paths().home), name)
         if key in _card_jobs:
-            return True
+            return
         _card_jobs.add(key)
 
         def job():
-            from . import path_cards
             try:
-                path_cards.prepare(n=count, mode=mode)
-            except Exception:  # noqa: BLE001 — the next feed load tries again
-                pass
+                work()
+            except Exception:  # noqa: BLE001 — a background job never takes the server down
+                _log.warning("background job %s failed", name, exc_info=True)
             finally:
                 _card_jobs.discard(key)
-        ctx = contextvars.copy_context()
-        threading.Thread(target=ctx.run, args=(job,), daemon=True, name="eklavya-feed-cards").start()
-        return True
+        threading.Thread(target=contextvars.copy_context().run, args=(job,), daemon=True, name=f"eklavya-{name}").start()
 
     @app.post("/api/feed/{item_id}/answer")
     def feed_answer(item_id: int, payload: dict) -> dict:
@@ -1015,12 +1019,14 @@ def create_app():
     def path_add_source(payload: dict) -> dict:
         from fastapi import HTTPException
 
-        from . import path
+        from . import path, path_collect
         try:
-            return path.add_source(str(payload.get("kind") or ""), str(payload.get("ref") or ""),
-                                   str(payload.get("label") or ""), flagged=bool(payload.get("flagged")))
+            src = path.follow(str(payload.get("kind") or ""), str(payload.get("ref") or ""),
+                              str(payload.get("label") or ""), flagged=bool(payload.get("flagged")))
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
+        _in_background(f"read-{src['id']}", lambda: path_collect.read_now(src["id"]))
+        return src
 
     @app.post("/api/path/sources/{source_id}/active")
     def path_source_active(source_id: int, payload: dict) -> dict:
@@ -2458,6 +2464,20 @@ button:disabled{opacity:.42;cursor:default}
 .pv-add select,.pv-add input{min-height:40px;padding:8px 10px;border-radius:var(--r-sm);border:1px solid var(--line-soft);background:rgba(10,13,28,.7);color:var(--parch);font:14px var(--f-body)}
 .pv-add input{flex:1 1 180px}
 .pv-err{color:var(--vermilion-glow);font-size:14px;margin-top:6px}
+.pv-said{color:var(--parch-dim);font-size:14px;margin:6px 0 10px}
+.pv-warn{color:var(--gold-bright)}
+.pv-name a{color:inherit;text-decoration:underline;text-decoration-color:var(--line-gold);text-underline-offset:3px}
+.pv-name a:hover{color:var(--gold-bright)}
+.pv-group summary{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:44px;cursor:pointer;color:var(--parch);font-weight:600;border-bottom:1px solid var(--line-soft)}
+.pv-group summary::before{content:"▸";color:var(--gold);font-size:12px;margin-right:-2px}
+.pv-group[open] summary::before{content:"▾"}
+.pv-group summary .pv-side{margin:0 0 0 auto;font-weight:400}
+.pv-stop{flex:none;min-height:44px;padding:4px 0 4px 8px;background:none;border:0;color:var(--parch-mute);font:13px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.pv-stop:hover{color:var(--parch)}
+.pv-group .pv-row{align-items:center;flex-wrap:nowrap;padding:3px 0}
+.pv-group .pv-side{margin-left:0;margin-top:0}
+.pv-topics + .pv-sub{margin-top:10px}
+@media (max-width:560px){.pv-add select,.pv-add input[name=ref]{flex:1 1 100%}}
 .admin-wrap{padding:26px 26px 60px;max-width:820px;margin:0 auto}
 .admin-wrap .stitle{font-family:var(--f-title);font-size:22px;color:var(--gold-bright);margin-bottom:4px}
 .admin-wrap .ssub{font-family:var(--f-body);font-size:13.5px;color:var(--parch-dim);margin-bottom:20px}
@@ -4379,7 +4399,7 @@ function loadGroveLearn(pillar){
   fetch('/api/path/pillar?n=4&name='+encodeURIComponent(pillar)).then(r=>r.json()).then(d=>{
     const box=document.getElementById('apLearn'); const panel=document.getElementById('atlasPanel');
     if(!box || !panel || panel.dataset.pillar!==pillar) return;          // the learner moved on
-    if(!d.items.length){ box.innerHTML='<p class="ap-p">Nothing from what you follow teaches this yet. Follow a channel, playlist or paper topic for it in <b>Feed → Your Path</b>.</p>'; return; }
+    if(!d.items.length){ box.innerHTML='<p class="ap-p">Nothing from what you follow teaches this yet. Follow a channel, playlist or paper topic for it in <a href="/path" onclick="event.preventDefault();railGo(\'path\')">Your Path</a>.</p>'; return; }
     box.innerHTML=d.items.map(x=>'<div class="ap-li">'+
         (x.url && !x.url.startsWith('file:')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':'<span class="ap-p" style="margin:0">'+esc(x.title)+'</span>')+
         (x.has_card?'<button class="ap-lt" data-act="feedcard" data-id="'+x.id+'">Test me</button>':'')+
@@ -4387,9 +4407,35 @@ function loadGroveLearn(pillar){
       '<p class="ap-lc">'+d.total+' item'+(d.total===1?'':'s')+' in your library teach this'+(d.proved?'; you have proved '+d.proved:'')+'.</p>';
   }).catch(()=>{ const box=document.getElementById('apLearn'); if(box) box.innerHTML=''; });
 }
-function fdLoadPath(){
-  const body=document.getElementById('fdbody');
-  body.innerHTML='<div class="pathv"><div class="fd-empty">Loading your Path…</div></div>';
+const FD_KINDS={   // [name in the list, name in the picker, what to type]
+  youtube_channel:['YouTube channels','YouTube channel','@handle, or the channel’s link'],
+  youtube_playlist:['YouTube playlists','YouTube playlist','The playlist’s link'],
+  rss:['Blogs and newsletters','Blog or newsletter','Its address, such as simonwillison.net'],
+  reddit:['Subreddits','Subreddit','r/name, or its link'],
+  x:['X accounts','X account','@handle, or the account’s link'],
+  arxiv_query:['Paper topics','Paper topic','A topic, such as speculative decoding'],
+  link:['Single pages and videos','One page or video','Its full link'],
+  papers_trending:['Trending papers'], course:['Courses'], local_folder:['Folders on your computer'], instagram:['Instagram (cannot be read yet)']};
+const FD_DAILY=['youtube_channel','youtube_playlist','rss','substack','reddit','x','arxiv_query','papers_trending'];   // read again every day
+function fdSourceNote(x){
+  if(x.last_error) return '<span class="pv-warn">Could not be read last time. Ekalavya tries again every day.</span>';
+  if(x.kind==='youtube_channel' && !/^(@|UC)/.test(x.ref)) return '<span class="pv-warn">Known by name only. Follow it again by its @handle to get new videos.</span>';
+  if(FD_DAILY.includes(x.kind) && !x.last_checked) return 'Not read yet. New items arrive within a few minutes, or with the daily refresh.';
+  return x.label && x.label!==x.ref && !/^https?:/.test(x.ref) && x.kind!=='youtube_playlist' ? esc(x.ref) : '';
+}
+function fdSources(list){
+  const groups={}; list.forEach(x=>{ const k=x.kind==='substack'?'rss':x.kind; (groups[k]=groups[k]||[]).push(x); });
+  const order=Object.keys(FD_KINDS).filter(k=>groups[k]);
+  return order.map(k=>{ const g=groups[k], bad=g.filter(x=>x.last_error).length;
+    return '<details class="pv-group" data-kind="'+k+'"'+(_fd.open&&_fd.open.has(k)?' open':'')+'><summary>'+FD_KINDS[k][0]+' <span class="pv-side">'+g.length+(bad?', '+bad+' could not be read':'')+'</span></summary>'+
+      g.map(x=>{ const name=esc(x.label||x.ref), note=fdSourceNote(x);
+        return '<div class="pv-row"><div class="pv-main"><div class="pv-name">'+(x.flagged?'<svg width="14" height="14" viewBox="0 0 24 24" role="img" aria-label="A favourite"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="var(--gold)"/></svg> ':'')+name+'</div>'+
+          (note?'<div class="pv-why">'+note+'</div>':'')+'</div><span class="pv-side">'+x.items+(x.items===1?' item':' items')+'</span>'+
+          '<button class="pv-stop" data-stop="'+x.id+'" data-name="'+name+'" aria-label="Stop following '+name+'">Stop following</button></div>'; }).join('')+'</details>'; }).join('');
+}
+function fdLoadPath(said){
+  const body=document.getElementById('fdbody'), before=body.querySelector('.pathv'), at=before?before.scrollTop:0;
+  if(!before) body.innerHTML='<div class="pathv"><div class="fd-empty">Loading your Path…</div></div>';
   Promise.all([fetch('/api/path').then(r=>r.json()), fetch('/api/path/next?n=25').then(r=>r.json())]).then(([p,nx])=>{
     const mode=p.mode;
     const modes='<div class="pv-modes">'+FD_MODES.map(m=>'<button class="pv-mode" data-mode="'+m[0]+'" aria-pressed="'+(m[0]===mode)+'"><b>'+m[1]+'</b>'+m[2]+'</button>').join('')+'</div>';
@@ -4400,32 +4446,45 @@ function fdLoadPath(){
         : (nt ? 'Your Now list is short enough that every topic leads every day.' : 'Every Now topic leads every day.'))+'</p>';
     const proj=(p.projects||[]).filter(x=>x.horizon!=='later'&&x.horizon!=='paused');
     const projects=proj.length ? proj.map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.rank||'·')+'</span><div class="pv-main"><div class="pv-name">'+esc(x.name)+'</div>'+
-        (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+(x.horizon==='now'?'Now':'Next')+' · '+x.sessions_30d+' sessions this month</span></div>').join('')
-      : '<p class="pv-sub">No projects yet. Tell Ekalavya what you are building in “Update my onboarding”, or run the project scan.</p>';
-    const next=(nx.items||[]).length ? nx.items.map((x,i)=>'<div class="pv-row"><span class="pv-rank">'+(i+1)+'</span><div class="pv-main"><div class="pv-name">'+esc(x.title)+'</div>'+
+        (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+(x.horizon==='now'?'Now':'Next')+' · '+x.sessions_30d+(x.sessions_30d===1?' session':' sessions')+' this month</span></div>').join('')
+      : '<p class="pv-sub">No projects yet. Tell Ekalavya in the chat what you are building, and it goes here.</p>';
+    const next=(nx.items||[]).length ? nx.items.map((x,i)=>'<div class="pv-row"><span class="pv-rank">'+(i+1)+'</span><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div>'+
         '<div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':''].filter(Boolean).join(' · '))+(x.why.length?' — '+esc(x.why.join(', ')):'')+'</div></div></div>').join('')
       : '<p class="pv-sub">'+(!(p.items.total)
-          ? 'Nothing to rank yet. Follow a playlist, channel, subreddit or account below, or ask Ekalavya to suggest sources for your goals.'
+          ? 'Nothing to rank yet. Follow a playlist, channel, subreddit or account below, or ask Ekalavya in the chat to suggest sources for your goals.'
           : (p.items.unclassified ? 'Nothing ranked yet: new items are being sorted into your skill map.'
           : 'Nothing ranked right now: what you follow does not match your Now or Next topics yet. Follow something for them below.'))+'</p>';
-    const kinds=(p.source_kinds||[]).map(k=>'<option value="'+k+'">'+k.replace(/_/g,' ')+'</option>').join('');
-    const sources=(p.sources||[]).map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.flagged?'<svg width="14" height="14" viewBox="0 0 24 24" aria-label="flagged"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="var(--gold)"/></svg>':'')+'</span>'+
-        '<div class="pv-main"><div class="pv-name">'+esc(x.label||x.ref)+'</div><div class="pv-why">'+esc(x.kind.replace(/_/g,' '))+'</div></div><span class="pv-side">'+x.items+' items</span></div>').join('');
+    const kinds=(p.source_kinds||[]).map(k=>'<option value="'+k+'">'+FD_KINDS[k][1]+'</option>').join('');
     body.innerHTML='<div class="pathv">'+
       '<section><h3>How your Path is ordered</h3>'+modes+topics+'</section>'+
       '<section><h3>Your projects</h3><p class="pv-sub">The Path serves these first, in this order.</p>'+projects+'</section>'+
       '<section><h3>Next up</h3><p class="pv-sub">'+(p.items.total||0)+' items in all; '+(p.items.unclassified||0)+' still being sorted.</p>'+next+'</section>'+
-      '<section><h3>What you follow</h3>'+sources+
-        '<form class="pv-add" id="pvadd"><select name="kind" aria-label="Kind of source">'+kinds+'</select>'+
-        '<input name="ref" placeholder="Playlist id, @handle, r/subreddit, URL or folder" aria-label="Source" required>'+
-        '<input name="label" placeholder="Name (optional)" aria-label="Name"><button class="fd-btn" type="submit">Follow</button></form><div class="pv-err" id="pverr"></div></section>'+
+      '<section><h3>What you follow</h3><p class="pv-sub">Ekalavya reads these every day, sorts what is new into your topics, and turns the best of it into Feed cards.</p>'+
+        '<form class="pv-add" id="pvadd"><select name="kind" aria-label="What to follow">'+kinds+'</select>'+
+        '<input name="ref" aria-label="Its handle, link or topic" autocapitalize="off" autocomplete="off" spellcheck="false" required>'+
+        '<input name="label" placeholder="Name (optional)" aria-label="Name, optional"><button class="fd-btn" type="submit">Follow</button></form>'+
+        '<div class="pv-err" id="pverr" role="alert"></div><div class="pv-said" role="status">'+esc(said||'')+'</div>'+fdSources(p.sources||[])+'</section>'+
       '</div>';
+    body.firstChild.scrollTop=at;
+    _fd.open=_fd.open||new Set();
+    body.querySelectorAll('.pv-group').forEach(g=>g.ontoggle=()=>{ _fd.open[g.open?'add':'delete'](g.dataset.kind); });
+    body.querySelectorAll('[data-stop]').forEach(b=>b.onclick=()=>{
+      if(!confirm('Stop following '+b.dataset.name+'? No new items will come from it. What you already have stays.')) return;
+      b.disabled=true;
+      fetch('/api/path/sources/'+b.dataset.stop+'/active',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"active":false}'})
+        .then(r=>{ if(!r.ok) throw 0; fdLoadPath('Stopped following '+b.dataset.name+'.'); }).catch(()=>{ b.disabled=false; }); });
+    const add=document.getElementById('pvadd'), hint=()=>{ add.ref.placeholder=FD_KINDS[add.kind.value][2]; };
+    add.kind.onchange=hint; hint();
     body.querySelectorAll('.pv-mode').forEach(b=>b.onclick=()=>saveSetting({learning_mode:b.dataset.mode}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
     body.querySelectorAll('.pv-topic').forEach(b=>b.onclick=()=>saveSetting({daily_topics:+b.dataset.n}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
-    document.getElementById('pvadd').onsubmit=e=>{ e.preventDefault(); const f=new FormData(e.target);
-      fetch('/api/path/sources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(f))})
+    add.onsubmit=e=>{ e.preventDefault(); const err=document.getElementById('pverr'); err.textContent='';
+      const btn=add.querySelector('button'); btn.disabled=true;
+      fetch('/api/path/sources',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.fromEntries(new FormData(add)))})
        .then(r=>r.ok?r.json():r.json().then(x=>{ throw new Error(x.detail||'Could not follow that.'); }))
-       .then(()=>fdLoadPath()).catch(err=>{ document.getElementById('pverr').textContent=err.message; }); };
+       .then(x=>{ _fd.open.add(x.kind==='substack'?'rss':x.kind); const name=x.label||x.ref, here=()=>_fd.tab==='path' && document.body.dataset.view==='feed';
+         fdLoadPath(x.kind==='link' ? 'Added '+name+' to your Path.' : 'Following '+name+'. Reading its newest items now; this takes a minute or two.');
+         [20000,60000,120000].forEach(t=>setTimeout(()=>{ if(here() && !(document.activeElement||{}).form) fdLoadPath(); }, t)); })
+       .catch(e2=>{ err.textContent=e2.message; btn.disabled=false; }); };
   }).catch(()=>{ body.innerHTML='<div class="fd-empty">Your Path could not load. Check your connection and open it again.</div>'; });
 }
 function loadPriorities(){
@@ -5503,6 +5562,8 @@ function startTour(){
   const S=[
     ['#tree','Your Forest Map','Each grove is one topic from your setup. Trees grow as you master the concepts in them. Tap a grove to see what is inside and to practise it.'],
     [nav('practice'),'Arena — practice','Where you train with Ekalavya: you chat, write code in the editor and answer drills. Every session happens here.'],
+    [nav('feed'),'Feed','Short cards from the videos, papers and posts you follow. Press Test me to prove you got the idea.'],
+    ['#prail [data-rail="path"]','Your Path','Choose what you follow, and see what comes next and why.'],
     ['#prail .rail-new','New session','Start fresh: pick a topic from your map, or a mode such as Daily practice, a mock interview or rapid recall.'],
     ['#prail .rail-chats','Chats','Your past sessions. Open one to carry on where you left off.'],
     [nav('library'),'Library','Lessons, code, diagrams and interactive scenes Ekalavya makes for you are saved here.'],
@@ -5519,9 +5580,10 @@ function startTour(){
       {element:inArena('#editor'),popover:{title:'The code editor',description:'Write your code here, not in the chat. It starts closed: open or close it with ▤ Editor at the top, and Ekalavya tells you when you need it. It colours the code and keeps the indentation for you. Drag the line between the chat and the editor to make either side bigger.'}},
       {element:inArena('.edtoolbar .run'),popover:{title:'▶ Run — try it',description:'Runs your code and shows the output, or the error message, just below. Read the error, fix, Run again — that is how everyone codes.'}},
       {element:inArena('.edtoolbar .submit'),popover:{title:'✓ Submit code',description:'When it works, send it to Ekalavya to be graded. Short answers and questions still go in the chat.'}},
+      {element:inArena('.edtoolbar .labs'),popover:{title:'Labs',description:'Small projects of a few files, like a real interview round: find a bug, build a feature, or do a timed take-home.'}},
       {element:inArena('.modelaunch'),popover:{title:'Choose a mode',description:'Daily practice, mock interviews, rapid recall and more. The ? guide explains each one.'}});
   } else {
-    steps.push({popover:{title:'The code editor',description:'In Practice, tap ▤ Editor at the top to open the code editor. Write your code there, ▶ Run shows its output or the error, ✓ Submit code sends it for grading.'}});
+    steps.push({popover:{title:'The code editor',description:'In Practice, tap ▤ Editor at the top to open the code editor. Write your code there, ▶ Run shows its output or the error, ✓ Submit code sends it for grading. Labs, there too, has small projects of a few files, like a real interview round.'}});
   }
   if(_visible('.helpbtn')) steps.push({element:_visible('.helpbtn'),popover:{title:'Help is always here',description:'Press ? any time to replay this tour or read the guide to every button and mode.'}});
   if(!steps.length) return;
@@ -5549,6 +5611,8 @@ function openGuide(){
       row('New session','Start fresh by picking a topic from your map or a mode.')+
       row('Chats','Your past sessions; open one to continue.')+
       row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Tap a grove to see what is inside.')+
+      row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
+      row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a blog, a subreddit, an X account or a paper topic here. Your Now topics come first.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+
       row('Overview (Progress on phones)','Level, streak, goals and how much you have improved.')+
@@ -5564,6 +5628,15 @@ function openGuide(){
       row('Cheat penalty','When on, pasting a full solution into the chat costs you XP and your streak.')+
       row('End session','Ends the session. Ekalavya sums up and saves your progress.')+
       row('↶ Rewind','Removes the last exchange so you can try again.')+
+      row('📎 Attach','Give Ekalavya a PDF, notes, code, data or a picture to read.')+
+      row('Questions before running a command','Ekalavya asks before it runs most commands or downloads anything. Nothing happens until you say yes.')+
+      '<h3>Labs</h3>'+
+      '<p class="gd-lead">Small projects of a few files, like a real interview round. Open them with <b>Labs</b> above the editor, or from New session. You can also ask in the chat, for example “give me a debugging lab”.</p>'+
+      row('Finding one','Search by firm, topic or kind, or use the filters. Some labs say which firms were reported to ask rounds like them.')+
+      row('Working on it','Read the brief, change the files, and press ▶ Run tests as often as you like. Your changes save as you type.')+
+      row('Submit','Also runs hidden checks you cannot see beforehand, then Ekalavya reviews your work.')+
+      row('Timed round','Starts from the untouched files with a clock, like the real thing. When the time is up, your work is submitted for you.')+
+      row('More','Hints, what you changed, new or renamed files, and starting over.')+
       '<h3>Modes</h3>'+MODES.map(m=>row(m.t,m.d)).join('')+
       '<h3>Words you will see</h3>'+
       row('Grove / pillar','A topic area on your map, such as Python Fundamentals.')+
@@ -5772,6 +5845,9 @@ const SHOW_ME={
   newsession:['#prail .rail-new','New session','Start a fresh session on a topic or in a mode.'],
   chats:['#prail .rail-chats, #chatsbtn','Chats','Your past sessions. Open one to carry on where you left off.'],
   map:[_NAV('tree'),'the Forest Map','Every topic from your setup. Trees grow as you master them.'],
+  labs:['.edtoolbar .labs','Labs','Small projects of a few files, like a real interview round. Pick one and press Start.'],
+  feed:[_NAV('feed'),'the Feed','Short cards from what you follow. Press Test me to prove one.'],
+  path:[_NAV('path'),'your Path','What you follow, your projects, and what comes next. On a phone it is under More.'],
   library:[_NAV('library'),'the Library','Lessons, code, diagrams and scenes Ekalavya made for you are saved here.'],
   priorities:[_NAV('priorities'),'Priorities','Choose which topics to work on now, next and later.'],
   overview:[_NAV('prog'),'Overview','Your level, streak, goals and how much you have improved.'],
@@ -5780,7 +5856,7 @@ const SHOW_ME={
 };
 function showMe(k){
   const t=SHOW_ME[k]; if(!t) return;
-  const inPane=['editor','run','submit'].includes(k);
+  const inPane=['editor','run','submit','labs'].includes(k);
   if(inPane){
     if(ekMobile()){ document.body.classList.add('ed-open'); document.getElementById('edtoggle').classList.add('on'); }
     else if(document.getElementById('practice').classList.contains('nocode')) toggleEditor();
