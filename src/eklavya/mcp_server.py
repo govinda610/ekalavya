@@ -52,11 +52,11 @@ def build_server():
         """Call first. The learner's profile (vision, goals, standing instructions, notes from
         past sessions), their priorities, saved teaching preferences, time since the last
         session and what is due for review."""
-        from . import learned, priorities
+        from . import learned, oss, priorities
 
         progress.ensure_session(30, "agent")
         parts = [report.session_context_line(), priorities.summary_line(),
-                 report.preferences_block(), report.carryover_note(), learned.block(), tools.list_goals(),
+                 report.preferences_block(), report.carryover_note(), learned.block(), oss.block(), tools.list_goals(),
                  "Profile:\n" + tools.read_profile()]
         return "\n\n".join(p for p in parts if p)
 
@@ -138,6 +138,19 @@ def build_server():
         """Mark and record one answer to the test from log_learned. answer: the option's number, or their own
         words exactly as given. confidence: 1 guessing, 2 pretty sure, 3 certain."""
         return tools.answer_learned(what, question, answer, confidence)
+
+    @server.tool()
+    def open_source(issue: str = "", step: str = "", note: str = "", pr: str = "", unaided: bool | None = None) -> str:
+        """Guide the learner through fixing a real issue in someone else's project; they write the code. No
+        arguments: their issues. issue: link, owner/project#123 or title words; returns the issue and how to teach
+        the current step (understand, reproduce, test, fix, pr). step + note: that step is done, with what shows it.
+        pr: the pull request THEY opened; unaided: True only if they say AI did not write the fix."""
+        return tools.open_source(issue, step, note, pr, unaided)
+
+    @server.tool()
+    def read_code(repo: str, path: str = "", find: str = "", start: int = 1) -> str:
+        """The current code of a public GitHub project: a folder, a file (400 lines at a time) or, with find, matching lines."""
+        return tools.read_code(repo, path, find, start)
 
     @server.tool()
     def list_projects() -> list[dict]:

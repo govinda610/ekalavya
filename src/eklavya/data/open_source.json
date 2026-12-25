@@ -1,0 +1,676 @@
+{
+ "measured": "2026-12-25",
+ "note": "outside: people from outside the project whose work was merged among its last 60 merged pull requests. days: the median wait for them.",
+ "projects": [
+  {
+   "repo": "vllm-project/vllm",
+   "area": "Inference and serving",
+   "about": "The most used LLM serving engine. Continuous batching, KV cache, paged attention, scheduling, CUDA memory, async Python.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 99567,
+   "outside": 39,
+   "days": 3
+  },
+  {
+   "repo": "sgl-project/sglang",
+   "area": "Inference and serving",
+   "about": "Fast LLM serving with prefix caching and structured output. Schedulers, RadixAttention, distributed inference.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 40201,
+   "outside": 26,
+   "days": 17
+  },
+  {
+   "repo": "ggml-org/llama.cpp",
+   "area": "Inference and serving",
+   "about": "Runs LLMs on ordinary computers in C++. Quantization, CPU and Metal kernels, tokenizers, GGUF files.",
+   "gpu": "no",
+   "lang": "C++",
+   "stars": 140662,
+   "outside": 40,
+   "days": 2
+  },
+  {
+   "repo": "LMCache/LMCache",
+   "area": "Inference and serving",
+   "about": "Shares and offloads the KV cache between LLM servers. Caching, storage layers, async systems.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 12695,
+   "outside": 11,
+   "days": 2
+  },
+  {
+   "repo": "pytorch/torchtitan",
+   "area": "Training infrastructure",
+   "about": "PyTorch's reference code for large scale LLM training. FSDP, tensor and pipeline parallelism, checkpoints.",
+   "gpu": "most",
+   "lang": "Python",
+   "stars": 6126,
+   "outside": 17,
+   "days": 4
+  },
+  {
+   "repo": "deepspeedai/DeepSpeed",
+   "area": "Training infrastructure",
+   "about": "Distributed training and ZeRO memory optimisation. Sharding, communication, mixed precision.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 43509,
+   "outside": 20,
+   "days": 2
+  },
+  {
+   "repo": "huggingface/accelerate",
+   "area": "Training infrastructure",
+   "about": "Runs the same PyTorch training loop on any device setup. Device placement, mixed precision, distributed wrappers.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 9997,
+   "outside": 15,
+   "days": 9
+  },
+  {
+   "repo": "ray-project/ray",
+   "area": "Training infrastructure",
+   "about": "Distributed Python for ML. Actors, scheduling, fault tolerance, distributed systems and serving.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 44639,
+   "outside": 24,
+   "days": 7
+  },
+  {
+   "repo": "Lightning-AI/litgpt",
+   "area": "LLM internals and fine-tuning",
+   "about": "Readable from-scratch LLM implementations with pretraining and finetuning recipes. Transformer internals.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 13801,
+   "outside": 20,
+   "days": 8
+  },
+  {
+   "repo": "huggingface/transformers",
+   "area": "LLM internals and fine-tuning",
+   "about": "The standard library of model implementations. Attention variants, tokenizers, generation, model loading.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 170275,
+   "outside": 23,
+   "days": 26
+  },
+  {
+   "repo": "huggingface/peft",
+   "area": "LLM internals and fine-tuning",
+   "about": "LoRA and other adapter methods. Low rank maths, module injection, merging, quantized layers.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 22065,
+   "outside": 33,
+   "days": 4
+  },
+  {
+   "repo": "bitsandbytes-foundation/bitsandbytes",
+   "area": "LLM internals and fine-tuning",
+   "about": "8 bit and 4 bit quantization for LLMs. Numeric formats, optimizers, kernels.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 8580,
+   "outside": 27,
+   "days": 11
+  },
+  {
+   "repo": "huggingface/tokenizers",
+   "area": "NLP and text",
+   "about": "Fast tokenizers in Rust with Python bindings. BPE, unigram, string algorithms.",
+   "gpu": "no",
+   "lang": "Rust",
+   "stars": 11451,
+   "outside": 10,
+   "days": 2
+  },
+  {
+   "repo": "verl-project/verl",
+   "area": "Reinforcement learning",
+   "about": "RL training for LLMs at scale: PPO, GRPO, reward workers, rollouts on vLLM and SGLang.",
+   "gpu": "most",
+   "lang": "Python",
+   "stars": 24666,
+   "outside": 30,
+   "days": 3
+  },
+  {
+   "repo": "OpenRLHF/OpenRLHF",
+   "area": "Reinforcement learning",
+   "about": "RLHF training on Ray and vLLM. PPO, reward models, distributed rollouts.",
+   "gpu": "most",
+   "lang": "Python",
+   "stars": 10243,
+   "outside": 24,
+   "days": 2
+  },
+  {
+   "repo": "Farama-Foundation/Gymnasium",
+   "area": "Reinforcement learning",
+   "about": "The standard interface for RL environments. MDPs, wrappers, vector environments, clean Python APIs.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 12950,
+   "outside": 28,
+   "days": 7
+  },
+  {
+   "repo": "DLR-RM/stable-baselines3",
+   "area": "Reinforcement learning",
+   "about": "Reliable PyTorch implementations of PPO, SAC, DQN. RL algorithms, careful testing.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 14157,
+   "outside": 20,
+   "days": 2
+  },
+  {
+   "repo": "TransformerLensOrg/TransformerLens",
+   "area": "Interpretability",
+   "about": "The mechanistic interpretability library. Hooks, activations, attention heads, weight processing.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 4198,
+   "outside": 19,
+   "days": 12
+  },
+  {
+   "repo": "decoderesearch/SAELens",
+   "area": "Interpretability",
+   "about": "Trains and analyses sparse autoencoders on language models. Features, superposition, activation stores.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 1614,
+   "outside": 21,
+   "days": 1
+  },
+  {
+   "repo": "ndif-team/nnsight",
+   "area": "Interpretability",
+   "about": "Reads and edits what happens inside models as they run. Tracing, interventions, remote execution.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 1209,
+   "outside": 12,
+   "days": 6
+  },
+  {
+   "repo": "shap/shap",
+   "area": "Interpretability",
+   "about": "Explains any ML model with Shapley values. Game theory, tree algorithms, explainability.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 25949,
+   "outside": 15,
+   "days": 3
+  },
+  {
+   "repo": "UKGovernmentBEIS/inspect_ai",
+   "area": "Evaluation",
+   "about": "The UK AI Security Institute's evaluation framework. Agents, tools, sandboxes, scorers, async Python.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 3651,
+   "outside": 27,
+   "days": 1
+  },
+  {
+   "repo": "UKGovernmentBEIS/inspect_evals",
+   "area": "Evaluation",
+   "about": "Community implementations of LLM benchmarks for Inspect. Reading papers, reproducing evals, scoring.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 795,
+   "outside": 12,
+   "days": 38
+  },
+  {
+   "repo": "confident-ai/deepeval",
+   "area": "Evaluation",
+   "about": "Unit-test style evaluation for LLM apps. LLM as judge, RAG and agent metrics.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 20480,
+   "outside": 33,
+   "days": 3
+  },
+  {
+   "repo": "EleutherAI/lm-evaluation-harness",
+   "area": "Evaluation",
+   "about": "The harness behind most published LLM benchmark numbers. Tasks, metrics, prompting, log likelihoods.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 14749,
+   "outside": 39,
+   "days": 58
+  },
+  {
+   "repo": "huggingface/lighteval",
+   "area": "Evaluation",
+   "about": "Hugging Face's LLM evaluation toolkit. Metrics, tasks, model backends.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 2619,
+   "outside": 16,
+   "days": 0
+  },
+  {
+   "repo": "vibrantlabsai/ragas",
+   "area": "Evaluation",
+   "about": "Evaluation for retrieval and agent systems. Faithfulness, context metrics, synthetic test data.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 16688,
+   "outside": 17,
+   "days": 3
+  },
+  {
+   "repo": "microsoft/PyRIT",
+   "area": "Safety and red teaming",
+   "about": "Microsoft's red teaming toolkit for generative AI. Jailbreaks, attack strategies, scorers.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 5451,
+   "outside": 27,
+   "days": 2
+  },
+  {
+   "repo": "NVIDIA/garak",
+   "area": "Safety and red teaming",
+   "about": "A vulnerability scanner for LLMs. Probes, detectors, jailbreaks, prompt injection.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 13149,
+   "outside": 37,
+   "days": 36
+  },
+  {
+   "repo": "huggingface/smolagents",
+   "area": "Agents",
+   "about": "A small, readable agent library where agents write code. Tool calling, sandboxes, agent loops.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 30979,
+   "outside": 22,
+   "days": 6
+  },
+  {
+   "repo": "langchain-ai/langgraph",
+   "area": "Agents",
+   "about": "Durable agent graphs with memory and human approval. State machines, checkpoints, streaming.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 46789,
+   "outside": 8,
+   "days": 0
+  },
+  {
+   "repo": "temporalio/sdk-python",
+   "area": "Durable execution and backend",
+   "about": "Python SDK for durable workflows. Event sourcing, replay, async Python, distributed systems.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 1275,
+   "outside": 22,
+   "days": 1
+  },
+  {
+   "repo": "dbos-inc/dbos-transact-py",
+   "area": "Durable execution and backend",
+   "about": "Durable workflows backed only by Postgres. Transactions, queues, crash recovery.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 1782,
+   "outside": 17,
+   "days": 1
+  },
+  {
+   "repo": "celery/celery",
+   "area": "Durable execution and backend",
+   "about": "The standard Python task queue. Brokers, retries, concurrency, production Python.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 29435,
+   "outside": 34,
+   "days": 8
+  },
+  {
+   "repo": "PrefectHQ/prefect",
+   "area": "MLOps and data pipelines",
+   "about": "Workflow orchestration in Python. Scheduling, state, async backends, databases.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 24379,
+   "outside": 24,
+   "days": 7
+  },
+  {
+   "repo": "apache/airflow",
+   "area": "MLOps and data pipelines",
+   "about": "The most used workflow scheduler. Backend Python, SQL, schedulers, large codebases.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 48069,
+   "outside": 19,
+   "days": 2
+  },
+  {
+   "repo": "Arize-ai/phoenix",
+   "area": "MLOps and data pipelines",
+   "about": "Tracing and evaluation for LLM apps. OpenTelemetry, evals, observability.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 12803,
+   "outside": 10,
+   "days": 2
+  },
+  {
+   "repo": "comet-ml/opik",
+   "area": "MLOps and data pipelines",
+   "about": "Tracing, evaluation and monitoring for LLM apps and agents. SDK design, observability.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 23719,
+   "outside": 25,
+   "days": 0
+  },
+  {
+   "repo": "deepset-ai/haystack",
+   "area": "Retrieval and knowledge graphs",
+   "about": "Pipelines for RAG and search. Retrievers, document stores, component design.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 27327,
+   "outside": 23,
+   "days": 0
+  },
+  {
+   "repo": "huggingface/sentence-transformers",
+   "area": "Retrieval and knowledge graphs",
+   "about": "Trains and runs embedding models and rerankers. Contrastive losses, similarity, semantic search.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 19427,
+   "outside": 35,
+   "days": 1
+  },
+  {
+   "repo": "qdrant/qdrant-client",
+   "area": "Retrieval and knowledge graphs",
+   "about": "Python client and local mode of a vector database. Vector search, filtering, API design.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 1389,
+   "outside": 24,
+   "days": 7
+  },
+  {
+   "repo": "lancedb/lancedb",
+   "area": "Retrieval and knowledge graphs",
+   "about": "An embedded vector database. Vector indexes, columnar storage, Rust and Python bindings.",
+   "gpu": "no",
+   "lang": "Rust",
+   "stars": 12145,
+   "outside": 16,
+   "days": 0
+  },
+  {
+   "repo": "facebookresearch/faiss",
+   "area": "Retrieval and knowledge graphs",
+   "about": "The classic nearest neighbour library, in C++. HNSW, product quantization, linear algebra.",
+   "gpu": "no",
+   "lang": "C++",
+   "stars": 42178,
+   "outside": 28,
+   "days": 1
+  },
+  {
+   "repo": "getzep/graphiti",
+   "area": "Retrieval and knowledge graphs",
+   "about": "Temporal knowledge graphs for agent memory. Entity extraction, graph databases, retrieval.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 33912,
+   "outside": 7,
+   "days": 1
+  },
+  {
+   "repo": "networkx/networkx",
+   "area": "Graphs and algorithms",
+   "about": "Graph algorithms in pure Python. Shortest paths, flows, matching, centrality: data structures and algorithms in real use.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 17487,
+   "outside": 29,
+   "days": 7
+  },
+  {
+   "repo": "pyg-team/pytorch_geometric",
+   "area": "Graphs and algorithms",
+   "about": "Graph neural networks in PyTorch. Message passing, sampling, sparse tensors.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 24197,
+   "outside": 15,
+   "days": 15
+  },
+  {
+   "repo": "huggingface/datasets",
+   "area": "NLP and text",
+   "about": "Loads and processes training datasets. Arrow, streaming, caching, data engineering.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 22290,
+   "outside": 35,
+   "days": 6
+  },
+  {
+   "repo": "explosion/spaCy",
+   "area": "NLP and text",
+   "about": "Industrial NLP for many languages, Indian languages included. Tokenization, tagging, parsing, language data.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 34165,
+   "outside": 36,
+   "days": 36
+  },
+  {
+   "repo": "idiap/coqui-ai-TTS",
+   "area": "Speech and Indic languages",
+   "about": "Text to speech with multilingual voices. Audio models, phonemes, vocoders.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 2364,
+   "outside": 22,
+   "days": 1
+  },
+  {
+   "repo": "huggingface/diffusers",
+   "area": "Vision and multimodal",
+   "about": "Diffusion models for images, video and audio. Noise schedules, U-Nets, diffusion transformers.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 35189,
+   "outside": 11,
+   "days": 2
+  },
+  {
+   "repo": "huggingface/pytorch-image-models",
+   "area": "Vision and multimodal",
+   "about": "The standard collection of vision backbones. CNNs, vision transformers, training tricks.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 37369,
+   "outside": 18,
+   "days": 1
+  },
+  {
+   "repo": "kornia/kornia",
+   "area": "Vision and multimodal",
+   "about": "Differentiable computer vision in PyTorch. Geometry, image processing, tensor maths.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 12574,
+   "outside": 30,
+   "days": 6
+  },
+  {
+   "repo": "huggingface/lerobot",
+   "area": "Robotics",
+   "about": "Robot learning in PyTorch: datasets, policies, real hardware. Imitation learning, control.",
+   "gpu": "some",
+   "lang": "Python",
+   "stars": 29683,
+   "outside": 15,
+   "days": 18
+  },
+  {
+   "repo": "scikit-learn/scikit-learn",
+   "area": "Machine learning and statistics",
+   "about": "The standard machine learning library. Estimators, optimisation, numerics, very high code review standards.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 68694,
+   "outside": 8,
+   "days": 6
+  },
+  {
+   "repo": "dmlc/xgboost",
+   "area": "Machine learning and statistics",
+   "about": "Gradient boosted trees in C++ and Python. Tree algorithms, histograms, distributed training.",
+   "gpu": "no",
+   "lang": "C++",
+   "stars": 29240,
+   "outside": 15,
+   "days": 2
+  },
+  {
+   "repo": "optuna/optuna",
+   "area": "Machine learning and statistics",
+   "about": "Hyperparameter optimisation. Bayesian optimisation, samplers, statistics.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 15285,
+   "outside": 24,
+   "days": 5
+  },
+  {
+   "repo": "sktime/sktime",
+   "area": "Machine learning and statistics",
+   "about": "One interface for time series learning. Forecasting, classification, many starter issues.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 10159,
+   "outside": 35,
+   "days": 12
+  },
+  {
+   "repo": "unit8co/darts",
+   "area": "Machine learning and statistics",
+   "about": "Forecasting from ARIMA to deep learning. Time series, probabilistic forecasts.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 9637,
+   "outside": 30,
+   "days": 0
+  },
+  {
+   "repo": "scipy/scipy",
+   "area": "Maths and numerics",
+   "about": "Scientific computing for Python. Statistics, optimisation, linear algebra, numerical accuracy.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 15350,
+   "outside": 29,
+   "days": 1
+  },
+  {
+   "repo": "numpy/numpy",
+   "area": "Maths and numerics",
+   "about": "The array library under everything. Memory layout, dtypes, C, linear algebra.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 33758,
+   "outside": 14,
+   "days": 1
+  },
+  {
+   "repo": "pymc-devs/pymc",
+   "area": "Maths and numerics",
+   "about": "Bayesian statistics in Python. Probability distributions, MCMC, variational inference.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 9895,
+   "outside": 23,
+   "days": 2
+  },
+  {
+   "repo": "pyro-ppl/numpyro",
+   "area": "Maths and numerics",
+   "about": "Probabilistic programming on JAX. Distributions, HMC, Bayesian inference.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 2803,
+   "outside": 28,
+   "days": 3
+  },
+  {
+   "repo": "cvxpy/cvxpy",
+   "area": "Maths and numerics",
+   "about": "Convex optimisation in plain Python. Duality, solvers, linear algebra.",
+   "gpu": "no",
+   "lang": "C++",
+   "stars": 6444,
+   "outside": 22,
+   "days": 2
+  },
+  {
+   "repo": "google-deepmind/optax",
+   "area": "Maths and numerics",
+   "about": "Gradient processing and optimizers for JAX. Adam and its relatives, schedules, optimisation theory.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 2392,
+   "outside": 16,
+   "days": 31
+  },
+  {
+   "repo": "pandas-dev/pandas",
+   "area": "Python and software engineering",
+   "about": "The data analysis library. Dataframes, indexing, a large and well tested codebase.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 50925,
+   "outside": 16,
+   "days": 21
+  },
+  {
+   "repo": "pytest-dev/pytest",
+   "area": "Python and software engineering",
+   "about": "Python's test runner. Fixtures, introspection, plugins, object-oriented Python.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 15042,
+   "outside": 29,
+   "days": 23
+  },
+  {
+   "repo": "pydantic/pydantic",
+   "area": "Python and software engineering",
+   "about": "Data validation from type hints. Python typing, metaclasses, API design.",
+   "gpu": "no",
+   "lang": "Python",
+   "stars": 30445,
+   "outside": 11,
+   "days": 1
+  }
+ ]
+}

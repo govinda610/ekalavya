@@ -1885,6 +1885,53 @@ def answer_learned(what: str, question: int, answer: str, confidence: int = 2) -
     return "\n".join(lines)
 
 
+def open_source(issue: str = "", step: str = "", note: str = "", pr: str = "", unaided: bool | None = None) -> str:
+    """Guide the learner through fixing a real issue in someone else's project. No arguments: their issues,
+    suggested and under way. issue: its GitHub link, owner/project#123 or words of its title; starts it if needed
+    and returns the issue, where they are and how to teach the current step (understand, reproduce, test, fix, pr).
+    step + note: a step is done; note is what shows it (their own explanation, or what they ran and saw), never your
+    guess. pr: the link of the pull request THEY opened, with unaided: True only if they say they wrote the fix
+    without AI help. Nothing is ever posted to GitHub from here."""
+    from . import oss
+
+    if not issue.strip():
+        return oss.overview()
+    try:
+        hits = oss.find_work(issue)
+        if len(hits) > 1:
+            return "Which one? Call again with its link:\n" + "\n".join(f"- {w['title']} {w['url'] or w['pr_url']}" for w in hits[:10])
+        if pr.strip():
+            if unaided is None:
+                return "Ask whether they wrote the fix without AI help, then call again with unaided=."
+            w = oss.add_pr(pr, unaided, hits[0]["id"] if hits else None)
+            return {"merged": "Merged. " + (f"It counts towards {w['pillar']}." if w["counted"] else "It has no topic on their map, so no level changes."),
+                    "closed": "GitHub says it was closed without being merged.",
+                    "sent": "Saved. Ekalavya looks every day and counts it once it is merged."}[w["state"]]
+        if step.strip():
+            if not hits:
+                return "not saved: start the issue first (call with only issue=)"
+            return "saved\n" + oss.guide(oss.finish_step(hits[0]["id"], step.strip(), note))
+        row = hits[0] if hits and hits[0]["state"] in ("working", "sent", "merged", "closed") else oss.start(issue)
+        if row["state"] != "working":
+            return oss._line(row)
+        return oss.guide(row) + "\n\n" + oss.discussion(row)
+    except ValueError as e:
+        return f"did not work: {e}"
+
+
+def read_code(repo: str, path: str = "", find: str = "", start: int = 1) -> str:
+    """The real, current code of a public GitHub project (owner/project), so you guide from what is there and
+    not from memory. path: a file (400 lines at a time, start= for the next) or a folder to list; "" lists the top.
+    find: words to look for: with a file, the lines around them; otherwise every matching line in the project,
+    or under the folder in `path`. Read CONTRIBUTING.md here before they open a pull request."""
+    from . import oss
+
+    try:
+        return oss.read_code(repo, path, find, start)
+    except ValueError as e:
+        return f"did not work: {e}"
+
+
 def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goal: str = "") -> str:
     """Save one of the learner's own projects for their Path, or update it. name: the project
     (its folder name if they gave one). rank: 1 = most important (0 = leave as is). horizon:
@@ -2047,7 +2094,8 @@ AGENT_TOOLS = [
     grade, web_search, read_github,
     get_questions, add_question, save_baseline, suggest_focus, schedule_review, clear_misconception,
     review_ai_usage, record_bug_verdict, run_bash, run_python, remember_preference, check_scene,
-    path_next, follow_source, save_project, read_source, log_learned, answer_learned, propose_edit, open_exercise,
+    path_next, follow_source, save_project, read_source, log_learned, answer_learned, open_source, read_code,
+    propose_edit, open_exercise,
 ]  # the full registry; each mode gets the slice it needs from tools_for()
 
 # Tools every mode has. The prompt of each mode decides how to use them.
@@ -2061,6 +2109,7 @@ _AI_INTERVIEW_TOOLS = [review_ai_usage, record_bug_verdict]  # read the hidden p
 _LAB_TOOLS = [open_exercise]  # multi-file exercises: only the server can prove one and open it
 _PATH_TOOLS = [path_next, follow_source, save_project]  # the learner's Path: next, sources, projects
 _LEARNED_TOOLS = [read_source, log_learned, answer_learned]  # what a video or article says; what they got from it; its test
+_OSS_TOOLS = [open_source, read_code]  # fixing a real issue in someone else's project
 
 # propose_edit (a change to the learner's editor) is only for modes that teach; graded rounds
 # (mock, gauntlet, blitz, boss, take-home, AI interview) never get it.
@@ -2068,7 +2117,7 @@ _MODE_EXTRAS = {
     "onboard": [read_github] + _PATH_TOOLS + [propose_edit],
     "campaign": _QUESTION_TOOLS + _LAB_TOOLS + [read_github, propose_edit],
     "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS + _LAB_TOOLS,
-    "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + _LEARNED_TOOLS + [propose_edit],
+    "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + _LEARNED_TOOLS + _OSS_TOOLS + [propose_edit],
     "practice": _QUESTION_TOOLS + _LAB_TOOLS + _LEARNED_TOOLS + [propose_edit],
     "mock": _QUESTION_TOOLS + _LAB_TOOLS,
     "takehome": _QUESTION_TOOLS + _LAB_TOOLS,

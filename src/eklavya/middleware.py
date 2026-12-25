@@ -159,7 +159,7 @@ class AuthMiddleware(BaseHTTPMiddleware):
                 return self._secure(resp)
 
         # unauthenticated
-        if path in _OPEN_PATHS or path.startswith("/static/"):
+        if path in _OPEN_PATHS or path.startswith(("/static/", "/made/")):   # /made/: a page a learner chose to share
             return self._secure(await call_next(request))
         if path.startswith("/api/"):
             return self._secure(JSONResponse({"detail": "authentication required"}, status_code=401))

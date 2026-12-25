@@ -217,3 +217,18 @@ def mark_review_email_sent(when: str) -> None:
     data = _load()
     data["last_review_email"] = when
     _save(data)
+
+
+_OPEN_SOURCE = {"github": "", "found": None, "page": False, "name": "", "slug": ""}
+
+
+def open_source() -> dict:
+    """Open-source work (oss.py): GitHub user name, when issues were last looked for, and the public page."""
+    return {**_OPEN_SOURCE, **(_load().get("open_source") or {})}
+
+
+def set_open_source(**changes) -> dict:
+    data = _load()
+    data["open_source"] = {**open_source(), **changes}
+    _save(data)
+    return data["open_source"]
