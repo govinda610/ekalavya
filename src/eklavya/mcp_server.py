@@ -52,11 +52,11 @@ def build_server():
         """Call first. The learner's profile (vision, goals, standing instructions, notes from
         past sessions), their priorities, saved teaching preferences, time since the last
         session and what is due for review."""
-        from . import priorities
+        from . import learned, priorities
 
         progress.ensure_session(30, "agent")
         parts = [report.session_context_line(), priorities.summary_line(),
-                 report.preferences_block(), report.carryover_note(), tools.list_goals(),
+                 report.preferences_block(), report.carryover_note(), learned.block(), tools.list_goals(),
                  "Profile:\n" + tools.read_profile()]
         return "\n\n".join(p for p in parts if p)
 
@@ -117,6 +117,20 @@ def build_server():
         from . import tools
 
         return tools.follow_source(kind, ref, label)
+
+    @server.tool()
+    def log_learned(what: str, understood: str = "", takeaway: str = "", unclear: str = "", new: bool = False) -> str:
+        """The learner has already watched or read something: record it and what they got out of it. what: its
+        link, or words from its title. understood: got, partly, lost. takeaway / unclear: in their own words.
+        It is then read and compared with their note; call again with only `what` for the result and a short
+        test. new=True only for something with no link (a book, a talk)."""
+        return tools.log_learned(what, understood, takeaway, unclear, new)
+
+    @server.tool()
+    def answer_learned(what: str, question: int, answer: str, confidence: int = 2) -> str:
+        """Mark and record one answer to the test from log_learned. answer: the option's number, or their own
+        words exactly as given. confidence: 1 guessing, 2 pretty sure, 3 certain."""
+        return tools.answer_learned(what, question, answer, confidence)
 
     @server.tool()
     def list_projects() -> list[dict]:

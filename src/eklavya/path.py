@@ -1,11 +1,12 @@
 """The Path: what a learner should consume and do next, drawn from the sources they follow and
 the projects they work on (see docs/plans/2026-12-22-path-and-feed.md).
 
-Three tables, created on first use (additive; nothing existing is altered):
+Four tables, created on first use (additive; nothing existing is altered):
   sources     what the learner follows: a YouTube playlist or channel, a subreddit, an X or
               Instagram account, a Substack, a paper feed, a local folder, a course
   path_items  single things from those sources: a video, a paper, a post, a course unit
   projects    the learner's own projects, in priority order, with why they matter
+  path_notes  what the learner got out of an item they watched or read (see learned.py)
 
 Items are tied to Forest pillars. Reading an item does not grow the Forest; answering its quick
 check does, through the ordinary attempts table.
@@ -71,6 +72,27 @@ _TABLES = (
         sessions_30d INTEGER NOT NULL DEFAULT 0,
         needs        TEXT NOT NULL DEFAULT '[]',
         updated_at   TEXT NOT NULL
+    )""",
+    """CREATE TABLE IF NOT EXISTS path_notes (
+        id         INTEGER PRIMARY KEY,
+        item_id    INTEGER NOT NULL UNIQUE REFERENCES path_items(id),
+        understood TEXT NOT NULL DEFAULT '',
+        takeaway   TEXT NOT NULL DEFAULT '',
+        unclear    TEXT NOT NULL DEFAULT '',
+        rev        INTEGER NOT NULL DEFAULT 0,
+        acted_rev  INTEGER NOT NULL DEFAULT -1,
+        state      TEXT NOT NULL DEFAULT 'saved',
+        reason     TEXT NOT NULL DEFAULT '',
+        content    TEXT,
+        feedback   TEXT,
+        gap        TEXT,
+        helps      TEXT,
+        questions  TEXT,
+        answers    TEXT,
+        asked      TEXT,
+        result     TEXT,
+        created_at TEXT NOT NULL,
+        updated_at TEXT NOT NULL
     )""",
 )
 
@@ -238,7 +260,7 @@ def search_items(query: str, limit: int = 40) -> list[dict]:
     like = ["%" + w.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%" for w in words]
     conn = _conn()
     try:
-        rows = conn.execute(f"SELECT id, title, author, url, minutes, series, status FROM path_items WHERE {where} "
+        rows = conn.execute(f"SELECT id, kind, title, author, url, minutes, series, status FROM path_items WHERE {where} "
                             "ORDER BY COALESCE(published, created_at) DESC LIMIT ?", (*like, limit)).fetchall()
     finally:
         conn.close()

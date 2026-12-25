@@ -199,7 +199,9 @@ def refresh_sources(run=None, sources: list[dict] | None = None) -> list[dict]:
 def failed_reads() -> list[list[str]]:
     """The `ws` arguments of every source whose last read failed here. Some sites refuse servers but
     not the learner's own computer, which can read these instead (deploy/eklavya-fetch-here)."""
-    return [args for src in _active_sources() if src["last_error"] and (args := _target(src))]
+    from . import learned
+
+    return [args for src in _active_sources() if src["last_error"] and (args := _target(src))] + learned.wanted_transcripts()
 
 
 def store_reads(reads: list[dict]) -> list[dict]:
@@ -229,7 +231,7 @@ CARDS_PER_DAY = 10
 
 
 def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
-    from . import config, path_cards, path_classify, settings
+    from . import config, learned, path_cards, path_classify, settings
 
     home = config.user_home(uid)
     if not (home / "workspace").exists():
@@ -249,6 +251,7 @@ def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
     new = sum(r["new"] for r in report)
     errors = [f"{r['source']}: {r['error']}" for r in report if r.get("error")]
     sorted_out = path_classify.classify_pending(max_calls=CLASSIFY_CALLS_PER_DAY)
+    learned.retry_waiting()             # before the cards: what the learner is waiting for gets the transcripts first
     cards = path_cards.prepare(n=CARDS_PER_DAY, mode=settings.get_all()["learning_mode"])
     settings.mark_collected(today)
     return (f"{new} new items from {len(report)} sources; sorted {sorted_out['classified']}; {cards} new cards"
