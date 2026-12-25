@@ -1134,9 +1134,9 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
         if wrong:
             line = f"{line}\n{wrong}"
         try:
-            from . import learned
+            from . import learned, oss
 
-            lately = learned.block()
+            lately = "\n".join(b for b in (learned.block(), oss.block()) if b)
         except Exception:
             lately = ""
         if lately:

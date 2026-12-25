@@ -237,20 +237,21 @@ CARDS_PER_DAY = 10
 
 
 def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
-    from . import config, learned, path_cards, path_classify, path_texts, settings
+    from . import config, learned, oss, path_cards, path_classify, path_texts, settings
 
     home = config.user_home(uid)
     if not (home / "workspace").exists():
         return "skipped: no data yet"
     config.set_current_home(home)
+    today = now.astimezone(settings.learner_tz()).date().isoformat()
+    if settings.last_collect() == today and not force:
+        return "skipped: already refreshed today"
+    issues = "" if dry_run else oss.daily()      # needs no web-search profile
     sources = _active_sources()
     if not wsclient.available():   # blogs and newsletters need no web search
         sources = [s for s in sources if s["kind"] in ("rss", "substack")]
         if not sources:
-            return "skipped: nothing to read without a web-search profile"
-    today = now.astimezone(settings.learner_tz()).date().isoformat()
-    if settings.last_collect() == today and not force:
-        return "skipped: already refreshed today"
+            return issues or "skipped: nothing to read without a web-search profile"
     if dry_run:
         return f"would refresh {len(sources)} sources"
     report = refresh_sources(sources=sources)
@@ -263,6 +264,7 @@ def _for_user(uid: str, now: datetime, dry_run: bool, force: bool) -> str:
     path_texts.read_ahead(mode=mode)
     settings.mark_collected(today)
     return (f"{new} new items from {len(report)} sources; sorted {sorted_out['classified']}; {cards} new cards"
+            + (f"; {issues}" if issues else "")
             + (f"; {len(errors)} source errors ({'; '.join(errors)[:300]})" if errors else ""))
 
 

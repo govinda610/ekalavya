@@ -243,6 +243,7 @@ def create_app():
     @app.get("/feed", response_class=HTMLResponse)
     @app.get("/path", response_class=HTMLResponse)
     @app.get("/learned", response_class=HTMLResponse)
+    @app.get("/open-source", response_class=HTMLResponse)
     @app.get("/priorities", response_class=HTMLResponse)
     @app.get("/arena", response_class=HTMLResponse)
     @app.get("/me", response_class=HTMLResponse)
@@ -266,6 +267,20 @@ def create_app():
         # Public "About Ekalavya" page (brand mode): what it is, what it stands for (the
         # Ekalavya story), and how to use it (the loop). Reachable from the landing nav.
         return _ABOUT
+
+    @app.get("/made/{slug}", response_class=HTMLResponse)
+    def made(slug: str):
+        # Public: a learner's merged open-source work, only while they have turned the page on.
+        from . import oss, oss_page
+        found = oss.showcase(slug)
+        if found is None:
+            return HTMLResponse("This page does not exist or is turned off.", status_code=404)
+        return oss_page.render(found)
+
+    @app.get("/open-source/preview", response_class=HTMLResponse)
+    def made_preview() -> str:
+        from . import oss, oss_page
+        return oss_page.render(oss.showcase(), preview=True)
 
     @app.get("/story", response_class=HTMLResponse)
     def story() -> str:
@@ -1099,6 +1114,73 @@ def create_app():
         with _plain_errors(404):
             learned.remove(note_id)
         return {"ok": True}
+
+    # --- fixing issues in other people's projects (oss.py) ---
+    @app.get("/api/open-source")
+    def oss_all() -> dict:
+        from . import oss
+        return oss.public()
+
+    @app.post("/api/open-source/look")
+    def oss_look(payload: dict) -> dict:
+        """Match projects and find issues, in the background: job is setup, match or find."""
+        from . import oss
+        jobs = {"setup": ("projects", oss.set_up), "match": ("projects", oss.choose), "find": ("issues", oss.find)}
+        with _plain_errors(400):
+            if payload.get("job") not in jobs:
+                raise ValueError("job must be setup, match or find")
+            oss.begin(*jobs[payload["job"]])
+        return oss.public()
+
+    @app.post("/api/open-source/repo")
+    def oss_repo(payload: dict) -> dict:
+        """Add a project by its link, or switch one on or off."""
+        from . import oss
+        with _plain_errors(400):
+            added = oss.add_repo(str(payload["add"])) if payload.get("add") else ""
+            if not added:
+                oss.set_repo(str(payload.get("repo") or ""), payload.get("active") is True)
+        return {**oss.public(), "added": added}
+
+    @app.post("/api/open-source/start")
+    def oss_start(payload: dict) -> dict:
+        from . import oss
+        with _plain_errors(400):
+            return oss.start(str(payload.get("issue") or ""))
+
+    @app.post("/api/open-source/me")
+    def oss_me(payload: dict) -> dict:
+        """Their GitHub user name, the name on their page, and whether the page is public."""
+        from . import oss, settings
+        with _plain_errors(400):
+            if payload.get("github"):
+                oss.set_github(str(payload["github"]))
+            page = payload.get("page")
+            oss.set_page(settings.open_source()["page"] if page is None else page is True, str(payload.get("name") or ""))
+        return oss.public()
+
+    @app.post("/api/open-source/pr")
+    def oss_pr(payload: dict) -> dict:
+        from . import oss
+        with _plain_errors(400):
+            if payload.get("github"):
+                oss.set_github(str(payload["github"]))
+            oss.add_pr(str(payload.get("url") or ""), payload.get("unaided") is True, int(payload.get("id") or 0) or None)
+        return oss.public()
+
+    @app.post("/api/open-source/{work_id}/{act}")
+    def oss_act(work_id: int, act: str, payload: dict) -> dict:
+        from . import oss
+        with _plain_errors(400):
+            if act == "skip":
+                oss.skip(work_id)
+            elif act == "check":
+                oss.check(work_id)
+            elif act == "edit":
+                oss.edit(work_id, None if payload.get("summary") is None else str(payload["summary"]), payload.get("shown"))
+            else:
+                raise ValueError("unknown action")
+        return oss.public()
 
     @app.post("/api/path/sources")
     def path_add_source(payload: dict) -> dict:
@@ -2680,6 +2762,21 @@ button:disabled{opacity:.42;cursor:default}
 .ln-sure{display:flex;flex-wrap:wrap;align-items:center;gap:6px;color:var(--parch-dim);font-size:14px}
 .ln-sure button{min-height:44px;padding:4px 12px;border:1px solid var(--line-soft);border-radius:var(--r-pill);background:none;color:var(--parch-dim);font:14px var(--f-body);cursor:pointer}
 .ln-sure button[aria-pressed=true]{border-color:var(--gold);color:var(--gold-bright)}
+/* open source: issues, their steps, merged work */
+.pathv section>p a{color:var(--gold-bright);text-underline-offset:3px;overflow-wrap:anywhere}
+.pathv section>p{margin:0 0 12px;color:var(--parch-dim);font:15px/1.6 var(--f-body)}
+.os-item{padding:16px 0;border-bottom:1px solid var(--line-soft)}
+.os-item h4{margin:2px 0 6px;font:600 17px/1.35 var(--f-title);overflow-wrap:anywhere}
+.os-item h4 a{color:var(--parch);text-decoration:underline;text-decoration-color:var(--line-gold);text-underline-offset:3px}
+.os-item h4 a:hover{color:var(--gold-bright)}
+.os-item p{margin:0 0 8px;color:var(--parch-dim);font:15px/1.6 var(--f-body);overflow-wrap:anywhere}
+.os-item p.pv-why{font-size:14px}.os-item p.pv-warn{color:var(--gold-bright)}
+.os-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.os-acts a.fd-btn{text-decoration:none}
+.os-steps{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 6px;padding-left:20px;font:14px/1.7 var(--f-body);color:var(--parch-mute)}
+.os-steps li{margin-right:10px}.os-steps .done{color:var(--forest-lit)}.os-steps .now{color:var(--gold-bright);font-weight:600}
+.pv-group .pv-row.os-repo{padding:10px 0}
+.ln-body input{width:100%;box-sizing:border-box;min-height:44px;padding:8px 12px;border:1px solid var(--line-soft);border-radius:var(--r-sm);background:rgba(10,13,28,.7);color:var(--parch);font:16px var(--f-body)}
 @media (max-width:560px){.pv-add select,.pv-add input[name=ref]{flex:1 1 100%}}
 .admin-wrap{padding:26px 26px 60px;max-width:820px;margin:0 auto}
 .admin-wrap .stitle{font-family:var(--f-title);font-size:22px;color:var(--gold-bright);margin-bottom:4px}
@@ -3850,6 +3947,7 @@ body.reduce-motion .atl-glow{animation:none}
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Arena</span><small class="rail-sub">practice</small></span></div>
     <div class="rail-item" data-rail="feed" onclick="railGo('feed')" title="Short cards from the videos, papers and posts you follow: watch, prove it, grow your Forest"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="rl"><span>Feed</span><small class="rail-sub">learn from what you follow</small></span></div>
     <div class="rail-item" data-rail="path" onclick="railGo('path')" title="What you follow, your projects, and the order the Feed serves it in"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Your Path</span><small class="rail-sub">what you follow, in order</small></span></div>
+    <div class="rail-item" data-rail="oss" onclick="railGo('oss')" title="Real issues to fix in projects that teach your topics, and your merged work"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4v10M7 14a3 3 0 100 6 3 3 0 000-6zM17 4a3 3 0 100 6 3 3 0 000-6zM17 10c0 4-4 5-7.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Open source</span><small class="rail-sub">fix real issues</small></span></div>
     <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')" title="Your skill map: every topic from your setup, growing as you master it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="rl"><span>Forest Map</span><small class="rail-sub">your skill map</small></span></div>
     <div class="rail-item" data-rail="library" onclick="railGo('library')" title="Everything Ekalavya wrote for you: lessons, code, visuals and scenes"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Library</span><small class="rail-sub">saved lessons</small></span></div>
@@ -4108,6 +4206,7 @@ body.reduce-motion .atl-glow{animation:none}
 <div id="mmore" class="mmore" role="menu" aria-label="More sections">
   <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
   <button class="mm-item" data-rail="path" onclick="moreGo('path')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Your Path</span></button>
+  <button class="mm-item" data-rail="oss" onclick="moreGo('oss')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 4v10M7 14a3 3 0 100 6 3 3 0 000-6zM17 4a3 3 0 100 6 3 3 0 000-6zM17 10c0 4-4 5-7.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Open source</span></button>
   <button class="mm-item" data-rail="library" onclick="moreGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span>Library</span></button>
   <button class="mm-item" data-rail="priorities" onclick="moreGo('priorities')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M5 6h14M5 12h10M5 18h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Priorities</span></button>
   <button class="mm-item mnav-lb" data-rail="leaderboard" onclick="moreGo('leaderboard')" hidden><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M8 21h8M12 17v4M6 4h12v4a6 6 0 01-12 0z" stroke="currentColor" stroke-width="1.5"/><path d="M6 5H3v2a3 3 0 003 3M18 5h3v2a3 3 0 01-3 3" stroke="currentColor" stroke-width="1.5"/></svg><span>Leaderboard</span></button>
@@ -4257,6 +4356,7 @@ function showView(v){
   const rail=v;                               // the nav entry to light up
   if(v==='path'){ _fd.tab='path'; v='feed'; } // the Path shares the Feed's container
   else if(v==='learned'){ _fd.tab='learned'; v='feed'; }
+  else if(v==='oss'){ _fd.tab='oss'; v='feed'; }
   else if(v==='feed') _fd.tab='feed';
   const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block',feed:'flex'};
   for(const id of Object.keys(DISP)){ const el=document.getElementById(id); if(el) el.style.display = (id===v)?DISP[id]:'none'; }
@@ -4284,7 +4384,7 @@ function showView(v){
 }
 function railGo(v){ showView(v); }
 // Every section, and every chat, has its own address: Reload stays where you are and Back goes to the last page.
-const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',learned:'/learned',tree:'/forest',library:'/library',priorities:'/priorities',
+const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',learned:'/learned',oss:'/open-source',tree:'/forest',library:'/library',priorities:'/priorities',
   prog:'/overview',profile:'/me',settings:'/settings',leaderboard:'/leaderboard',admin:'/admin'};
 let _booted=false;
 function noteAddress(rail){
@@ -4549,13 +4649,14 @@ function loadFeed(){
   root.innerHTML='<div class="fd-head"><p>'+{
       path:'Everything you follow, in the order the Feed serves it: your Now topics and projects first, then the weak spots in your '+forest+go('feed','Open the Feed')+' ·'+go('learned','What you’ve learned from'),
       learned:'What you watched or read, and what you got out of it. What was unclear shapes what comes next.'+go('feed','Open the Feed')+' ·'+go('path','See your Path'),
+      oss:'Real issues in projects that teach your topics. You write the fix, Ekalavya guides you, and merged work grows your '+forest,
       feed:'Short cards from what you follow. Prove one and its topic grows in your '+forest+go('path','See your Path')+' ·'+go('learned','What you’ve learned from')}[_fd.tab]+'</p></div>'+
     '<div id="fdbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
   root.querySelectorAll('.fd-forest').forEach(a=>a.onclick=e=>{ e.preventDefault(); railGo(a.dataset.go||'tree'); });
   fdTab();
 }
 function fdTab(){
-  ({feed:fdLoadCards, path:fdLoadPath, learned:lnLoad})[_fd.tab]();
+  ({feed:fdLoadCards, path:fdLoadPath, learned:lnLoad, oss:osLoad})[_fd.tab]();
 }
 function fdLoadCards(){
   const body=document.getElementById('fdbody');
@@ -4892,6 +4993,135 @@ function lnLoad(){
       : '<p class="pv-sub">Nothing here yet. Press “I’ve watched this” or “I’ve read this” on a card in your Feed or an item in Your Path, or add something above.</p>'; })
    .catch(e=>{ const list=document.getElementById('lnlist'); if(list) list.innerHTML='<p class="pv-err">'+esc(e.message)+'</p>'; });
 }
+/* ===== Open source =====
+   Issues in other people's projects that suit this learner: take one up with Ekalavya, add the pull
+   request, and show what was merged. Shares the Feed's container and the note dialog's frame. */
+let _os={poll:0, open:new Set(), data:null};
+const OS_GPU={no:'No GPU needed',helps:'A GPU helps',yes:'Needs a GPU'}, OS_SIZE={small:'Small',medium:'Medium',large:'Large'};
+function osHere(){ return _fd.tab==='oss' && document.body.dataset.view==='feed'; }
+function osLink(url,text){ return '<a href="'+esc(url)+'" target="_blank" rel="noopener">'+text+'</a>'; }
+function osBtn(act,id,label,cls){ return '<button class="fd-btn '+(cls||'')+'" data-os="'+act+'" data-id="'+id+'">'+label+'</button>'; }
+function osCount(n,one,many){ return n+' '+(n===1?one:many); }
+function osIssue(w,steps){
+  const b=w.brief||{}, going=w.state==='working', at=steps.findIndex(s=>s.key===w.step);
+  return '<article class="os-item"><p class="pv-why">'+esc([w.repo,w.pillar,OS_SIZE[b.size],OS_GPU[b.gpu]].filter(Boolean).join(' · '))+'</p>'+
+    '<h4>'+osLink(w.url,esc(w.title))+'</h4>'+(b.what?'<p>'+esc(b.what)+'</p>':'')+
+    (!going&&b.why?'<p>'+esc(b.why)+'</p>':'')+(!going&&(b.learn||[]).length?'<p class="pv-why">You would learn: '+esc(b.learn.join(', '))+'.</p>':'')+
+    (w.notice?'<p class="pv-warn">'+esc(w.notice)+'</p>':'')+(b.ask_first?'<p class="pv-warn">Ask on the issue first: '+esc(b.ask_first)+'</p>':'')+
+    (going?'<ol class="os-steps">'+steps.map((s,i)=>'<li class="'+(w.steps[s.key]?'done':i===at?'now':'')+'">'+esc(s.name)+(w.steps[s.key]?' ✓':'')+'</li>').join('')+'</ol>':'')+
+    '<div class="os-acts">'+(going
+      ? osBtn('talk',w.id,at<0?'Talk to Ekalavya':'Continue with Ekalavya','primary')+osBtn('pr',w.id,'I opened a pull request')+osBtn('skip',w.id,'Stop')
+      : osBtn('start',w.id,'Start with Ekalavya','primary')+osBtn('skip',w.id,'Not for me'))+'</div></article>';
+}
+function osSent(w){
+  const closed=w.state==='closed';
+  return '<article class="os-item"><p class="pv-why">'+esc(w.repo)+' · pull request #'+w.pr+'</p><h4>'+osLink(w.pr_url,esc(w.pr_title||w.title))+'</h4>'+
+    '<p>'+(closed?'It was closed without being merged. Talk it through to see what to take from it.':'Waiting for the project to review it. Ekalavya looks every day.')+'</p>'+
+    '<div class="os-acts">'+osBtn('check',w.id,'Check now')+osBtn('review',w.id,'Talk to Ekalavya')+'</div></article>';
+}
+function osMerged(w){
+  return '<article class="os-item"><p class="pv-why">'+esc(w.repo)+' · merged '+esc(w.merged_at)+(w.counted?' · counts towards '+esc(w.pillar):'')+'</p><h4>'+osLink(w.pr_url,esc(w.pr_title))+'</h4>'+
+    (w.summary?'<p style="white-space:pre-line">'+esc(w.summary)+'</p>':'<p class="pv-why">Say in a line or two what was broken and what you changed.</p>')+
+    '<div class="os-acts">'+osBtn('edit',w.id,w.summary?'Edit what it says':'Write what you did')+
+    '<button class="fd-btn'+(w.shown?' on':'')+'" data-os="show" data-id="'+w.id+'" aria-pressed="'+w.shown+'">'+(w.shown?'On your page':'Not on your page')+'</button></div></article>';
+}
+function osProjects(d){
+  const areas={}; d.repos.forEach(r=>(areas[r.area]=areas[r.area]||[]).push(r));
+  return Object.keys(areas).map(a=>{ const g=areas[a], on=g.filter(r=>r.active).length;
+    return '<details class="pv-group" data-area="'+esc(a)+'"'+(_os.open.has(a)?' open':'')+'><summary>'+esc(a)+' <span class="pv-side">'+on+' of '+g.length+' on</span></summary>'+
+      g.map(r=>'<div class="pv-row os-repo"><div class="pv-main"><div class="pv-name">'+osLink('https://github.com/'+r.repo,esc(r.repo))+'</div>'+
+        '<div class="pv-why">'+esc(r.why||r.about)+'</div><div class="pv-why">'+esc([r.pillars.join(', '), r.lang, {some:'some work needs a GPU',most:'most work needs a GPU'}[r.gpu],
+          r.outside?osCount(r.outside,'newcomer','newcomers')+' merged lately, usually within '+osCount(Math.max(1,r.days),'day','days'):''].filter(Boolean).join(' · '))+'</div></div>'+
+        '<button class="pv-topic" data-os="repo" data-repo="'+esc(r.repo)+'" aria-pressed="'+r.active+'" aria-label="Look for issues in '+esc(r.repo)+'">'+(r.active?'On':'Off')+'</button></div>').join('')+'</details>'; }).join('');
+}
+function osPage(d){
+  const s=d.settings, url=location.origin+'/made/'+s.slug;
+  return '<section><h3>Your page</h3><p class="pv-sub">'+(s.page
+      ? 'Anyone with the link can see it: '+osLink(url,esc(url.replace(/^https?:\/\//,'')))
+      : 'A public page with your merged work, to send to people or put on your CV. It is off until you turn it on.')+'</p>'+
+    '<form class="pv-add" id="osme"><input name="github" value="'+esc(s.github)+'" placeholder="Your GitHub user name" aria-label="Your GitHub user name" autocapitalize="off" autocomplete="off" spellcheck="false" required>'+
+      '<input name="name" value="'+esc(s.name)+'" placeholder="Name to show on the page" aria-label="Name to show on the page" autocomplete="name"><button class="fd-btn" type="submit">Save</button></form>'+
+    '<div class="pv-err" id="osmeerr" role="alert"></div>'+
+    '<div class="os-acts"><a class="fd-btn" href="/open-source/preview" target="_blank" rel="noopener">See it first</a>'+(s.page?osBtn('copy',0,'Copy link'):'')+osBtn('page',0,s.page?'Turn it off':'Turn it on')+'</div></section>';
+}
+function osRender(d){
+  _os.data=d;
+  const body=document.getElementById('fdbody'), before=body.querySelector('.pathv'), at=before?before.scrollTop:0, by=(...st)=>d.work.filter(w=>st.includes(w.state));
+  const going=by('working'), sent=by('sent','closed'), ideas=by('suggested'), merged=by('merged'), busy=d.busy;
+  const wait=busy?'<p role="status"><span class="thinking">'+(busy==='projects'?'Matching projects to your topics, then looking for issues':busy==='project'?'Matching the project you turned on to your topics':'Looking through the projects and reading the issues')+'<i>.</i><i>.</i><i>.</i></span> This takes about five minutes. You can leave this page; it carries on.</p>':'';
+  const err='<div class="pv-err" id="oserr" role="alert">'+esc(d.error)+'</div>';
+  const own='<form class="pv-add" id="osown"><input name="issue" placeholder="Or paste an issue’s link" aria-label="The link of an issue you found yourself" autocomplete="off" required><button class="fd-btn" type="submit">Start</button></form>';
+  let h='<div class="pathv">';
+  if(!d.repos.length && !d.work.length){
+    h+='<section><h3>Fix something real</h3><p>Ekalavya matches well-known open-source projects to your topics, goals and own projects, and looks each week for a few issues nobody else has taken. You write the fix; Ekalavya guides you from reading the code to a pull request you send yourself. Nothing is ever posted for you.</p>'+
+      (busy?wait:'<div class="os-acts">'+osBtn('setup',0,'Find my projects','primary')+'</div>')+err+own+'</section>'+osPage(d);
+  } else {
+    if(going.length) h+='<section><h3>You are working on</h3>'+going.map(w=>osIssue(w,d.steps)).join('')+'</section>';
+    if(sent.length) h+='<section><h3>Sent</h3>'+sent.map(osSent).join('')+'</section>';
+    h+='<section><h3>Issues for you</h3><p class="pv-sub">Ekalavya looks each week in the projects you have on. Popular ones go fast, so some weeks bring only one or two. Nobody had taken these when Ekalavya last looked.</p>'+wait+
+      (ideas.map(w=>osIssue(w,d.steps)).join('')||(busy?'':'<p>Nothing waiting. '+(d.settings.found?'Last looked on '+esc(d.settings.found)+'.':'')+'</p>'))+
+      err+(busy?'':'<div class="os-acts">'+osBtn(d.repos.length?'find':'setup',0,d.repos.length?'Look for more now':'Find my projects')+'</div>')+own+'</section>';
+    h+='<section><h3>Merged</h3>'+(merged.map(osMerged).join('')||'<p class="pv-sub">When a project accepts your work it appears here, counts on your Forest Map and can go on your page.</p>')+
+      '<div class="os-acts">'+osBtn('pr',0,'Add a pull request')+'</div></section>'+osPage(d);
+    if(d.repos.length) h+='<section><h3>Projects</h3><p class="pv-sub">'+osCount(d.repos.filter(r=>r.active).length,'project','projects')+' on. Turn any on or off.'+
+      (d.uncovered.length?' No project is on for: '+esc(d.uncovered.join(', '))+'.':'')+'</p>'+osProjects(d)+
+      '<form class="pv-add" id="osadd"><input name="repo" placeholder="Add a project: its GitHub link" aria-label="Add a project by its GitHub link" autocapitalize="off" autocomplete="off" spellcheck="false" required><button class="fd-btn" type="submit">Add</button></form><div class="pv-err" id="osadderr" role="alert"></div>'+
+      (busy?'':'<div class="os-acts">'+osBtn('match',0,'Match again to my topics')+'</div>')+'</section>';
+  }
+  body.innerHTML=h+'</div>'; body.firstChild.scrollTop=at;
+  body.querySelectorAll('.pv-group').forEach(g=>g.ontoggle=()=>{ _os.open[g.open?'add':'delete'](g.dataset.area); });
+  const form=(id,errId,send)=>{ const f=document.getElementById(id); if(f) f.onsubmit=e=>{ e.preventDefault(); const b=f.querySelector('button'), was=b.textContent;
+    b.disabled=true; b.textContent='One moment…'; document.getElementById(errId).textContent='';
+    send(f).catch(x=>{ b.disabled=false; b.textContent=was; document.getElementById(errId).textContent=x.message; }); }; };
+  form('osown','oserr',f=>osStart(f.issue.value));
+  form('osadd','osadderr',f=>lnSend('/api/open-source/repo',{add:f.repo.value}).then(x=>{ const r=x.repos.find(r=>r.repo===x.added); if(r) _os.open.add(r.area); osRender(x); }));
+  form('osme','osmeerr',f=>lnSend('/api/open-source/me',{github:f.github.value,name:f.name.value}).then(osRender));
+  clearTimeout(_os.poll);
+  if(busy) _os.poll=setTimeout(()=>{ if(osHere()) osLoad(); },4000);
+}
+function osTyping(){ return [...document.querySelectorAll('#fdbody form input')].some(i=>i.value!==i.defaultValue); }
+function osLoad(){
+  if(!document.querySelector('#fdbody .pathv')) document.getElementById('fdbody').innerHTML='<div class="fd-empty">Opening…</div>';
+  lnSend('/api/open-source',null,'GET').then(d=>{ if(!osHere()) return;
+      if(osTyping()){ clearTimeout(_os.poll); _os.poll=setTimeout(()=>{ if(osHere()) osLoad(); },4000); return; }   // never under someone typing
+      osRender(d); })
+    .catch(e=>{ if(osHere()) document.getElementById('fdbody').innerHTML='<div class="fd-empty">'+esc(e.message)+'</div>'; });
+}
+function osStart(issue){ return lnSend('/api/open-source/start',{issue}).then(w=>lnChat('Let’s work on this issue together: '+w.url+' ('+w.title+')')); }
+function osPr(id){
+  lnShow('Your pull request','<p>You open it on GitHub yourself. Ekalavya checks that it is yours and counts it once the project merges it.</p>'+
+    (_os.data.settings.github?'':'<label for="osgh">Your GitHub user name</label><input id="osgh" autocapitalize="off" autocomplete="off" spellcheck="false">')+
+    '<label for="osprurl">Its link</label><input id="osprurl" type="url" placeholder="https://github.com/owner/project/pull/123" autocomplete="off">'+
+    '<label id="oswho">Who wrote the fix?</label><div class="ln-lv" role="group" aria-labelledby="oswho"><button data-lv="1" aria-pressed="false">I wrote it</button><button data-lv="0" aria-pressed="false">AI helped write it</button></div>'+
+    '<p style="margin-top:12px">Both can go on your page. Only work you wrote yourself raises a level on your Forest Map.</p>',
+    '<button class="fd-btn primary" data-os="sendpr" data-id="'+id+'">Save</button>');
+}
+function osEdit(w){
+  lnShow(w.pr_title,'<label for="ossum">What was broken, what you changed, what you learned</label><textarea id="ossum" placeholder="Two or three sentences in your own words. This shows on your page.">'+esc(w.summary)+'</textarea>',
+    '<button class="fd-btn primary" data-os="savesum" data-id="'+w.id+'">Save</button>');
+}
+function osAct(b){
+  const act=b.dataset.os, id=+b.dataset.id||0, w=((_os.data||{}).work||[]).find(x=>x.id===id), inDlg=!!b.closest('#lndlg');
+  const send=(url,data)=>{ b.disabled=true; return lnSend('/api/open-source/'+url,data||{}).then(d=>{ if(inDlg){ lnDialog().close(); } osRender(d); })
+    .catch(e=>{ b.disabled=false; if(inDlg) lnErr(e.message); else { const at=document.getElementById('oserr'); if(at){ at.textContent=e.message; at.scrollIntoView({block:'center'}); } } }); };
+  if(act==='setup'||act==='match'||act==='find') return send('look',{job:act});
+  if(act==='start'){ b.disabled=true; b.textContent='One moment…'; return osStart(w.url).catch(e=>{ b.disabled=false; b.textContent='Start with Ekalavya'; document.getElementById('oserr').textContent=e.message; }); }
+  if(act==='talk') return lnChat('Let’s carry on with this issue: '+w.url+' ('+w.title+')');
+  if(act==='review') return lnChat('Let’s talk about my pull request '+w.pr_url+' ('+(w.pr_title||w.title)+').'+(w.state==='closed'?' It was closed without being merged. What should I take from it?':' I would like help with the review.'));
+  if(act==='skip'){ if(w.state==='working' && !confirm('Stop working on this one? Your notes on its steps go with it.')) return; return send(id+'/skip'); }
+  if(act==='check') return send(id+'/check');
+  if(act==='show') return send(id+'/edit',{shown:!w.shown});
+  if(act==='repo') return send('repo',{repo:b.dataset.repo,active:b.getAttribute('aria-pressed')!=='true'});
+  if(act==='page') return send('me',{page:!_os.data.settings.page});
+  if(act==='copy') return navigator.clipboard.writeText(location.origin+'/made/'+_os.data.settings.slug).then(()=>{ b.textContent='Copied'; },()=>{ b.textContent='Copy did not work'; });
+  if(act==='pr') return osPr(id);
+  if(act==='edit') return osEdit(w);
+  if(act==='savesum') return send(id+'/edit',{summary:document.getElementById('ossum').value});
+  if(act==='sendpr'){ const who=document.querySelector('#lndlg [data-lv][aria-pressed=true]'), gh=document.getElementById('osgh');
+    if(!who) return lnErr('Say who wrote the fix.');
+    return send('pr',{url:document.getElementById('osprurl').value,unaided:who.dataset.lv==='1',id,github:gh?gh.value:''}); }
+}
+document.addEventListener('click',e=>{ const b=e.target.closest && e.target.closest('button[data-os]'); if(b) osAct(b); });
 function loadPriorities(){
   const root=document.getElementById('priorities');
   fetch('/api/priorities').then(r=>r.json()).then(d=>{ _prPillars=d.pillars||[]; _prGoals=d.goals||[]; root.innerHTML=renderPriorities(); })
@@ -5935,7 +6165,7 @@ function addForestReadyCard(){
   document.getElementById('log').appendChild(d); scroll();
 }
 // Links the tutor writes to app pages (e.g. [your Forest Map](/forest)) switch views in place.
-const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path','/learned':'learned'};
+const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path','/learned':'learned','/open-source':'oss'};
 document.addEventListener('click',function(e){
   const a=e.target.closest && e.target.closest('#log a[href]'); if(!a) return;
   const v=_APP_LINKS[a.getAttribute('href')]; if(!v) return;
@@ -6019,6 +6249,7 @@ function openGuide(){
       row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
       row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a course (its lectures stay in order), a blog, a subreddit, an X account or a paper topic here. Your Now topics come first.')+
       row('What you’ve learned from (linked from Feed and Your Path)','Say what you already watched or read, what you took from it and what lost you. Ekalavya reads it too, tells you what you missed or misread, and gives you a short test. What was unclear goes into your reviews and moves helpful things up your Path. Only the test raises your level.')+
+      row('Open source (under More on phones)','Real issues in well-known projects, matched to your topics. You write the fix and Ekalavya guides you: understand it, see it fail, write a test, fix it, prepare the pull request. You send it yourself. Merged work counts on your Forest Map and can go on a public page you turn on.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+
       row('Overview (Progress on phones)','Level, streak, goals and how much you have improved.')+
@@ -6281,7 +6512,7 @@ function prettyTool(name){
     run_bash:'Running a command',tavily_search:'Searching the web',tavily_extract:'Reading a page',
     'resolve-library-id':'Finding the docs','query-docs':'Reading the docs',read_file:'Reading a file',
     write_file:'Writing a file',edit_file:'Editing a file',ls:'Listing files',glob:'Finding files',
-    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',read_source:'Reading what it says',log_learned:'Noting what you learned from',answer_learned:'Marking your answer',write_todos:'Planning',open_exercise:'Preparing the lab'};
+    grep:'Searching files',run_python:'Running the code',schedule_review:'Planning a review',follow_source:'Adding to your Path',read_source:'Reading what it says',open_source:'Looking at the issue',read_code:'Reading the code',log_learned:'Noting what you learned from',answer_learned:'Marking your answer',write_todos:'Planning',open_exercise:'Preparing the lab'};
   return M[name]||(name.charAt(0).toUpperCase()+name.slice(1)).replace(/[_-]+/g,' ');
 }
 function addAiMsg(){

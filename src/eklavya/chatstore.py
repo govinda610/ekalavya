@@ -237,12 +237,16 @@ _OPEN_MISC_RE = _re.compile(r"^\[open misconceptions —[^\n]*\]\n(?:- [^\n]*(?:
 # "[learned from — …]" plus one "- …" line per thing they watched or read lately.
 _LEARNED_RE = _re.compile(r"^\[learned from —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s*")
 
+# "[open source — …]" plus one "- …" line per issue they are fixing.
+_OSS_RE = _re.compile(r"^\[open source —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s*")
+
 
 def _strip_ctx(text: str) -> str:
     t = _CTX_RE.sub("", text or "", count=1)
     t = _SAVED_ONB_RE.sub("", t, count=1)
     t = _OPEN_MISC_RE.sub("", t, count=1)
     t = _LEARNED_RE.sub("", t, count=1)
+    t = _OSS_RE.sub("", t, count=1)
     t = _PREFS_RE.sub("", t, count=1)
     t = _CARRYOVER_RE.sub("", t, count=1)
     return t.split('\n\n(For context: the lab "', 1)[0]   # the open lab, added below the message
