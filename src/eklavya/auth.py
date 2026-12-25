@@ -15,6 +15,7 @@ hashed with argon2id (``argon2-cffi``).
 
 from __future__ import annotations
 
+import hashlib
 import re
 import sqlite3
 import time
@@ -57,6 +58,8 @@ def _connect() -> sqlite3.Connection:
         conn.execute("ALTER TABLE users ADD COLUMN lb_opted_in INTEGER NOT NULL DEFAULT 0")
     if "lb_handle" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN lb_handle TEXT")
+    if "password_changed_at" not in cols:      # unix seconds; sessions signed before it are refused
+        conn.execute("ALTER TABLE users ADD COLUMN password_changed_at INTEGER")
     if "lb_joined_at" not in cols:
         conn.execute("ALTER TABLE users ADD COLUMN lb_joined_at TEXT")
     conn.execute(
@@ -171,6 +174,61 @@ def verify_login(email: str, password: str) -> str | None:
     return row["id"]
 
 
+RESET_MAX_AGE = 3600  # seconds a password-reset link works
+
+
+def _reset_signer():
+    from itsdangerous import URLSafeTimedSerializer
+
+    from .middleware import _secret
+
+    return URLSafeTimedSerializer(_secret(), salt="password-reset")
+
+
+def _password_hash(uid: str) -> str | None:
+    conn = _connect()
+    try:
+        row = conn.execute("SELECT password_hash FROM users WHERE id = ? AND status = 'active'", (uid,)).fetchone()
+    finally:
+        conn.close()
+    return row["password_hash"] if row else None
+
+
+def _fingerprint(password_hash: str) -> str:
+    return hashlib.sha256(password_hash.encode()).hexdigest()[:24]
+
+
+def reset_token(uid: str) -> str:
+    """A signed token that lets its holder set a new password for ``uid``. It carries a
+    fingerprint of the current password, so it stops working once that password changes."""
+    return _reset_signer().dumps([uid, _fingerprint(_password_hash(uid) or "")])
+
+
+def uid_from_reset_token(token: str) -> str | None:
+    """The account a valid reset token belongs to, or None (forged, expired or already used)."""
+    from itsdangerous import BadData
+
+    try:
+        uid, fingerprint = _reset_signer().loads(token, max_age=RESET_MAX_AGE)
+    except (BadData, ValueError, TypeError):
+        return None
+    current = _password_hash(uid)
+    return uid if current and _fingerprint(current) == fingerprint else None
+
+
+def set_password(uid: str, password: str) -> None:
+    """Store a new password. Every session signed before now stops working."""
+    if len(password) < 10:
+        raise ValueError("password must be at least 10 characters")
+    conn = _connect()
+    try:
+        conn.execute("UPDATE users SET password_hash = ?, password_changed_at = ? WHERE id = ?",
+                     (_hasher().hash(password), int(time.time()), uid))
+        conn.commit()
+    finally:
+        conn.close()
+
+
 def get_user_by_email(email: str) -> dict | None:
     """Return {id, email, status, created_at} for an email (lowercased), or None."""
     email = email.strip().lower()
@@ -215,11 +273,11 @@ def ensure_local_user() -> str:
 
 
 def get_user(uid: str) -> dict | None:
-    """Return {id, email, status, created_at} for a uid, or None."""
+    """Return {id, email, status, created_at, password_changed_at} for a uid, or None."""
     conn = _connect()
     try:
         row = conn.execute(
-            "SELECT id, email, status, created_at FROM users WHERE id = ?", (uid,)
+            "SELECT id, email, status, created_at, password_changed_at FROM users WHERE id = ?", (uid,)
         ).fetchone()
     finally:
         conn.close()
