@@ -5048,7 +5048,7 @@ function osRender(d){
   _os.data=d;
   const body=document.getElementById('fdbody'), before=body.querySelector('.pathv'), at=before?before.scrollTop:0, by=(...st)=>d.work.filter(w=>st.includes(w.state));
   const going=by('working'), sent=by('sent','closed'), ideas=by('suggested'), merged=by('merged'), busy=d.busy;
-  const wait=busy?'<p role="status"><span class="thinking">'+(busy==='projects'?'Matching projects to your topics, then looking for issues':busy==='project'?'Matching the project you turned on to your topics':'Looking through the projects and reading the issues')+'<i>.</i><i>.</i><i>.</i></span> This takes about five minutes. You can leave this page; it carries on.</p>':'';
+  const wait=busy?'<p role="status"><span class="thinking">'+(busy==='projects'?'Matching projects to your topics, then looking for issues':busy==='project'?'Matching the project you turned on to your topics':'Looking through the projects and reading the issues')+'<i>.</i><i>.</i><i>.</i></span> This can take ten minutes. You can leave this page; it carries on.</p>':'';
   const err='<div class="pv-err" id="oserr" role="alert">'+esc(d.error)+'</div>';
   const own='<form class="pv-add" id="osown"><input name="issue" placeholder="Or paste an issue’s link" aria-label="The link of an issue you found yourself" autocomplete="off" required><button class="fd-btn" type="submit">Start</button></form>';
   let h='<div class="pathv">';
