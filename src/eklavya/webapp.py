@@ -6320,6 +6320,7 @@ function showCeremony(level){
   document.getElementById('ceremony').classList.add('on');
 }
 function dismissCeremony(){ document.getElementById('ceremony').classList.remove('on'); }
+const GRADED_MODES=['mock','takehome','aiinterview','gauntlet','blitz','boss'];   // the same list as _GRADED_MODES
 let _celebReady=false;   // don't fire on the very first load (that's the returning state, not a change)
 function celebrate(s){
   const prevLvl=parseInt(localStorage.getItem('ek_lvl')||'0',10);
@@ -6327,7 +6328,9 @@ function celebrate(s){
   const nowAch=earnedAchievements(s).map(a=>a[0]);
   const prevXp=parseInt(localStorage.getItem('ek_xp')||'0',10);
   if(_celebReady){   // one moment at a time: level-up > new achievement > an ordinary win
-    if(s.level>prevLvl){ showCeremony(s.level); }
+    if(s.level>prevLvl){   // never over the screen in the middle of a round
+      if(GRADED_MODES.includes(document.getElementById('mode').value) && document.body.dataset.view==='practice') showAchievement('Level '+s.level,'You are now '+rankTitle(s.level)+'.');
+      else showCeremony(s.level); }
     else { const fresh=earnedAchievements(s).find(a=>!prevAch.includes(a[0]));
       if(fresh) showAchievement(fresh[0], fresh[1]);
       else if(s.xp>prevXp) winPulse(s.xp-prevXp);   // a FELT moment for every real win
@@ -7391,6 +7394,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden && ex) ex.
 // nothing is open does Esc cancel a stream (and never while editing a past turn).
 document.addEventListener('keydown',function(e){
   if(e.key!=='Escape' || document.querySelector('dialog[open]')) return;   // an open dialog closes itself
+  if(document.getElementById('ceremony').classList.contains('on')){ e.preventDefault(); dismissCeremony(); return; }
   const chooser=document.getElementById('chooser-ov');
   // the post-login chooser takes precedence when open — dismiss it and swallow the key so it
   // never also aborts an in-flight reply. Only when it's closed do the other handlers run.

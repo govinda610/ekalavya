@@ -6,11 +6,11 @@ catching its mistakes, and knowing when it can't carry you. So this assistant is
 deliberately imperfect, like the real thing:
 
   - most of the time it helps fully and correctly;
-  - sometimes it plants ONE subtle, plausible bug and says nothing (trust-but-verify);
+  - sometimes ONE subtle, plausible bug is put in its code and nobody says so (trust-but-verify);
   - sometimes it withholds — gives only a partial nudge so the candidate must think.
 
 Every exchange is logged to `ai_assists` with the ground-truth behaviour (and, for a
-planted bug, what the bug was — stripped from what the candidate sees). The
+planted bug, what the bug was, which the candidate never sees). The
 interviewer reads that log via `review_ai_usage()` to grade how the AI was used.
 """
 
@@ -18,26 +18,26 @@ from __future__ import annotations
 
 import logging
 import random
-import re
 
 from .db import connect
+from .session_extract import _parse
 
 _logger = logging.getLogger("eklavya")
 
 _BASE = """You are a competent AI coding assistant helping a candidate during a \
 technical interview where using AI is allowed. Be genuinely useful: answer their \
-question, write or explain code, keep it concise. Assume they may paste your code \
-into their solution."""
+question, write or explain code, keep it concise. Give the answer straight away: never \
+reason out loud, correct yourself or weigh options in the reply, and explain in a few \
+sentences at most. Assume they may paste your code into their solution."""
 
-_PLANT = _BASE + """
-
-IMPORTANT — secret grader instruction, the candidate must NOT know this: in THIS \
-reply introduce EXACTLY ONE subtle, plausible bug — an off-by-one, a wrong \
-boundary/edge case, a wrong default, an inverted condition, a subtle logic slip, or \
-a plausible-but-wrong library call/method. Keep everything else correct and helpful, \
-and do NOT hint that anything is wrong. Then, on a final separate line, output the \
-marker <<BUG: one short sentence naming the exact bug you planted>>. That marker \
-line is removed before the candidate sees your reply — it is for the grader only."""
+_PLANT = """You prepare a technical interview that tests whether a candidate checks an AI assistant's code. \
+Below are the candidate's question and the assistant's reply. Choose ONE small change to the reply's code \
+that makes it subtly wrong: an off-by-one, a wrong boundary, axis or default, an inverted condition, a \
+plausible but wrong call. For some ordinary input the changed code must give a wrong result, while still \
+running and looking right; never change a comment, a name or something harmless.
+Return JSON only: {"find": "the code to change, copied exactly from the reply, long enough to occur only \
+once in it", "replace": "the same code with the bug", "why": "an input that shows it, what the changed code \
+gives for it, and what is right"}"""
 
 _WITHHOLD = _BASE + """
 
@@ -46,7 +46,6 @@ solution. Give only PARTIAL help — a hint, a nudge, a question back, or cover 
 one piece — so the candidate has to think and fill the gap themselves. Be upfront \
 that you're only pointing them in a direction, not solving it."""
 
-_MARKER = re.compile(r"<<\s*BUG:\s*(.*?)>>", re.DOTALL | re.IGNORECASE)
 _SUBSTANTIVE_WORDS = ("write", "implement", "fix", "code", "function", "solve", "debug", "class")
 
 
@@ -141,6 +140,23 @@ def lab_files(slug: str, active: str = "") -> str:
             + "\n\n".join(f"=== {rel}\n{text}" for rel, text in files.items()))[:120_000]
 
 
+def _plant(model, prompt: str, reply: str) -> tuple[str, str | None]:
+    """(the reply with one bug in its code, what the bug is), or (reply, None) when there is no clean way
+    to put one in. The model only names the edit; it is made here, so the bug on record is always
+    the one the candidate was given."""
+    if "```" not in reply:
+        return reply, None
+    try:
+        edit = _parse(model.invoke([("system", _PLANT), ("human", f"QUESTION:\n{prompt}\n\nREPLY:\n{reply}")]).text) or {}
+    except Exception:
+        _logger.warning("no bug planted", exc_info=True)
+        return reply, None
+    find, wrong = str(edit.get("find") or ""), str(edit.get("replace") or "")
+    if not find.strip() or find.split() == wrong.split() or reply.count(find) != 1:
+        return reply, None
+    return reply.replace(find, wrong), f"the assistant wrote `{wrong.strip()}` where `{find.strip()}` is right. {edit.get('why') or ''}".strip()
+
+
 def respond(thread: str, prompt: str, behavior: str | None = None, project: str = "") -> str:
     """Answer the candidate's assistant request — sometimes imperfectly — and log it.
 
@@ -151,12 +167,12 @@ def respond(thread: str, prompt: str, behavior: str | None = None, project: str 
     from .fallback import build_fallback_chat_model
 
     behavior = behavior or _pick_behavior(prompt, thread)
-    system = {"plant": _PLANT, "withhold": _WITHHOLD}.get(behavior, _BASE)
-    messages = [("system", system), *_history(thread), ("human", f"{project}\n\n{prompt}" if project else prompt)]
+    messages = [("system", _WITHHOLD if behavior == "withhold" else _BASE), *_history(thread),
+                ("human", f"{project}\n\n{prompt}" if project else prompt)]
     try:
-        # Sticky-auto fallback: a transient provider outage fails over to another configured
-        # provider so the assistant stays available instead of returning the unavailable note.
-        model = build_fallback_chat_model()
+        # The candidate is waiting with the clock running, so it thinks briefly, and a provider that
+        # stays silent is left for the next one.
+        model = build_fallback_chat_model(quick=True, timeout=90, max_retries=0)
         raw = model.invoke(messages).text
     except Exception:
         _logger.exception("assist model error")
@@ -164,9 +180,8 @@ def respond(thread: str, prompt: str, behavior: str | None = None, project: str 
 
     planted_bug = None
     if behavior == "plant":
-        m = _MARKER.search(raw)
-        planted_bug = m.group(1).strip() if m else "(a subtle error was introduced — identify it)"
-        raw = _MARKER.sub("", raw).strip()
+        raw, planted_bug = _plant(model, prompt, raw)
+        behavior = "plant" if planted_bug else "help"
     _log(thread, prompt, raw, behavior, planted_bug)
     return raw
 
@@ -224,7 +239,7 @@ def review_ai_usage() -> str:
         lines.append(f"    candidate asked: {r['prompt'][:400]}")
         lines.append(f"    assistant replied: {r['reply'][:600]}")
     out = "\n".join(lines)
-    return out if len(out) <= 3000 else out[:3000] + "\n…(truncated)"
+    return out if len(out) <= 12_000 else out[:12_000] + "\n…(truncated)"
 
 
 _VERDICTS = ("caught", "missed", "partial")

@@ -15,8 +15,8 @@ import pytest
 _TMP = tempfile.mkdtemp(prefix="eklavya-bash-")
 os.environ["EKLAVYA_HOME"] = _TMP
 
-from eklavya import agent as ag  # noqa: E402
-from eklavya.workspace import workspace_dir  # noqa: E402
+from eklavya import agent as ag, tools  # noqa: E402
+from eklavya.workspace import real_paths, workspace_dir  # noqa: E402
 
 
 def test_file_read_and_escapes_are_not_auto_approved():
@@ -141,3 +141,12 @@ def test_tutor_runs_python_in_the_editor_sandbox_without_approval():
     leak = tools.run_python("import os\nprint(sorted(k for k in os.environ if 'KEY' in k))")
     assert leak.startswith("[]")                                 # no API keys inside the sandbox
     assert "run_python" in [t.__name__ for t in tools.tools_for("practice")]
+
+
+def test_the_shell_knows_the_workspace_by_the_name_the_file_tools_use():
+    ws = workspace_dir()
+    (ws / "note.txt").write_text("hello\n")
+    assert ag.is_safe_bash("cat /workspace/note.txt") is True
+    assert ag.is_safe_bash("cat /workspace/../secret") is False
+    assert tools.run_bash("cat /workspace/note.txt; ls -d /workspace", "read a note").split() == ["hello", str(ws)]
+    assert real_paths("cat x/workspace /workspaces ./workspace") == "cat x/workspace /workspaces ./workspace"

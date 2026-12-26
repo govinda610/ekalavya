@@ -41,6 +41,9 @@ class Provider:
     # False for models that reject sampling settings (current Claude and OpenAI reasoning models
     # 400 on temperature/top_p/top_k): build_chat_model drops them instead of failing the call.
     sampling: bool = True
+    # What `quick=True` sends as `thinking`, for replies someone is waiting for. Left alone these models
+    # can think for minutes before the first word. None: leave it to the provider.
+    quick: dict | None = None
     # Smallest max_tokens worth sending. Models that always think spend output tokens on that
     # first, so a tiny cap (e.g. the 900-token judge) would leave no room for the answer.
     min_output: int = 0
@@ -64,6 +67,7 @@ PROVIDERS: dict[str, Provider] = {
         token_env=("EKLAVYA_GLM_API_KEY", "GLM_API_KEY", "Z_AI_API_KEY"),
         default_model="glm-5.2",
         max_output=128_000,  # Z.ai docs: 128K max output for GLM-5.2
+        quick={"type": "disabled"},
         # glm-5.3 = current flagship + fast (~2.4s TTFT; 5.2/5.1 already route to it server-side).
         # glm-5.3-flash = cheaper/more-usage but NOT faster on this plan (reasoning always-on →
         # ~8s TTFT when tested). glm-5.3-flashx is NOT on the current coding plan (429), so omitted.
@@ -77,6 +81,7 @@ PROVIDERS: dict[str, Provider] = {
         token_env=("EKLAVYA_MINIMAX_API_KEY", "MINIMAX_API_KEY"),
         default_model="MiniMax-M3",
         max_output=131_072,  # MiniMax docs: recommended output limit 131,072 (hard max 524,288)
+        quick={"type": "disabled"},
         models=("MiniMax-M3", "MiniMax-M2.7"),
     ),
     "qwen": Provider(
@@ -89,6 +94,7 @@ PROVIDERS: dict[str, Provider] = {
         # remains available for max quality (select it as the model if a picker/override is wired).
         default_model="qwen3.8-flash",
         max_output=131_072,  # Alibaba Model Studio: qwen3.8-flash max output 131,072
+        quick={"type": "enabled", "budget_tokens": 1_024},  # with none at all it reasons out loud in the reply
         models=("qwen3.8-flash", "qwen3.8-max-preview", "qwen3.7-max", "qwen3.7-plus", "qwen3.6-flash"),
     ),
     "kimi": Provider(
@@ -97,6 +103,7 @@ PROVIDERS: dict[str, Provider] = {
         base_url="https://api.kimi.com/coding",
         token_env=("EKLAVYA_KIMI_API_KEY", "KIMI_API_KEY", "MOONSHOT_API_KEY"),
         default_model="k3",
+        quick={"type": "disabled"},
         models=("k3", "k3-256k", "kimi-for-coding", "kimi-for-coding-highspeed"),
     ),
     # Claude and OpenAI read ONLY their Eklavya-prefixed key, never a plain ANTHROPIC_API_KEY /
@@ -285,8 +292,8 @@ def pick(key: str | None = None) -> Provider:
 MAX_OUTPUT = "max"  # pass as max_tokens to use the provider's documented maximum
 
 
-def build_chat_model(provider_key: str | None = None, model: str | None = None, **kwargs):
-    """Build a chat model for a provider.
+def build_chat_model(provider_key: str | None = None, model: str | None = None, quick: bool = False, **kwargs):
+    """Build a chat model for a provider. `quick` keeps its thinking short (see Provider.quick).
 
     GLM and MiniMax both speak the Anthropic API, so one ChatAnthropic client
     handles either — we just point base_url + api_key + model at the right place.
@@ -304,6 +311,8 @@ def build_chat_model(provider_key: str | None = None, model: str | None = None, 
         kwargs["max_tokens"] = provider.max_output
     if kwargs.get("max_tokens") and kwargs["max_tokens"] < provider.min_output:
         kwargs["max_tokens"] = provider.min_output
+    if quick and provider.quick:
+        kwargs["thinking"] = provider.quick
     if not provider.sampling:
         for name in ("temperature", "top_p", "top_k"):
             kwargs.pop(name, None)
