@@ -2170,6 +2170,7 @@ body.art-reader #practice .col.chat,body.art-reader .edtoolbar,body.art-reader #
 .msg.ai pre code{color:var(--peacock-bright)}
 .msg p{margin:6px 0}.msg h1,.msg h2,.msg h3{font-family:var(--f-display);margin:10px 0 4px;color:inherit;font-weight:700}
 .msg.ai a{color:#7a4e10}
+.msg.you a{color:var(--peacock-bright)}
 .msg blockquote{border-left:3px solid var(--gold);margin:8px 0;padding:2px 12px;color:#6b4710;font-style:italic}
 .msg.you blockquote{border-left-color:var(--peacock);color:var(--parch-dim)}
 /* markdown tables (the guru's results tables): ruled, and scroll sideways rather than overflow */
@@ -5048,7 +5049,7 @@ function osRender(d){
   _os.data=d;
   const body=document.getElementById('fdbody'), before=body.querySelector('.pathv'), at=before?before.scrollTop:0, by=(...st)=>d.work.filter(w=>st.includes(w.state));
   const going=by('working'), sent=by('sent','closed'), ideas=by('suggested'), merged=by('merged'), busy=d.busy;
-  const wait=busy?'<p role="status"><span class="thinking">'+(busy==='projects'?'Matching projects to your topics, then looking for issues':busy==='project'?'Matching the project you turned on to your topics':'Looking through the projects and reading the issues')+'<i>.</i><i>.</i><i>.</i></span> This can take ten minutes. You can leave this page; it carries on.</p>':'';
+  const wait=busy?'<p role="status"><span class="thinking">'+(busy==='projects'?'Matching projects to your topics, then looking for issues':busy==='project'?'Matching the project you turned on to your topics':'Looking through the projects and reading the issues')+'<i>.</i><i>.</i><i>.</i></span> This usually takes a few minutes. You can leave this page; it carries on.</p>':'';
   const err='<div class="pv-err" id="oserr" role="alert">'+esc(d.error)+'</div>';
   const own='<form class="pv-add" id="osown"><input name="issue" placeholder="Or paste an issue’s link" aria-label="The link of an issue you found yourself" autocomplete="off" required><button class="fd-btn" type="submit">Start</button></form>';
   let h='<div class="pathv">';
