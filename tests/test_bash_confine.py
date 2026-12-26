@@ -145,8 +145,8 @@ def test_tutor_runs_python_in_the_editor_sandbox_without_approval():
 
 def test_the_shell_knows_the_workspace_by_the_name_the_file_tools_use():
     ws = workspace_dir()
-    (ws / "note.txt").write_text("hello\n")
-    assert ag.is_safe_bash("cat /workspace/note.txt") is True
+    (ws / "confine-note.txt").write_text("hello\n")
+    assert ag.is_safe_bash("cat /workspace/confine-note.txt") is True
     assert ag.is_safe_bash("cat /workspace/../secret") is False
-    assert tools.run_bash("cat /workspace/note.txt; ls -d /workspace", "read a note").split() == ["hello", str(ws)]
+    assert tools.run_bash("cat /workspace/confine-note.txt; ls -d /workspace", "read a note").split() == ["hello", str(ws)]
     assert real_paths("cat x/workspace /workspaces ./workspace") == "cat x/workspace /workspaces ./workspace"
