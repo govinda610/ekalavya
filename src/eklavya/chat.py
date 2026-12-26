@@ -69,6 +69,22 @@ def run_turn(agent, config: dict, user_text: str, console: Console | None = None
     return reply + note if note else reply
 
 
+def _turn(agent, config: dict, text: str, console: Console, mode: str | None) -> bool:
+    """One turn on screen; False when the model key is the problem, which more typing won't fix."""
+    from .providers import key_problem
+
+    try:
+        with console.status("[dim]thinking…[/]") as status:
+            reply = run_turn(agent, config, text, console, status, mode)
+    except Exception as exc:
+        if not (why := key_problem(exc)):
+            raise
+        console.print(f"[red]✗[/red] {why}")
+        return False
+    _show(console, reply)
+    return True
+
+
 def _show(console: Console, text: str) -> None:
     console.print(Panel(Markdown(strip_show_me(text)), border_style="cyan", title="[bold cyan]Ekalavya[/]",
                         padding=(1, 2)))
@@ -138,9 +154,8 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
             else:
                 _show(console, m["text"])
     elif kickoff:
-        with console.status("[dim]thinking…[/]") as status:
-            reply = run_turn(agent, config, kickoff, console, status, mode)
-        _show(console, reply)
+        if not _turn(agent, config, kickoff, console, mode):
+            return
 
     console.print("[dim](type your answer · /help for commands · /exit to leave)[/]\n")
     while True:
@@ -173,8 +188,7 @@ def chat_loop(agent, kickoff: str | None, console: Console | None = None,
                 break
             console.print(Panel(slash, border_style="magenta", title="[magenta]/[/]", padding=(0, 2)))
             continue
-        with console.status("[dim]thinking…[/]") as status:
-            reply = run_turn(agent, config, user, console, status, mode)
-        _show(console, reply)
+        if not _turn(agent, config, user, console, mode):
+            return
         if mode:
             _autoname(thread_id, kickoff)

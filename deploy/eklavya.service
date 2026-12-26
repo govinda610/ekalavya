@@ -32,6 +32,10 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ReadWritePaths=/var/lib/eklavya
 PrivateTmp=true
+# one runaway process must not take the whole server down
+MemoryHigh=450M
+MemoryMax=600M
+TasksMax=256
 
 [Install]
 WantedBy=multi-user.target

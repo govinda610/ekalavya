@@ -7,14 +7,12 @@ The code we run is LLM-authored, so we do NOT trust it. Defences:
   - a **CPU-time limit** (POSIX) plus a wall-clock timeout so it can't spin forever;
   - captured stdout/stderr and honest timing.
 
-By default this is process-level isolation. When **bubblewrap** (`bwrap`, Linux)
-is available it is used automatically to add a real *filesystem jail*: the code
-runs in a namespace with a minimal read-only view of the system + Python and
-*only* the throwaway workdir writable — so the learner process cannot see the home
-directory, the `.env`, the codebase, or the network. If `bwrap` is absent (e.g.
-macOS dev) it transparently falls back to the process-isolation path below, so
-behaviour is unchanged. Control with ``EKLAVYA_SANDBOX_JAIL=auto|off`` (default
-``auto``). The jail only wraps code execution — it never touches the database,
+On top of that the code runs in a *jail*: **bubblewrap** (`bwrap`) on Linux, the built-in
+`sandbox-exec` on macOS. It gets a read-only view of the system + Python and *only* the
+throwaway workdir writable, so it cannot read the home directory, the `.env` or the
+codebase, or use the network. Without a working jail the code is not run, and the message
+says what to install. ``EKLAVYA_SANDBOX_JAIL=off`` runs it with process isolation only
+(never on a shared host). The jail only wraps code execution — it never touches the database,
 chats, ratings, artifacts, or any learner state.
 """
 
@@ -50,6 +48,9 @@ def _apply_limits() -> None:  # runs in the child, before exec (POSIX only)
         pass
 
 
+NO_JAIL = ("Sandbox unavailable: this code was refused, because nothing here can keep it away from your files. "
+           "On Linux install bubblewrap (for example `sudo apt install bubblewrap`), then restart Ekalavya. "
+           "`uv run eklavya doctor` shows whether it works.")
 _JAIL_MODE = os.environ.get("EKLAVYA_SANDBOX_JAIL", "auto").strip().lower()  # auto | off
 
 
@@ -96,16 +97,37 @@ def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
     ]
 
 
+def _python_dirs() -> list[str]:
+    return sorted({os.path.realpath(p) for p in (sys.prefix, sys.base_prefix)})
+
+
+def _seatbelt_argv(inner: list[str], workdir: str, read_only: str = "") -> list[str]:
+    """Wrap `inner` in macOS's own sandbox: the same promise as `_bwrap_argv`."""
+    def dirs(paths): return " ".join(f'(subpath "{os.path.realpath(p)}")' for p in paths)
+    read = ["/usr", "/bin", "/sbin", "/System", "/Library/Frameworks", "/private/etc/ssl", "/private/var/select",
+            *_python_dirs(), workdir, *([read_only] if read_only else [])]
+    profile = ('(version 1)(deny default)(import "system.sb")'
+               "(allow process-exec process-fork signal sysctl-read mach-lookup ipc-posix-sem ipc-posix-shm file-read-metadata)"
+               f"(allow file-read* {dirs(read)})"
+               f'(allow file-write* {dirs([workdir])} (literal "/dev/null"))')
+    return ["/usr/bin/sandbox-exec", "-p", profile, *inner]
+
+
+def _jail_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
+               cwd: str | None = None, read_only: str = "") -> list[str]:
+    if sys.platform == "darwin":
+        return _seatbelt_argv(inner, workdir, read_only)
+    return _bwrap_argv(inner, workdir, env_extra, cwd, read_only)
+
+
 @functools.lru_cache(maxsize=1)
 def _jail_ok() -> bool:
-    """True only if bubblewrap is present AND a representative jailed run actually
-    works — so we jail exactly when it won't break the run path, and otherwise fall
-    back transparently to plain process isolation."""
-    if _JAIL_MODE == "off" or not shutil.which("bwrap"):
+    """True only if this system has a jail AND a representative jailed run actually works."""
+    if _JAIL_MODE == "off" or not shutil.which("sandbox-exec" if sys.platform == "darwin" else "bwrap"):
         return False
     wd = tempfile.mkdtemp(prefix="eklavya-jailprobe-")
     try:
-        argv = _bwrap_argv([sys.executable, "-I", "-c", "import json,os,sys;print('JAILOK')"], wd)
+        argv = _jail_argv([sys.executable, "-I", "-c", "import json,os,sys;print('JAILOK')"], wd)
         r = subprocess.run(argv, capture_output=True, text=True, timeout=15)
         return r.returncode == 0 and "JAILOK" in r.stdout
     except Exception:
@@ -130,27 +152,18 @@ class RunResult:
 
 def _run_jailed(argv: list[str], workdir: str, *, timeout: float, stdin: str = "",
                 env_extra: dict | None = None, cwd: str | None = None, read_only: str = "") -> RunResult:
-    """Run `argv` with only `workdir` writable: inside the bubblewrap jail when it works,
-    else with process isolation (clean env, rlimits). The caller owns `workdir`.
+    """Run `argv` with only `workdir` writable: inside the jail, or not at all
+    (`EKLAVYA_SANDBOX_JAIL=off`: with a clean env and rlimits only). The caller owns `workdir`.
 
     Output goes to files, not pipes, and the run gets its own process group which is killed
     when the run ends: a learner process that forks a sleeper can neither hold the run open
     nor outlive it."""
     jailed = _JAIL_MODE != "off" and _jail_ok()
     if _JAIL_MODE != "off" and not jailed:
-        # Fail CLOSED in a deployed / multi-user context: never execute untrusted code without
-        # the filesystem+network jail (that would expose /etc/eklavya.env, every user's DB, and
-        # the network). Local single-user dev keeps the process-isolation fallback below.
-        from . import config
-        if getattr(config, "DEPLOYED", False):
-            return RunResult(
-                False, "",
-                "Sandbox unavailable: the code jail (bubblewrap) is not functional on this host, "
-                "so running untrusted code was refused. Ask the operator to install/enable bwrap.",
-                -1, 0.0,
-            )
+        # Fail CLOSED: the model writes some of this code, and nobody is asked before it runs.
+        return RunResult(False, "", NO_JAIL, -1, 0.0)
     env = dict(_CLEAN_ENV, HOME=workdir, TMPDIR=workdir, **(env_extra or {}))
-    cmd = _bwrap_argv(argv, workdir, env_extra, cwd, read_only) if jailed else argv
+    cmd = _jail_argv(argv, workdir, env_extra, cwd, read_only) if jailed else argv
     start = time.monotonic()
     timed_out = False
     # anonymous temp files: invisible to the learner's code, unlike files in its workdir

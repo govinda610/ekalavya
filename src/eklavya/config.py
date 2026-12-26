@@ -67,6 +67,8 @@ PROVIDER_COOLDOWN = int(os.environ.get("EKLAVYA_PROVIDER_COOLDOWN", "300"))
 # When on, a self-service signup creates a PENDING account that the owner must approve
 # (`eklavya approve <email>`) before it can log in — so opening registration in the wild
 # can't be abused by anyone who just types an email + password. Off by default.
+# Shared host: how many model turns one account gets in a day (the admin account has no limit).
+DAILY_TURNS = int(os.environ.get("EKLAVYA_DAILY_TURNS", "200"))
 SIGNUP_APPROVAL = os.environ.get("EKLAVYA_SIGNUP_APPROVAL", "0") not in ("0", "", "false", "False")
 
 # The owner's email. The account whose email matches this is the sole ADMIN — it sees the

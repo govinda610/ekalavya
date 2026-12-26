@@ -12,7 +12,7 @@ ok (`check_scene`: normaliser plus semantic rules), verified (`scene_verify` loa
 |---|---|
 | Kimi k3 | Run earlier (three runs, sections below). Not re-run in the 2026-11 round. |
 | GLM `glm-5.3-flash`, MiniMax `MiniMax-M3`, Qwen `qwen3.8-flash`, Qwen `qwen3.8-max-preview` | Run in the 2026-11 round, section "Four-model round" below. |
-| Claude Haiku-class | Not run. Eklavya has no Anthropic provider in `providers.py`. |
+| Claude Haiku-class | Not run. |
 
 ## Kimi k3, n = 36
 

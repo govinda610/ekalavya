@@ -33,6 +33,45 @@
 </tr>
 </table>
 
+## Quick start
+
+You need macOS or Linux (on Windows, use [WSL](https://learn.microsoft.com/windows/wsl/install)), git, [uv](https://docs.astral.sh/uv/getting-started/installation/) and an API key from one model provider. uv fetches Python 3.12 if you don't have it. The install takes about 400 MB.
+
+**1. Get the code**
+
+```bash
+git clone --depth 1 https://github.com/govinda610/ekalavya.git
+cd ekalavya
+uv sync --extra agent --extra tui --extra web --extra mcp
+cp .env.example .env
+```
+
+On Linux, also install the sandbox that practice code runs in: `sudo apt install bubblewrap`. macOS has one built in.
+
+**2. Add one key.** Open `.env` and paste your key after the matching name:
+
+| Provider | Name in `.env` | Where to get the key |
+|---|---|---|
+| Claude | `EKLAVYA_ANTHROPIC_API_KEY` | [platform.claude.com](https://platform.claude.com/settings/keys) |
+| OpenAI | `EKLAVYA_OPENAI_API_KEY` | [platform.openai.com](https://platform.openai.com/api-keys) |
+| GLM | `EKLAVYA_GLM_API_KEY` | [z.ai](https://z.ai/manage-apikey/apikey-list) |
+| MiniMax | `EKLAVYA_MINIMAX_API_KEY` | [platform.minimax.io](https://platform.minimax.io) |
+| Qwen | `EKLAVYA_QWEN_API_KEY` | [Alibaba Model Studio](https://www.alibabacloud.com/help/en/model-studio/get-api-key), **Token Plan** key only |
+| Kimi | `EKLAVYA_KIMI_API_KEY` | [kimi.com](https://www.kimi.com/code), **coding plan** key only |
+
+**What it costs.** Ekalavya is free; the provider charges you for the model. A session of about ten messages used 0.6 to 1.4 million tokens in our tests, more than 90% of them cached. At list prices that is a few US cents on a small model such as Qwen Flash, and roughly $0.50 to $1.20 on Claude Opus, the default for a Claude key. You can pick a cheaper model under **Settings**.
+
+**3. Check it, then start**
+
+```bash
+uv run eklavya doctor    # tries your key and says what is missing
+uv run eklavya serve     # opens http://127.0.0.1:4646
+```
+
+The first visit is a short interview about your work and goals. Prefer the terminal? Run `uv run eklavya tui`.
+
+**Update:** `git pull`, then the same `uv sync` line. **Uninstall:** delete the `ekalavya` folder. Your learning record is in `~/.eklavya-data`; delete that too if you don't want it.
+
 ## Watch it catch a bug
 
 In the video, the learner writes `first_unique(s)` and loops over `set(s)` to find the first character that appears once. It looks right, but a set has no order. The tutor doesn't fix it. It gives one input, asks the learner to predict the result, and asks which of the two loops knows what "first" means.
@@ -108,7 +147,7 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 📐 **Effectiveness / IRT benchmark** — a **frozen item bank the tutor never teaches from** yields a stable ability score (Rasch/1PL θ) — the non-circular "am I really improving?" ruler, separate from the drills.
 - 📉 **AI-off vs AI-on gap tracking** — every attempt is tagged unaided or assisted, so you can watch your *unaided* accuracy trend and whether the gap is *closing*. The guardrail against dependency.
 - 🟩 **A skill map coloured by evidence, not guesses** — each square is *untested* until you attempt it, then *learning*, *shaky* (your latest try was wrong), *solid* (right without help on two different days) or *mastered* (still right a month later). Onboarding's estimate only picks the starting difficulty; hover a square to see why it has its colour. XP is kept separate and only measures effort, so its ranks (Seeker → Regular → Committed → Devoted → Tireless → Unwavering) name how much you practise, never how good you are.
-- ⚖️ **Multi-provider with failover + load-balancing** — Claude, OpenAI, GLM, MiniMax, Qwen and Kimi. Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
+- ⚖️ **Multi-provider with failover** — Claude, OpenAI, GLM, MiniMax, Qwen and Kimi. Set several keys and a session auto-fails-over if one is down.
 - 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus Rapid recall, the Gauntlet and the Trial of mastery.
 - 🧭 **Vision, goals and priorities** — you say where you want to end up (a *vision* with no deadline) and your long, medium and short goals. Tracks are set to Now, Next, Later or Paused, each with its reason, and practice draws from what is Now. A warning shows when a track sits ahead of its prerequisite, unless its reason already explains why.
 - 📚 **Artifacts library** (the Scriptorium) — durable lessons, code, HTML, and visuals the tutor authors, grouped by pillar and kept for you.
@@ -224,37 +263,25 @@ I keep coming back to that story because I'm an outsider to this field too — m
 
 State lives locally in SQLite (one home per user); the learner profile is a markdown file you can read. Anything Anthropic-compatible plugs into the provider layer.
 
-## Quickstart
+## Commands
 
-Needs **Python 3.11+** and [uv](https://docs.astral.sh/uv/). It talks to any Anthropic-compatible model endpoint — bring at least one provider key (GLM and/or MiniMax work great).
-
-```bash
-uv sync --extra agent --extra tui --extra web --extra mcp
-cp .env.example .env          # add ONE provider key (e.g. EKLAVYA_GLM_API_KEY=...)
-uv run eklavya doctor         # check Python, deps, providers, and state
-uv run eklavya onboard        # one-time Socratic interview → your baseline
-uv run eklavya serve          # the full web app → http://127.0.0.1:4646
-# ...or stay in the terminal:
-uv run eklavya tui
-```
-
-### Commands
+Run each one from the `ekalavya` folder with `uv run` in front.
 
 | Command | What it does |
 |---|---|
-| `eklavya` | Just run it — onboards you on first run, else drops into practice |
-| `eklavya serve` | The full web app (practice, editor, forest map, progress) — no terminal needed |
-| `eklavya tui` | The immersive terminal UI, with a built-in code editor |
-| `eklavya onboard` | One-time Socratic interview → your baseline mastery map |
-| `eklavya practice --minutes N` | A plain-CLI practice session |
-| `eklavya mock --minutes N` | A mock technical interview with an honest scorecard |
-| `eklavya takehome --minutes N` | A simulated company take-home, reviewed like the real thing |
-| `eklavya labs` | Multi-file labs in your own editor: `list`, `start`, `test`, `submit` |
-| `eklavya collect` | Refresh what you follow (run daily by a timer on a server) |
-| `eklavya assess` | An AI-off sitting on the frozen benchmark → your ability score θ |
-| `eklavya scan PATH` | Tailor your pillars to a repo you work on (asks first) |
-| `eklavya mcp` | Run as an MCP server so another agent can drive your practice |
-| `eklavya doctor` | Check Python, dependencies, providers, and state |
+| `uv run eklavya` | Just run it — onboards you on first run, else drops into practice |
+| `uv run eklavya serve` | The full web app (practice, editor, forest map, progress) — no terminal needed |
+| `uv run eklavya tui` | The immersive terminal UI, with a built-in code editor |
+| `uv run eklavya onboard` | One-time Socratic interview → your baseline mastery map |
+| `uv run eklavya practice --minutes N` | A plain-CLI practice session |
+| `uv run eklavya mock --minutes N` | A mock technical interview with an honest scorecard |
+| `uv run eklavya takehome --minutes N` | A simulated company take-home, reviewed like the real thing |
+| `uv run eklavya labs` | Multi-file labs in your own editor: `list`, `open`, `test`, `submit`, `reset` |
+| `uv run eklavya collect` | Refresh what you follow (run daily by a timer on a server) |
+| `uv run eklavya assess` | An AI-off sitting on the frozen benchmark → your ability score θ |
+| `uv run eklavya scan PATH` | Tailor your pillars to a repo you work on (asks first) |
+| `uv run eklavya mcp` | Run as an MCP server so another agent can drive your practice |
+| `uv run eklavya doctor` | Check Python, the sandbox, your model key and your data |
 
 Inside any terminal session, type `/` for commands (`/help`, `/stats`, `/goals`, `/priorities`, `/chats`, `/exit`); prefixes work, like the agents you already use. When the tutor reads your own state (for example looking up a curriculum concept with a read-only `sqlite3` query) it runs without asking, as in the browser; anything else asks first.
 
@@ -266,7 +293,7 @@ GLM, MiniMax, Qwen and Kimi speak the Anthropic API, so the Claude client handle
 
 | Provider | Env var | Default model |
 |---|---|---|
-| GLM (z.ai) — default | `EKLAVYA_GLM_API_KEY` | `glm-5.2` |
+| GLM (z.ai) | `EKLAVYA_GLM_API_KEY` | `glm-5.2` |
 | MiniMax | `EKLAVYA_MINIMAX_API_KEY` | `MiniMax-M3` |
 | Qwen (Alibaba) | `EKLAVYA_QWEN_API_KEY` | `qwen3.8-flash` |
 | Kimi (Moonshot) | `EKLAVYA_KIMI_API_KEY` | `k3` |
@@ -275,7 +302,7 @@ GLM, MiniMax, Qwen and Kimi speak the Anthropic API, so the Claude client handle
 
 Claude and OpenAI read only the `EKLAVYA_`-prefixed key, so an `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` you exported for other tools is never picked up and billed by surprise.
 
-Set **one** and it just works. Set **several** and a session automatically fails over to the next configured provider if one is down or rate-limited. Add **`EKLAVYA_BALANCE=1`** to also spread *new* sessions round-robin across providers (entry load-balancing); the failover chain is always on regardless.
+Set **one** and it just works. Set **several** and a session automatically fails over to the next configured provider if one is down or rate-limited.
 
 ### Drive it from another agent (MCP)
 
@@ -301,7 +328,7 @@ claude mcp add -s user ekalavya -e EKLAVYA_USER=you@example.com -- /path/to/ekal
 or in an `.mcp.json`:
 
 ```json
-{ "mcpServers": { "ekalavya": { "command": "eklavya", "args": ["mcp"],
+{ "mcpServers": { "ekalavya": { "command": "/path/to/ekalavya/.venv/bin/eklavya", "args": ["mcp"],
                                 "env": { "EKLAVYA_USER": "you@example.com" } } } }
 ```
 
@@ -364,7 +391,6 @@ Every variable is optional except a provider key. Full annotated list in [`.env.
 | `EKLAVYA_GLM_API_KEY` / `EKLAVYA_MINIMAX_API_KEY` / `EKLAVYA_QWEN_API_KEY` / `EKLAVYA_KIMI_API_KEY` / `EKLAVYA_ANTHROPIC_API_KEY` / `EKLAVYA_OPENAI_API_KEY` | Provider credentials (set ≥1) | — |
 | `EKLAVYA_PROVIDER` | Default provider to teach with | `glm` |
 | `EKLAVYA_PROVIDERS` | Path to a custom `providers.json` | `<data root>/providers.json` |
-| `EKLAVYA_BALANCE` | Round-robin new sessions across providers | off |
 | `TAVILY_API_KEY` / `SERPER_API_KEY` | Web search for fresh interview questions | off |
 | `GITHUB_TOKEN` | Read more of GitHub per hour when finding issues (public pages only) | off |
 | `EKLAVYA_VERIFY` | Self-check hallucination judge | on |
@@ -372,6 +398,8 @@ Every variable is optional except a provider key. Full annotated list in [`.env.
 | `EKLAVYA_DEPLOYED` | Hosted posture: full auth + isolation | off |
 | `EKLAVYA_SECRET_KEY` | Signs session cookies (**required** when deployed) | — |
 | `EKLAVYA_SIGNUP_APPROVAL` | New signups need owner approval | off |
+| `EKLAVYA_DAILY_TURNS` | Hosted: messages one account can send in a day | 200 |
+| `EKLAVYA_SANDBOX_JAIL` | `off` runs practice code without the sandbox, so it can read your files | `auto` |
 | `EKLAVYA_TRUST_PROXY` | Trust `X-Forwarded-For` (behind a trusted proxy only) | off |
 
 ## Tech stack
@@ -383,7 +411,7 @@ FastAPI / Starlette · [LangGraph](https://github.com/langchain-ai/langgraph) + 
 Ekalavya isn't just gamified drills; every design choice traces to the learning-science literature. The core bet is counterintuitive but well established: **AI that hands you answers quietly erodes real skill, while AI that forces you to retrieve and reason builds it.**
 
 - **Giving answers hurts durable learning.** In a randomized field experiment (~1,000 students), an unrestricted GPT-4 tutor raised *assisted* practice performance by ~48% but dropped *unaided* exam scores by **~17%** vs. controls — while a *safeguarded* tutor that gives hints instead of answers kept the gains **without** the harm ([Bastani et al., 2024](https://papers.ssrn.com/sol3/papers.cfm?abstract_id=4895486)). That safeguarded design is exactly what Ekalavya is (and why it penalises pasted code).
-- **A well-designed tutor beats even great teaching.** A Harvard RCT (N=194) found a Socratic, scaffolded AI tutor made students learn **significantly more in less time** than an active-learning classroom — and feel more engaged ([Kestin et al., *Nature* 2025](https://www.nature.com/articles/s41598-025-97652-6)).
+- **A well-designed tutor beats even great teaching.** A Harvard RCT (N=194) found a Socratic, scaffolded AI tutor made students learn **significantly more in less time** than an active-learning classroom — and feel more engaged ([Kestin et al., *Scientific Reports* 2025](https://www.nature.com/articles/s41598-025-97652-6)).
 - **Retrieval practice + spacing are the most effective techniques**, and they *transfer* to new problems (retrieval beat rereading by **~24%** on transfer) ([Dunlosky et al.](https://www.kent.edu/psychology/all-study-strategies-not-created-equal-according-kent-state-researchers), [Nature Reviews Psychology](https://www.nature.com/articles/s44159-022-00089-1)). So Ekalavya schedules reviews with **FSRS** and makes you reproduce solutions from memory rather than reread them.
 - **Worked examples help novices but slow experts** (the expertise-reversal effect), so Ekalavya shows the idiomatic solution as a reward for *new/weak* concepts and withholds it once you're strong ([worked-example effect](https://en.wikipedia.org/wiki/Worked-example_effect)).
 - **The illusion of knowing is the key signal**, so confident-and-wrong costs you far more than an honest "I'm not sure."
@@ -403,6 +431,10 @@ uv run python scripts/e2e_crawl.py --base http://localhost:4646 --out /tmp/e2e
 ```
 
 It never calls the model, and any request that would change data is answered with an empty success instead of reaching the server, so it is safe to point at real data. It writes screenshots and `report.json`, and lists the console errors, overflow, scrolling and click failures it found.
+
+## Security and contributing
+
+Found a security problem? See [SECURITY.md](SECURITY.md). Bugs and ideas are welcome as [issues](https://github.com/govinda610/ekalavya/issues); [CONTRIBUTING.md](CONTRIBUTING.md) says how to send a change.
 
 ## License
 

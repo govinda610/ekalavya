@@ -1,114 +1,68 @@
-# Deploying Ekalavya
+# Running Ekalavya on a server
 
-Two ways to run it:
+For your own computer, use the [quick start in the README](../README.md#quick-start). This page is for a small shared server: you and a few people you know, behind HTTPS and a login. **You pay for the model calls of everyone you let in.**
 
-- **Local self-host (open-source, single-user)** — just you, no server. Skip to [Local self-host](#local-self-host).
-- **Multi-user (private, AWS Lightsail)** — you + a couple of trusted people, behind HTTPS + login. That's the rest of this doc.
-
-The design target is a **small, private, trusted** deployment (2–3 accounts, no public signup). Everything below reflects that scope. Before opening it to anyone untrusted or the public internet, do the **[bubblewrap sandbox jail (#49)](#before-public-exposure)** first.
-
----
-
-## Multi-user deployment (AWS Lightsail)
-
-### 0. Provision
-- A Lightsail instance (Ubuntu LTS), a **static IP**, and a domain with a DNS **A record** → that IP.
-- Open ports 80 + 443 in the Lightsail firewall. Do **not** expose the app port (4646).
+### 0. What you need
+- A Linux server (these steps are for Ubuntu) with at least 1 GB of memory for one or two people; plan for 2 GB or more beyond that.
+- A domain whose DNS A record points at the server. Open ports 80 and 443 only; keep 4646 closed.
 
 ### 1. Install
 ```bash
-sudo adduser --system --group eklavya
-sudo mkdir -p /opt/eklavya /var/lib/eklavya/data /etc/eklavya
-sudo chown -R eklavya:eklavya /opt/eklavya /var/lib/eklavya
-
-# uv (as the eklavya user or system-wide)
-curl -LsSf https://astral.sh/uv/install.sh | sh   # → /usr/local/bin/uv (adjust ExecStart path if different)
-
-# code
-cd /opt/eklavya
-git clone https://github.com/govinda610/ekalavya.git eklavya-ai-coding-tutor
-cd eklavya-ai-coding-tutor
-uv sync --extra agent --extra web
+sudo apt install -y git nginx certbot python3-certbot-nginx bubblewrap
+sudo adduser --system --group --home /opt/eklavya --shell /bin/bash eklavya
+sudo mkdir -p /var/lib/eklavya && sudo chown eklavya:eklavya /var/lib/eklavya && sudo chmod 700 /var/lib/eklavya
+sudo -u eklavya -H bash -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
+sudo -u eklavya -H git clone https://github.com/govinda610/ekalavya.git /opt/eklavya/app
+sudo -u eklavya -H bash -c 'cd /opt/eklavya/app && ~/.local/bin/uv sync --frozen --all-extras'
 ```
 
-### 2. Secrets + env
-Create `/etc/eklavya/eklavya.env` (chmod 600, owned by eklavya — **never** in git):
+On Ubuntu 24.04 and later, bubblewrap also needs `kernel.apparmor_restrict_unprivileged_userns=0`; put that line in `/etc/sysctl.d/60-eklavya.conf` and run `sudo sysctl --system`. Code is refused until the sandbox works.
+
+### 2. Settings
+Create `/etc/eklavya.env`, then `sudo chmod 600 /etc/eklavya.env`. Never put it in git.
 ```ini
-# fail-loud: the app refuses to start in multi-user mode without this
-EKLAVYA_SECRET_KEY=<paste `python -c "import secrets;print(secrets.token_urlsafe(48))"`>
-# provider keys (at least one)
-EKLAVYA_GLM_API_KEY=...
-EKLAVYA_MINIMAX_API_KEY=...
-EKLAVYA_QWEN_API_KEY=...
-EKLAVYA_KIMI_API_KEY=...
-# optional: live web search for fresh interview questions
-TAVILY_API_KEY=...
-# SERPER_API_KEY=...   # fallback if Tavily isn't set
+EKLAVYA_SECRET_KEY=<output of: openssl rand -hex 32>
+EKLAVYA_GLM_API_KEY=<at least one provider key>
+EKLAVYA_ADMIN_EMAIL=you@example.com
+EKLAVYA_PUBLIC_URL=https://learn.example.com
+EKLAVYA_SIGNUP_APPROVAL=1
+EKLAVYA_DAILY_TURNS=200
 ```
-`EKLAVYA_MULTIUSER=1` and `EKLAVYA_DATA_ROOT=/var/lib/eklavya/data` are set in the systemd unit.
+**Keep `EKLAVYA_SIGNUP_APPROVAL=1`.** Without it, anyone who finds the page can sign up and use your key. The other settings are in [`.env.example`](../.env.example).
 
-### 3. Create accounts (no public signup)
+### 3. Start it
 ```bash
-sudo -u eklavya EKLAVYA_DATA_ROOT=/var/lib/eklavya/data \
-  uv run --project /opt/eklavya/eklavya-ai-coding-tutor eklavya adduser --email you@example.com
-# repeat for each trusted user
-```
-
-### 4. Migrate your existing data (once, for your own account)
-Moves this machine's `~/.eklavya` into the multi-user layout for your account. **Copy-not-move; the original is never touched (fully reversible).** Stop the app first.
-```bash
-# rehearse (copies, verifies parity, then removes the copy — proves it works)
-EKLAVYA_DATA_ROOT=/var/lib/eklavya/data uv run eklavya migrate --email you@example.com --dry-run
-# for real
-EKLAVYA_DATA_ROOT=/var/lib/eklavya/data uv run eklavya migrate --email you@example.com
-```
-It verifies row-for-row parity across every table + byte-identical profile before keeping the copy, and aborts (leaving the original intact) on any mismatch. After first login, confirm your curriculum/ratings/chats are all there.
-
-> Note: your real learner data lives in `~/.eklavya` on *your laptop*; you'd run this migration on the box that holds the data you want to carry over (copy `~/.eklavya` to the server first if migrating your laptop's data).
-
-### 5. Run it (systemd, single worker)
-```bash
-sudo cp deploy/eklavya.service /etc/systemd/system/
+sudo cp /opt/eklavya/app/deploy/eklavya.service /etc/systemd/system/
 sudo systemctl daemon-reload && sudo systemctl enable --now eklavya
-sudo systemctl status eklavya
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:4646/login    # expect 200
 ```
-One process = one worker on purpose (the in-memory login throttle is per-process).
+It is one process on purpose, because the rate limits are kept in memory.
 
-### 6. HTTPS + headers (Caddy)
+### 4. HTTPS
 ```bash
-# install Caddy (see caddyserver.com), then:
-sudo cp deploy/Caddyfile /etc/caddy/Caddyfile   # edit the domain first
-sudo systemctl reload caddy
+sudo cp /opt/eklavya/app/deploy/nginx-eklavya.conf /etc/nginx/sites-available/eklavya   # change server_name to your domain
+sudo ln -s /etc/nginx/sites-available/eklavya /etc/nginx/sites-enabled/eklavya
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d learn.example.com
 ```
-Caddy auto-provisions the TLS cert and adds the security headers. The app stays bound to `127.0.0.1:4646`; only Caddy is internet-facing.
+There is a `deploy/Caddyfile` if you prefer Caddy.
 
-### 7. Security checklist (#52)
-- [x] **Single worker** — `uvicorn.run(app)` is one process (systemd runs exactly one).
-- [x] **HTTPS + security headers** — Caddy (HSTS, nosniff, DENY frame, referrer policy).
-- [x] **Fail-loud secret** — app won't start multi-user without `EKLAVYA_SECRET_KEY`.
-- [x] **No public signup** — accounts only via `eklavya adduser`.
-- [x] **Per-user data isolation** — contextvar + per-user SQLite (F1/F4/F5/F7 fixed).
-- [x] **Login throttle** — per (email, ip); behind Caddy the ip is the proxy's, so it's effectively per-email, which is fine for the 2-user scope. *(Optional hardening: read `X-Forwarded-For` in the login route to restore per-source-IP.)*
-- [ ] **run_bash jail (#49)** — deferred for the private stage; **required before any public/untrusted exposure.**
-- Keep `uv sync` deps patched.
-- Lab downloads (packages from PyPI, code from GitHub, each approved by the learner) are off on a deployed server because they use its disk. To allow them: `EKLAVYA_LAB_DOWNLOADS=1` in `/etc/eklavya.env`. They are kept in `$EKLAVYA_DATA_ROOT/lab-packages` and run only inside the bubblewrap jail.
-
-### Rollback
-Your original `~/.eklavya` is never modified by the migration. To roll back, stop the service and point back at single-user mode (unset `EKLAVYA_MULTIUSER`) — your laptop data is untouched.
-
----
-
-## Local self-host
-
-Open-source, single-user, no server, no auth:
+### 5. Accounts
+Create yours with the admin email, then approve others on the Admin page or with `eklavya approve <email>`:
 ```bash
-uv sync --extra agent --extra tui --extra web
-cp .env.example .env          # add a provider key
-uv run eklavya                # onboards on first run, else practice
+sudo bash -c 'set -a; . /etc/eklavya.env; export EKLAVYA_DATA_ROOT=/var/lib/eklavya; cd /opt/eklavya/app; exec sudo -E -H -u eklavya .venv/bin/eklavya adduser --email you@example.com'
 ```
-Your data stays in `~/.eklavya`. `EKLAVYA_MULTIUSER` unset = single-user; nothing here changes.
 
----
+### 6. Update and back up
+```bash
+sudo -u eklavya -H bash -c 'cd /opt/eklavya/app && git pull --ff-only && ~/.local/bin/uv sync --frozen --all-extras'
+sudo systemctl restart eklavya
+```
+Everything people have done is in `/var/lib/eklavya`. Copy that folder somewhere else regularly, with the service stopped or with `sqlite3 <file> ".backup <copy>"`.
 
-## Before public exposure
-This deployment is scoped to **trusted** users. Before letting anyone untrusted in, do **#49 (bubblewrap jail for `run_bash`)** — until then the agent's shell is powerful and only network-gated, not OS-jailed. Also consider fronting Caddy with Cloudflare (free) for WAF/DDoS.
+### What keeps people apart
+- Practice code and shell commands run in the bubblewrap sandbox with only that person's workspace, and no network.
+- Each account has its own database and workspace, a rate limit and a daily limit.
+- Lab downloads (packages and repositories) are off, because they use your disk. `EKLAVYA_LAB_DOWNLOADS=1` allows them.
+
+This is built for people you trust, not for open public sign-up.

@@ -106,11 +106,11 @@ def test_selfcheck_threads_learner_profile_so_it_isnt_flagged(monkeypatch):
     monkeypatch.setenv("EKLAVYA_VERIFY", "1")
     monkeypatch.setattr(verify, "_judge_provider_key", lambda: "glm")
     monkeypatch.setattr(verify, "ground_docs", lambda reply: "")
-    monkeypatch.setattr(verify, "learner_profile", lambda: "Govind is a Senior Data Scientist at Gartner.")
+    monkeypatch.setattr(verify, "learner_profile", lambda: "Asha is a Senior Data Scientist at Acme.")
     fake = _FakeModel('{"verdict":"ok","issues":[]}')
     monkeypatch.setattr("eklavya.providers.build_chat_model", lambda *a, **k: fake)
-    verify.selfcheck("You work at Gartner as a senior DS. " * 10, context="who am I?")
-    assert "Senior Data Scientist at Gartner" in fake.seen_prompt  # profile fed to the judge
+    verify.selfcheck("You work at Acme as a senior DS. " * 10, context="who am I?")
+    assert "Senior Data Scientist at Acme" in fake.seen_prompt  # profile fed to the judge
 
 
 def test_candidate_library_targets_fastmoving_libs_only():

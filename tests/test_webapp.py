@@ -294,8 +294,8 @@ def test_selfcheck_receives_sandbox_run_output(monkeypatch):
 
 
 def test_client_ip_honours_xff_only_when_proxy_trusted():
-    """#52 — behind a trusted proxy we key throttling on the left-most X-Forwarded-For
-    entry (the real client); otherwise we ignore the header and use request.client.host
+    """#52 — behind a trusted proxy we key throttling on the last X-Forwarded-For
+    entry (the one our proxy added); otherwise we ignore the header and use request.client.host
     so a direct client can't spoof it."""
     from eklavya import config, webapp
 
@@ -305,14 +305,14 @@ def test_client_ip_honours_xff_only_when_proxy_trusted():
             self.headers = {"x-forwarded-for": xff} if xff is not None else {}
 
     proxy_ip, real_ip = "10.0.0.1", "203.0.113.7"
-    req = _FakeReq(proxy_ip, xff=f"{real_ip}, 10.0.0.1")
+    req = _FakeReq(proxy_ip, xff=f"6.6.6.6, {real_ip}")
 
     orig = config.TRUST_PROXY
     try:
         # not trusted → the header is ignored, we use the connecting (proxy) address
         config.TRUST_PROXY = False
         assert webapp.client_ip(req) == proxy_ip
-        # trusted → the left-most (original client) entry wins
+        # trusted → the proxy's own entry wins, not what the client wrote before it
         config.TRUST_PROXY = True
         assert webapp.client_ip(req) == real_ip
         # trusted but no header → fall back to request.client.host

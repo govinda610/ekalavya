@@ -209,6 +209,15 @@ def configured_providers() -> list[Provider]:
     return [p for p in all_providers().values() if p.is_configured()]
 
 
+def key_problem(exc: Exception) -> str:
+    """What to tell the learner when a model call failed because of their key ('' = another cause)."""
+    if not configured_providers():
+        return "There is no model key yet. Add one to the `.env` file (see `.env.example`), then restart Ekalavya."
+    if getattr(exc, "status_code", None) in (401, 403):
+        return "The model provider refused your key. Check it in the `.env` file, then restart Ekalavya."
+    return ""
+
+
 # --- model discovery -------------------------------------------------------
 
 _MODELS_TTL = 3600       # a successful listing is reused for an hour

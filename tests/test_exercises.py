@@ -389,10 +389,21 @@ def test_jailed_run_cannot_write_outside_its_workdir(tmp_path):
     assert not target.exists() and r["summary"]["failed"] == 1
 
 
-def test_runs_without_a_jail_locally(monkeypatch, tmp_path):
+def test_without_a_jail_code_runs_only_if_the_owner_switched_it_off(monkeypatch, tmp_path):
     monkeypatch.setattr(sandbox, "_jail_ok", lambda: False)
     proj = _project(tmp_path / "p", {"tests/test_one.py": "def test_one():\n    assert 1\n"})
+    monkeypatch.setattr(sandbox, "_JAIL_MODE", "auto")
+    assert "Sandbox unavailable" in sandbox.run_project(proj)["stderr"]
+    monkeypatch.setattr(sandbox, "_JAIL_MODE", "off")
     assert sandbox.run_project(proj)["ok"]
+
+
+@pytest.mark.skipif(not sandbox.jail_active(), reason="no jail here")
+def test_the_jail_hides_other_files_and_the_network(tmp_path):
+    (tmp_path / "private.txt").write_text("secret")
+    assert "secret" not in sandbox.run_python(f"print(open({str(tmp_path / 'private.txt')!r}).read())").stdout
+    assert not sandbox.run_python("import socket; socket.create_connection(('1.1.1.1', 443), 2)").ok
+    assert sandbox.run_python("open('here.txt', 'w').write('x'); print('fine')").stdout == "fine\n"
 
 
 def test_deployed_without_a_jail_refuses_to_run(monkeypatch, tmp_path):

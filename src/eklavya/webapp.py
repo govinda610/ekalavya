@@ -60,8 +60,8 @@ def client_ip(request) -> str:
 
     Behind a trusted reverse proxy (EKLAVYA_TRUST_PROXY set), ``request.client.host`` is
     the proxy's own address, so every user would share one throttle bucket. In that case we
-    read the real client from the left-most entry of ``X-Forwarded-For`` (the original
-    client; each hop appends its own). We only trust the header when the flag is set —
+    read the last entry of ``X-Forwarded-For``: the one our proxy added. Entries before it come
+    from the client, who can write anything there. We only trust the header when the flag is set —
     otherwise a direct client could spoof it — and fall back to ``request.client.host``
     whenever the header is absent or empty.
     """
@@ -70,10 +70,34 @@ def client_ip(request) -> str:
     direct = request.client.host if request.client else ""
     if config.TRUST_PROXY:
         xff = request.headers.get("x-forwarded-for", "")
-        first = xff.split(",")[0].strip()
-        if first:
-            return first
+        last = xff.split(",")[-1].strip()
+        if last:
+            return last
     return direct
+
+
+def _too_many(request, email: str) -> str:
+    """Why this person can't ask the model again right now ('' = they can). On a shared host the
+    owner pays for every answer, so each account also has a daily limit."""
+    from . import config, ratelimit
+
+    who = email or client_ip(request)
+    if not ratelimit.allow("stream:" + who, rate=30, per=60, burst=12):
+        return "Too many requests in a short time — please wait a few seconds."
+    if (config.DEPLOYED and email != config.ADMIN_EMAIL
+            and not ratelimit.allow("day:" + who, rate=config.DAILY_TURNS, per=86400)):
+        return "You've reached today's limit for this account. It frees up again over the day."
+    return ""
+
+
+def _what_went_wrong(exc: Exception) -> str:
+    """One plain line for the learner; the full error is in the log."""
+    from . import config
+    from .providers import key_problem
+
+    if config.DEPLOYED:
+        return "something went wrong — please try again."
+    return key_problem(exc) or "something went wrong — please try again. The details are in the terminal."
 
 
 def create_app():
@@ -576,9 +600,9 @@ def create_app():
                             speaking = message
                             buf.append(tok)
                             yield json.dumps({"t": tok}) + "\n"
-            except Exception:  # surface a generic error to the UI; log detail server-side
+            except Exception as exc:  # a plain line in the UI; the detail goes to the log
                 _log.exception("stream error")
-                yield json.dumps({"t": "\n\n_(something went wrong — please try again.)_"}) + "\n"
+                yield json.dumps({"t": f"\n\n_({_what_went_wrong(exc)})_"}) + "\n"
 
             approval = _pending_approval(agent, config)  # paused for run_bash?
             if not approval:
@@ -644,12 +668,8 @@ def create_app():
 
     @app.post("/api/stream")
     async def stream(request: Request):
-        from . import ratelimit
-        who = _current_email() or client_ip(request)
-        if not ratelimit.allow("stream:" + who, rate=30, per=60, burst=12):
-            return JSONResponse(
-                {"error": "Too many requests in a short time — please wait a few seconds."},
-                status_code=429)
+        if why := _too_many(request, _current_email()):
+            return JSONResponse({"error": why}, status_code=429)
         body = await request.json()
         mode = body.get("mode", "practice")
         thread = body.get("thread") or str(uuid.uuid4())
@@ -774,6 +794,8 @@ def create_app():
     async def resume(request: Request):
         from .agent import resume_with
 
+        if why := _too_many(request, _current_email()):
+            return JSONResponse({"error": why}, status_code=429)
         body = await request.json()
         mode = body.get("mode", "practice")
         thread = body.get("thread") or ""
@@ -845,6 +867,8 @@ def create_app():
 
         from .assist import lab_files, respond
 
+        if why := _too_many(request, _current_email()):
+            return JSONResponse({"error": why}, status_code=429)
         body = await request.json()
         thread = body.get("thread") or ""
         _require_owner(thread)
@@ -1731,7 +1755,10 @@ def _mount_auth(app) -> None:
         # error/notice come from the query string (pre-auth) — HTML-escape before injecting.
         esc_error = html.escape(error)
         esc_notice = html.escape(notice)
+        note = ("This is a small private server: the owner approves each request. To start now, run it on your own computer from GitHub."
+                if config.SIGNUP_APPROVAL else "The one refused a teacher taught himself. Begin the same way.")
         return (_LOGIN.replace("{{start}}", start)
+                .replace("{{site}}", html.escape(config.PUBLIC_URL.rstrip("/"))).replace("{{signup_note}}", note)
                 .replace("{{open_on_form}}", "false" if start == "login" else "true")
                 .replace("{{token}}", html.escape(token))
                 .replace("{{error}}", esc_error and f'<div class="err">{esc_error}</div>' or "")
@@ -8434,7 +8461,11 @@ _HERO_JS = r"""<script>
 # The form action, field names, {{start}}/{{error}} slots and the Log in / Sign up tab toggle are
 # all preserved for the auth flow + tests. The scene JS is injected before </body>.
 _LOGIN = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — Sign in</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ekalavya — the AI coding tutor that won't give you the answer</title>
+<meta name="description" content="It says there's a bug, not where. Practise on small broken projects, get graded by hidden tests, and see what you can do without AI. Free and open source.">
+<meta property="og:title" content="Ekalavya — the AI coding tutor that won't give you the answer">
+<meta property="og:description" content="It says there's a bug, not where. Small broken projects, hidden tests, mock interviews. Free and open source.">
+<meta property="og:type" content="website"><meta property="og:image" content="{{site}}/static/preview.jpg"><meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="/static/fonts.css">
 <link rel="stylesheet" href="/static/eklavya.css">
 <style>
@@ -8442,8 +8473,8 @@ _LOGIN = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
    The hero opens on the RICH brand (Option E hero); scrolling slides a glassmorphic auth card UP
    over the SAME still-running scene (visible around/through the frosted glass). ONE .scene-fixed
    instance is rendered → the background is byte-identical in both states and never reloads. */
-html{scroll-behavior:smooth}
-body{min-height:100vh;margin:0;padding:0;background:var(--void)}
+html{scroll-behavior:smooth;overflow-x:clip}
+body{min-height:100vh;margin:0;padding:0;background:var(--void);overflow-x:clip}
 /* 1) FIXED background layer — the animated scene fills the viewport and stays put on scroll */
 .scene-fixed{position:fixed;inset:0;z-index:0;overflow:hidden}
 .scene-fixed svg{position:absolute;inset:0;width:100%;height:100%;display:block}
@@ -8513,7 +8544,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
   <!-- thin brand bar; "Log in" scrolls to the auth card over the same scene -->
   <div class="land-nav">
     <div class="brand"><svg width="22" height="26" viewBox="0 0 58 76"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="3.4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.4"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2" stroke-linecap="round"/></svg> EKALAVYA</div>
-    <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a><a href="/story" style="color:inherit;text-decoration:none">The Story</a></div>
+    <div class="links"><a href="/about" style="color:inherit;text-decoration:none">The Method</a><a href="/about" style="color:inherit;text-decoration:none">Manifesto</a><a href="/story" style="color:inherit;text-decoration:none">The Story</a><a href="https://github.com/govinda610/ekalavya" style="color:inherit;text-decoration:none">GitHub</a></div>
     <span style="flex:1"></span>
     <a class="btn btn-ghost" style="padding:9px 18px" href="#auth" onclick="authMode('login')">Log in</a>
     <a class="btn btn-ghost" style="padding:9px 18px" href="#auth" onclick="authMode('signup')">Sign up</a>
@@ -8534,12 +8565,11 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
       <div class="hero-tag">An AI tutor for the self-taught</div>
       <h1 class="eka">EKALAVYA</h1>
       <div class="eka-deva">एकलव्य · स्वाध्याय</div>
-      <p class="hero-sub">The <b>hall was closed</b> to him — so he walked into the forest, raised a statue of the guru who refused him, and taught himself to outshoot the princes. An AI coding tutor for <b>the self-taught, the boundary-crossers, the ones told they couldn't be taught.</b></p>
+      <p class="hero-sub">An AI coding tutor that <b>won't give you the answer.</b> It says there is a bug, not where. You practise on small broken projects, hidden tests grade you, and it tracks <b>what you can do without AI.</b> Named after the archer who was refused a teacher and taught himself.</p>
       <div class="hero-meta">
-        <span>Guru: <b>the statue</b></span>
-        <span>Arena: <b>the forest</b></span>
-        <span>Path: <b>svādhyāya</b> · self-study</span>
-        <span>Dakshinā: <b>the thumb</b></span>
+        <span>Free and <b>open source</b></span>
+        <span>Runs on <b>your computer</b></span>
+        <a href="https://github.com/govinda610/ekalavya" style="text-decoration:none;display:flex"><span><b>Get it on GitHub →</b></span></a>
       </div>
     </div>
     <!-- ↓ scrolls the auth card UP over the same scene (no page/scene reload) -->
@@ -8568,6 +8598,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void)}
         <button type="submit" class="btn btn-gold" id="auth-submit" style="width:100%;justify-content:center;margin-top:8px">Sign in — draw the string</button>
         <p style="margin:18px 0 0;text-align:center;font-family:var(--f-body);font-size:15px"><a id="auth-other" href="/forgot" style="color:var(--gold-bright);text-underline-offset:4px;display:inline-block;padding:8px">Forgot your password?</a></p>
       </form>
+      <p style="margin:14px 0 0;text-align:center;font-family:var(--f-body);font-size:15px;color:var(--parch-dim)">Free and open source: <a href="https://github.com/govinda610/ekalavya" style="color:var(--gold-bright);text-underline-offset:4px">run it on your own computer</a></p>
     </div>
   </section>
 </div>
@@ -8593,7 +8624,7 @@ function authMode(m){
     ? 'The forest remembers where you left the string.'
     : forgot ? 'Enter your email and we will send you a link to choose a new one.'
     : reset ? 'You will be signed out everywhere else.'
-    : 'The one refused a teacher taught himself. Begin the same way.';
+    : '{{signup_note}}';
   document.getElementById('confirm-field').style.display = newpw ? 'block' : 'none';
   document.getElementById('pw-hint').style.display = newpw ? 'block' : 'none';
   document.getElementById('confirm').required = newpw;
@@ -8766,13 +8797,14 @@ _ABOUT = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 .stands h4{font-family:var(--f-title);font-size:19px;color:var(--gold-bright);margin:0 0 6px}
 .stands p{font-family:var(--f-body);font-size:15px;color:var(--parch-dim);margin:0;line-height:1.6}
 @media(max-width:640px){.stands{grid-template-columns:1fr}}
+@media(max-width:520px){.about-home{display:none}}
 </style></head><body>
 <div class="landing">
   <!-- thin brand bar, mirrors the landing/login nav -->
   <div class="about-nav">
     <div class="brand" style="font-family:var(--f-display);font-weight:700;font-size:18px;color:var(--gold-bright);letter-spacing:.08em;display:flex;align-items:center;gap:9px"><svg width="22" height="26" viewBox="0 0 58 76"><path d="M14 6 C40 24 40 52 14 70" stroke="#e7b64b" stroke-width="3.4" stroke-linecap="round" fill="none"/><line x1="14" y1="6" x2="14" y2="70" stroke="#57d3ce" stroke-width="1.4"/><line x1="14" y1="38" x2="50" y2="38" stroke="#f7d98a" stroke-width="2"/><path d="M50 38 l-7 -5 M50 38 l-7 5" stroke="#f7d98a" stroke-width="2" stroke-linecap="round"/></svg> EKALAVYA</div>
     <span style="flex:1"></span>
-    <a class="btn btn-ghost" style="padding:9px 18px" href="/welcome">Home</a>
+    <a class="btn btn-ghost about-home" style="padding:9px 18px" href="/welcome">Home</a>
     <a class="btn btn-stone" style="padding:9px 20px" href="/login">Enter the forest</a>
   </div>
 

@@ -1083,9 +1083,22 @@ def _has_module(name: str) -> bool:
     return importlib.util.find_spec(name) is not None
 
 
+def _try_key(provider) -> str:
+    """One tiny request: a key that is set can still be wrong, or belong to another plan."""
+    from .providers import build_chat_model
+
+    try:
+        build_chat_model(provider.key, timeout=30, max_retries=0, quick=True).invoke("Reply with: ok")
+        return "[green]✓[/green] works"
+    except Exception as exc:
+        code = getattr(exc, "status_code", None)
+        why = "the provider refused this key" if code in (401, 403) else f"no answer ({code or type(exc).__name__})"
+        return f"[red]✗[/red] {why}"
+
+
 @app.command()
 def doctor() -> None:
-    """Check the environment: Python, dependencies, providers, and state."""
+    """Check Python, dependencies, the sandbox, your model key (one tiny request each) and your data."""
     banner.render(console)
     console.print()
 
@@ -1097,6 +1110,12 @@ def doctor() -> None:
     py = platform.python_version()
     py_ok = sys.version_info[:2] >= (3, 11)
     console.print(f"{ok if py_ok else no} Python {py}  (need ≥ 3.11)")
+
+    from . import sandbox
+
+    console.print(f"{ok} code runs in a sandbox" if sandbox.jail_active() else
+                  f"{no} no sandbox: code will not run. On Linux: sudo apt install bubblewrap"
+                  if sandbox._JAIL_MODE != "off" else f"{warn} sandbox switched off: code can read your files")
 
     # --- Dependency stack ----------------------------------------------------
     core = {"typer": "typer", "rich": "rich", "dotenv": "python-dotenv"}
@@ -1129,12 +1148,12 @@ def doctor() -> None:
     prov_table = Table(show_header=True, header_style="bold cyan", box=None, pad_edge=False)
     prov_table.add_column("provider")
     prov_table.add_column("default model")
-    prov_table.add_column("token")
+    prov_table.add_column("key")
     for p in all_providers().values():
         prov_table.add_row(
             p.label,
             p.default_model,
-            f"{ok} configured" if p.is_configured() else f"{no} set {p.token_env[0]} in .env",
+            _try_key(p) if p.is_configured() else f"- set {p.token_env[0]} in .env",
         )
     console.print(prov_table)
     if not configured_providers():
@@ -1149,7 +1168,7 @@ def doctor() -> None:
     if ver:
         console.print(f"{ok} database ready (schema v{ver}) at {config.DB_PATH}")
     else:
-        console.print(f"{warn} database not initialised — run [bold]eklavya init[/bold]")
+        console.print(f"{warn} no saved progress yet (created the first time you start)")
     prof = config.PROFILE_PATH
     if prof.exists():
         console.print(f"{ok} learner profile found (shared with Teacher Mode): {prof}")

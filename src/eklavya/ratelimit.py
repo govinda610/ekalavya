@@ -36,6 +36,6 @@ def allow(key: str, rate: int, per: float = 60.0, burst: int | None = None) -> b
         # Opportunistic prune so the dict can't grow unbounded on a long-lived process.
         if len(_buckets) > 4096:
             for k, (_tk, ts) in list(_buckets.items()):
-                if now - ts > per * 4:
+                if now - ts > 86400:   # longer than any limit we use
                     _buckets.pop(k, None)
         return ok
