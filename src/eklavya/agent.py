@@ -146,8 +146,9 @@ _SAFE_BASH_CMDS = frozenset({
 # Reject the whole command if it contains anything that could substitute or escape (so
 # "cat $(…)" or a backtick is never auto-run), wherever it appears. Chaining and redirection
 # (; & < >) are judged on the shell's own tokens instead, so a ";" or "|" INSIDE a quoted SQL
-# query is fine; a pipe between two safe commands is fine; any other operator still asks.
-_UNSAFE_BASH = re.compile(r"[`$\\]|\n|--?exec|-delete|-fdelete|-fprint|-fls")
+# query is fine; a pipe, `&&`, `||` or `;` between two safe commands is fine; the rest still asks.
+# `{` because the shell turns `{/etc/passwd,x}` into two paths after we have looked at it.
+_UNSAFE_BASH = re.compile(r"[`$\\{]|\n|--?exec|-ok|-delete|-fdelete|-fprint|-fls")
 
 # A token looks like a path target (as opposed to a flag) if it isn't a bare `-x`/`--flag`.
 # We treat every non-flag argument as a path that MUST resolve inside the tenant workspace.
@@ -168,9 +169,13 @@ def _args_confined_to_workspace(args: list[str]) -> bool:
     ws = workspace_dir().resolve()
     for a in args:
         if _FLAG_RE.match(a):
+            if "/" in a or ".." in a:
+                return False  # a path inside an option (`grep -f/etc/passwd`)
             continue  # an option flag, not a path
         if "~" in a:
             return False  # never auto-expand a home reference
+        if any(part.startswith(".") and re.search(r"[*?\[]", part) for part in a.split("/")):
+            return False  # the shell can expand `.*` to `..`
         try:
             candidate = Path(a)
             resolved = (candidate if candidate.is_absolute() else ws / candidate).resolve()
@@ -184,7 +189,7 @@ def _args_confined_to_workspace(args: list[str]) -> bool:
 def is_safe_bash(command: str) -> bool:
     """True only for read-only commands that are safe to run without asking the learner:
     (a) every stage of the pipeline has a whitelisted verb, (b) no substitution and no shell
-    operator other than a pipe between stages (and a harmless `2>/dev/null`), and (c) every path
+    operator that writes or hides anything (see `_pipeline_stages`), and (c) every path
     argument resolves INSIDE the tenant workspace.
 
     Target-aware: even a whitelisted verb is refused auto-approval if any argument points
@@ -200,26 +205,29 @@ def is_safe_bash(command: str) -> bool:
 
 def _pipeline_stages(cmd: str) -> list[list[str]] | None:
     """The command split into pipeline stages by the shell's own rules (quotes respected), with a
-    trailing `2>/dev/null` dropped; None when it uses any other operator (; || & < > >>). `a && b` counts as
-    two stages: it only runs both, and every stage has to be safe on its own."""
+    `2>/dev/null` or `2>&1` dropped; None when it uses any other operator (& < > >> or a subshell).
+    `a && b`, `a || b` and `a; b` count as two stages: every stage has to be safe on its own."""
     try:
         lex = shlex.shlex(cmd, posix=True, punctuation_chars=True)
         lex.whitespace_split = True
+        lex.commenters = ""  # shlex drops everything after any `#`; the shell runs what follows `a#`
         tokens = list(lex)
     except ValueError:
         return None
     stages, cur, i = [], [], 0
     while i < len(tokens):
         t = tokens[i]
-        if t in ("|", "&&"):
+        if t in ("|", "&&", "||", ";"):
             if not cur:
                 return None
             stages.append(cur)
             cur = []
         elif t == "2" and tokens[i + 1:i + 3] == [">", "/dev/null"]:
             i += 2                                   # throwing away error output is harmless
+        elif t == "2" and tokens[i + 1:i + 3] == [">&", "1"]:
+            i += 2                                   # so is reading it with the rest
         elif t and all(c in "();<>|&" for c in t):
-            return None                              # chaining, redirection or a subshell: ask
+            return None                              # the background, a file or a subshell: ask
         else:
             cur.append(t)
         i += 1
@@ -235,8 +243,12 @@ def _is_safe_stage(parts: list[str]) -> bool:
         return _is_readonly_sqlite(args)
     if verb not in _SAFE_BASH_CMDS:
         return False
-    # sort/uniq can WRITE: `sort -o FILE`, `uniq IN OUT`.
-    if verb == "sort" and any(a == "-o" or a.startswith(("--output", "-o")) for a in args):
+    # These can WRITE: `sort -o FILE` (also as `-uo`), `tree -o FILE`, `uniq IN OUT`; and sort's
+    # long options can run a program (`--compress-program`).
+    if verb == "sort" and not all(re.fullmatch(r"-[bdfghiMnrsuVkt0-9.,:|]+", a)
+                                  for a in args if _FLAG_RE.match(a)):
+        return False
+    if verb == "tree" and any(re.match(r"-[^-]*o|--output", a) for a in args):
         return False
     if verb == "uniq" and sum(1 for a in args if not _FLAG_RE.match(a)) > 1:
         return False
@@ -244,7 +256,9 @@ def _is_safe_stage(parts: list[str]) -> bool:
 
 
 _SQL_READ_ONLY = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
-_SQL_WRITES = re.compile(r"\b(insert|update|delete|drop|alter|create|attach|replace|vacuum|pragma)\b",
+_SQL_WRITES = re.compile(r"\b(insert|update|delete|drop|alter|create|attach|replace|vacuum|pragma)\b"
+                         # the sqlite3 program's own functions that reach files or run programs
+                         r"|\b(readfile|writefile|edit|load_extension|fsdir|zipfile)\b\W*\(",
                          re.IGNORECASE)
 
 

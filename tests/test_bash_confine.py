@@ -10,6 +10,8 @@ off the whitelist entirely, so any file read needs explicit approval.
 import os
 import tempfile
 
+import pytest
+
 _TMP = tempfile.mkdtemp(prefix="eklavya-bash-")
 os.environ["EKLAVYA_HOME"] = _TMP
 
@@ -28,6 +30,29 @@ def test_file_read_and_escapes_are_not_auto_approved():
     assert ag.is_safe_bash("ls /") is False
     assert ag.is_safe_bash("stat ../../etc/passwd") is False
     assert ag.is_safe_bash("du ~/.eklavya-data") is False
+
+
+@pytest.mark.parametrize("command", [
+    "ls a#; rm -rf x",                      # shlex reads `#` as a comment, the shell does not
+    "cat {/etc/passwd,x}", "cat .*/x",      # the shell expands these after the check
+    "grep -f/etc/passwd x", "diff --from-file=/etc/passwd x",
+    "sort -uo x y", "sort --compress-program=sh x", "tree -o x", "find . -ok rm x",
+    "sqlite3 -readonly eklavya.db \"SELECT readfile('/etc/passwd')\"",
+    "sqlite3 -readonly eklavya.db \"SELECT writefile('x', 'y')\"",
+    "ls & ls", "(ls; ls)", "ls; rm x", "ls || cat /etc/passwd", "cat x 2>&1 > y",
+])
+def test_commands_the_shell_reads_differently_from_us_are_asked_about(command):
+    workspace_dir()
+    assert ag.is_safe_bash(command) is False
+
+
+@pytest.mark.parametrize("command", [
+    "ls -a; echo '=== x'; cat a/b.py 2>&1 | head", "ls labs || ls", "cat a.py | sort -k2,2nr -t, | uniq -c",
+    "grep -rn '#' x", "find . -name '*.py' | head -5",
+])
+def test_reading_several_things_in_one_command_does_not_ask(command):
+    workspace_dir()
+    assert ag.is_safe_bash(command) is True
 
 
 def test_workspace_local_read_only_commands_still_auto_approve():
