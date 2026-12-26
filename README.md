@@ -5,8 +5,8 @@
 > स्वाध्याय · साधना · सिद्धि — *self-study · devoted practice · mastery*
 
 <p align="center">
-  <img src="docs/screenshots/demo.gif" width="94%" alt="Highlights of a real session: choose a mode, submit code to the sandbox and approve the run, the guru shows the code was right only 1 time in 8, the fix is recorded, a lesson opens in the Canvas, the guru draws a 3D loss surface that the learner turns, re-runs with a bigger learning rate and opens full-size in the Canvas, the Forest of Mastery, the 'Am I actually getting better?' panel, and the anti-cheat penalty for a pasted answer">
-  <br>A real session on a demo account, 48 seconds of highlights. <a href="docs/screenshots/demo.mp4">Watch the full 2 minutes 50 seconds</a>.
+  <a href="docs/screenshots/demo.mp4"><img src="docs/screenshots/demo.gif" width="94%" alt="A learner fixes a payment agent that charged a customer twice, runs the tests, and submits it against hidden checks"></a>
+  <br><a href="docs/screenshots/demo.mp4"><b>Watch the tour</b></a> (1 minute 41 seconds, no sound). Every screen is the real app, on a demo account.
 </p>
 
 <p align="center">
@@ -35,16 +35,50 @@
 
 ## Watch it catch a bug
 
-In the session above, the learner writes `first_unique(s)` and loops over `set(s)` to find the first character that appears once. The tests pass. The guru doesn't stop at a green tick: it runs the same code under eight different hash seeds and gets the right answer once in eight, because a set has no order. It asks for a diagnosis before a fix. Then it checks the fix across twelve seeds, records it as an unaided attempt, and writes the lesson into the learner's library.
+In the video, the learner writes `first_unique(s)` and loops over `set(s)` to find the first character that appears once. It looks right, but a set has no order. The tutor doesn't fix it. It gives one input, asks the learner to predict the result, and asks which of the two loops knows what "first" means.
 
-None of this is scripted. It is the model's own output from a real session.
+In another session on the same problem, it re-ran the fixed code under twelve different hash seeds before recording a pass, then wrote the lesson into the learner's library.
 
 <table>
 <tr>
-<td width="50%"><a href="docs/screenshots/grading.jpg"><img src="docs/screenshots/grading.jpg" alt="The guru reruns a passing solution under eight hash seeds and finds it right once"></a><br><b>A pass that was luck.</b> The guru tests the code it was handed, then asks why it failed.</td>
-<td width="50%"><a href="docs/screenshots/lesson.jpg"><img src="docs/screenshots/lesson.jpg" alt="The lesson the guru wrote: order guarantees, dict versus set"></a><br><b>The lesson it leaves behind.</b> Written into the Canvas and kept in your library.</td>
+<td width="50%"><a href="docs/screenshots/arena.jpg"><img src="docs/screenshots/arena.jpg" alt="The tutor says there is a bug in one line and asks the learner to predict what the code returns"></a><br><b>Questions before answers.</b> It says there is a bug, not where it is.</td>
+<td width="50%"><a href="docs/screenshots/lesson.jpg"><img src="docs/screenshots/lesson.jpg" alt="The lesson the tutor wrote: order guarantees, dict versus set"></a><br><b>The lesson it leaves behind.</b> Opened in the Canvas and kept in your library.</td>
 </tr>
 </table>
+
+## Labs: practise the round, not the puzzle
+
+Labs are 45 small codebases of a few files each: find the bug, build the missing piece, solve an algorithm in stages, or finish a take-home. Most are modelled on interview rounds people have reported, and you can search them by firm, topic or kind.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/labs.jpg"><img src="docs/screenshots/labs.jpg" alt="The list of labs with search, filters by kind, and a firm picker"></a><br><b>Pick one, or ask for one.</b> The tutor can also write a lab on what you want to practise.</td>
+<td width="50%"><a href="docs/screenshots/lab-tests.jpg"><img src="docs/screenshots/lab-tests.jpg" alt="A lab open in the editor: the file tree, the code, and nine passing tests"></a><br><b>A real project.</b> Files, a command line, and tests you can run as often as you like. Submitting also runs hidden checks.</td>
+</tr>
+</table>
+
+A timed round starts a clock and limits what the tutor can see, as in a real interview. In a terminal, `eklavya labs` does the same with your own editor.
+
+## Feed and Your Path: learn from what you already follow
+
+Follow YouTube channels and playlists, blogs, subreddits, X accounts and paper topics. Ekalavya reads what is new each day, places it on your skill map, and ranks it by what you are working on now.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/feed.jpg"><img src="docs/screenshots/feed.jpg" alt="A Feed card made from a video, with Test me, Save, Not for me and Open"></a><br><b>Feed.</b> One idea per card, and one question to prove you got it. A right answer counts on your map.</td>
+<td width="50%"><a href="docs/screenshots/path.jpg"><img src="docs/screenshots/path.jpg" alt="Your Path: ranked items with search and three ways to order them"></a><br><b>Your Path.</b> Everything you follow, in the order worth reading, with a search box.</td>
+</tr>
+</table>
+
+**What you've learned from.** Say what you already watched or read, what you took from it and what lost you. Ekalavya reads the real transcript or paper, tells you what you missed or misread, and writes a short test. Whatever was unclear goes into your reviews and changes what comes next. Follow a YouTube playlist as a course and its lectures stay in order, with the tutor able to look up what each one said.
+
+Blogs work out of the box. The other sources need the `ws` command from [web-search-mcp](https://github.com/govinda610/web-search-mcp).
+
+## Open source: fix something real
+
+Practice only goes so far, so Ekalavya also finds you real work. It matches 67 well-known projects (vLLM, PEFT, scikit-learn, TransformerLens, NetworkX, pytest and more) to your topics and goals, and looks each week for issues that nobody has taken yet, with what you would learn and whether you need a GPU.
+
+Then it guides you through one: understand it, see it fail, write a failing test, fix it, prepare the pull request. It reads the project's real code with you and gives hints; you write the fix and send it yourself. Nothing is ever posted for you. Once GitHub says your pull request was merged, it counts on your Forest Map and can go on a public page you turn on.
 
 ## What it is
 
@@ -67,9 +101,7 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 - 📉 **AI-off vs AI-on gap tracking** — every attempt is tagged unaided or assisted, so you can watch your *unaided* accuracy trend and whether the gap is *closing*. The guardrail against dependency.
 - 🟩 **A skill map coloured by evidence, not guesses** — each square is *untested* until you attempt it, then *learning*, *shaky* (your latest try was wrong), *solid* (right without help on two different days) or *mastered* (still right a month later). Onboarding's estimate only picks the starting difficulty; hover a square to see why it has its colour. XP is kept separate and only measures effort, so its ranks (Seeker → Regular → Committed → Devoted → Tireless → Unwavering) name how much you practise, never how good you are.
 - ⚖️ **Multi-provider with failover + load-balancing** — Claude, OpenAI, GLM, MiniMax, Qwen and Kimi. Set several keys and a session auto-fails-over if one is down; flip `EKLAVYA_BALANCE=1` to spread new sessions round-robin.
-- 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus blitz/gauntlet/boss drills.
-- 🧪 **Labs** — 45 small multi-file codebases to debug, build or finish as a take-home, modelled on publicly reported interview rounds. Run the visible tests as often as you like, submit against hidden checks, or start a timed round. Search by firm, topic or kind, or ask the guru to write one for you.
-- 📰 **Your Path and the Feed** — follow YouTube channels and playlists, blogs, subreddits, X accounts and paper topics. New items are read daily, sorted into your skill map and ranked by your Now topics and projects; the best become short cards with one question each. Blogs work out of the box; the other sources need the `ws` command from [web-search-mcp](https://github.com/govinda610/web-search-mcp).
+- 🎮 **Game modes** — mock interviews, simulated company take-homes reviewed like the real thing, an "AI-allowed" interview (the assistant is deliberately imperfect — you're scored on how well you *use and verify* it), plus Rapid recall, the Gauntlet and the Trial of mastery.
 - 🧭 **Vision, goals and priorities** — you say where you want to end up (a *vision* with no deadline) and your long, medium and short goals. Tracks are set to Now, Next, Later or Paused, each with its reason, and practice draws from what is Now. A warning shows when a track sits ahead of its prerequisite, unless its reason already explains why.
 - 📚 **Artifacts library** (the Scriptorium) — durable lessons, code, HTML, and visuals the tutor authors, grouped by pillar and kept for you.
 - 📄 **Notes on your PDFs** — open a book or paper from the Library, read it beside a notes panel, and keep notes page by page. They are saved as plain markdown in your workspace, and the tutor reads them, so a question you wrote on page 40 can become tomorrow's drill.
@@ -78,53 +110,49 @@ There's now hard evidence this isn't just nostalgia: an AI that **hands you answ
 
 ## A look around
 
-Every screen below is a throwaway demo learner, "Arjun", not real data.
+Every screen below is a made-up learner, "Arjun".
 
 <table>
 <tr>
-<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes, and 'Ekalavya picks'"></a><br><b>What shall we work on?</b> Your Now groves, ten modes, or let Ekalavya pick your weakest spot.</td>
-<td width="50%"><a href="docs/screenshots/forest.jpg"><img src="docs/screenshots/forest.jpg" alt="The Forest of Mastery atlas"></a><br><b>The Forest of Mastery.</b> Every track by stage, its prerequisites, what is learned, and where you are.</td>
+<td width="50%"><a href="docs/screenshots/chooser.jpg"><img src="docs/screenshots/chooser.jpg" alt="The chooser: your Now groves, ten modes and Labs"></a><br><b>What shall we work on?</b> Ten modes and Labs, or let Ekalavya pick your weakest spot.</td>
+<td width="50%"><a href="docs/screenshots/forest.jpg"><img src="docs/screenshots/forest.jpg" alt="The Forest of Mastery"></a><br><b>The Forest of Mastery.</b> Every topic by stage, what it needs first, what is learned, and where you are.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/getting-better.jpg"><img src="docs/screenshots/getting-better.jpg" alt="Am I actually getting better: benchmark ability, unaided accuracy over time, the dependency gap, ability trajectory"></a><br><b>Am I actually getting better?</b> A frozen benchmark the tutor never teaches from, unaided accuracy over time, and the gap between your work with and without AI.</td>
-<td><a href="docs/screenshots/maths.jpg"><img src="docs/screenshots/maths.jpg" alt="A probability answer checked two ways, with the maths typeset"></a><br><b>Maths, checked.</b> The guru verified this answer two independent ways, then asked for the derivation it skipped.</td>
+<td width="50%"><a href="docs/screenshots/getting-better.jpg"><img src="docs/screenshots/getting-better.jpg" alt="Am I actually getting better: ability score, score on your own over time, and the gap with AI help"></a><br><b>Am I actually getting better?</b> A fixed test the tutor never teaches from, and your score with and without AI help.</td>
+<td width="50%"><a href="docs/screenshots/maths.jpg"><img src="docs/screenshots/maths.jpg" alt="A probability answer checked two ways, with the maths typeset"></a><br><b>Maths, checked.</b> It verified this answer two ways, then asked for the step the learner skipped.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/mock-interview.jpg"><img src="docs/screenshots/mock-interview.jpg" alt="A mock interview: the rounds, their timing, and what is scored"></a><br><b>Mock interview.</b> A final-round loop built from your goals, with rounds, timings, and what each one scores.</td>
-<td><a href="docs/screenshots/onboarding.jpg"><img src="docs/screenshots/onboarding.jpg" alt="Onboarding a new learner"></a><br><b>First visit.</b> A short interview about your work and goals; a résumé or LinkedIn PDF is optional.</td>
+<td width="50%"><a href="docs/screenshots/scene-3d.jpg"><img src="docs/screenshots/scene-3d.jpg" alt="A 3D loss surface drawn in chat, with gradient descent at learning rate 0.05"></a><br><b>Explainers you can turn.</b> Ask for an idea drawn: drag to orbit, step through it, move its sliders.</td>
+<td width="50%"><a href="docs/screenshots/scene-3d-lr.jpg"><img src="docs/screenshots/scene-3d-lr.jpg" alt="The same scene at learning rate 0.4: the path zig-zags across the valley"></a><br><b>Change it, see it.</b> The same scene at learning rate 0.4 overshoots the valley.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/scene-3d.jpg"><img src="docs/screenshots/scene-3d.jpg" alt="A 3D loss surface the guru drew in chat, turned by hand, with gradient descent crawling to the minimum at learning rate 0.05"></a><br><b>Explainers you can turn.</b> Ask for an idea drawn and the guru writes an interactive scene: drag to orbit, step through it, move its sliders.</td>
-<td><a href="docs/screenshots/scene-3d-lr.jpg"><img src="docs/screenshots/scene-3d-lr.jpg" alt="The same scene with the learning rate raised to 0.4: the descent path zig-zags across the valley"></a><br><b>Change it, see it.</b> The same scene at learning rate 0.4: the path now overshoots and zig-zags across the valley.</td>
+<td width="50%"><a href="docs/screenshots/mock-interview.jpg"><img src="docs/screenshots/mock-interview.jpg" alt="A mock interview: the rounds, their timing, and what is scored"></a><br><b>Mock interview.</b> A final-round loop built from your goals, with timings and what each round scores.</td>
+<td width="50%"><a href="docs/screenshots/priorities.jpg"><img src="docs/screenshots/priorities.jpg" alt="Priorities: vision, goals, and Now, Next, Later and Paused topics"></a><br><b>Priorities.</b> Worked back from your vision, each with its reason.</td>
 </tr>
 <tr>
-<td><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><b>The Canvas.</b> Step-through visualisers the guru writes, kept in your library.</td>
-<td><a href="docs/screenshots/diagram.jpg"><img src="docs/screenshots/diagram.jpg" alt="A flowchart of a Python dict lookup, drawn in chat"></a><br><b>Diagrams in chat.</b> Flowcharts, sequence and state diagrams, and typeset maths, inline.</td>
-</tr>
-<tr>
-<td><a href="docs/screenshots/priorities.jpg"><img src="docs/screenshots/priorities.jpg" alt="Priorities: vision, goals, and Now / Next / Later / Paused tracks"></a><br><b>Priorities.</b> Worked back from your vision: Now, Next, Later and Paused, each with its reason.</td>
-<td><a href="docs/screenshots/leaderboard.jpg"><img src="docs/screenshots/leaderboard.jpg" alt="The opt-in leaderboard"></a><br><b>Leaderboard.</b> Opt-in, public handles only, ranked by the Eklavya Score.</td>
-</tr>
-<tr>
-<td><a href="docs/screenshots/journey.jpg"><img src="docs/screenshots/journey.jpg" alt="Journey: milestones, a 12-week activity grid, and XP over time"></a><br><b>Your journey.</b> Milestones, twelve weeks of activity, and XP plotted by date.</td>
-<td><a href="docs/screenshots/pdf-notes.jpg"><img src="docs/screenshots/pdf-notes.jpg" alt="Reading a PDF with page notes beside it"></a><br><b>Notes on your PDFs.</b> Read a book or paper and keep notes page by page; the tutor reads them too.</td>
+<td width="50%"><a href="docs/screenshots/canvas.jpg"><img src="docs/screenshots/canvas.jpg" alt="A step-through visualiser in the Canvas beside the chat"></a><br><b>The Canvas.</b> Step-through visualisers the tutor writes, kept in your library.</td>
+<td width="50%"><a href="docs/screenshots/pdf-notes.jpg"><img src="docs/screenshots/pdf-notes.jpg" alt="Reading a PDF with page notes beside it"></a><br><b>Notes on your PDFs.</b> Keep notes page by page; the tutor reads them too.</td>
 </tr>
 </table>
 
 <details>
-<summary><b>More screens</b>: overview, profile, library, settings, anti-cheat</summary>
+<summary><b>More screens</b>: overview, profile, library, settings, diagrams, first visit, cheat penalty</summary>
 <br>
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/overview.jpg" alt="Overview: effort rank, streak, unaided ability, calibration, today's quest and goals"><br><b>Overview.</b> Effort rank, unaided ability, calibration, today's quest and your goals.</td>
-<td width="50%"><img src="docs/screenshots/profile.jpg" alt="Profile: what Ekalavya knows about you, editable"><br><b>Profile.</b> What Ekalavya knows about you, as plain markdown you can edit.</td>
+<td width="50%"><a href="docs/screenshots/overview.jpg"><img src="docs/screenshots/overview.jpg" alt="Overview: level, streak, ability on your own, today's quest and goals"></a><br><b>Overview.</b> Your level, your ability without AI help, and what to do next.</td>
+<td width="50%"><a href="docs/screenshots/profile.jpg"><img src="docs/screenshots/profile.jpg" alt="Profile and goals, editable"></a><br><b>Profile.</b> What Ekalavya knows about you. You can edit all of it.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/library.jpg" alt="The Scriptorium: documents and artifacts by pillar"><br><b>The Scriptorium.</b> Your PDFs, and everything the guru wrote, grouped by track.</td>
-<td><img src="docs/screenshots/settings.jpg" alt="Settings: cheat penalty, motion, voice, provider and model"><br><b>Settings.</b> Cheat penalty, guru voice, provider and model.</td>
+<td width="50%"><a href="docs/screenshots/library.jpg"><img src="docs/screenshots/library.jpg" alt="Library: documents and lessons by topic"></a><br><b>Library.</b> Your PDFs, and everything the tutor wrote for you.</td>
+<td width="50%"><a href="docs/screenshots/settings.jpg"><img src="docs/screenshots/settings.jpg" alt="Settings: cheat penalty, guru voice, provider and model"></a><br><b>Settings.</b> Cheat penalty, guru voice, provider and model.</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/anti-cheat.jpg" alt="Your Aim Faltered: the anti-cheat penalty"><br><b>Anti-cheat.</b> Paste a full solution into the editor or a drill chat (web, terminal, or reported over MCP) and the round is lost; type it yourself to reclaim it. It can be switched off, and then nothing is checked.</td>
+<td width="50%"><a href="docs/screenshots/diagram.jpg"><img src="docs/screenshots/diagram.jpg" alt="A flowchart of a Python dict lookup, drawn in chat"></a><br><b>Diagrams in chat.</b> Flowcharts, sequence and state diagrams, inline.</td>
+<td width="50%"><a href="docs/screenshots/onboarding.jpg"><img src="docs/screenshots/onboarding.jpg" alt="Onboarding a new learner"></a><br><b>First visit.</b> An interview about your work and goals; a résumé is optional.</td>
+</tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/anti-cheat.jpg"><img src="docs/screenshots/anti-cheat.jpg" alt="The penalty for a pasted answer"></a><br><b>Cheat penalty.</b> Paste a full solution and the round is lost. It can be switched off.</td>
 </tr>
 </table>
 </details>
@@ -134,10 +162,11 @@ Every screen below is a throwaway demo learner, "Arjun", not real data.
 <br>
 <table>
 <tr>
-<td width="25%"><img src="docs/screenshots/phone-chooser.jpg" alt="Chooser on a phone"></td>
-<td width="25%"><img src="docs/screenshots/phone-arena.jpg" alt="The guru's reply on a phone"></td>
-<td width="25%"><img src="docs/screenshots/phone-forest.jpg" alt="The forest map on a phone"></td>
-<td width="25%"><img src="docs/screenshots/phone-overview.jpg" alt="Progress on a phone"></td>
+<td width="20%"><img src="docs/screenshots/phone-chooser.jpg" alt="The chooser on a phone"></td>
+<td width="20%"><img src="docs/screenshots/phone-arena.jpg" alt="The tutor's reply on a phone"></td>
+<td width="20%"><img src="docs/screenshots/phone-feed.jpg" alt="The Feed on a phone"></td>
+<td width="20%"><img src="docs/screenshots/phone-forest.jpg" alt="The forest map on a phone"></td>
+<td width="20%"><img src="docs/screenshots/phone-overview.jpg" alt="Your progress on a phone"></td>
 </tr>
 </table>
 </details>
@@ -247,6 +276,8 @@ Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server (`uv sync -
 | `grade_and_record` | Grade a code drill in the sandbox against the agent's own tests and reference, and record it |
 | `grade` | Grade any answer: code, numeric, symbolic, choice, or a written answer against a rubric |
 | `record_attempt` · `schedule_review` | Record a self-assessed answer; schedule a gap for spaced review |
+| `log_learned` · `answer_learned` · `read_source` | Note something they watched or read, test them on it, and look up what it really says |
+| `open_source` · `read_code` | Guide them through fixing a real issue, reading the project's current code |
 | `add_goal` · `get_questions` · `web_search` | Save a goal; real interview questions; live web search |
 
 For Claude Code, available in every project:
@@ -323,6 +354,7 @@ Every variable is optional except a provider key. Full annotated list in [`.env.
 | `EKLAVYA_PROVIDERS` | Path to a custom `providers.json` | `<data root>/providers.json` |
 | `EKLAVYA_BALANCE` | Round-robin new sessions across providers | off |
 | `TAVILY_API_KEY` / `SERPER_API_KEY` | Web search for fresh interview questions | off |
+| `GITHUB_TOKEN` | Read more of GitHub per hour when finding issues (public pages only) | off |
 | `EKLAVYA_VERIFY` | Self-check hallucination judge | on |
 | `EKLAVYA_DATA_ROOT` | Where all state lives (parent of `users/`) | `~/.eklavya-data` |
 | `EKLAVYA_DEPLOYED` | Hosted posture: full auth + isolation | off |
