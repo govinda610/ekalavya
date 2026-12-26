@@ -13,6 +13,7 @@ This confines write/edit on every OS with zero dependencies. Bash is gated separ
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from . import config
@@ -29,6 +30,12 @@ def workspace_dir() -> Path:
     workspace = config.paths().workspace
     workspace.mkdir(parents=True, exist_ok=True)
     return workspace
+
+
+def real_paths(command: str) -> str:
+    """The command with `/workspace`, the name the file tools use for this folder, as the real path:
+    the shell does not know that name."""
+    return re.sub(r"""(?<![\w./~-])/workspace(?![\w.-])""", lambda _: str(workspace_dir()), command)
 
 
 def _is_forbidden(file_path: str) -> bool:

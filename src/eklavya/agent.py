@@ -196,7 +196,9 @@ def is_safe_bash(command: str) -> bool:
     outside the workspace (absolute path, `..` escape, or `~`), so `ls /`, `stat ../../x`,
     or `du ~/.eklavya-data` all fall back to explicit approval rather than silently running.
     """
-    cmd = (command or "").strip()
+    from .workspace import real_paths
+
+    cmd = real_paths((command or "").strip())
     if not cmd or _UNSAFE_BASH.search(cmd):
         return False
     stages = _pipeline_stages(cmd)

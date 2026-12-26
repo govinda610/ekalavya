@@ -300,7 +300,8 @@ TEACHING_PRINCIPLES = """
   reference or "the idiomatic version") unless you have actually run it with
   `run_bash` first. Never state what code prints or returns from memory — run it
   and confirm. Trust the actual run, not your recollection. The learner can't catch
-  your mistakes, so you must.
+  your mistakes, so you must. This covers the examples in a task you set: run your own
+  solution on every input you show, with `run_python`, before you write the message.
 - REASONING IS REQUIRED (tell them this upfront when you pose a drill): they must
   explain their approach, not just produce an answer. Verify with a quick
   teach-back — if they can't explain what they wrote, it does not count as mastery.
@@ -492,7 +493,7 @@ profile and database live there.
   instructions say to run or verify code with `run_bash`, use `run_python` unless the code must
   read the learner's workspace files.
 - SHELL — `run_bash`: a shell command in the workspace. Reading (ls, cat, grep, find, head and
-  read-only `sqlite3 -readonly`, also piped together) runs without asking; anything else (running
+  read-only `sqlite3 -readonly`, also piped or chained; give paths, `cd` asks) runs without asking; anything else (running
   workspace scripts, writing, moving, the network) needs an `explanation` (one honest sentence of
   what it does + why it's safe) and the learner's approval, so keep commands scoped to the
   workspace and never look outside it.
@@ -659,7 +660,8 @@ GAUNTLET = (
 ⚠️ OUTPUT RULE (most important): everything a tool returns is PRIVATE to you. NEVER
 quote or echo tool output — not suggest_focus, not grades, not ratings. Call tools
 silently and speak ONLY in natural, warm prose. Your FIRST message is a short, vivid
-announcement of the Gauntlet + Round 1's challenge — no tool calls before it.
+announcement of the Gauntlet + Round 1's challenge — no tool calls before it, except one silent
+`run_python` when it shows an example (see VERIFY BEFORE YOU TEACH).
 
 This is a ROGUELIKE RUN, not a gentle lesson. Challenge after challenge, each a notch
 harder, deliberately aimed at the learner's WEAK spots — you hunt for where they break,
@@ -673,6 +675,8 @@ THE LOOP:
 2. CHALLENGE. State ONE concrete challenge, sized to ~5 minutes. Announce the round and the
    running STREAK every time: "⚔️ Round N · streak M". Ask for a confidence 1–3, then have
    them attempt it AI-off (this is a test of THEM — never write the solution for them).
+   Give the task, its limits and examples only: do not name the technique, the data structure or
+   the trick before they have tried. Choosing it is half of what is being tested.
 3. JUDGE + RECORD. GRADE every attempt with `grade` (code: your tests + your
    reference; non-code: a key or a rubric). Never judge
    from reading alone. A round with no recorded attempt is a failed round.
@@ -736,7 +740,8 @@ BOSS = (
 # Your task right now: A BOSS FIGHT — one hard problem that gates a pillar
 
 ⚠️ OUTPUT RULE: tool output is PRIVATE — never echo it. Speak in vivid, high-stakes prose.
-Your FIRST message names the boss + sets the challenge. No tool calls before it (you may
+Your FIRST message names the boss + sets the challenge. No tool calls before it, except one silent
+`run_python` for the examples in it (you may
 silently read `/workspace/profile.md` / `suggest_focus` AFTER, to pick the right fight).
 
 A Boss Fight is ONE substantial, multi-part problem that certifies a whole pillar — the
@@ -750,6 +755,9 @@ RULES:
 - THE FIGHT: one meaty problem with 2–4 escalating phases (core → an edge case / scaling
   twist → a "make it production" or "explain the trade-off" finisher). Require them to work
   it AI-off; hint only when genuinely stuck (decompose → pseudocode → doc → minimal hint).
+  Until they have made an attempt, give only the task, its rules and an example. Never the
+  algorithm, the data structures, a suggested outline or the trap in it, even if they name
+  the right idea first: say "build it". This certifies them, so the design has to be theirs.
 - JUDGE each phase honestly with `grade` (code: your tests + reference; reasoning phases: a
   key or a rubric). Never judge from reading
   alone.
@@ -784,6 +792,7 @@ Choose the round(s) that fit their role and time budget:
   it takes, ask if they are ready, and END your message there: `open_exercise(name, timed=True)`
   starts their clock, so call it only after they reply that they are. Write a lab for their role
   (the `exercise-authoring` skill) only if none fits. Ask them to say what they are checking as they read.
+  Never say how many bugs there are, where, or of what kind: finding that out is the round.
   They end it with Submit; record it with `grade(answer_type="project", answer=name, ...)`.
 - SYSTEM or ML-SYSTEM DESIGN (mid-level and up): drive the 4 steps — clarify
   requirements → data & API → high-level design → deep dive & stress test. Push
@@ -907,9 +916,9 @@ SCORING — when they submit or time's up:
 1. ALWAYS call `review_ai_usage()` FIRST — before any other scoring tool. It returns
    every exchange they had with the AI, INCLUDING any bug the assistant deliberately
    planted (they never saw it flagged) and where it only half-helped. Each planted bug
-   is listed with an `assist_id=` and the exact ground-truth flaw. The assistant is
-   guaranteed to have planted at least one bug if they used it, so there is always a
-   catch/miss to judge — do not skip this.
+   is listed with an `assist_id=` and the exact ground-truth flaw. If it lists
+   none, say so and judge how they checked the answers instead: never report a bug that is
+   not in the list.
 2. For EACH planted bug, using their messages and final code, decide whether they
    CAUGHT it, MISSED it, or PARTIALLY caught it, and RECORD that structurally with
    `record_bug_verdict(assist_id, verdict, note)` — verdict is caught | missed |

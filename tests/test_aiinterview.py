@@ -3,6 +3,7 @@
 All offline: the assistant's model call is mocked, so no API key or network is used.
 """
 
+import json
 import os
 import tempfile
 from pathlib import Path
@@ -33,15 +34,22 @@ class _Reply:
 
 
 class _FakeModel:
-    def __init__(self, text):
-        self._text = text
+    """Answers with `text`; asked for a bug to plant, with `edit` (find, replace, why)."""
+
+    def __init__(self, text, edit=None):
+        self._text, self._edit = text, edit
 
     def invoke(self, messages, *args, **kwargs):
+        if messages[0][1] == assist._PLANT:
+            return _Reply(json.dumps(dict(zip(("find", "replace", "why"), self._edit))) if self._edit else "no idea")
         return _Reply(self._text)
 
 
-def _mock_model(monkeypatch, text):
-    monkeypatch.setattr("eklavya.providers.build_chat_model", lambda *a, **k: _FakeModel(text))
+def _mock_model(monkeypatch, text, edit=None):
+    monkeypatch.setattr("eklavya.providers.build_chat_model", lambda *a, **k: _FakeModel(text, edit))
+
+
+CODE = "Here:\n```python\nfor i in range(n):\n    total += i ** 2\n```"
 
 
 def test_substantive_gate():
@@ -60,31 +68,36 @@ def test_help_behavior_logs_plainly(monkeypatch):
     assert row["behavior"] == "help" and row["planted_bug"] is None
 
 
-def test_plant_strips_marker_and_records_bug(monkeypatch):
-    reply = "def f(n):\n    return n * 2\n<<BUG: uses *2 instead of **2>>"
-    _mock_model(monkeypatch, reply)
-    out = assist.respond("t1", "write a square function", behavior="plant")
-    assert "<<BUG" not in out and "BUG:" not in out          # candidate never sees it
-    assert out.strip().endswith("return n * 2")
+def test_a_planted_bug_is_really_in_the_code_the_candidate_gets(monkeypatch):
+    _mock_model(monkeypatch, CODE, ("i ** 2", "i * 2", "n=4 gives 12, not 14"))
+    out = assist.respond("t1", "write a sum of squares", behavior="plant")
+    assert "total += i * 2\n" in out and "**" not in out and "gives 12" not in out
+    from eklavya.db import connect
+    row = connect().execute("SELECT behavior, planted_bug, reply FROM ai_assists").fetchone()
+    assert row["behavior"] == "plant" and row["reply"] == out
+    assert "`i * 2`" in row["planted_bug"] and "`i ** 2`" in row["planted_bug"] and "gives 12" in row["planted_bug"]
+
+
+@pytest.mark.parametrize("text, edit", [
+    (CODE, None),                                    # no usable answer
+    (CODE, ("j ** 2", "j * 2", "not in the reply")),
+    (CODE, ("i", "j", "occurs more than once")),
+    (CODE, ("i ** 2", "i  **  2", "changes nothing")),
+    ("Think about the boundary.", ("boundary", "middle", "there is no code")),
+])
+def test_a_bug_that_cannot_be_put_in_is_never_on_record(monkeypatch, text, edit):
+    _mock_model(monkeypatch, text, edit)
+    assert assist.respond("t1", "write a sum of squares", behavior="plant") == text
     from eklavya.db import connect
     row = connect().execute("SELECT behavior, planted_bug FROM ai_assists").fetchone()
-    assert row["behavior"] == "plant"
-    assert "**2" in row["planted_bug"]                        # ground truth captured
-
-
-def test_plant_without_marker_falls_back(monkeypatch):
-    _mock_model(monkeypatch, "def f(n): return n")           # model forgot the marker
-    assist.respond("t1", "write code", behavior="plant")
-    from eklavya.db import connect
-    bug = connect().execute("SELECT planted_bug FROM ai_assists").fetchone()["planted_bug"]
-    assert bug and "identify it" in bug                       # still flagged for the grader
+    assert (row["behavior"], row["planted_bug"]) == ("help", None)
 
 
 def test_review_scopes_to_marked_interview(monkeypatch):
     _mock_model(monkeypatch, "reply A")
     assist.respond("old-thread", "write code", behavior="help")   # a previous interview
     assist.mark_interview("cur-thread")                            # current interview starts
-    _mock_model(monkeypatch, "reply B<<BUG: off-by-one in the range>>")
+    _mock_model(monkeypatch, CODE, ("range(n)", "range(n - 1)", "off-by-one in the range"))
     assist.respond("cur-thread", "implement pagination", behavior="plant")
 
     out = assist.review_ai_usage()
@@ -103,7 +116,7 @@ def test_forced_plant_after_substantive_asks_without_a_plant(monkeypatch):
     # Auto-pick would normally leave this to chance; pin randomness to NEVER plant so we
     # prove the FORCE path (not luck) is what plants the bug.
     monkeypatch.setattr(assist.random, "random", lambda: 0.99)  # >0.50 → always "help"
-    _mock_model(monkeypatch, "reply<<BUG: forced subtle off-by-one>>")
+    _mock_model(monkeypatch, CODE, ("range(n)", "range(n - 1)", "forced subtle off-by-one"))
 
     for _ in range(assist._FORCE_PLANT_AFTER):
         assert assist._pick_behavior("write a function to do the thing", "t1") == "help"
@@ -127,7 +140,7 @@ def test_forced_plant_surfaces_in_review(monkeypatch):
     """review_ai_usage() must surface the guaranteed bug for the current interview."""
     monkeypatch.setattr(assist.random, "random", lambda: 0.99)   # random never plants
     assist.mark_interview("cur")
-    _mock_model(monkeypatch, "here you go<<BUG: wrong default value>>")
+    _mock_model(monkeypatch, CODE, ("range(n)", "range(n - 1)", "wrong default value"))
     for _ in range(assist._FORCE_PLANT_AFTER + 1):
         assist.respond("cur", "write the function that solves this")
 
@@ -140,7 +153,7 @@ def test_forced_plant_surfaces_in_review(monkeypatch):
 def test_record_bug_verdict_is_queryable(monkeypatch):
     monkeypatch.setattr(assist.random, "random", lambda: 0.99)
     assist.mark_interview("cur")
-    _mock_model(monkeypatch, "solution<<BUG: inverted boundary check>>")
+    _mock_model(monkeypatch, CODE, ("range(n)", "range(n - 1)", "inverted boundary check"))
     for _ in range(assist._FORCE_PLANT_AFTER + 1):
         assist.respond("cur", "write code to solve the interview problem")
 

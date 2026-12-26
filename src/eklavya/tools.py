@@ -672,8 +672,9 @@ def run_bash(command: str, explanation: str) -> str:
                 "exercise.json (`packages`, `repos`) and call `open_exercise`, which asks the learner, downloads "
                 "them and runs the checks. For the learner's own projects, give them the command to run themselves.")
 
-    from .workspace import workspace_dir
+    from .workspace import real_paths, workspace_dir
 
+    command = real_paths(command)
     # DEPLOYED confinement (best-effort, until the full bwrap/nsjail jail — task #49). A shared
     # host means a prompt-injected command must not reach outside THIS tenant's workspace, so we
     # scan the command's path-like arguments and refuse any that resolves outside it (absolute
@@ -1242,8 +1243,8 @@ def grade(pillar: str, axis: str, concept: str, answer_type: str, answer: str, c
       also gets its rubric judged. Use it when they submit a lab; nothing else is needed.
 
     concept: a short name for this drill.
-    curriculum_concept: the EXACT name of the curriculum concept this drill practises (look it
-      up in the curriculum table). The mastery ladder on the map counts attempts by it, and the
+    curriculum_concept: the EXACT name of the curriculum concept this drill practises. No need to look
+      it up: a name that is not there records nothing and gets you the closest ones. The mastery ladder on the map counts attempts by it, and the
       spaced review is filed under it (one card per idea, not one per drill), so always pass it.
     confidence: the learner's 1 (guessing) / 2 (pretty sure) / 3 (certain).
     subject: coding, maths, stats, ml, ... ; axis: a core axis or that subject's extension.
@@ -2087,7 +2088,9 @@ def _open_exercise(name: str, timed: bool, ask) -> str:
     made = checked not in ("", "already checked")  # written this turn: see chatstore.transcript
     return (EXERCISE_MARK + json.dumps({"slug": name, "timed": bool(m["round"]), "made": made}) + "\n"
             + (f"Checked: {checked}. " if checked else "")
-            + f'"{m["title"]}" is open in their editor.{minutes} {where}')
+            + f'"{m["title"]}" is open in their editor.{minutes} {where} You can read its files with `read_file` in '
+            f"/workspace/exercises/{name}/: {', '.join(f['path'] for f in exercises.tree(name))}. "
+            f"It practises: {'; '.join(m['concepts'])}.")
 
 
 AGENT_TOOLS = [
