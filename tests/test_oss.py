@@ -3,6 +3,7 @@
 import io
 import json
 import tarfile
+from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 import pytest
@@ -117,16 +118,20 @@ def test_a_new_match_replaces_the_tutors_old_picks(github):
 
 
 def test_a_search_limit_is_waited_out_once(github, monkeypatch):
-    slept, answers = [], [oss.Busy("limit"), {"items": [issue(1)]}]
+    slept, asked, answers = [], [], [oss.Busy("limit"), {"items": [issue(1)]}, {"items": [issue(2)]}]
 
     def get(path, **k):
+        asked.append(k["q"])
         answer = answers.pop(0)
         if isinstance(answer, Exception):
             raise answer
         return answer
     monkeypatch.setattr(oss, "_get", get)
     monkeypatch.setattr(oss.time, "sleep", slept.append)
-    assert len(oss._search("acme/engine")) == 1 and slept == [oss.SEARCH_WAIT]
+    assert [i["number"] for i in oss._search("acme/engine")] == [1, 2] and slept == [oss.SEARCH_WAIT]
+    # issues from the last three weeks only when nobody has commented: the others have been claimed
+    day = (datetime.now(timezone.utc) - timedelta(days=oss.CLAIM_DAYS)).date()
+    assert f"comments:0 created:>{day}" in asked[1] and asked[2].endswith(f"..{day}")
 
 
 def test_a_learner_without_topics_is_told_what_to_do(github):
