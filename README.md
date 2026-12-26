@@ -6,7 +6,7 @@
 
 <p align="center">
   <a href="docs/screenshots/demo.mp4"><img src="docs/screenshots/demo.gif" width="94%" alt="A learner fixes a payment agent that charged a customer twice, runs the tests, and submits it against hidden checks"></a>
-  <br><a href="docs/screenshots/demo.mp4"><b>Watch the tour</b></a> (1 minute 41 seconds, no sound). Every screen is the real app, on a demo account.
+  <br><a href="docs/screenshots/demo.mp4"><b>Watch the tour</b></a> (2 minutes 3 seconds, no sound). Every screen is the real app, on a demo account.
 </p>
 
 <p align="center">
@@ -68,6 +68,10 @@ Follow YouTube channels and playlists, blogs, subreddits, X accounts and paper t
 <td width="50%"><a href="docs/screenshots/feed.jpg"><img src="docs/screenshots/feed.jpg" alt="A Feed card made from a video, with Test me, Save, Not for me and Open"></a><br><b>Feed.</b> One idea per card, and one question to prove you got it. A right answer counts on your map.</td>
 <td width="50%"><a href="docs/screenshots/path.jpg"><img src="docs/screenshots/path.jpg" alt="Your Path: ranked items with search and three ways to order them"></a><br><b>Your Path.</b> Everything you follow, in the order worth reading, with a search box.</td>
 </tr>
+<tr>
+<td width="50%"><a href="docs/screenshots/learned.jpg"><img src="docs/screenshots/learned.jpg" alt="A note on an article: what the learner took from it, what they got right, and what was also worth taking"></a><br><b>What you've learned from.</b> Say what you took from a video or article; it checks that against what was actually said.</td>
+<td width="50%"><a href="docs/screenshots/learned-test.jpg"><img src="docs/screenshots/learned-test.jpg" alt="Questions written from the article, with a confidence choice for each"></a><br><b>Then it tests you.</b> The questions come from that video or article.</td>
+</tr>
 </table>
 
 **What you've learned from.** Say what you already watched or read, what you took from it and what lost you. Ekalavya reads the real transcript or paper, tells you what you missed or misread, and writes a short test. Whatever was unclear goes into your reviews and changes what comes next. Follow a YouTube playlist as a course and its lectures stay in order, with the tutor able to look up what each one said.
@@ -79,6 +83,10 @@ Blogs work out of the box. The other sources need the `ws` command from [web-sea
 Practice only goes so far, so Ekalavya also finds you real work. It matches 67 well-known projects (vLLM, PEFT, scikit-learn, TransformerLens, NetworkX, pytest and more) to your topics and goals, and looks each week for issues that nobody has taken yet, with what you would learn and whether you need a GPU.
 
 Then it guides you through one: understand it, see it fail, write a failing test, fix it, prepare the pull request. It reads the project's real code with you and gives hints; you write the fix and send it yourself. Nothing is ever posted for you. Once GitHub says your pull request was merged, it counts on your Forest Map and can go on a public page you turn on.
+
+<p align="center">
+  <a href="docs/screenshots/open-source.jpg"><img src="docs/screenshots/open-source.jpg" width="80%" alt="Two suggested issues, each with why it fits, what you would learn, its size and whether it needs a GPU"></a>
+</p>
 
 ## What it is
 
@@ -162,11 +170,15 @@ Every screen below is a made-up learner, "Arjun".
 <br>
 <table>
 <tr>
-<td width="20%"><img src="docs/screenshots/phone-chooser.jpg" alt="The chooser on a phone"></td>
-<td width="20%"><img src="docs/screenshots/phone-arena.jpg" alt="The tutor's reply on a phone"></td>
-<td width="20%"><img src="docs/screenshots/phone-feed.jpg" alt="The Feed on a phone"></td>
-<td width="20%"><img src="docs/screenshots/phone-forest.jpg" alt="The forest map on a phone"></td>
-<td width="20%"><img src="docs/screenshots/phone-overview.jpg" alt="Your progress on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-chooser.jpg" alt="The chooser on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-arena.jpg" alt="The tutor's reply on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-feed.jpg" alt="The Feed on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-learned.jpg" alt="A note on an article on a phone"></td>
+</tr>
+<tr>
+<td width="25%"><img src="docs/screenshots/phone-open-source.jpg" alt="Open-source issues on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-forest.jpg" alt="The forest map on a phone"></td>
+<td width="25%"><img src="docs/screenshots/phone-overview.jpg" alt="Your progress on a phone"></td>
 </tr>
 </table>
 </details>
