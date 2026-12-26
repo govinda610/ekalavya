@@ -1,4 +1,4 @@
-# systemd unit for the Ekalavya multi-user web app (matches docs/DEPLOY_RUNBOOK.md, as-built).
+# systemd unit for the Ekalavya multi-user web app (see docs/DEPLOY.md).
 # Install: sudo cp deploy/eklavya.service /etc/systemd/system/ && sudo systemctl daemon-reload
 #          sudo systemctl enable --now eklavya
 #

@@ -675,11 +675,8 @@ def run_bash(command: str, explanation: str) -> str:
     from .workspace import real_paths, workspace_dir
 
     command = real_paths(command)
-    # DEPLOYED confinement (best-effort, until the full bwrap/nsjail jail — task #49). A shared
-    # host means a prompt-injected command must not reach outside THIS tenant's workspace, so we
-    # scan the command's path-like arguments and refuse any that resolves outside it (absolute
-    # paths, `..` escapes, `~`). This is not a real jail — a metacharacter-laced command can still
-    # do harm — so it's paired with the approval gate; here we simply deny the clearest escapes.
+    # On a shared host the command runs in the bubblewrap jail below, which holds only this
+    # learner's workspace. This check comes first to give a clear answer for the plain cases.
     if config.DEPLOYED:
         escape = _bash_escapes_workspace(command, workspace_dir())
         if escape is not None:
@@ -693,7 +690,7 @@ def run_bash(command: str, explanation: str) -> str:
     # Scrub secrets from the child env so a command can't read/exfiltrate API keys
     # (echo $..._API_KEY, env, etc.) into the model or the transcript.
     import os
-    _secret = re.compile(r"KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL", re.IGNORECASE)
+    _secret = re.compile(r"KEY|TOKEN|SECRET|PASS|CREDENTIAL", re.IGNORECASE)
     safe_env = {k: v for k, v in os.environ.items() if not _secret.search(k)}
     # `python`/`python3` in these commands must be the app's own interpreter (3.11+), not
     # whatever older Python happens to sit first on the server's PATH (e.g. a conda 3.9).
@@ -713,6 +710,13 @@ def run_bash(command: str, explanation: str) -> str:
         except sqlite3.Error:
             keep = None
     try:
+        if config.DEPLOYED:   # other learners, the app's keys and the network do not exist in there
+            from .sandbox import _run_jailed
+
+            j = _run_jailed(["/bin/sh", "-c", command], str(workspace_dir()), timeout=60,
+                            env_extra={"PATH": py_dir + os.pathsep + "/usr/bin:/bin"})
+            out = j.stdout.strip() + ("\n[stderr]\n" + j.stderr.strip() if j.stderr.strip() else "")
+            return _clip(out or f"(exit {j.exit_code}, no output)")
         r = subprocess.run(command, shell=True, cwd=str(workspace_dir()), env=safe_env,
                            capture_output=True, text=True, timeout=60)
     except subprocess.TimeoutExpired:

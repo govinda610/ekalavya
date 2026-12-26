@@ -1,5 +1,5 @@
 """The Path: what a learner should consume and do next, drawn from the sources they follow and
-the projects they work on (see docs/plans/2026-12-22-path-and-feed.md).
+the projects they work on.
 
 Five tables, created on first use (additive; nothing existing is altered):
   sources     what the learner follows: a YouTube playlist or channel, a subreddit, an X or
