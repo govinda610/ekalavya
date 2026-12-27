@@ -536,11 +536,14 @@ def test_local_paper_folders_become_paper_items(home, tmp_path):
     assert path_local.sync_folders() == [(str(folder), 2, 0)]                # no duplicates on re-run
 
 
-def test_tutor_and_mcp_can_read_the_path_and_follow_sources(home):
-    from eklavya import tools
+def test_tutor_and_mcp_can_read_the_path_and_follow_sources(home, monkeypatch):
+    from eklavya import tools, wsclient
 
     assert "empty" in tools.path_next()
+    monkeypatch.setattr(wsclient, "available", lambda: True)
     assert "following r/LocalLLaMA" in tools.follow_source("reddit", "r/LocalLLaMA")
+    monkeypatch.setattr(wsclient, "available", lambda: False)                # most new installs: say what is missing
+    assert "needs the `ws` command" in tools.follow_source("reddit", "r/Python")
     assert tools.follow_source("myspace", "x").startswith("not followed")
     assert tools.path_next in tools.tools_for("chat") and tools.follow_source in tools.tools_for("onboard")
     assert tools.path_next not in tools.tools_for("practice")                # other modes stay lean
