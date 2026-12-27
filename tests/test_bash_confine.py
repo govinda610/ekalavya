@@ -150,3 +150,28 @@ def test_the_shell_knows_the_workspace_by_the_name_the_file_tools_use():
     assert ag.is_safe_bash("cat /workspace/../secret") is False
     assert tools.run_bash("cat /workspace/confine-note.txt; ls -d /workspace", "read a note").split() == ["hello", str(ws)]
     assert real_paths("cat x/workspace /workspaces ./workspace") == "cat x/workspace /workspaces ./workspace"
+
+
+def test_starting_with_cd_to_the_workspace_or_testing_a_file_does_not_ask():
+    assert ag.is_safe_bash('cd /workspace && sqlite3 -readonly eklavya.db "SELECT concept FROM curriculum" | head -5')
+    assert ag.is_safe_bash("test -f /workspace/resume.txt && wc -l /workspace/resume.txt || echo none")
+    for bad in ("cd && cat .ssh/id_rsa", "cd - && ls", "cd /tmp && ls", "cd .. && ls", "cd /workspace /tmp && ls",
+                "cd /workspace | ls", "cd /workspace; ls", "ls && cd / && cat etc/passwd", "test -f /etc/passwd"):
+        assert not ag.is_safe_bash(bad), bad
+
+
+def test_after_cd_paths_are_judged_from_that_folder(tmp_path):
+    from eklavya.workspace import workspace_dir
+
+    inner = workspace_dir() / "projects" / "cdtest"
+    inner.mkdir(parents=True, exist_ok=True)
+    (tmp_path / "secret").write_text("x")
+    link = inner / "out"
+    if not link.is_symlink():
+        link.symlink_to(tmp_path)
+    assert ag.is_safe_bash("cd /workspace/projects/cdtest && find . -type f | sort && cat README.md")
+    assert ag.is_safe_bash("cd /workspace/projects/cdtest && cat ../other/README.md")
+    for bad in ("cd /workspace/projects/cdtest && cat out/secret", "cd /workspace/projects/cdtest/out && ls",
+                "cd /workspace/projects/cdtest && cat ../../../secret", "cd /workspace/projects/nowhere && ls",
+                "cd /workspace/projects/cdtest && cd / && ls", "cd /workspace/projects/cdtest && rm -r ."):
+        assert not ag.is_safe_bash(bad), bad

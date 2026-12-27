@@ -29,7 +29,7 @@
 <tr>
 <td><code>eklavya serve</code><br>chat, editor, canvas, forest map, progress</td>
 <td><code>eklavya practice</code> · <code>eklavya tui</code><br>the same tutor, the same record</td>
-<td><code>claude mcp add ekalavya -- eklavya mcp</code><br>Claude Code, Cursor or any MCP client teaches; Ekalavya keeps the score</td>
+<td><code>eklavya mcp</code> (<a href="#drive-it-from-another-agent-mcp">setup</a>)<br>Claude Code, Cursor or any MCP client teaches; Ekalavya keeps the score</td>
 </tr>
 </table>
 
@@ -42,7 +42,7 @@ You need macOS or Linux (on Windows, use [WSL](https://learn.microsoft.com/windo
 ```bash
 git clone --depth 1 https://github.com/govinda610/ekalavya.git
 cd ekalavya
-uv sync --extra agent --extra tui --extra web --extra mcp
+uv sync
 cp .env.example .env
 ```
 
@@ -59,6 +59,8 @@ On Linux, also install the sandbox that practice code runs in: `sudo apt install
 | Qwen | `EKLAVYA_QWEN_API_KEY` | [Alibaba Model Studio](https://www.alibabacloud.com/help/en/model-studio/get-api-key), **Token Plan** key only |
 | Kimi | `EKLAVYA_KIMI_API_KEY` | [kimi.com](https://www.kimi.com/code), **coding plan** key only |
 
+Optional: a [Tavily](https://app.tavily.com) key as `TAVILY_API_KEY` lets the tutor look up current job posts and interview questions.
+
 **What it costs.** Ekalavya is free; the provider charges you for the model. A session of about ten messages used 0.6 to 1.4 million tokens in our tests, more than 90% of them cached. At list prices that is a few US cents on a small model such as Qwen Flash, and roughly $0.50 to $1.20 on Claude Opus, the default for a Claude key. You can pick a cheaper model under **Settings**.
 
 **3. Check it, then start**
@@ -70,7 +72,7 @@ uv run eklavya serve     # opens http://127.0.0.1:4646
 
 The first visit is a short interview about your work and goals. Prefer the terminal? Run `uv run eklavya tui`.
 
-**Update:** `git pull`, then the same `uv sync` line. **Uninstall:** delete the `ekalavya` folder. Your learning record is in `~/.eklavya-data`; delete that too if you don't want it.
+**Update:** `git pull`, then `uv sync`. **Uninstall:** delete the `ekalavya` folder. Your learning record is in `~/.eklavya-data`; delete that too if you don't want it.
 
 ## Watch it catch a bug
 
@@ -82,6 +84,17 @@ In another session on the same problem, it re-ran the fixed code under twelve di
 <tr>
 <td width="50%"><a href="docs/screenshots/arena.jpg"><img src="docs/screenshots/arena.jpg" alt="The tutor says there is a bug in one line and asks the learner to predict what the code returns"></a><br><b>Questions before answers.</b> It says there is a bug, not where it is.</td>
 <td width="50%"><a href="docs/screenshots/lesson.jpg"><img src="docs/screenshots/lesson.jpg" alt="The lesson the tutor wrote: order guarantees, dict versus set"></a><br><b>The lesson it leaves behind.</b> Opened in the Canvas and kept in your library.</td>
+</tr>
+</table>
+
+## Practise on your own project
+
+Interviewers go deepest on the projects you claim, and code written with AI is easy to ship and hard to explain. Press **Practise** beside a project in Your Path, choose its folder (or give a GitHub link), and pick one: explain how it works, find a bug planted in a copy of it, rebuild a part that was taken out, or defend it to an interviewer. Your own files are never changed, and keys, `.env` files and libraries are left out of the copy.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/project-practise.jpg"><img src="docs/screenshots/project-practise.jpg" alt="Four ways to practise a project: explain it, find a planted bug, rebuild a part, defend it"></a><br><b>Four ways to be tested on it.</b> The questions come from your real code.</td>
+<td width="50%"><a href="docs/screenshots/project-lab.jpg"><img src="docs/screenshots/project-lab.jpg" alt="A copy of the learner's price watcher open as a lab, with a planted bug to find"></a><br><b>A bug in your own code.</b> The tutor breaks one rule in a copy and writes the tests; you find it.</td>
 </tr>
 </table>
 
@@ -115,7 +128,7 @@ Follow YouTube channels and playlists, blogs, subreddits, X accounts and paper t
 
 **What you've learned from.** Say what you already watched or read, what you took from it and what lost you. Ekalavya reads the real transcript or paper, tells you what you missed or misread, and writes a short test. Whatever was unclear goes into your reviews and changes what comes next. Follow a YouTube playlist as a course and its lectures stay in order, with the tutor able to look up what each one said.
 
-Blogs work out of the box. The other sources need the `ws` command from [web-search-mcp](https://github.com/govinda610/web-search-mcp).
+New items arrive once a day while the app is open. Blogs work out of the box. The other sources need the `ws` command from [web-search-mcp](https://github.com/govinda610/web-search-mcp).
 
 ## Open source: fix something real
 
@@ -306,7 +319,7 @@ Set **one** and it just works. Set **several** and a session automatically fails
 
 ### Drive it from another agent (MCP)
 
-Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server (`uv sync --extra mcp`). Point a coding agent at it and *that* agent becomes the teacher, while Ekalavya keeps the real state: your profile, goals, priorities, ratings, reviews and graded attempts. Agents that connect get short teaching instructions (Socratic, confidence first, every answer through a grader), and a `practice_session` prompt with the full method.
+Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server. Point a coding agent at it and *that* agent becomes the teacher, while Ekalavya keeps the real state: your profile, goals, priorities, ratings, reviews and graded attempts. Agents that connect get short teaching instructions (Socratic, confidence first, every answer through a grader), and a `practice_session` prompt with the full method.
 
 | Tool | What it does |
 |---|---|
@@ -317,6 +330,7 @@ Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server (`uv sync -
 | `record_attempt` · `schedule_review` | Record a self-assessed answer; schedule a gap for spaced review |
 | `log_learned` · `answer_learned` · `read_source` | Note something they watched or read, test them on it, and look up what it really says |
 | `open_source` · `read_code` | Guide them through fixing a real issue, reading the project's current code |
+| `list_projects` · `save_projects` · `read_code` | Practise on their own project: bring its code in, then quiz it, or make them defend it |
 | `add_goal` · `get_questions` · `web_search` | Save a goal; real interview questions; live web search |
 
 For Claude Code, available in every project:

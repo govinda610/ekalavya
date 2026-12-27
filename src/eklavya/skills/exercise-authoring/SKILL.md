@@ -106,6 +106,8 @@ Add to `exercise.json`:
   that the rest is missing, which is expected). Then read the repository's code, and only then write the
   README, tests and solution, with file names you have seen. Never fetch anything with `run_bash`. If the
   learner says no, write the exercise without it.
+- The learner's own project: `{"project": "<name>", "folder": "app"}` in `repos` copies the code they gave, with no
+  download to approve. Read the `project-practice` skill first.
 - For a bug hunt in a repository: read its code, check that your test passes on it as it is, then plant the
   bug with `edit_file`. The original file goes under `.hidden/solution/<folder>/...`. Say in the README
   which project and version it is, and that it was changed for this exercise.

@@ -301,43 +301,32 @@ name = "eklavya"
 version = "0.0.1"
 source = { editable = "." }
 dependencies = [
-    { name = "langchain-mcp-adapters" },
-    { name = "langgraph-checkpoint-sqlite" },
-    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
-    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
-    { name = "pytest" },
-    { name = "pytest-asyncio" },
-    { name = "pytest-timeout" },
-    { name = "python-dotenv" },
-    { name = "requests" },
-    { name = "rich" },
-    { name = "sympy" },
-    { name = "typer" },
-]
-
-[package.optional-dependencies]
-agent = [
+    { name = "argon2-cffi" },
     { name = "deepagents" },
+    { name = "fastapi" },
     { name = "fsrs" },
+    { name = "itsdangerous" },
     { name = "langchain" },
     { name = "langchain-anthropic" },
     { name = "langchain-mcp-adapters" },
     { name = "langchain-openai" },
     { name = "langgraph" },
-]
-mcp = [
+    { name = "langgraph-checkpoint-sqlite" },
     { name = "mcp" },
-]
-tui = [
-    { name = "textual" },
-]
-web = [
-    { name = "argon2-cffi" },
-    { name = "fastapi" },
-    { name = "itsdangerous" },
+    { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
+    { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
     { name = "pypdf" },
+    { name = "pytest" },
+    { name = "pytest-asyncio" },
+    { name = "pytest-timeout" },
+    { name = "python-dotenv" },
     { name = "python-multipart" },
+    { name = "requests" },
+    { name = "rich" },
     { name = "starlette" },
+    { name = "sympy" },
+    { name = "textual" },
+    { name = "typer" },
     { name = "uvicorn" },
 ]
 
@@ -351,33 +340,32 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "argon2-cffi", marker = "extra == 'web'", specifier = ">=23.1" },
-    { name = "deepagents", marker = "extra == 'agent'", specifier = ">=0.6" },
-    { name = "fastapi", marker = "extra == 'web'", specifier = ">=0.115" },
-    { name = "fsrs", marker = "extra == 'agent'", specifier = ">=4.0" },
-    { name = "itsdangerous", marker = "extra == 'web'", specifier = ">=2.0" },
-    { name = "langchain", marker = "extra == 'agent'", specifier = ">=1.0" },
-    { name = "langchain-anthropic", marker = "extra == 'agent'", specifier = ">=0.3" },
+    { name = "argon2-cffi", specifier = ">=23.1" },
+    { name = "deepagents", specifier = ">=0.6" },
+    { name = "fastapi", specifier = ">=0.115" },
+    { name = "fsrs", specifier = ">=4.0" },
+    { name = "itsdangerous", specifier = ">=2.0" },
+    { name = "langchain", specifier = ">=1.0" },
+    { name = "langchain-anthropic", specifier = ">=0.3" },
     { name = "langchain-mcp-adapters", specifier = ">=0.3.0" },
-    { name = "langchain-mcp-adapters", marker = "extra == 'agent'", specifier = ">=0.1" },
-    { name = "langchain-openai", marker = "extra == 'agent'", specifier = ">=1.0" },
-    { name = "langgraph", marker = "extra == 'agent'", specifier = ">=1.0" },
+    { name = "langchain-openai", specifier = ">=1.0" },
+    { name = "langgraph", specifier = ">=1.0" },
     { name = "langgraph-checkpoint-sqlite", specifier = ">=3.1.0" },
-    { name = "mcp", marker = "extra == 'mcp'", specifier = ">=1.0" },
+    { name = "mcp", specifier = ">=1.0" },
     { name = "numpy", specifier = ">=2.0" },
-    { name = "pypdf", marker = "extra == 'web'", specifier = ">=4" },
+    { name = "pypdf", specifier = ">=4" },
     { name = "pytest", specifier = ">=8" },
     { name = "pytest-asyncio", specifier = ">=0.24" },
     { name = "pytest-timeout", specifier = ">=2.3" },
     { name = "python-dotenv", specifier = ">=1.0" },
-    { name = "python-multipart", marker = "extra == 'web'", specifier = ">=0.0.9" },
+    { name = "python-multipart", specifier = ">=0.0.9" },
     { name = "requests", specifier = ">=2.31" },
     { name = "rich", specifier = ">=13.7" },
-    { name = "starlette", marker = "extra == 'web'", specifier = "==1.3.1" },
+    { name = "starlette", specifier = "==1.3.1" },
     { name = "sympy", specifier = ">=1.12" },
-    { name = "textual", marker = "extra == 'tui'", specifier = ">=0.80" },
+    { name = "textual", specifier = ">=0.80" },
     { name = "typer", specifier = ">=0.12" },
-    { name = "uvicorn", marker = "extra == 'web'", specifier = ">=0.30" },
+    { name = "uvicorn", specifier = ">=0.30" },
 ]
 provides-extras = ["agent", "tui", "web", "mcp"]
 

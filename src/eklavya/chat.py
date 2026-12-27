@@ -77,10 +77,11 @@ def _turn(agent, config: dict, text: str, console: Console, mode: str | None) ->
         with console.status("[dim]thinking…[/]") as status:
             reply = run_turn(agent, config, text, console, status, mode)
     except Exception as exc:
-        if not (why := key_problem(exc)):
-            raise
-        console.print(f"[red]✗[/red] {why}")
-        return False
+        if why := key_problem(exc):
+            console.print(f"[red]✗[/red] {why}")
+            return False
+        console.print(f"[red]✗[/red] That reply failed ({type(exc).__name__}: {str(exc)[:200]}). Send your message again.")
+        return True
     _show(console, reply)
     return True
 

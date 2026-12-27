@@ -56,7 +56,7 @@ def build_server():
 
         progress.ensure_session(30, "agent")
         parts = [report.session_context_line(), priorities.summary_line(),
-                 report.preferences_block(), report.carryover_note(), learned.block(), oss.block(), tools.list_goals(),
+                 report.preferences_block(), report.projects_block(), report.carryover_note(), learned.block(), oss.block(), tools.list_goals(),
                  "Profile:\n" + tools.read_profile()]
         return "\n\n".join(p for p in parts if p)
 
@@ -149,27 +149,37 @@ def build_server():
 
     @server.tool()
     def read_code(repo: str, path: str = "", find: str = "", start: int = 1) -> str:
-        """The current code of a public GitHub project: a folder, a file (400 lines at a time) or, with find, matching lines."""
+        """The current code of a public GitHub project (owner/name), or the copy of one of the learner's own projects (its
+        name in list_projects): its files, one file (400 lines at a time) or, with find, matching lines."""
         return tools.read_code(repo, path, find, start)
 
     @server.tool()
     def list_projects() -> list[dict]:
-        """The learner's projects in priority order, with why each matters and recent activity."""
-        from . import path
+        """The learner's projects in priority order, with why each matters, recent activity, and how many
+        files of its code Ekalavya has (0 = none yet; save_projects with `code` brings it in)."""
+        from . import path, project_code
 
-        return [{k: p[k] for k in ("name", "rank", "horizon", "why", "goal", "sessions_30d", "last_active")}
+        return [{**{k: p[k] for k in ("name", "rank", "horizon", "why", "goal", "sessions_30d", "last_active")},
+                 "code_files": len(project_code.files(p["name"]))}
                 for p in path.list_projects()]
 
     @server.tool()
     def save_projects(projects: list[dict]) -> str:
         """Add or update the learner's projects. Each: name, and optionally rank (1 = most
         important), horizon (now, next, later, paused), why (why it matters to them), goal (the
-        job or end goal it serves), path. Fields left out keep their saved value."""
-        from . import path
+        job or end goal it serves), path, code (a public GitHub link, or a folder on this computer: its
+        code is copied, without keys and libraries, so they can practise on it). Fields left out keep
+        their saved value."""
+        from . import path, project_code
+        from .exercises import ExerciseError
 
         try:
-            return f"saved {path.save_projects(projects)} projects"
-        except ValueError as e:
+            said = f"saved {path.save_projects(projects)} projects"
+            for p in projects:
+                if p.get("code"):
+                    said += f"; {p['name']}: {len(project_code.bring_in(p['name'], p['code']))} files of code"
+            return said
+        except (ValueError, ExerciseError) as e:
             return f"not saved: {e}"
 
     @server.tool()

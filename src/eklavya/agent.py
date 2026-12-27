@@ -7,6 +7,7 @@ a checkpointer so a conversation persists across turns on one thread_id.
 
 from __future__ import annotations
 
+import logging
 import re
 import shlex
 from pathlib import Path
@@ -28,6 +29,8 @@ STREAM_STALL_SECONDS = 150
 # model in the chain has a 1M window except Kimi's k3-256k (256K), so 300K keeps compaction
 # (~255K) inside all of them. Our failover model has no profile of its own, so we give it this.
 _CONTEXT_BUDGET_TOKENS = 300_000
+
+_log = logging.getLogger(__name__)
 
 
 def _build_tool_log_middleware():
@@ -77,15 +80,26 @@ def _with_cut_off_hint(text: str) -> str:
     return text
 
 
-def _build_cut_off_hint_middleware():
-    """When a tool call fails because a required argument is missing, a provider cut the reply off
-    mid-call (the endpoint still reports `tool_use`), and the bare schema error leads the model to
-    retry the same oversized call. Say what probably happened and how to avoid it."""
+def _build_tool_error_middleware():
+    """A failed tool call goes back to the tutor as the tool's answer, so it can correct the call;
+    otherwise one malformed argument would end the learner's turn. And when a required argument is
+    missing, a provider cut the reply off mid-call (the endpoint still reports `tool_use`), and the bare
+    schema error leads the model to retry the same oversized call: say what probably happened."""
     from langchain.agents.middleware import AgentMiddleware
+    from langchain_core.messages import ToolMessage
+    from langgraph.errors import GraphBubbleUp
 
-    class _CutOffHintMiddleware(AgentMiddleware):
+    class _ToolErrorMiddleware(AgentMiddleware):
         def wrap_tool_call(self, request, handler):
-            result = handler(request)
+            try:
+                result = handler(request)
+            except GraphBubbleUp:  # not an error: the tool is waiting for the learner's answer
+                raise
+            except Exception as exc:
+                call = request.tool_call
+                _log.warning("tool %s failed: %s: %s", call["name"], type(exc).__name__, exc)
+                return ToolMessage(content=f"did not work: {type(exc).__name__}: {str(exc)[:600]}. Correct the call and try again.",
+                                   name=call["name"], tool_call_id=call["id"], status="error")
             content = getattr(result, "content", None)
             if isinstance(content, str):
                 hinted = _with_cut_off_hint(content)
@@ -93,7 +107,7 @@ def _build_cut_off_hint_middleware():
                     result = result.model_copy(update={"content": hinted})
             return result
 
-    return _CutOffHintMiddleware()
+    return _ToolErrorMiddleware()
 
 
 # deepagents adds a builtin `execute` shell tool to every agent. We deliberately
@@ -141,7 +155,7 @@ def _exclude_execute_tool() -> None:
 _SAFE_BASH_CMDS = frozenset({
     "pwd", "ls", "wc", "tree", "stat", "file", "du", "df", "date", "echo", "printf",
     "which", "basename", "dirname", "realpath", "sort", "uniq", "diff", "cmp",
-    "cat", "head", "tail", "nl", "cut", "grep", "find",
+    "cat", "head", "tail", "nl", "cut", "grep", "find", "test",
 })
 # Reject the whole command if it contains anything that could substitute or escape (so
 # "cat $(…)" or a backtick is never auto-run), wherever it appears. Chaining and redirection
@@ -155,11 +169,15 @@ _UNSAFE_BASH = re.compile(r"[`$\\{]|\n|--?exec|-ok|-delete|-fdelete|-fprint|-fls
 _FLAG_RE = re.compile(r"^-")
 
 
-def _args_confined_to_workspace(args: list[str]) -> bool:
+_STARTS_WITH_CD = re.compile(r"cd\s+([\w./-]+)\s*&&\s*(.+)")
+
+
+def _args_confined_to_workspace(args: list[str], start: Path | None = None) -> bool:
     """True only if every non-flag argument resolves to a path INSIDE the tenant workspace.
 
     Rejects absolute paths, `..` escapes, and `~` expansions that leave the workspace, so an
-    auto-approved command can only ever touch the learner's own tree. A bare option (`-la`,
+    auto-approved command can only ever touch the learner's own tree. `start` is the folder the command
+    runs in when it begins with a `cd` (default: the workspace). A bare option (`-la`,
     `--color`) is ignored; anything that looks like a target is resolved (relative to the
     workspace, which is run_bash's cwd) and checked with is_relative_to — the same containment
     test workspace._is_forbidden uses.
@@ -178,7 +196,7 @@ def _args_confined_to_workspace(args: list[str]) -> bool:
             return False  # the shell can expand `.*` to `..`
         try:
             candidate = Path(a)
-            resolved = (candidate if candidate.is_absolute() else ws / candidate).resolve()
+            resolved = (candidate if candidate.is_absolute() else (start or ws) / candidate).resolve()
         except Exception:
             return False
         if not resolved.is_relative_to(ws):
@@ -196,13 +214,19 @@ def is_safe_bash(command: str) -> bool:
     outside the workspace (absolute path, `..` escape, or `~`), so `ls /`, `stat ../../x`,
     or `du ~/.eklavya-data` all fall back to explicit approval rather than silently running.
     """
-    from .workspace import real_paths
+    from .workspace import real_paths, workspace_dir
 
-    cmd = real_paths((command or "").strip())
+    cmd, start = real_paths((command or "").strip()), None
     if not cmd or _UNSAFE_BASH.search(cmd):
         return False
+    # `cd FOLDER && ...`: the rest runs in that folder, so its paths are judged from there. Any other `cd` asks.
+    if (moved := _STARTS_WITH_CD.fullmatch(cmd)):
+        ws = workspace_dir().resolve()
+        start, cmd = (ws / moved[1]).resolve(), moved[2]
+        if not start.is_dir() or not start.is_relative_to(ws):
+            return False
     stages = _pipeline_stages(cmd)
-    return bool(stages) and all(_is_safe_stage(stage) for stage in stages)
+    return bool(stages) and all(_is_safe_stage(stage, start) for stage in stages)
 
 
 def _pipeline_stages(cmd: str) -> list[list[str]] | None:
@@ -239,10 +263,10 @@ def _pipeline_stages(cmd: str) -> list[list[str]] | None:
     return stages
 
 
-def _is_safe_stage(parts: list[str]) -> bool:
+def _is_safe_stage(parts: list[str], start: Path | None = None) -> bool:
     verb, args = parts[0], parts[1:]
     if verb == "sqlite3":
-        return _is_readonly_sqlite(args)
+        return _is_readonly_sqlite(args, start)
     if verb not in _SAFE_BASH_CMDS:
         return False
     # These can WRITE: `sort -o FILE` (also as `-uo`), `tree -o FILE`, `uniq IN OUT`; and sort's
@@ -254,7 +278,7 @@ def _is_safe_stage(parts: list[str]) -> bool:
         return False
     if verb == "uniq" and sum(1 for a in args if not _FLAG_RE.match(a)) > 1:
         return False
-    return _args_confined_to_workspace(args)
+    return _args_confined_to_workspace(args, start)
 
 
 _SQL_READ_ONLY = re.compile(r"^\s*(select|with)\b", re.IGNORECASE)
@@ -264,7 +288,7 @@ _SQL_WRITES = re.compile(r"\b(insert|update|delete|drop|alter|create|attach|repl
                          re.IGNORECASE)
 
 
-def _is_readonly_sqlite(args: list[str]) -> bool:
+def _is_readonly_sqlite(args: list[str], start: Path | None = None) -> bool:
     """`sqlite3 -readonly <db in the workspace> "SELECT …"` — reading state is routine for the tutor
     (the prompts tell it to query eklavya.db), so a read-only SELECT runs without asking. Needs the
     `-readonly` flag (SQLite itself then refuses writes), a database path inside the workspace, and
@@ -275,7 +299,7 @@ def _is_readonly_sqlite(args: list[str]) -> bool:
     if len(rest) != 2:
         return False
     db, sql = rest
-    return (_args_confined_to_workspace([db]) and bool(_SQL_READ_ONLY.match(sql))
+    return (_args_confined_to_workspace([db], start) and bool(_SQL_READ_ONLY.match(sql))
             and not _SQL_WRITES.search(sql))
 
 
@@ -354,7 +378,7 @@ def build_agent(system_prompt: str, tools: list, provider: str | None = None,
         tools=list(tools) + cached_mcp_tools(),  # + web search / docs, when warmed
         system_prompt=system_prompt,
         middleware=[_build_tool_log_middleware(),         # real-time teaching-move trace
-                    _build_cut_off_hint_middleware()],    # explain 'argument missing' as a cut-off reply
+                    _build_tool_error_middleware()],      # a failed call goes back to the tutor to correct
         backend=build_backend(),  # read-broad host + write-confined /workspace
         skills=[SKILLS_ROUTE],  # visual-design, practice-decks, explainer-visuals (read when needed)
         checkpointer=checkpointer,

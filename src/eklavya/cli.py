@@ -524,31 +524,34 @@ def tui(
     provider: str = typer.Option(None, help="glm or minimax (default: glm)"),
     guard: bool = typer.Option(True, help="anti-cheat: penalise pasted code (Souls-like)"),
 ) -> None:
-    """The immersive terminal UI — practice with a built-in code editor."""
+    """The immersive terminal UI: onboarding the first time, then practice with a built-in code editor."""
     from . import progress, prompts
     from .agent import build_agent
     from .chat import new_thread
-    from .tools import SESSION_TOOLS
+    from .tools import tools_for
     from .tui import EklavyaApp, make_responder, make_stream_responder
 
     init_db()
     p = _configured_provider(provider)
 
-    agent = build_agent(prompts.SESSION, SESSION_TOOLS, provider=p.key)
+    new = _first_run()  # the tutor has to know them before it can choose anything to practise
+    mode = "onboard" if new else "practice"
+    agent = build_agent(prompts.ONBOARDING if new else prompts.SESSION, tools_for(mode), provider=p.key)
     config = new_thread()
     from .chatstore import touch_chat
 
-    touch_chat(config["configurable"]["thread_id"], mode="practice")  # register in history
+    touch_chat(config["configurable"]["thread_id"], mode=mode)  # register in history
     tui_app = EklavyaApp(
         responder=make_responder(agent, config),
         stats_fn=progress.stats,
-        kickoff=f"Start today's practice session. I have {minutes} minutes.",
+        kickoff="Begin my first-time onboarding now." if new else f"Start today's practice session. I have {minutes} minutes.",
         guard=guard,
     )
     # Wire streaming after construction so the run_bash approval modal can call
     # back into this app instance for consent.
-    tui_app.stream_fn = make_stream_responder(agent, config, approve=tui_app.ask_bash_approval)
-    progress.start_session(minutes, mode="practice")
+    tui_app.stream_fn = make_stream_responder(agent, config, approve=tui_app.ask_bash_approval, mode=mode,
+                                              on_step=tui_app.show_step)
+    progress.start_session(minutes, mode=mode)
     try:
         tui_app.run()
     finally:
@@ -844,10 +847,21 @@ def serve(
     open_browser: bool = typer.Option(True, "--open/--no-open", help="open the browser automatically"),
 ) -> None:
     """Open the full web app — practice in the browser, no terminal needed."""
+    import socket
+
     import uvicorn
 
     from .mcp_client import load_mcp_tools
     from .webapp import create_app
+
+    with socket.socket(socket.AF_INET6 if ":" in host else socket.AF_INET) as probe:
+        probe.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            probe.bind((host, port))
+        except OSError:
+            console.print(f"[red]✗[/red] Port {port} is already in use. If Ekalavya is running in another window, open "
+                          f"http://{host}:{port}. If not, choose another port: [bold]eklavya serve --port {port + 1}[/bold]")
+            raise typer.Exit(1)
 
     init_db()
     load_mcp_tools()  # warm MCP tools (sync) so web agents get web search + docs
@@ -858,6 +872,10 @@ def serve(
         import webbrowser
 
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()  # after the server is up
+    if not config.DEPLOYED:
+        from .path_collect import keep_fresh
+
+        keep_fresh()
     uvicorn.run(create_app(), host=host, port=port, log_level="warning")
 
 
@@ -1136,11 +1154,11 @@ def doctor() -> None:
         present = _has_module(module)
         dep_table.add_row(
             dist,
-            f"{ok} installed" if present else f"{warn} not yet (uv sync --extra agent)",
+            f"{ok} installed" if present else f"{warn} missing (run uv sync)",
         )
     mcp_ok = _has_module("mcp")
     dep_table.add_row("mcp", f"{ok} installed (eklavya mcp)" if mcp_ok
-                      else f"{warn} not yet (uv sync --extra mcp) — needed for `eklavya mcp`")
+                      else f"{warn} missing (run uv sync), needed for `eklavya mcp`")
     console.print(dep_table)
     console.print()
 
@@ -1161,6 +1179,11 @@ def doctor() -> None:
             f"\n{warn} No provider configured yet — copy [bold].env.example[/bold] to "
             "[bold].env[/bold] and add a key."
         )
+    from .tools import has_web_search_key
+
+    if not has_web_search_key():
+        console.print("- web search is off: add TAVILY_API_KEY to .env to let the tutor look up current job posts and "
+                      "interview questions (optional)")
     console.print()
 
     # --- State ---------------------------------------------------------------
@@ -1171,7 +1194,7 @@ def doctor() -> None:
         console.print(f"{warn} no saved progress yet (created the first time you start)")
     prof = config.PROFILE_PATH
     if prof.exists():
-        console.print(f"{ok} learner profile found (shared with Teacher Mode): {prof}")
+        console.print(f"{ok} learner profile found: {prof}")
     else:
         console.print(f"{warn} no learner profile yet (created at onboarding): {prof}")
 

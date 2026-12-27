@@ -238,3 +238,70 @@ def test_stream_shows_only_the_tutors_words_not_tool_output():
     out = "".join(make_stream_responder(Agent(), {})("go"))
     assert "PASS" not in out
     assert out == "Right, recording it.\n\nNext one:"
+
+
+async def test_a_failed_reply_keeps_the_app_open_and_says_so():
+    def stream_fn(_text):
+        yield "Let me see. "
+        raise ValueError("model fell over")
+
+    app = EklavyaApp(responder=lambda t: "unused", stream_fn=stream_fn, stats_fn=_stats)
+    async with app.run_test() as pilot:
+        app.query_one("#msg").focus()
+        app.query_one("#msg").value = "hi"
+        await pilot.press("enter")
+        await app.workers.wait_for_complete()
+        await pilot.pause()
+        assert "Let me see." in app.history[-1][1] and "Send your message again" in app.history[-1][1]
+        assert not app.query_one("#msg").disabled
+
+
+def test_each_tool_the_tutor_uses_is_counted_for_the_waiting_line():
+    class Msg:
+        type, content, id = "AIMessageChunk", "", "a1"
+
+        def __init__(self, name):
+            self.tool_call_chunks = [{"name": name}]
+
+    class Agent:
+        def stream(self, inputs, config=None, stream_mode=None):
+            return iter([(Msg("save_baseline"), {}), (Msg(None), {}), (Msg("grade"), {})])
+
+        def get_state(self, config):
+            return _State(())
+
+    steps = []
+    list(make_stream_responder(Agent(), {}, on_step=steps.append)("go"))
+    assert steps == [1, 2]
+
+
+def test_the_terminal_app_onboards_a_newcomer_first(monkeypatch, tmp_path):
+    from typer.testing import CliRunner
+
+    from eklavya import agent, cli, tui
+
+    monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(cli, "_configured_provider", lambda p: type("P", (), {"key": "x"}))
+    prompts = []
+    monkeypatch.setattr(agent, "build_agent", lambda prompt, tools, provider=None: prompts.append(prompt))
+    shown = []
+    monkeypatch.setattr(tui.EklavyaApp, "run", lambda self: shown.append(self.kickoff))
+    result = CliRunner().invoke(cli.app, ["tui"])
+    assert result.exit_code == 0, result.output
+    assert shown == ["Begin my first-time onboarding now."] and "onboarding conversation" in prompts[0]
+
+
+def test_serve_says_so_when_the_port_is_taken(monkeypatch, tmp_path):
+    import socket
+
+    from typer.testing import CliRunner
+
+    from eklavya import cli
+
+    monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path / "home"))
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        s.listen()
+        port = s.getsockname()[1]
+        result = CliRunner().invoke(cli.app, ["serve", "--no-open", "--port", str(port)])
+    assert result.exit_code == 1 and f"Port {port} is already in use" in result.output

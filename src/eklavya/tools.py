@@ -1779,6 +1779,11 @@ def follow_source(kind: str, ref: str, label: str = "") -> str:
     if src["kind"] == "link":
         name = label or src["ref"]
         return f"added {name} to their Path" if src["added"] else f"{name} is already in their Path"
+    from . import wsclient
+
+    if src["kind"] not in ("rss", "substack", "local_folder") and not wsclient.available():
+        return (f"saved {src['label'] or src['ref']} ({src['kind']}), but it cannot be read here yet: that needs the `ws` command "
+                "from github.com/govinda610/web-search-mcp. Tell them. Blogs and newsletters (rss) work without it")
     return f"following {src['label'] or src['ref']} ({src['kind']}); new items arrive with the daily refresh"
 
 
@@ -1928,29 +1933,43 @@ def read_code(repo: str, path: str = "", find: str = "", start: int = 1) -> str:
     """The real, current code of a public GitHub project (owner/project), so you guide from what is there and
     not from memory. path: a file (400 lines at a time, start= for the next) or a folder to list; "" lists the top.
     find: words to look for: with a file, the lines around them; otherwise every matching line in the project,
-    or under the folder in `path`. Read CONTRIBUTING.md here before they open a pull request."""
-    from . import oss
+    or under the folder in `path`. Read CONTRIBUTING.md here before they open a pull request.
+    The name of one of the learner's own projects reads the copy of its code."""
+    from . import oss, project_code
 
+    if "/" not in repo and project_code.files(repo):
+        return project_code.read(repo, path, find, start)
     try:
         return oss.read_code(repo, path, find, start)
     except ValueError as e:
         return f"did not work: {e}"
 
 
-def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goal: str = "") -> str:
+def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goal: str = "", code: str = "") -> str:
     """Save one of the learner's own projects for their Path, or update it. name: the project
     (its folder name if they gave one). rank: 1 = most important (0 = leave as is). horizon:
     now, next, later or paused ("" = leave as is). why: why it matters to them, in their words.
     goal: the job, role or end goal it serves. Fields left empty keep their saved value. The
-    Path then ranks videos and papers that serve "now" projects first."""
-    from . import path
+    Path then ranks videos and papers that serve "now" projects first.
+    code: where its code is, only when they gave it: a public GitHub link, or a folder path if Ekalavya
+    runs on their own computer. It is copied to /workspace/projects/<name>/ (without keys, hidden files and
+    libraries; their original is never touched) for you to read and practise on. Give it again to refresh the copy."""
+    from . import path, project_code
+    from .exercises import ExerciseError
 
     try:
         path.save_projects([{"name": name, "rank": int(rank) or None, "horizon": horizon or None,
                              "why": why or None, "goal": goal or None}])
     except ValueError as e:
         return f"not saved: {e}"
-    return f"saved project {name}"
+    if not code.strip():
+        return f"saved project {name}"
+    try:
+        files = project_code.bring_in(name, code)
+    except ExerciseError as e:
+        return f"saved project {name}, but not its code: {e}"
+    return (f"saved project {name}. {len(files)} files are in /workspace/projects/{project_code.slug(name)}/: "
+            + ", ".join(files[:80]) + (" ..." if len(files) > 80 else ""))
 
 
 EDIT_MARK = "EDIT_PROPOSAL "
@@ -2025,16 +2044,16 @@ def _get_downloads(name: str, ask) -> str:
                         / "exercise.json").read_text(encoding="utf-8"))
     except (OSError, ValueError):
         return ""  # the checks that follow say what is wrong with it
-    download = lab_downloads.plan(m, folder) if isinstance(m, dict) else None
-    if not download:
+    if not isinstance(m, dict) or not lab_downloads.missing(m, folder):
         return ""
-    if not ask(download):
+    download = lab_downloads.plan(m, folder)  # None: only the learner's own project has to be copied
+    if download and not ask(download):
         raise exercises.ExerciseError("the learner has not agreed to this download:\n" + download["what"])
     lab_downloads.fetch(m, folder)
     files = [p.relative_to(folder).as_posix() for r in lab_downloads.repos(m)
              for p in sorted((folder / r["folder"]).rglob("*")) if p.is_file()]
     listed = f" Files: {', '.join(files[:80])}{' ...' if len(files) > 80 else ''}." if files else ""
-    return f"Downloaded and ready to use.{listed}\n"
+    return f"Fetched and ready to use.{listed}\n"
 
 
 def open_exercise(name: str, timed: bool = False) -> str:
@@ -2125,7 +2144,7 @@ _MODE_EXTRAS = {
     "campaign": _QUESTION_TOOLS + _LAB_TOOLS + [read_github, propose_edit],
     "aiinterview": _QUESTION_TOOLS + _AI_INTERVIEW_TOOLS + _LAB_TOOLS,
     "chat": _QUESTION_TOOLS + _LAB_TOOLS + [read_github] + _PATH_TOOLS + _LEARNED_TOOLS + _OSS_TOOLS + [propose_edit],
-    "practice": _QUESTION_TOOLS + _LAB_TOOLS + _LEARNED_TOOLS + [propose_edit],
+    "practice": _QUESTION_TOOLS + _LAB_TOOLS + [save_project] + _LEARNED_TOOLS + [propose_edit],
     "mock": _QUESTION_TOOLS + _LAB_TOOLS,
     "takehome": _QUESTION_TOOLS + _LAB_TOOLS,
 }

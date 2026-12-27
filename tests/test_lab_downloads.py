@@ -170,7 +170,7 @@ def test_a_lab_around_a_repository(home, monkeypatch):
     (root / "exercise.json").write_text(json.dumps({"slug": "one", "repos": [REPO]}))  # fetched before it is written
     asked = []
     out = tools._open_exercise("one", False, lambda d: asked.append(d["what"]) or True)
-    assert out.startswith("Downloaded and ready to use. Files: repo/src/tinylib/__init__.py, repo/tests/test_theirs.py.")
+    assert out.startswith("Fetched and ready to use. Files: repo/src/tinylib/__init__.py, repo/tests/test_theirs.py.")
     assert "not opened: This exercise is not set up correctly" in out
     _write("one", repos=[REPO])
     out = tools._open_exercise("one", False, lambda d: asked.append(d["what"]) or True)

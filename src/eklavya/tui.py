@@ -21,6 +21,7 @@ from textual.app import App, ComposeResult
 from textual.containers import Vertical
 from textual.screen import ModalScreen
 from textual.theme import Theme
+from textual.worker import get_current_worker
 from textual.widgets import Button, Footer, Input, Label, RichLog, Static, TextArea
 
 from .commands import EXIT, SEND, handle_slash, strip_show_me
@@ -212,14 +213,24 @@ class EklavyaApp(App):
 
         buf: list[str] = []
         self.call_from_thread(self._stream_start)
-        for token in self.stream_fn(text):
-            buf.append(token)
-            self.call_from_thread(self._stream_update, "".join(buf))
+        worker = get_current_worker()
+        try:
+            for token in self.stream_fn(text):
+                buf.append(token)
+                self.call_from_thread(self._stream_update, "".join(buf))
+        except Exception as exc:  # a failed reply must not close the app and lose the chat
+            if not worker.is_cancelled:
+                self.call_from_thread(self._stream_end, "".join(buf) + _what_failed(exc))
+            return
         full = "".join(buf)
         self.call_from_thread(self._stream_end, full)
         note = selfcheck(full, context=text)  # blocking model call, but we're on the worker thread
         if note:
             self.call_from_thread(self._write_agent, note)
+
+    def show_step(self, n: int) -> None:
+        """The tutor used its n-th tool this turn: saving a plan can take minutes, so show it is alive."""
+        self.call_from_thread(setattr, self.query_one("#msg", Input), "placeholder", f"working, step {n}…  (Esc to cancel)")
 
     def ask_bash_approval(self, command: str, explanation: str) -> bool:
         """Show the approval modal and BLOCK until the learner decides.
@@ -426,6 +437,13 @@ class EklavyaApp(App):
             self._refresh_stats()
 
 
+def _what_failed(exc: Exception) -> str:
+    from .providers import key_problem
+
+    why = key_problem(exc) or f"That reply failed ({type(exc).__name__}: {str(exc)[:200]}). Send your message again."
+    return f"\n\n_({why})_"
+
+
 def make_responder(agent, config) -> Callable[[str], str]:
     """Wrap a deepagents agent + thread config into a simple text->text responder."""
     from .chat import run_turn
@@ -448,7 +466,8 @@ def _chunk_text(message_chunk) -> str:
     return ""
 
 
-def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | None = None):
+def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | None = None, mode: str = "practice",
+                          on_step: Callable[[int], None] | None = None):
     """Yield the agent's reply token-by-token for live streaming in the UI.
 
     When the agent calls run_bash, the run pauses on an interrupt. `approve` is a
@@ -461,6 +480,10 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
     def stream(text: str):
         from .report import with_session_context
 
+        surface = "terminal app: Ctrl+E editor, Ctrl+R run, Ctrl+S send code, /end ends the session"
+        if mode == "onboard":
+            surface += ("; when onboarding is complete: Ctrl+Q, then `eklavya tui` opens daily practice, and `eklavya serve` "
+                        "opens the web app with the Forest Map and the other pages")
         # Same fresh temporal-context line the web/CLI inject, so the TUI is time-aware too.
         try:  # no saved messages yet → the chat's opening turn (gets what onboarding saved)
             first_turn = not agent.get_state(config).values.get("messages")
@@ -468,15 +491,18 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
             first_turn = False
         inputs = {"messages": [{"role": "user",
                                 "content": with_session_context(
-                                    text, first_turn=first_turn,
-                                    surface="terminal app: Ctrl+E editor, Ctrl+R run, Ctrl+S send code, /end ends the session")}]}
-        last_id = None
+                                    text, mode=mode, first_turn=first_turn, surface=surface)}]}
+        last_id, steps = None, 0
         while True:
             for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):
                 # Only the tutor's own words: tool results (grader verdicts, query output) are
                 # private to the tutor, as on the web.
                 if getattr(message_chunk, "type", "") == "tool" or nested_model_output(message_chunk, _meta):
                     continue
+                started = sum(bool(c.get("name")) for c in getattr(message_chunk, "tool_call_chunks", None) or [])
+                if started and on_step:
+                    steps += started
+                    on_step(steps)
                 token = _chunk_text(message_chunk)
                 if token:
                     # A new message after a tool call starts a new paragraph, not mid-sentence.

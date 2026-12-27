@@ -2,7 +2,9 @@
 
 A lab's exercise.json may list `packages` (names on PyPI, with an optional version) and `repos`
 ({"url", "ref", "folder", "only"}). Nothing is fetched until the learner has seen the list with
-its sizes and agreed (tools.open_exercise asks them).
+its sizes and agreed (tools.open_exercise asks them). A `repos` entry with "project" instead of a url
+is the learner's own project, copied from the code they already gave (project_code.py), so it needs
+no download and no question.
 
 Packages: exact versions are resolved first, that lock is what the learner agrees to, and the same
 lock is installed. Only ready-made wheels are used, so no install script runs, and a release must
@@ -72,17 +74,18 @@ def repos(m: dict) -> list[dict]:
     out = []
     for r in m.get("repos") or []:
         r = r if isinstance(r, dict) else {}
+        project = str(r.get("project") or "")
         url = _REPO_URL.fullmatch(str(r.get("url") or ""))
         ref, folder, only = str(r.get("ref") or ""), str(r.get("folder") or "repo"), r.get("only") or []
-        if not url:
+        if not project and not url:
             raise ExerciseError("'repos': 'url' must look like https://github.com/owner/name.")
-        if not re.fullmatch(r"[\w][\w./-]{0,99}", ref) or ".." in ref:
+        if not project and not re.fullmatch(r"[\w][\w./-]{0,99}", ref) or not project and ".." in ref:
             raise ExerciseError("'repos': 'ref' must be a commit or a release tag, so the lab never changes.")
         if not re.fullmatch(r"[a-z0-9][a-z0-9_-]{0,40}", folder) or folder in ("src", "tests", "tests_hidden", "fakes"):
             raise ExerciseError("'repos': 'folder' must be a simple lower-case name other than src, tests or fakes.")
         if not isinstance(only, list) or not all(isinstance(p, str) and p.strip("/") for p in only):
             raise ExerciseError("'repos': 'only' must be a list of folders or files of the repository.")
-        out.append({"name": f"{url[1]}/{url[2]}", "ref": ref, "folder": folder, "only": [p.strip("/") for p in only]})
+        out.append({"name": project or f"{url[1]}/{url[2]}", "project": bool(project), "ref": ref, "folder": folder, "only": [p.strip("/") for p in only]})
     if len({r["folder"] for r in out}) != len(out):
         raise ExerciseError("'repos': each repository needs its own 'folder'.")
     return out
@@ -172,14 +175,15 @@ def _repo_size(name: str) -> int:
 
 
 def plan(m: dict, folder: Path) -> dict | None:
-    """What still has to be fetched for this lab, in words for the learner; None when nothing has."""
-    if not missing(m, folder):
+    """What still has to be downloaded for this lab, in words for the learner; None when nothing has."""
+    d = package_dir(m)
+    away = [r for r in repos(m) if not r["project"] and not (folder / r["folder"]).is_dir()]
+    if not away and not (d and not d.is_dir()):
         return None
     if not _allowed():
         raise ExerciseError("this lab needs downloads, and they are switched off on this server. "
                             "Use only the standard library and numpy.")
     lines, why = [], []
-    d = package_dir(m)
     if d and not d.is_dir():
         found = _locked_packages(_locked(packages(m)))
         total = sum(size for _, size in found)
@@ -188,10 +192,9 @@ def plan(m: dict, folder: Path) -> dict | None:
         lines.append(f"Packages from PyPI ({_mb(total)}): " + ", ".join(name for name, _ in found))
         why.append("Unpacked, packages usually take 4 to 8 times that on disk. They get a folder of their own, removed "
                    f"when you delete the lab, and each release is at least {MIN_AGE_DAYS} days old.")
-    for r in repos(m):
-        if not (folder / r["folder"]).is_dir():
-            size = _repo_size(r["name"])
-            lines.append(f"Code from github.com/{r['name']} at {r['ref']}" + (f" (at most {_mb(size)})" if size else ""))
+    for r in away:
+        size = _repo_size(r["name"])
+        lines.append(f"Code from github.com/{r['name']} at {r['ref']}" + (f" (at most {_mb(size)})" if size else ""))
     why.append("This lab runs the downloaded code on this machine.")
     return {"what": "\n".join(lines), "why": " ".join(why)}
 
@@ -199,7 +202,7 @@ def plan(m: dict, folder: Path) -> dict | None:
 # --- fetching -----------------------------------------------------------------------------------------
 
 def fetch(m: dict, folder: Path) -> None:
-    """Get everything `plan` listed. Each part appears complete or not at all."""
+    """Get everything `plan` listed, and the learner's own project. Each part appears complete or not at all."""
     d = package_dir(m)
     if d and not d.is_dir():
         lock = _locked(packages(m))
@@ -213,50 +216,81 @@ def fetch(m: dict, folder: Path) -> None:
                     raise
     for r in repos(m):
         if not (folder / r["folder"]).is_dir():
-            _fetch_repo(r, folder)
+            _copy_project(r, folder) if r["project"] else _fetch_repo(r, folder)
 
 
-def _fetch_repo(r: dict, folder: Path) -> None:
+def _copy_project(r: dict, folder: Path) -> None:
+    from . import project_code
+
+    names = [rel for rel in project_code.files(r["name"]) if _in_only(rel, r)]
+    if not names:
+        raise ExerciseError(f"there is no code of the project {r['name']} here" + (" that matches 'only'." if r["only"] else "."))
+    with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".fetch-") as tmp:
+        out = Path(tmp) / "repo"
+        for rel in names:
+            (out / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(project_code.folder(r["name"]) / rel, out / rel)
+        out.rename(folder / r["folder"])
+
+
+def _in_only(rel: str, r: dict) -> bool:
+    return not r["only"] or any(rel == p or rel.startswith(p + "/") for p in r["only"])
+
+
+def repo_archive(name: str, ref: str) -> io.BytesIO:
+    """One version of a public repository as a .tar.gz."""
     import requests
 
     archive = io.BytesIO()
     try:
-        with requests.get(f"https://codeload.github.com/{r['name']}/tar.gz/{r['ref']}", stream=True, timeout=60) as got:
+        with requests.get(f"https://codeload.github.com/{name}/tar.gz/{ref}", stream=True, timeout=60) as got:
             if got.status_code == 404:
-                raise ExerciseError(f"github.com/{r['name']} has no version called {r['ref']}.")
+                raise ExerciseError(f"there is no public repository github.com/{name}." if ref == "HEAD"
+                                    else f"github.com/{name} has no version called {ref}.")
             got.raise_for_status()
             for chunk in got.iter_content(1 << 16):
                 archive.write(chunk)
                 if archive.tell() > MAX_ARCHIVE_BYTES:
-                    raise ExerciseError(f"github.com/{r['name']} is too big to download for a lab.")
+                    raise ExerciseError(f"github.com/{name} is too big to download.")
     except requests.RequestException as e:
-        raise ExerciseError(f"github.com/{r['name']} could not be downloaded: {type(e).__name__}.", 503) from None
+        raise ExerciseError(f"github.com/{name} could not be downloaded: {type(e).__name__}.", 503) from None
     archive.seek(0)
+    return archive
+
+
+def _fetch_repo(r: dict, folder: Path) -> None:
+    archive = repo_archive(r["name"], r["ref"])
     with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".fetch-") as tmp:
         out = Path(tmp) / "repo"
         _unpack(archive, out, r)
         out.rename(folder / r["folder"])
 
 
-def _unpack(archive, out: Path, r: dict) -> None:
-    """Write the archive's plain files. Links and hidden files are left out, and nothing in it can
-    choose a place outside `out`."""
-    count = total = 0
+def archive_files(archive):
+    """(path, size, read) for each plain file. Links and hidden files are left out, and no path can
+    lead outside the folder it is written to."""
     with tarfile.open(fileobj=archive, mode="r:gz") as tar:
         for entry in tar:
             parts = entry.name.split("/")[1:]  # the first part is GitHub's own folder name
             rel = "/".join(parts)
             if not entry.isfile() or not parts or any(p in ("", "..") or p.startswith(".") for p in parts):
                 continue
-            if r["only"] and not any(rel == p or rel.startswith(p + "/") for p in r["only"]):
-                continue
-            count, total = count + 1, total + entry.size
-            if count > MAX_REPO_FILES or total > MAX_REPO_BYTES:
-                raise ExerciseError(f"github.com/{r['name']} is too big for a lab (at most {MAX_REPO_FILES} files and "
-                                    f"{_mb(MAX_REPO_BYTES)}). List the folders the lab needs in 'only'.")
-            dest = out.joinpath(*parts)
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_bytes(tar.extractfile(entry).read())
+            yield rel, entry.size, lambda entry=entry: tar.extractfile(entry).read()
+
+
+def _unpack(archive, out: Path, r: dict) -> None:
+    """Write the files of the archive that the lab asked for."""
+    count = total = 0
+    for rel, size, read in archive_files(archive):
+        if not _in_only(rel, r):
+            continue
+        count, total = count + 1, total + size
+        if count > MAX_REPO_FILES or total > MAX_REPO_BYTES:
+            raise ExerciseError(f"github.com/{r['name']} is too big for a lab (at most {MAX_REPO_FILES} files and "
+                                f"{_mb(MAX_REPO_BYTES)}). List the folders the lab needs in 'only'.")
+        dest = out / rel
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_bytes(read())
     if not count:
         raise ExerciseError(f"nothing in github.com/{r['name']} matches 'only'.")
 

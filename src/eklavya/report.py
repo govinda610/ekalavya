@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from . import progress, subjects
+from . import config, progress, subjects
 from .db import connect
 from .scoring import level_of
 
@@ -1079,6 +1079,28 @@ def saved_onboarding_block() -> str:
     return "\n".join(lines)
 
 
+def projects_block() -> str:
+    """The learner's projects, and where the copy of each one's code is, for the tutor."""
+    from . import path, project_code
+
+    lines = []
+    for p in path.list_projects():
+        if p["horizon"] in ("now", "next"):
+            n = len(project_code.files(p["name"]))
+            lines.append(f"- {p['name']} [{p['horizon']}]" + (f": {' '.join(p['why'].split())}" if p["why"] else "")
+                         + (f" (code: {n} files in /workspace/projects/{project_code.slug(p['name'])}/, read with read_code)" if n else ""))
+    return "\n".join(["[their projects — private]", *lines[:12]]) if lines else ""
+
+
+def onboarding_facts() -> str:
+    """What the interview would otherwise have to run a command to find out."""
+    from .resume import _resume_path
+
+    return ("[setup — private: " + ("their résumé is in /workspace/resume.txt" if _resume_path().is_file() else "no résumé uploaded")
+            + "; Ekalavya runs " + ("on a hosted site, so folders on their computer cannot be reached" if config.DEPLOYED
+                                    else "on their own computer, so you can copy in a project folder they name") + "]")
+
+
 def _deadline_passed(deadline: str, today: str) -> bool:
     """True when a goal's YYYY-MM-DD or YYYY-MM date is before `today` (a month counts until its
     end). Free-text dates like "6 months" can't be checked and count as not passed."""
@@ -1127,6 +1149,11 @@ def with_session_context(text: str, mode: str | None = None, first_turn: bool = 
             saved = ""
         if saved:
             line = f"{line}\n{saved}"
+        try:
+            facts = [projects_block(), onboarding_facts() if mode == "onboard" else ""]
+        except Exception:
+            facts = []
+        line = "\n".join([line, *filter(None, facts)])
         try:
             wrong = open_misconceptions_block()
         except Exception:

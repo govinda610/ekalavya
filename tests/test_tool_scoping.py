@@ -119,3 +119,42 @@ def test_agent_uses_each_providers_documented_output_maximum(monkeypatch):
     assert providers.build_chat_model("qwen").max_tokens == 131_072
     monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "test-key")
     assert providers.build_chat_model("glm").max_tokens == providers.get_provider("glm").max_output
+
+
+def _agent_that_calls(tool, args, monkeypatch, tool_list):
+    from langchain_core.language_models.fake_chat_models import GenericFakeChatModel
+    from langchain_core.messages import AIMessage
+    from langgraph.checkpoint.memory import MemorySaver
+
+    class FallbackChatModel(GenericFakeChatModel):
+        def bind_tools(self, tools, **kw):
+            return self
+
+    model = FallbackChatModel(messages=iter([
+        AIMessage(content="", tool_calls=[{"name": tool, "args": args, "id": "c1"}]), AIMessage(content="fixed it")]))
+    monkeypatch.setattr(ag, "build_fallback_chat_model", lambda *a, **k: model)
+    return ag.build_agent("system", tool_list, checkpointer=MemorySaver())
+
+
+def test_a_malformed_tool_call_goes_back_to_the_tutor_not_to_the_learner(monkeypatch):
+    def score(rubric: str) -> str:
+        """Score."""
+        raise ValueError("rubric must be a list")
+
+    agent = _agent_that_calls("score", {"rubric": "[{]"}, monkeypatch, [score])
+    out = agent.invoke({"messages": [{"role": "user", "content": "hi"}]}, {"configurable": {"thread_id": "t"}})["messages"]
+    assert out[-1].content == "fixed it"
+    assert out[-2].status == "error" and "rubric must be a list" in out[-2].content
+
+
+def test_a_tool_waiting_for_the_learners_yes_still_pauses(monkeypatch):
+    from langgraph.types import interrupt
+
+    def ask() -> str:
+        """Ask."""
+        return interrupt({"q": "download?"})
+
+    agent = _agent_that_calls("ask", {}, monkeypatch, [ask])
+    conf = {"configurable": {"thread_id": "t"}}
+    agent.invoke({"messages": [{"role": "user", "content": "hi"}]}, conf)
+    assert agent.get_state(conf).interrupts[0].value == {"q": "download?"}

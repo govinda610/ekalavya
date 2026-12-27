@@ -241,9 +241,16 @@ _LEARNED_RE = _re.compile(r"^\[learned from —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s
 _OSS_RE = _re.compile(r"^\[open source —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s*")
 
 
+# "[their projects — …]" plus one "- …" line per project, and in onboarding "[setup — …]".
+_PROJECTS_RE = _re.compile(r"^\[their projects —[^\n]*\]\n(?:- [^\n]*(?:\n|$))*\s*")
+_SETUP_RE = _re.compile(r"^\[setup —[^\n]*\]\s*(?:\n+|$)")
+
+
 def _strip_ctx(text: str) -> str:
     t = _CTX_RE.sub("", text or "", count=1)
     t = _SAVED_ONB_RE.sub("", t, count=1)
+    t = _PROJECTS_RE.sub("", t, count=1)
+    t = _SETUP_RE.sub("", t, count=1)
     t = _OPEN_MISC_RE.sub("", t, count=1)
     t = _LEARNED_RE.sub("", t, count=1)
     t = _OSS_RE.sub("", t, count=1)

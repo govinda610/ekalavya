@@ -947,13 +947,16 @@ def create_app():
     # --- the Path: sources the learner follows, their items, and the learner's projects ---
     @app.get("/api/path")
     def path_get() -> dict:
-        from . import path, path_collect, priorities, settings
+        from . import path, path_collect, priorities, project_code, settings
         try:
             today = priorities.todays_focus()
         except Exception:   # no priorities table yet
             today = []
         prefs = settings.get_all()
-        return {"sources": path.list_sources(), "projects": path.list_projects(),
+        projects = [{**p, "code_files": len(project_code.files(p["name"]))} for p in path.list_projects()]
+        return {"sources": path.list_sources(), "projects": projects,
+                "code_rules": {"keep": sorted(project_code._KEEP), "names": sorted(project_code._KEEP_NAMES),
+                               "skip": sorted(project_code._SKIP_FOLDERS), "max_file": project_code.MAX_FILE_BYTES},
                 "items": path.item_counts(), "mode": prefs["learning_mode"],
                 "daily_topics": prefs["daily_topics"], "today": today,
                 "source_kinds": path_collect.readable_kinds()}
@@ -990,7 +993,7 @@ def create_app():
         fewer cards are ready than asked for, more are made in the background."""
         import json as _json
 
-        from . import path_rank, settings, wsclient
+        from . import path_collect, path_rank, settings, wsclient
         from .scheduling import review_queue
 
         mode = settings.get_all()["learning_mode"]
@@ -1026,7 +1029,7 @@ def create_app():
         waiting = any(not t.get("card") and (readable or t["kind"] != "video") for t in top)
         if len(cards) < n and waiting:
             preparing = _prepare_cards_async(n - len(cards) + 2, mode)
-        return {"mode": mode, "cards": cards, "preparing": preparing, "reviews": len(review_queue())}
+        return {"mode": mode, "cards": cards, "preparing": preparing, "following": len(path_collect._active_sources()), "reviews": len(review_queue())}
 
     @contextlib.contextmanager
     def _plain_errors(status: int):
@@ -1235,6 +1238,30 @@ def create_app():
         except ValueError as e:
             raise HTTPException(status_code=400, detail=str(e))
         return {"projects": path.list_projects()}
+
+    @app.post("/api/path/projects/code")
+    def project_code_add(payload: dict) -> dict:
+        """Bring a project's code in: `files` from the browser's folder picker, or `source`, a link or folder."""
+        from fastapi import HTTPException
+
+        from . import exercises, path, project_code
+        name = str(payload.get("name") or "")
+        if not any(p["name"] == name for p in path.list_projects()):
+            raise HTTPException(status_code=404, detail="That project is not in your list.")
+        try:
+            if payload.get("files"):
+                files = project_code.save_files(name, [(str(f["path"]), str(f["text"]).encode()) for f in payload["files"]])
+            else:
+                files = project_code.bring_in(name, str(payload.get("source") or ""))
+        except exercises.ExerciseError as e:
+            raise HTTPException(status_code=e.status, detail=str(e)[:1].upper() + str(e)[1:])
+        return {"files": len(files)}
+
+    @app.delete("/api/path/projects/code")
+    def project_code_remove(name: str) -> dict:
+        from . import project_code
+        project_code.remove(name)
+        return {"ok": True}
 
     @app.get("/api/leaderboard")
     def leaderboard_get(sort: str = "score", dir: str = "desc") -> dict:
@@ -2756,6 +2783,11 @@ button:disabled{opacity:.42;cursor:default}
 .pv-group summary .pv-side{margin:0 0 0 auto;font-weight:400}
 .pv-stop{flex:none;min-height:44px;padding:4px 0 4px 8px;background:none;border:0;color:var(--parch-mute);font:13px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer}
 .pv-stop:hover{color:var(--parch)}
+.pj-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:14px}
+.pj-ways button{display:block;text-align:left;padding:14px 16px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:none;color:var(--parch);font:15px/1.45 var(--f-body);cursor:pointer}
+.pj-ways button:hover{border-color:var(--gold)}
+.pj-ways b{display:block;margin-bottom:3px}
+.pj-ways span{color:var(--parch-mute);font-size:14px}
 .pv-group .pv-row{align-items:center;flex-wrap:nowrap;padding:3px 0}
 .pv-group .pv-side{margin-left:0;margin-top:0}
 .pv-topics + .pv-sub{margin-top:10px}
@@ -2767,6 +2799,7 @@ button:disabled{opacity:.42;cursor:default}
 .ln-row span{display:block;color:var(--parch-dim);font-size:14px}
 .ln-row .ln-tag,.ln-tag{display:inline-block;margin:0 8px 0 0;color:var(--parch-mute)}
 .ln-row .ln-tag.got,.ln-tag.got{color:var(--forest-lit)}.ln-row .ln-tag.partly,.ln-tag.partly{color:var(--gold-bright)}.ln-row .ln-tag.lost,.ln-tag.lost{color:var(--vermilion-glow)}
+#pjsrc + .pv-sub{margin-top:12px}
 #lndlg{width:min(640px,calc(100vw - 20px));max-width:none;max-height:min(88dvh,900px);padding:0;border:1px solid var(--line-gold);border-radius:var(--r-md);background:#0d1224;color:var(--parch);overflow:hidden}
 #lndlg[open]{display:flex;flex-direction:column}
 #lndlg::backdrop{background:rgba(4,6,14,.72)}
@@ -4694,6 +4727,7 @@ function fdLoadCards(){
     if(!_fd.cards.length){
       body.innerHTML='<div class="fd-empty">'+(d.preparing
         ? 'Ekalavya is reading the top of your Path and making your first cards. This takes a minute or two; this page fills in by itself.'
+        : d.following ? 'No cards yet. Ekalavya reads what you follow once a day and makes cards from the best of it; the first ones take a few minutes. See what it has read in <a href="/path" onclick="event.preventDefault();railGo(\'path\')">Your Path</a>.'
         : 'Nothing here yet. Follow the playlists, channels or accounts you learn from in <a href="/path" onclick="event.preventDefault();railGo(\'path\')">Your Path</a>, or ask Ekalavya to suggest some for your goals, and cards will appear here.')+'</div>';
       if(d.preparing && _fd.polls++<12) setTimeout(()=>{ if(_fd.tab==='feed' && document.body.dataset.view==='feed') fdLoadCards(); }, 15000);
       return;
@@ -4806,6 +4840,7 @@ const FD_DAILY=['course','youtube_channel','youtube_playlist','rss','substack','
 function fdSourceNote(x){
   if(x.last_error) return '<span class="pv-warn">Could not be read last time. Ekalavya tries again every day.</span>';
   if(x.kind==='youtube_channel' && !/^(@|UC)/.test(x.ref)) return '<span class="pv-warn">Known by name only. Follow it again by its @handle to get new videos.</span>';
+  if(FD_DAILY.includes(x.kind) && x.kind!=='substack' && x.kind!=='rss' && _fd.kinds && !_fd.kinds.includes('reddit')) return '<span class="pv-warn">Cannot be read here yet: this needs a web-search connection. Blogs and newsletters work without one.</span>';
   if(FD_DAILY.includes(x.kind) && !x.last_checked) return 'Not read yet. New items arrive within a few minutes, or with the daily refresh.';
   return x.label && x.label!==x.ref && !/^https?:/.test(x.ref) && x.kind!=='youtube_playlist' ? esc(x.ref) : '';
 }
@@ -4823,17 +4858,21 @@ function fdLoadPath(said){
   const body=document.getElementById('fdbody'), before=body.querySelector('.pathv'), at=before?before.scrollTop:0;
   if(!before) body.innerHTML='<div class="pathv"><div class="fd-empty">Loading your Path…</div></div>';
   Promise.all([fetch('/api/path').then(r=>r.json()), fetch('/api/path/next?n=25').then(r=>r.json())]).then(([p,nx])=>{
-    const mode=p.mode;
+    const mode=p.mode; _fd.kinds=p.source_kinds;
     const modes='<div class="pv-modes">'+FD_MODES.map(m=>'<button class="pv-mode" data-mode="'+m[0]+'" aria-pressed="'+(m[0]===mode)+'"><b>'+m[1]+'</b>'+m[2]+'</button>').join('')+'</div>';
     const nt=p.daily_topics;
     const topics='<div class="pv-topics"><span class="pv-tl">Now topics each day</span>'+
       [[0,'All mixed'],[1,'1'],[2,'2'],[3,'3']].map(o=>'<button class="pv-topic" data-n="'+o[0]+'" aria-pressed="'+(o[0]===nt)+'">'+o[1]+'</button>').join('')+'</div>'+
       '<p class="pv-sub">'+((p.today||[]).length ? 'Today: <b>'+p.today.map(esc).join('</b> and <b>')+'</b>. Tomorrow the next ones take over, so every Now topic gets its days.'
         : (nt ? 'Your Now list is short enough that every topic leads every day.' : 'Every Now topic leads every day.'))+'</p>';
-    const proj=(p.projects||[]).filter(x=>x.horizon!=='later'&&x.horizon!=='paused');
-    const projects=proj.length ? proj.map(x=>'<div class="pv-row"><span class="pv-rank">'+(x.rank||'·')+'</span><div class="pv-main"><div class="pv-name">'+esc(x.name)+'</div>'+
-        (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+(x.horizon==='now'?'Now':'Next')+' · '+x.sessions_30d+(x.sessions_30d===1?' session':' sessions')+' this month</span></div>').join('')
-      : '<p class="pv-sub">No projects yet. Tell Ekalavya in the chat what you are building, and it goes here.</p>';
+    const pjRow=x=>'<div class="pv-row"><span class="pv-rank">'+(x.rank||'·')+'</span><div class="pv-main"><div class="pv-name">'+esc(x.name)+'</div>'+
+        (x.why?'<div class="pv-why">'+esc(x.why)+'</div>':'')+'</div><span class="pv-side">'+esc(x.horizon[0].toUpperCase()+x.horizon.slice(1))+(x.sessions_30d?' · '+x.sessions_30d+(x.sessions_30d===1?' session':' sessions')+' this month':'')+'</span>'+
+        '<button class="pv-note" data-pj="'+esc(x.name)+'" aria-label="Practise '+esc(x.name)+'">Practise</button></div>';
+    const proj=(p.projects||[]).filter(x=>x.horizon!=='later'&&x.horizon!=='paused'), rest=(p.projects||[]).filter(x=>!proj.includes(x));
+    _pj.all=p.projects||[]; _pj.rules=p.code_rules;
+    const projects=(proj.length ? proj.map(pjRow).join('') : '<p class="pv-sub">No projects '+(rest.length?'in Now or Next':'yet')+'. Add one here, or tell Ekalavya in the chat what you are building.</p>')+
+      (rest.length ? '<details class="pv-group" data-kind="pj"'+(_fd.open&&_fd.open.has('pj')?' open':'')+'><summary>Later and paused <span class="pv-side">'+rest.length+'</span></summary>'+rest.map(pjRow).join('')+'</details>' : '')+
+      '<form class="pv-add" id="pjadd"><input name="name" placeholder="A project of yours, such as price-alerts" aria-label="The project’s name" autocomplete="off" maxlength="80" required><button class="fd-btn" type="submit">Add project</button></form>';
     const next=(nx.items||[]).length ? nx.items.map((x,i)=>'<div class="pv-row"><span class="pv-rank">'+(i+1)+'</span><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div>'+
         '<div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':''].filter(Boolean).join(' · '))+(x.why.length?' — '+esc(x.why.join(', ')):'')+'</div></div>'+lnButton(x)+'</div>').join('')
       : '<p class="pv-sub">'+(!(p.items.total)
@@ -4843,7 +4882,7 @@ function fdLoadPath(said){
     const kinds=(p.source_kinds||[]).map(k=>'<option value="'+k+'">'+FD_KINDS[k][1]+'</option>').join('');
     body.innerHTML='<div class="pathv">'+
       '<section><h3>How your Path is ordered</h3>'+modes+topics+'</section>'+
-      '<section><h3>Your projects</h3><p class="pv-sub">The Path serves these first, in this order.</p>'+projects+'</section>'+
+      '<section><h3>Your projects</h3><p class="pv-sub">The Path serves these first, in this order. Press Practise to be tested on your own code: explain it, fix it, rebuild it, defend it.</p>'+projects+'</section>'+
       '<section><h3>Next up</h3><p class="pv-sub">'+(p.items.total||0)+' items in all; '+(p.items.unclassified||0)+' still being sorted.</p>'+
         '<input type="search" id="pvfind" class="exl-search" placeholder="Search everything you follow: a title, a person, a topic" aria-label="Search everything you follow" autocomplete="off"><div id="pvfound" aria-live="polite"></div><div id="pvnext">'+next+'</div></section>'+
       '<section><h3>What you follow</h3><p class="pv-sub">Ekalavya reads these every day, sorts what is new into your topics, and turns the best of it into Feed cards.</p>'+
@@ -4867,6 +4906,10 @@ function fdLoadPath(said){
         list.hidden=true;
         found.innerHTML=d.items.length ? d.items.map(x=>'<div class="pv-row"><div class="pv-main"><div class="pv-name">'+(/^https?:/.test(x.url||'')?'<a href="'+esc(x.url)+'" target="_blank" rel="noopener">'+esc(x.title)+'</a>':esc(x.title))+'</div><div class="pv-why">'+esc([x.author, x.minutes?x.minutes+' min':'', x.series, {proved:'proved',seen:lnDone(x.kind)}[x.status]].filter(Boolean).join(' · '))+'</div></div>'+lnButton(x)+'</div>').join('')
           : '<p class="pv-sub">Nothing you follow matches. Try fewer words.</p>'; }).catch(()=>{}),250); };
+    body.querySelectorAll('[data-pj]').forEach(b=>b.onclick=()=>pjOpen(b.dataset.pj));
+    document.getElementById('pjadd').onsubmit=e=>{ e.preventDefault(); const name=e.target.name.value.trim(); if(!name) return;
+      const btn=e.target.querySelector('button'); btn.disabled=true;
+      lnSend('/api/path/projects',{projects:[{name}]}).then(d=>{ _pj.all=d.projects; fdLoadPath(); pjOpen(name); }).catch(x=>{ btn.disabled=false; alert(x.message); }); };
     const add=document.getElementById('pvadd'), hint=()=>{ add.ref.placeholder=FD_KINDS[add.kind.value][2]; };
     add.kind.onchange=hint; hint();
     body.querySelectorAll('.pv-mode').forEach(b=>b.onclick=()=>saveSetting({learning_mode:b.dataset.mode}).then(()=>{ _fd.cards=[]; fdLoadPath(); }));
@@ -4880,6 +4923,51 @@ function fdLoadPath(said){
          [20000,60000,120000].forEach(t=>setTimeout(()=>{ if(here() && !(document.activeElement||{}).form && !document.getElementById('pvfind').value) fdLoadPath(); }, t)); })   // never under someone typing or searching
        .catch(e2=>{ err.textContent=e2.message; btn.disabled=false; }); };
   }).catch(()=>{ body.innerHTML='<div class="fd-empty">Your Path could not load. Check your connection and open it again.</div>'; });
+}
+/* ===== Practise my project =====
+   Bring in a copy of a project's code (a folder chosen here, a link, or a path on this computer), then
+   choose how to be tested on it. The practice itself is a chat with Ekalavya. */
+let _pj={all:[], rules:null, name:''};
+const PJ_WAYS=[
+  ['how','Explain how it works','Questions about your real code, one at a time, answered from memory.','quiz me on how it works and why it was built that way, one question at a time'],
+  ['bug','Find a planted bug','Something breaks in a copy of it. You track it down with the tests.','plant a bug in a copy of it and open that as a lab for me'],
+  ['build','Rebuild a missing part','One important part is taken out of a copy. You write it again.','take one important part out of a copy of it and open that as a lab for me to rebuild'],
+  ['defend','Defend it in an interview','An interviewer presses you on the choices you made.','interview me about it: be the interviewer, and press me on its design choices']];
+function pjOpen(name,said){
+  const p=_pj.all.find(x=>x.name===name); if(!p) return; _pj.name=name; _ln.note=null;
+  if(p.code_files && !_pj.change){
+    lnShow('Practise '+name,'<div class="pj-ways">'+PJ_WAYS.map(w=>'<button data-do="pjgo" data-way="'+w[0]+'"><b>'+w[1]+'</b><span>'+w[2]+'</span></button>').join('')+'</div>'+
+      '<p class="pv-sub" role="status">'+esc(said||'')+(said?' ':'')+'Ekalavya has a copy of '+p.code_files+' file'+(p.code_files===1?'':'s')+'. Your own files are never changed.</p>',
+      lnBtn('pjchange','Update the code')+lnBtn('pjremove','Remove the copy'));
+    return;
+  }
+  _pj.change=false;
+  lnShow('Practise '+name,'<p>First, Ekalavya needs to see the code. It keeps a copy and practises on that; your own files are never changed.</p>'+
+    '<input type="file" id="pjfiles" webkitdirectory multiple hidden><p>'+lnBtn('pjpick','Choose its folder','go')+'</p>'+
+    '<form class="pv-add" id="pjsrc"><input name="source" aria-label="A link or folder" placeholder="'+(_deployed?'Or a public GitHub link':'Or a public GitHub link, or a folder path')+'" autocapitalize="off" autocomplete="off" spellcheck="false" required><button class="fd-btn" type="submit">Use this</button></form>'+
+    '<p class="pv-sub">Keys, hidden files such as .env, installed libraries and anything that is not code or text are left out. The model you chose in Settings reads the code during practice.</p>','');
+  document.getElementById('pjfiles').onchange=e=>pjFiles(e.target.files);
+  document.getElementById('pjsrc').onsubmit=e=>{ e.preventDefault(); pjSend({source:e.target.source.value.trim()}); };
+}
+function pjSend(body){
+  document.querySelectorAll('#lndlg button,#lndlg input').forEach(b=>b.disabled=true); lnErr('Copying the code…');
+  const name=_pj.name;
+  return lnSend('/api/path/projects/code',Object.assign({name},body)).then(d=>{ _pj.all.find(x=>x.name===name).code_files=d.files; pjOpen(name,'The code is in.'); })
+    .catch(x=>{ document.querySelectorAll('#lndlg button,#lndlg input').forEach(b=>b.disabled=false); lnErr(x.message); });
+}
+async function pjFiles(list){
+  const r=_pj.rules, all=[...list], good=all.filter(f=>{ const parts=f.webkitRelativePath.split('/').slice(1), n=parts[parts.length-1].toLowerCase(), dot=n.lastIndexOf('.');
+    return f.size<=r.max_file && !parts.some(x=>x.startsWith('.')) && !parts.slice(0,-1).some(x=>r.skip.includes(x.toLowerCase())) && (r.names.includes(n) || dot>0 && r.keep.includes(n.slice(dot))); });
+  if(!all.length) return; if(!good.length) return lnErr('There are no code files in that folder.');
+  if(good.length>1000) return lnErr('That folder has '+good.length+' code files; the most is 1,000. Choose the folder with the main code.');
+  pjSend({files:await Promise.all(good.map(async f=>({path:f.webkitRelativePath,text:await f.text()})))});
+}
+function pjClick(act,b){
+  if(act==='pjpick') document.getElementById('pjfiles').click();
+  else if(act==='pjchange'){ _pj.change=true; pjOpen(_pj.name); }
+  else if(act==='pjremove'){ if(confirm('Remove Ekalavya’s copy of the code? Your own files and your practice history stay.'))
+    lnSend('/api/path/projects/code?name='+encodeURIComponent(_pj.name),null,'DELETE').then(()=>{ _pj.all.find(x=>x.name===_pj.name).code_files=0; pjOpen(_pj.name); }).catch(x=>lnErr(x.message)); }
+  else { const w=PJ_WAYS.find(x=>x[0]===b.dataset.way); lnChat('Let’s practise my project '+_pj.name+'. Please '+w[3]+'.'); }
 }
 /* ===== What you've learned from =====
    One dialog does it all: say what you got from a video or article, see how that compares with the thing
@@ -4996,6 +5084,7 @@ function lnClick(e){
   if(b.dataset.pick!==undefined) return lnAnswer(+b.closest('[data-q]').dataset.q,+b.dataset.pick);
   if(b.dataset.mark!==undefined) return lnAnswer(+b.dataset.mark,b.closest('.ln-q').querySelector('textarea').value);
   if(!act) return; e.preventDefault();
+  if(act.startsWith('pj')) return pjClick(act,b);
   if(act==='close') return lnClose();
   if(act==='save'||act==='savetest') return lnSave(act==='savetest');
   const again=x=>lnSend('/api/learned',Object.assign({item_id:n.item_id,understood:n.understood,takeaway:n.takeaway,unclear:n.unclear},x)).then(m=>{ _ln.sure={}; _ln.drafts={}; _ln.saved=true; lnNote(m); }).catch(x2=>lnErr(x2.message));
@@ -6200,9 +6289,9 @@ document.addEventListener('click',function(e){
   e.preventDefault(); showView(v);
 });
 function _visible(sel){ return [...document.querySelectorAll(sel)].find(x=>x.offsetParent!==null); }
+function tourPending(){ try{ return localStorage.getItem('ek_tour_pending')==='1'; }catch(e){ return false; } }
 function maybeStartTour(){
-  let pending=false; try{ pending=localStorage.getItem('ek_tour_pending')==='1'; }catch(e){}
-  if(pending) setTimeout(startTour, 600);   // let the map draw first
+  if(tourPending()) setTimeout(startTour, 600);   // let the map draw first
 }
 // The Ekalavya story (/story) in a full-screen frame: once per browser on first entry, any time from ? Help.
 function playStory(){
@@ -6275,7 +6364,7 @@ function openGuide(){
       row('Chats','Your past sessions; open one to continue.')+
       row('Forest Map (Forest on phones)','Your skill map. Each grove is a topic; trees grow as you master it. Tap a grove to see what is inside.')+
       row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
-      row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a course (its lectures stay in order), a blog, a subreddit, an X account or a paper topic here. Your Now topics come first.')+
+      row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a course (its lectures stay in order), a blog, a subreddit, an X account or a paper topic here. Your Now topics come first. Press Practise beside a project to be tested on your own code: explain it, find a planted bug in a copy, rebuild a part, or defend it as in an interview.')+
       row('What you’ve learned from (linked from Feed and Your Path)','Say what you already watched or read, what you took from it and what lost you. Ekalavya reads it too, tells you what you missed or misread, and gives you a short test. What was unclear goes into your reviews and moves helpful things up your Path. Only the test raises your level.')+
       row('Open source (under More on phones)','Real issues in well-known projects, matched to your topics. You write the fix and Ekalavya guides you: understand it, see it fail, write a test, fix it, prepare the pull request. You send it yourself. Merged work counts on your Forest Map and can go on a public page you turn on.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
@@ -6505,8 +6594,8 @@ function renderMd(text){
 const _NAV=r=>'#prail [data-rail="'+r+'"], #mnav [data-rail="'+r+'"]';
 const SHOW_ME={
   editor:['#editor','the code editor','Write your code here, not in the chat. It colours the code and keeps the indentation.'],
-  run:['.edtoolbar .run','▶ Run','Runs your code and shows the output, or the error, just below. Fix and Run again.'],
-  submit:['.edtoolbar .submit','✓ Submit code','When your code works, this sends it to Ekalavya to be graded.'],
+  run:['.edtoolbar .run, #exruntests','▶ Run','Runs your code and shows the output, or the error, just below. Fix and Run again.'],
+  submit:['.edtoolbar .submit, #exsubmit','✓ Submit code','When your code works, this sends it to Ekalavya to be graded.'],
   mode:['.hdr-mode, .modelaunch','the mode picker','Choose the kind of session: daily practice, a mock interview, rapid recall and more.'],
   chat:['#chatin','the chat box','Type your answers and questions here.'],
   attach:['#attachbtn','📎 Attach','Attach a PDF, notes, code, data or a picture for Ekalavya to read.'],
@@ -8034,7 +8123,7 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
   }
   if(!c.first_run) loadReviews();
   try{ if(!c.first_run && !localStorage.getItem('ek_tour_seen')) document.querySelectorAll('.helpbtn').forEach(b=>b.classList.add('pulse')); }catch(e){}
-  if(location.pathname==='/' && !c.first_run){ try{ showChooser(); }catch(e){} }
+  if(location.pathname==='/' && !c.first_run && !tourPending()){ try{ showChooser(); }catch(e){} }
 });
 // deep-link handling for client-only routes now runs inside the /api/config callback above.
 </script></body></html>"""

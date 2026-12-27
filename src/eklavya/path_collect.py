@@ -9,11 +9,16 @@ already known are skipped by id, so a refresh never resets progress.
 
 from __future__ import annotations
 
+import logging
 import re
+import threading
+import time
 from datetime import datetime, timezone
 
 from . import path_feeds, wsclient
 from .path import _conn, add_items, add_source, order_course
+
+_log = logging.getLogger(__name__)
 
 # kind -> how many entries to ask for per refresh
 FETCH_N = {"youtube_playlist": 30, "course": 200, "youtube_channel": 20, "reddit": 15, "x": 15, "arxiv_query": 10,
@@ -286,3 +291,52 @@ def collect_all(dry_run: bool = False, force: bool = False, now: datetime | None
             outcome = f"error: {type(exc).__name__}"
         results.append((_mask(user.get("email") or ""), outcome))
     return results
+
+
+def keep_fresh(every: float = 120) -> None:
+    """`eklavya serve` on the learner's own computer has no timer to run the daily refresh, so the app does
+    it on a thread while it is open, and reads a source they just followed within a few minutes."""
+    tried: set = set()
+
+    def loop():
+        while True:
+            time.sleep(every)
+            catch_up(tried)
+
+    threading.Thread(target=loop, daemon=True, name="eklavya-keep-fresh").start()
+
+
+def catch_up(tried: set) -> None:
+    """One round of `keep_fresh`. `tried` remembers what already ran, so a failure waits for the next day."""
+    import contextvars
+
+    from . import auth
+
+    for user in auth.list_users():
+        if user.get("status", "active") != "active":
+            continue
+        try:
+            contextvars.copy_context().run(_catch_up_user, user["id"], tried)
+        except Exception:  # noqa: BLE001 — a background job never takes the app down
+            _log.warning("the daily refresh failed", exc_info=True)
+
+
+def _catch_up_user(uid: str, tried: set) -> None:
+    from . import config, report, settings
+    from .providers import configured_providers
+
+    home = config.user_home(uid)
+    if not (home / "workspace").exists():
+        return
+    config.set_current_home(home)
+    if report.is_first_run() or not configured_providers():   # new items are sorted into their map, by a model
+        return
+    now = datetime.now(timezone.utc)
+    today = (uid, now.astimezone(settings.learner_tz()).date())
+    if today not in tried and _active_sources():
+        tried.add(today)
+        _for_user(uid, now, dry_run=False, force=False)
+    for src in _active_sources():
+        if (src["kind"] in ("rss", "substack") or wsclient.available()) and not src["last_checked"] and (uid, src["id"]) not in tried:
+            tried.add((uid, src["id"]))
+            read_now(src["id"])
