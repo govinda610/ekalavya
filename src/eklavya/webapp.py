@@ -306,6 +306,11 @@ def create_app():
         from . import oss, oss_page
         return oss_page.render(oss.showcase(), preview=True)
 
+    @app.get("/test", response_class=HTMLResponse)
+    def online_test_view() -> str:
+        from .test_page import PAGE
+        return PAGE
+
     @app.get("/story", response_class=HTMLResponse)
     def story() -> str:
         # Public: the Ekalavya story as a short cutscene (the app plays it in a frame on first entry).
@@ -1707,6 +1712,64 @@ def create_app():
                   for t in r["failed"]]
         return {**{k: r[k] for k in ("passed", "total", "all_passed", "visible", "hidden", "timed", "problem")},
                 "failed": failed}
+
+    # --- online tests: the page is /test (test_page.py) ----------------------
+    @app.get("/api/test")
+    async def test_home(request: Request):
+        """The kinds of test, past results, and the running test if there is one."""
+        from . import online_test
+
+        return await _ex(request, "read", 240, lambda: {
+            "running": online_test.current(), "formats": online_test.formats(), "results": online_test.results()})
+
+    @app.get("/api/test/result/{test_id}")
+    async def test_result(request: Request, test_id: int):
+        from . import online_test
+
+        return await _ex(request, "read", 240, online_test.result, test_id)
+
+    @app.post("/api/test/start")
+    async def test_start(request: Request):
+        from . import online_test
+
+        body = await request.json()
+        return await _ex(request, "start", 30, online_test.start, body.get("format"), body.get("custom"))
+
+    @app.post("/api/test/save")
+    async def test_save(request: Request):
+        from . import online_test
+
+        b = await request.json()
+        return await _ex(request, "save", 240, online_test.save, b.get("id"), b.get("n"), b.get("answer"),
+                         b.get("choice"), b.get("clear") is True)
+
+    @app.post("/api/test/note")
+    async def test_note(request: Request):
+        from . import online_test
+
+        b = await request.json()
+        return await _ex(request, "edit", 60, online_test.note, b.get("id"), b.get("what"))
+
+    @app.post("/api/test/run")
+    async def test_run(request: Request):
+        from . import online_test
+
+        b = await request.json()
+        return await _ex(request, "run", 40, online_test.run, b.get("id"), b.get("n"), b.get("answer"), b.get("input"))
+
+    @app.post("/api/test/submit")
+    async def test_submit(request: Request):
+        from . import online_test
+
+        b = await request.json()
+        return await _ex(request, "run", 40, online_test.submit, b.get("id"), b.get("n"), b.get("answer"))
+
+    @app.post("/api/test/finish")
+    async def test_finish(request: Request):
+        from . import online_test
+
+        b = await request.json()
+        return await _ex(request, "read", 240, online_test.finish, b.get("id"), b.get("sure"))
 
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
@@ -4254,6 +4317,11 @@ body.reduce-motion .atl-glow{animation:none}
         <span class="ekch-cg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="20" height="20"><path d="M4 5h6l2 2h8v12H4z"/><path d="M9 13l2 2 4-4"/></svg></span>
         <div class="ekch-cbody"><div class="ekch-ct">Labs: small codebases to debug and build</div>
         <div class="ekch-cm" id="chooserLabsLine">Debugging, building, algorithms and take-homes, timed or not</div></div></button></div>
+      <div class="ekch-seclbl">◷&nbsp;&nbsp;ONLINE TESTS</div>
+      <div class="ekch-camplist"><button type="button" class="ekch-camp" onclick="location.href='/test'">
+        <span class="ekch-cg" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" width="20" height="20"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 2h6"/></svg></span>
+        <div class="ekch-cbody"><div class="ekch-ct">Online test: as companies send them</div>
+        <div class="ekch-cm">HackerRank, CodeSignal, Codility, HackerEarth, Mettl and others: new questions, a clock, hidden cases</div></div></button></div>
       <div class="ekch-seclbl">◆&nbsp;&nbsp;RESUME A CAMPAIGN</div>
       <div class="ekch-camplist" id="chooserCampList"></div>
     </div>
@@ -6387,6 +6455,11 @@ function openGuide(){
       row('↶ Rewind','Removes the last exchange so you can try again.')+
       row('📎 Attach','Give Ekalavya a PDF, notes, code, data or a picture to read.')+
       row('Questions before running a command','Ekalavya asks before it runs most commands or downloads anything. Nothing happens until you say yes.')+
+      '<h3>Online tests</h3>'+
+      '<p class="gd-lead">The timed test a company sends before an interview, as on HackerRank, CodeSignal, Codility, HackerEarth or Mettl. Open <a href="/test">Online test</a> here or from New session.</p>'+
+      row('Choosing one','Pick the kind that matches your invitation, or enter its times and questions under “My invitation says…”. “Surprise me” hides the format until the clock starts.')+
+      row('During the test','Run tries the examples, Submit runs hidden cases. Ekalavya does not help until it is over.')+
+      row('Afterwards','You see your score, where points were lost and a good solution. Then Ekalavya goes through it with you, and the topics come back in your reviews.')+
       '<h3>Labs</h3>'+
       '<p class="gd-lead">Small projects of a few files, like a real interview round. Open them with <b>Labs</b> above the editor, or from New session. You can also ask in the chat, for example “give me a debugging lab”.</p>'+
       row('Finding one','Search by firm, topic or kind, or use the filters. Some labs say which firms were reported to ask rounds like them.')+
@@ -8124,6 +8197,10 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
     loadReviews().then(r=>{ if(r.count) startReviews(); else { showView('tree'); try{ showChooser(); }catch(e){} } });
     return;
   }
+  const _q=new URLSearchParams(location.search), _test=parseInt(_q.get('test'),10);
+  if(_test||_q.get('labs')) history.replaceState(history.state, '', location.pathname);
+  if(_test) lnChat('I finished online test '+_test+'. Read /workspace/online-tests/test-'+_test+'.md and go through what I missed with me, one question at a time.');
+  else if(_q.get('labs')) openLabs();
   if(!c.first_run) loadReviews();
   try{ if(!c.first_run && !localStorage.getItem('ek_tour_seen')) document.querySelectorAll('.helpbtn').forEach(b=>b.classList.add('pulse')); }catch(e){}
   if(location.pathname==='/' && !c.first_run && !tourPending()){ try{ showChooser(); }catch(e){} }

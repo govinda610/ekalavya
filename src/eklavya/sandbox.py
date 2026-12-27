@@ -335,3 +335,38 @@ def _read_report(report: str) -> list[dict]:
                     "crash": line.get("crash"), "trace": line.get("trace", []),
                     "concepts": line.get("concepts", [])})
     return list(rows.values())
+
+
+_CASES_RUNNER = os.path.join(os.path.dirname(__file__), "ek_cases.py")
+
+
+def run_cases(answer: str, cases: list, *, how: str, limit: float, max_timeouts: int = 2,
+              max_output: int = 2_000_000) -> tuple[list[dict], str]:
+    """Run one answer on every case, each in its own process with `limit` seconds. `how` is "stdin" (a
+    program that reads its input; a case is that text), "function" (`solution(...)`; a case is the list
+    of arguments) or "sql" (one query; a case is {"schema", "rows"}). After `max_timeouts` cases that ran
+    out of time the rest count as too slow. Returns (rows, problem): a row per case with its stdout,
+    stderr, result (JSON text, for function and sql), seconds, exit and timed_out."""
+    import json
+
+    workdir = os.path.realpath(tempfile.mkdtemp(prefix="eklavya-cases-"))
+    try:
+        def write(name: str, text: str) -> None:
+            with open(os.path.join(workdir, name), "w", encoding="utf-8") as f:
+                f.write(text)
+
+        report = f"report-{secrets.token_hex(8)}.json"
+        shutil.copy(_CASES_RUNNER, workdir)
+        write("solution.sql" if how == "sql" else "solution.py", answer)
+        write("job.json", json.dumps({"how": how, "limit": limit, "max_timeouts": max_timeouts,
+                                      "max_output": max_output, "cases": cases}))
+        env = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0"}
+        r = _run_jailed([sys.executable, "ek_cases.py", "job.json", report], workdir,
+                        timeout=(max_timeouts + 1) * limit + 3 * len(cases), env_extra=env, cwd=workdir)
+        try:
+            with open(os.path.join(workdir, report), encoding="utf-8") as f:
+                return json.load(f), ""
+        except (OSError, ValueError):
+            return [], r.stderr or "The run stopped before it finished."
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)

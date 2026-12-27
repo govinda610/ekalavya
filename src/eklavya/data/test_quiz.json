@@ -1,0 +1,758 @@
+[
+ {
+  "id": "cs01",
+  "area": "cs",
+  "topic": "Big-O notation and complexity analysis",
+  "q": "What is the running time in terms of n?",
+  "code": "for i in range(n):\n    j = 1\n    while j < n:\n        j *= 2",
+  "options": [
+   "O(n log n)",
+   "O(n²)",
+   "O(n)",
+   "O(log n)"
+  ],
+  "why": "The outer loop runs n times and j doubles, so the inner loop runs about log n times."
+ },
+ {
+  "id": "cs02",
+  "area": "cs",
+  "topic": "Big-O notation and complexity analysis",
+  "q": "What is the running time in terms of n = len(a)?",
+  "code": "out = []\nfor x in a:\n    if x not in out:\n        out.append(x)",
+  "options": [
+   "O(n²)",
+   "O(n)",
+   "O(n log n)",
+   "O(2ⁿ)"
+  ],
+  "why": "`x in out` looks through a list that can grow to n entries, once for each of the n values."
+ },
+ {
+  "id": "cs03",
+  "area": "cs",
+  "topic": "Big-O notation and complexity analysis",
+  "q": "A program needs 2 seconds for 10 000 rows and its running time is O(n²). About how long does it need for 40 000 rows?",
+  "code": "",
+  "options": [
+   "32 seconds",
+   "8 seconds",
+   "16 seconds",
+   "4 seconds"
+  ],
+  "why": "Four times the rows means 4² = 16 times the work."
+ },
+ {
+  "id": "cs04",
+  "area": "cs",
+  "topic": "Big-O notation and complexity analysis",
+  "q": "An array has 200 000 numbers and the limit is about one second in Python. Which approach is the slowest that still has a fair chance?",
+  "code": "",
+  "options": [
+   "O(n log n)",
+   "O(n²)",
+   "O(n³)",
+   "O(n² / 2)"
+  ],
+  "why": "n log n is about 3.5 million steps. n² is 40 billion, and half of that changes nothing."
+ },
+ {
+  "id": "cs05",
+  "area": "cs",
+  "topic": "Big-O notation and complexity analysis",
+  "q": "What is the average cost of `x in s` for a set and of `x in l` for a list of n entries?",
+  "code": "",
+  "options": [
+   "O(1) and O(n)",
+   "O(1) and O(log n)",
+   "O(log n) and O(n)",
+   "O(n) and O(n)"
+  ],
+  "why": "A set hashes x and looks in one place; a list is searched from the front."
+ },
+ {
+  "id": "cs06",
+  "area": "cs",
+  "topic": "Big-O notation and complexity analysis",
+  "q": "How much extra memory does merge sort on an array of n numbers normally need?",
+  "code": "",
+  "options": [
+   "O(n)",
+   "O(1)",
+   "O(log n)",
+   "O(n²)"
+  ],
+  "why": "The merge step writes into a second array."
+ },
+ {
+  "id": "cs07",
+  "area": "cs",
+  "topic": "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy",
+  "q": "What does this print?",
+  "code": "a = [1, 2]\nb = a\nb.append(3)\nprint(a)",
+  "options": [
+   "[1, 2, 3]",
+   "[1, 2]",
+   "An error",
+   "[3]"
+  ],
+  "why": "`b = a` is a second name for the same list, not a copy."
+ },
+ {
+  "id": "cs08",
+  "area": "cs",
+  "topic": "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy",
+  "q": "What does this print?",
+  "code": "def add(x, to=[]):\n    to.append(x)\n    return to\n\nprint(list(add(1)), list(add(2)))",
+  "options": [
+   "[1] [1, 2]",
+   "[1] [2]",
+   "[1, 2] [1, 2]",
+   "[] [1]"
+  ],
+  "why": "The default list is made once, when the function is defined, and shared by all calls. Each print shows it as it was at that moment."
+ },
+ {
+  "id": "cs09",
+  "area": "cs",
+  "topic": "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy",
+  "q": "What does this print?",
+  "code": "f = [lambda: i for i in range(3)]\nprint(*(g() for g in f))",
+  "options": [
+   "2 2 2",
+   "0 1 2",
+   "0 0 0",
+   "An error"
+  ],
+  "why": "The functions look `i` up when they are called, and by then the loop has ended with i = 2."
+ },
+ {
+  "id": "cs10",
+  "area": "cs",
+  "topic": "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy",
+  "q": "Which of these can be a key of a dict?",
+  "code": "",
+  "options": [
+   "(1, 'a')",
+   "[1, 'a']",
+   "{1, 2}",
+   "{'a': 1}"
+  ],
+  "why": "Keys must be hashable. A tuple of hashable values is; lists, sets and dicts can change and are not."
+ },
+ {
+  "id": "cs11",
+  "area": "cs",
+  "topic": "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy",
+  "q": "What does this print?",
+  "code": "g = [[0, 0]] * 2\ng[0][0] = 9\nprint(g)",
+  "options": [
+   "[[9, 0], [9, 0]]",
+   "[[9, 0], [0, 0]]",
+   "[[9, 9], [0, 0]]",
+   "An error"
+  ],
+  "why": "`* 2` repeats the reference: both rows are the same list."
+ },
+ {
+  "id": "cs12",
+  "area": "cs",
+  "topic": "Python data model: mutability, identity vs equality, references, hashability, copy vs deepcopy",
+  "q": "What does this print?",
+  "code": "import copy\na = [[0, 1, 2]]\nb = copy.copy(a)\nb[0][2] = 99\nprint(a[0])",
+  "options": [
+   "[0, 1, 99]",
+   "[0, 1, 2]",
+   "An error",
+   "[99, 1, 99]"
+  ],
+  "why": "A shallow copy has its own outer list but shares the inner one."
+ },
+ {
+  "id": "cs13",
+  "area": "cs",
+  "topic": "Core data structures (list, dict, set, tuple)",
+  "q": "What does this print?",
+  "code": "s = 'abcd'\nprint(s[2:0:-1])",
+  "options": [
+   "cb",
+   "bc",
+   "dcb",
+   "cba"
+  ],
+  "why": "Going backwards from position 2, down to but not including position 0."
+ },
+ {
+  "id": "cs14",
+  "area": "cs",
+  "topic": "Core data structures (list, dict, set, tuple)",
+  "q": "What does this print?",
+  "code": "print(-5 // 2, -5 % 2)",
+  "options": [
+   "-3 1",
+   "-2 -1",
+   "-3 -1",
+   "-2 1"
+  ],
+  "why": "`//` rounds down, to -3, and the remainder has the sign of the divisor, so that -3 * 2 + 1 = -5."
+ },
+ {
+  "id": "cs15",
+  "area": "cs",
+  "topic": "Core data structures (list, dict, set, tuple)",
+  "q": "What does this print?",
+  "code": "d = {1: 'a', True: 'b', '1': 'c', 2: 'd'}\nprint(len(d))",
+  "options": [
+   "3",
+   "4",
+   "2",
+   "An error"
+  ],
+  "why": "`True == 1`, so they are the same key in a dict."
+ },
+ {
+  "id": "cs16",
+  "area": "cs",
+  "topic": "Core data structures (list, dict, set, tuple)",
+  "q": "What does this print?",
+  "code": "a = [1, 2, 2, 3]\nfor x in a:\n    if x == 2:\n        a.remove(x)\nprint(a)",
+  "options": [
+   "[1, 2, 3]",
+   "[1, 3]",
+   "[1, 2, 2, 3]",
+   "An error"
+  ],
+  "why": "Removing the first 2 moves the rest one place to the left, so the loop steps over the second 2."
+ },
+ {
+  "id": "cs17",
+  "area": "cs",
+  "topic": "Core data structures (list, dict, set, tuple)",
+  "q": "Which structure gives the smallest of n changing values quickest, over many insertions and removals of the smallest?",
+  "code": "",
+  "options": [
+   "A heap",
+   "A sorted list",
+   "A hash map",
+   "A queue"
+  ],
+  "why": "A heap does both in O(log n). Inserting into a sorted list moves up to n entries."
+ },
+ {
+  "id": "cs18",
+  "area": "cs",
+  "topic": "DS&A: trees, BSTs, heaps",
+  "q": "In a balanced binary search tree with n values, what does a lookup cost, and what does it cost in the worst case of an unbalanced one?",
+  "code": "",
+  "options": [
+   "O(log n) and O(n)",
+   "O(1) and O(log n)",
+   "O(log n) and O(log n)",
+   "O(n) and O(n)"
+  ],
+  "why": "Values that are inserted in order make an unbalanced tree one long chain."
+ },
+ {
+  "id": "cs19",
+  "area": "cs",
+  "topic": "DS&A: trees, BSTs, heaps",
+  "q": "In which order do you visit a binary search tree to get its values sorted?",
+  "code": "",
+  "options": [
+   "Left, node, right",
+   "Node, left, right",
+   "Left, right, node",
+   "Level by level"
+  ],
+  "why": "Everything on the left is smaller, everything on the right larger."
+ },
+ {
+  "id": "cs20",
+  "area": "cs",
+  "topic": "DS&A: trees, BSTs, heaps",
+  "q": "You need a shortest path in a road map where all distances are positive. Which algorithm fits?",
+  "code": "",
+  "options": [
+   "Dijkstra's",
+   "Depth-first search",
+   "Breadth-first search",
+   "Binary search"
+  ],
+  "why": "Breadth-first search finds the fewest roads, not the shortest distance."
+ },
+ {
+  "id": "cs21",
+  "area": "cs",
+  "topic": "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+  "q": "A table has the values 1, NULL and 3 in column x. What do COUNT(*), COUNT(x) and AVG(x) return?",
+  "code": "",
+  "options": [
+   "3, 2, 2",
+   "3, 3, 1.33",
+   "2, 2, 2",
+   "3, 2, 1.33"
+  ],
+  "why": "COUNT(*) counts rows. COUNT(x) and AVG(x) leave NULL out: (1 + 3) / 2."
+ },
+ {
+  "id": "cs22",
+  "area": "cs",
+  "topic": "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+  "q": "Customers without orders must stay in the result with a LEFT JOIN to orders. Where does the condition `orders.status = 'paid'` go?",
+  "code": "",
+  "options": [
+   "In the ON part",
+   "In WHERE",
+   "In HAVING",
+   "It does not matter"
+  ],
+  "why": "In WHERE it removes the rows without an order, since their status is NULL. The join then acts like an inner join."
+ },
+ {
+  "id": "cs23",
+  "area": "cs",
+  "topic": "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+  "q": "There is an index on (country, city). Which condition can use it best?",
+  "code": "",
+  "options": [
+   "country = 'IN' AND city = 'Kota'",
+   "city = 'Kota'",
+   "country <> 'IN'",
+   "UPPER(country) = 'IN'"
+  ],
+  "why": "The index is sorted by country first, so a search by city alone cannot jump into it, and neither can one on a changed value."
+ },
+ {
+  "id": "cs24",
+  "area": "cs",
+  "topic": "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+  "q": "In which order does a database work on these parts?",
+  "code": "",
+  "options": [
+   "WHERE, GROUP BY, HAVING, ORDER BY",
+   "GROUP BY, WHERE, HAVING, ORDER BY",
+   "WHERE, HAVING, GROUP BY, ORDER BY",
+   "ORDER BY, WHERE, GROUP BY, HAVING"
+  ],
+  "why": "WHERE chooses rows, then groups are made, HAVING chooses groups, and the order comes last."
+ },
+ {
+  "id": "cs25",
+  "area": "cs",
+  "topic": "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+  "q": "Two rows share second place. What do RANK() and DENSE_RANK() give the row after them?",
+  "code": "",
+  "options": [
+   "4 and 3",
+   "3 and 3",
+   "3 and 4",
+   "4 and 4"
+  ],
+  "why": "RANK leaves a gap after a tie, DENSE_RANK does not."
+ },
+ {
+  "id": "cs26",
+  "area": "cs",
+  "topic": "Databases: SQL deep dive, indexing, transactions, PostgreSQL",
+  "q": "Two transactions each lock one row and then wait for the row the other holds. What is this?",
+  "code": "",
+  "options": [
+   "A deadlock",
+   "A dirty read",
+   "A race with one winner",
+   "A rollback"
+  ],
+  "why": "Neither can go on. The database notices and cancels one of them."
+ },
+ {
+  "id": "cs27",
+  "area": "cs",
+  "topic": "OOP: classes, instances, methods (instance/class/static)",
+  "q": "What does this print?",
+  "code": "class A:\n    tags = []\n\na, b = A(), A()\na.tags.append('x')\nprint(a.tags, b.tags)",
+  "options": [
+   "['x'] ['x']",
+   "['x'] []",
+   "[] ['x']",
+   "An error"
+  ],
+  "why": "`tags` belongs to the class, so all its objects share one list."
+ },
+ {
+  "id": "cs28",
+  "area": "cs",
+  "topic": "OOP: classes, instances, methods (instance/class/static)",
+  "q": "What does this print?",
+  "code": "class P:\n    def hi(self): print('parent')\n\nclass C(P):\n    def hi(self):\n        print('child', end=' ')\n        super().hi()\n\nC().hi()",
+  "options": [
+   "child parent",
+   "parent child",
+   "child",
+   "parent"
+  ],
+  "why": "The child's method prints first, then calls the parent's."
+ },
+ {
+  "id": "cs29",
+  "area": "cs",
+  "topic": "Operating systems and networking basics",
+  "q": "What do threads of one process share that two processes do not?",
+  "code": "",
+  "options": [
+   "Memory (the heap)",
+   "Their stacks",
+   "The processor's registers",
+   "Nothing"
+  ],
+  "why": "That is why threads need locks. Each thread still has its own stack."
+ },
+ {
+  "id": "cs30",
+  "area": "cs",
+  "topic": "Operating systems and networking basics",
+  "q": "A Python program spends its time waiting for 100 web requests. What helps most?",
+  "code": "",
+  "options": [
+   "Threads or asyncio",
+   "More processes than cores",
+   "A faster processor",
+   "Removing the GIL"
+  ],
+  "why": "While a request waits, others can go on. Extra processors do nothing for waiting."
+ },
+ {
+  "id": "cs31",
+  "area": "cs",
+  "topic": "Operating systems and networking basics",
+  "q": "Which HTTP method should be safe to repeat with the same effect as sending it once?",
+  "code": "",
+  "options": [
+   "PUT",
+   "POST",
+   "Neither PUT nor DELETE",
+   "PATCH, always"
+  ],
+  "why": "PUT sets a state, so a second time changes nothing. A repeated POST can create a second order."
+ },
+ {
+  "id": "cs32",
+  "area": "cs",
+  "topic": "Operating systems and networking basics",
+  "q": "A server answers 429. What does it say?",
+  "code": "",
+  "options": [
+   "Too many requests: slow down",
+   "The page has moved",
+   "You are not logged in",
+   "The server has crashed"
+  ],
+  "why": "Wait, then try again, best with growing pauses."
+ },
+ {
+  "id": "cs33",
+  "area": "cs",
+  "topic": "Git and everyday engineering",
+  "q": "You committed to your own branch, have not pushed, and want to keep the changes but undo the commit. Which command?",
+  "code": "",
+  "options": [
+   "git reset --soft HEAD~1",
+   "git reset --hard HEAD~1",
+   "git revert HEAD~1",
+   "git checkout HEAD~1"
+  ],
+  "why": "--soft moves the branch back and keeps the changes staged. --hard throws them away."
+ },
+ {
+  "id": "cs34",
+  "area": "cs",
+  "topic": "Logic and number questions",
+  "q": "Two fair dice are rolled. What is the chance that the sum is 7?",
+  "code": "",
+  "options": [
+   "1/6",
+   "1/12",
+   "7/36",
+   "1/7"
+  ],
+  "why": "Six of the 36 pairs give 7."
+ },
+ {
+  "id": "cs35",
+  "area": "cs",
+  "topic": "Logic and number questions",
+  "q": "One worker needs 6 hours for a job, another 3 hours. How long do they need together?",
+  "code": "",
+  "options": [
+   "2 hours",
+   "4.5 hours",
+   "3 hours",
+   "1.5 hours"
+  ],
+  "why": "In one hour they do 1/6 + 1/3 = 1/2 of it."
+ },
+ {
+  "id": "cs36",
+  "area": "cs",
+  "topic": "Logic and number questions",
+  "q": "What is the next number: 2, 6, 12, 20, 30?",
+  "code": "",
+  "options": [
+   "42",
+   "40",
+   "36",
+   "44"
+  ],
+  "why": "The steps are 4, 6, 8, 10, so 12 comes next. The numbers are n(n + 1)."
+ },
+ {
+  "id": "ml37",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "1 % of the payments are fraud. A model calls every payment honest. What are its accuracy and its recall for fraud?",
+  "code": "",
+  "options": [
+   "99 % and 0 %",
+   "99 % and 1 %",
+   "50 % and 0 %",
+   "99 % and 100 %"
+  ],
+  "why": "With rare classes accuracy says little: this model finds no fraud at all."
+ },
+ {
+  "id": "ml38",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "You scale all data with the mean of the whole set, then split it into training and test. What is wrong?",
+  "code": "",
+  "options": [
+   "Information about the test set leaks into training",
+   "Scaling is only for neural networks",
+   "Nothing",
+   "The split should be smaller"
+  ],
+  "why": "Fit the scaler on the training part only and use it on the test part."
+ },
+ {
+  "id": "ml39",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "Training error is very low, validation error is high. What should help?",
+  "code": "",
+  "options": [
+   "More data or stronger regularisation",
+   "A larger model",
+   "Training for longer",
+   "Removing the validation set"
+  ],
+  "why": "The gap means overfitting: the model has learned the training set by heart."
+ },
+ {
+  "id": "ml40",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "Both training and validation error are high and close together. What should help?",
+  "code": "",
+  "options": [
+   "A more flexible model or better features",
+   "More regularisation",
+   "More rows of the same data",
+   "A smaller model"
+  ],
+  "why": "That is underfitting. More of the same data does not help a model that is too simple."
+ },
+ {
+  "id": "ml41",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "You raise the decision threshold of a classifier. What normally happens?",
+  "code": "",
+  "options": [
+   "Precision goes up, recall goes down",
+   "Both go up",
+   "Recall goes up, precision goes down",
+   "Neither changes"
+  ],
+  "why": "Fewer cases are called positive: the surer ones. Recall can never go up."
+ },
+ {
+  "id": "ml42",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "You predict next month's sales. How should you split the data?",
+  "code": "",
+  "options": [
+   "Train on earlier months, test on later ones",
+   "At random",
+   "By shop, at random",
+   "No split is needed for time series"
+  ],
+  "why": "A random split lets the model learn from the future."
+ },
+ {
+  "id": "ml43",
+  "area": "ml",
+  "topic": "Evaluation done properly: cross-validation, leakage, metrics, and calibration",
+  "q": "A model gives AUC 0.5. What does it say?",
+  "code": "",
+  "options": [
+   "It ranks no better than chance",
+   "Half of its answers are right",
+   "It is perfectly calibrated",
+   "It predicts only one class"
+  ],
+  "why": "AUC is the chance that a random positive gets a higher score than a random negative."
+ },
+ {
+  "id": "ml44",
+  "area": "ml",
+  "topic": "Linear and logistic regression, ridge and lasso",
+  "q": "Which penalty sets some weights to exactly 0?",
+  "code": "",
+  "options": [
+   "L1 (lasso)",
+   "L2 (ridge)",
+   "Both",
+   "Neither"
+  ],
+  "why": "The L1 penalty has a corner at zero. L2 makes weights small but rarely zero."
+ },
+ {
+  "id": "ml45",
+  "area": "ml",
+  "topic": "Linear and logistic regression, ridge and lasso",
+  "q": "Two features are nearly the same. What happens in a plain linear regression?",
+  "code": "",
+  "options": [
+   "Their weights become unstable, the predictions hardly suffer",
+   "Training always fails",
+   "Both weights become 0",
+   "The predictions become useless"
+  ],
+  "why": "Many pairs of weights fit equally well, so small changes in the data swing them. Ridge calms that."
+ },
+ {
+  "id": "ml46",
+  "area": "ml",
+  "topic": "Linear and logistic regression, ridge and lasso",
+  "q": "In logistic regression a weight is 0.7. What does one more unit of that feature do, other things equal?",
+  "code": "",
+  "options": [
+   "It multiplies the odds by e^0.7, about 2",
+   "It adds 0.7 to the probability",
+   "It adds 70 % to the probability",
+   "It multiplies the probability by 0.7"
+  ],
+  "why": "The model is linear in the log of the odds."
+ },
+ {
+  "id": "ml47",
+  "area": "ml",
+  "topic": "Decision trees, bagging, random forests, and gradient boosting",
+  "q": "What is the main difference between a random forest and gradient boosting?",
+  "code": "",
+  "options": [
+   "Forest trees are trained independently, boosted trees one after another on what is still wrong",
+   "Only boosting uses trees",
+   "A forest cannot do regression",
+   "Boosting never overfits"
+  ],
+  "why": "Averaging independent trees lowers variance; boosting lowers the bias step by step and can overfit."
+ },
+ {
+  "id": "ml48",
+  "area": "ml",
+  "topic": "Decision trees, bagging, random forests, and gradient boosting",
+  "q": "Do decision trees need scaled features?",
+  "code": "",
+  "options": [
+   "No: a split only uses the order of the values",
+   "Yes, always",
+   "Only for regression",
+   "Only with more than ten features"
+  ],
+  "why": "Multiplying a feature by 1000 moves the threshold, not the split."
+ },
+ {
+  "id": "ml49",
+  "area": "ml",
+  "topic": "Decision trees, bagging, random forests, and gradient boosting",
+  "q": "Which change most directly makes a single decision tree overfit less?",
+  "code": "",
+  "options": [
+   "A smaller maximum depth",
+   "More features",
+   "A smaller minimum leaf size",
+   "Training on fewer rows"
+  ],
+  "why": "Fewer splits means fewer rules made for single rows. A smaller leaf size does the opposite."
+ },
+ {
+  "id": "ml50",
+  "area": "ml",
+  "topic": "Neural network basics: activations, gradients, regularisation",
+  "q": "The training loss becomes NaN after a few steps. What do you try first?",
+  "code": "",
+  "options": [
+   "A lower learning rate",
+   "A larger network",
+   "More epochs",
+   "A larger batch of the same rate only"
+  ],
+  "why": "Steps that are too large make the values explode."
+ },
+ {
+  "id": "ml51",
+  "area": "ml",
+  "topic": "Neural network basics: activations, gradients, regularisation",
+  "q": "Why are the features often put on a similar scale for k-NN and k-means?",
+  "code": "",
+  "options": [
+   "Distances are ruled by the feature with the largest numbers",
+   "They only accept values from 0 to 1",
+   "It makes them linear",
+   "It removes outliers"
+  ],
+  "why": "With income in rupees and age in years, age would hardly count."
+ },
+ {
+  "id": "ml52",
+  "area": "ml",
+  "topic": "Neural network basics: activations, gradients, regularisation",
+  "q": "What does dropout do at prediction time, in the usual form?",
+  "code": "",
+  "options": [
+   "Nothing: all units are used",
+   "It drops half of the units",
+   "It drops the same units as in training",
+   "It averages the weights with zero"
+  ],
+  "why": "Units are dropped only in training; the scaling is done there as well."
+ },
+ {
+  "id": "ml53",
+  "area": "ml",
+  "topic": "Neural network basics: activations, gradients, regularisation",
+  "q": "All weights of a network layer start at the same value. What is the problem?",
+  "code": "",
+  "options": [
+   "All units in the layer learn the same thing",
+   "The loss is always zero",
+   "Training is too quick",
+   "The gradients are always zero"
+  ],
+  "why": "Same input, same gradient: they stay copies of each other. Random starts break the tie."
+ },
+ {
+  "id": "ml54",
+  "area": "ml",
+  "topic": "Neural network basics: activations, gradients, regularisation",
+  "q": "What do you change to choose k in k-means sensibly?",
+  "code": "",
+  "options": [
+   "Compare the within-cluster distance or silhouette over several k",
+   "Use k = the number of features",
+   "Take the k with the lowest within-cluster distance",
+   "Always take k = 3"
+  ],
+  "why": "The within-cluster distance always falls as k grows, so its lowest value says nothing."
+ }
+]

@@ -1,0 +1,12 @@
+"""The curriculum ideas the problems practise."""
+
+ARRAYS = "Core DS&A: arrays, hashmaps, two-pointers, sliding window"
+STACKS = "DS&A: linked lists, stacks, queues"
+HEAPS = "DS&A: trees, BSTs, heaps"
+GRAPHS = "DS&A: recursion, backtracking, intro to graphs & BFS/DFS"
+DP = "DS&A: dynamic programming patterns"
+STRINGS = "String manipulation, slicing, and off-by-one precision"
+CORE = "Core data structures (list, dict, set, tuple)"
+SEARCH = "DS&A: sorting and binary search"
+SQL = "Databases: SQL deep dive, indexing, transactions, PostgreSQL"
+ML = "Core ML algorithms from scratch: k-NN, k-means, trees, regression, metrics"

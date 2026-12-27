@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import importlib.util
 import platform
+import re
 import sys
 from pathlib import Path
 
@@ -661,6 +662,164 @@ def labs(
             raise typer.Exit(1)
     except exercises.ExerciseError as e:
         console.print(f"[red]{e}[/]")
+        raise typer.Exit(1) from None
+
+
+@app.command("online-test")
+def online_test_command(
+    action: str = typer.Argument("list", help="list, start, show, run, submit, finish or result"),
+    what: str = typer.Argument("", help="start: the kind of test. show, run, submit: the question's number. result: the test's number"),
+    choice: str = typer.Option("", "--choice", help="with submit: the letter you choose in a multiple-choice question"),
+    input_file: Path = typer.Option(None, "--input", help="with run: a file with your own input"),
+) -> None:
+    """A timed test as companies send them (HackerRank, CodeSignal, Codility and others), in your own editor."""
+    from . import online_test as ot
+    from .workspace import workspace_dir
+
+    init_db()
+
+    def running() -> dict:
+        t = ot.current()
+        if not t:
+            raise ot.TestError("No test is running. `eklavya online-test list` shows the kinds, `result` shows the last one.")
+        return t
+
+    def file_of(t: dict, q: dict) -> Path:
+        folder = workspace_dir() / "online-tests" / f"test-{t['id']}"
+        folder.mkdir(parents=True, exist_ok=True)
+        return folder / f"question-{q['n'] + 1}.{'sql' if q['language'] == 'sql' else 'py'}"
+
+    def left(t: dict) -> str:
+        return f"{max(0, t['deadline'] - t['now']) / 60:.0f} minutes left"
+
+    def question(t: dict) -> dict:
+        if not what.isdigit() or not 1 <= int(what) <= len(t["questions"]):
+            raise ot.TestError(f"Give a question's number, from 1 to {len(t['questions'])}.")
+        return t["questions"][int(what) - 1]
+
+    def overview(t: dict) -> None:
+        console.print(f"[bold]{t['name']}[/], {left(t)}")
+        for q in t["questions"]:
+            done = q["choice"] is not None if q["kind"] == "quiz" else bool(q["tries"])
+            console.print(f"  {q['n'] + 1}. {'multiple choice' if q['kind'] == 'quiz' else q['title']} ({q['points']} points)"
+                          + ("  answered" if done else ""), highlight=False)
+
+    def show(t: dict, q: dict) -> None:
+        def plain(text) -> None:
+            console.print(text, highlight=False, markup=False)
+        statement = re.sub(r"(?<!\n)\n(?!\n|\d+\. )", " ", q.get("statement", ""))   # let the terminal wrap it
+        if q["kind"] == "quiz":
+            plain(f"{q['n'] + 1}. {q['q'].replace('`', '')}\n" + (f"\n{q['code']}\n" if q["code"] else ""))
+            for k, option in enumerate(q["options"]):
+                plain(f"  {'abcd'[k]}) {option.replace('`', '')}" + ("   <- your choice" if q["choice"] == k else ""))
+            console.print(f"\nAnswer with `eklavya online-test submit {q['n'] + 1} --choice a`.")
+            return
+        plain(f"{q['n'] + 1}. {q['title']} ({q['points']} points)\n\n{statement}\n")
+        if q["language"] == "sql":
+            plain(q["schema"].strip() + "\n")
+            for name, rows in q["tables"].items():
+                plain(name + "\n" + "\n".join("  " + " | ".join(map(str, r)) for r in rows))
+            want = q["samples"][0]["output"]
+            plain("\nExpected result\n  " + " | ".join(want["columns"]) + "\n" + "\n".join("  " + " | ".join(map(str, r)) for r in want["rows"]))
+        else:
+            for title, lines in (("Input", q["input_format"]), ("Output", [q["output_format"]]), ("Limits", q["limits"])):
+                if lines:
+                    plain(title + "\n" + "\n".join(f"  - {x}" for x in lines))
+            for k, s in enumerate(q["samples"], 1):
+                plain(f"\nExample {k}\n{s['input'].rstrip()}\n->\n{s['output']}")
+        if q["why"]:
+            plain("\n" + q["why"])
+        path = file_of(t, q)
+        if not path.exists():
+            path.write_text(q["draft"], encoding="utf-8")
+        console.print("\nWrite your answer in this file:")
+        console.print(f"[cyan]{path}[/]", soft_wrap=True, highlight=False)
+        console.print(f"Then `eklavya online-test run {q['n'] + 1}` and `eklavya online-test submit {q['n'] + 1}`.")
+
+    def show_result(r: dict) -> None:
+        console.print(f"[bold]{r['score']:.0f} of 100[/]  {r['name']}, {r['used'] / 60:.0f} of {r['minutes']} minutes")
+        for q in r["questions"]:
+            name = "multiple choice" if q["kind"] == "quiz" else q["title"]
+            console.print(f"  {q['n'] + 1}. {name}: {q['points']:g} of {q['of']}", highlight=False, markup=False)
+        for line in r["advice"]:
+            console.print(f"\n{line}", highlight=False, markup=False)
+        console.print(f"\nIn `eklavya practice`, ask Ekalavya to go through online test {r['id']} with you.")
+
+    try:
+        if action == "list":
+            for f in ot.formats():
+                console.print(f"[cyan]{f['key']}[/]  [bold]{f['name']}[/], {f['minutes']} minutes. Like {f['like']}.", highlight=False)
+                console.print(f"    [dim]{f['about']}[/]", highlight=False)
+            console.print("[cyan]surprise[/]  [bold]One of these[/], and you learn which when the clock starts.")
+            console.print("\nStart with `eklavya online-test start print`. The clock starts at once. "
+                          "To enter the times from your own invitation, use the web app.")
+            for r in ot.results(5):
+                console.print(f"  test {r['id']}: {r['name']}, {r['score']:.0f} of 100", highlight=False)
+        elif action == "start":
+            t = ot.start(what)
+            f = next(f for f in ot.formats() if f["name"] == t["name"])
+            for line in f["rules"][:-1]:
+                console.print(f"- {line}", highlight=False)
+            console.print("- When time is up, what you last ran or submitted is handed in.\n")
+            overview(t)
+            console.print("\nRead a question with `eklavya online-test show 1`.")
+        elif action == "show":
+            t = running()
+            if what:
+                q = question(t)
+                ot.save(t["id"], q["n"])
+                show(t, q)
+            else:
+                overview(t)
+        elif action in ("run", "submit"):
+            t = running()
+            q = question(t)
+            if q["kind"] == "quiz":
+                if choice.lower() not in ("a", "b", "c", "d"):
+                    raise ot.TestError("Add your choice, such as --choice b.")
+                ot.save(t["id"], q["n"], choice="abcd".index(choice.lower()))
+                console.print(f"Saved. {left(t)}.")
+                return
+            path = file_of(t, q)
+            if not path.exists():
+                raise ot.TestError(f"Open the question first: `eklavya online-test show {what}`.")
+            answer = path.read_text(encoding="utf-8")
+            if action == "run":
+                r = ot.run(t["id"], q["n"], answer, input_file.read_text(encoding="utf-8") if input_file else None)
+                for k, c in enumerate([r] if r["own"] else r["cases"], 1):
+                    if not r["own"]:
+                        console.print(f"Example {k}: " + ("[green]right[/]" if c["ok"] else "[red]wrong[/]"))
+                    if r["own"] or not c["ok"]:
+                        got = c["got"]
+                        if isinstance(got, dict):
+                            got = "\n".join(" | ".join(map(str, x)) for x in [got["columns"], *got["rows"]])
+                        console.print("out of time" if c["timed_out"] else c["error"] or got or "(nothing)", highlight=False, markup=False)
+            else:
+                r = ot.submit(t["id"], q["n"], answer)
+                console.print("Received. Your last submission counts." if "passed" not in r
+                              else f"{r['passed']} of {r['total']} hidden cases pass.")
+            console.print(f"[dim]{left(t)}[/]")
+        elif action == "finish":
+            t = running()
+            sure = {}
+            for q in t["questions"]:
+                if q["kind"] == "quiz":
+                    continue
+                path = file_of(t, q)
+                if path.exists():
+                    ot.save(t["id"], q["n"], answer=path.read_text(encoding="utf-8"))
+                    sure[str(q["n"])] = typer.prompt(f"How sure are you of “{q['title']}”? 1 guessing, 2 fairly sure, 3 certain",
+                                                     type=int, default=2)
+            show_result(ot.finish(t["id"], sure))
+        elif action == "result":
+            past = ot.results(1)
+            if not what and not past:
+                raise ot.TestError("No test is finished yet.")
+            show_result(ot.result(int(what) if what.isdigit() else past[0]["id"]))
+        else:
+            raise ot.TestError("Use list, start, show, run, submit, finish or result.")
+    except ot.TestError as e:
+        console.print(f"[red]{e}[/]", highlight=False)
         raise typer.Exit(1) from None
 
 

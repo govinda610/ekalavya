@@ -98,6 +98,19 @@ Interviewers go deepest on the projects you claim, and code written with AI is e
 </tr>
 </table>
 
+## Online tests: before anyone talks to you
+
+Many companies start with a timed test on HackerRank, CodeSignal, Codility, HackerEarth, Mettl or a platform you have never seen. They differ in a few habits: whether you read input or fill in a function, what a submission tells you, whether a wrong choice costs points. Practise each habit, or enter what your own invitation says.
+
+<table>
+<tr>
+<td width="50%"><a href="docs/screenshots/online-test.jpg"><img src="docs/screenshots/online-test.jpg" alt="A test in progress: the question on the left, the editor on the right, the clock, and which hidden cases passed"></a><br><b>The real conditions.</b> A clock, hidden cases, large inputs that catch slow code, and no tutor.</td>
+<td width="50%"><a href="docs/screenshots/online-test-result.jpg"><img src="docs/screenshots/online-test-result.jpg" alt="A result: the score, what cost points, and each question with its cases and time"></a><br><b>Then the lesson.</b> What cost you points, one case that failed, a good solution, and Ekalavya goes through it with you. The topics return in your reviews.</td>
+</tr>
+</table>
+
+There are 55 original problems in Python and SQL and 54 multiple-choice questions on computer science and machine learning. New ones come first, then your weaker topics. In a terminal: `eklavya online-test`.
+
 ## Labs: practise the round, not the puzzle
 
 Labs are 45 small codebases of a few files each: find the bug, build the missing piece, solve an algorithm in stages, or finish a take-home. Most are modelled on interview rounds people have reported, and you can search them by firm, topic or kind.
@@ -290,6 +303,7 @@ Run each one from the `ekalavya` folder with `uv run` in front.
 | `uv run eklavya mock --minutes N` | A mock technical interview with an honest scorecard |
 | `uv run eklavya takehome --minutes N` | A simulated company take-home, reviewed like the real thing |
 | `uv run eklavya labs` | Multi-file labs in your own editor: `list`, `open`, `test`, `submit`, `reset` |
+| `uv run eklavya online-test` | A timed test as companies send them: `list`, `start`, `show`, `run`, `submit`, `finish`, `result` |
 | `uv run eklavya collect` | Refresh what you follow (run daily by a timer on a server) |
 | `uv run eklavya assess` | An AI-off sitting on the frozen benchmark → your ability score θ |
 | `uv run eklavya scan PATH` | Tailor your pillars to a repo you work on (asks first) |
