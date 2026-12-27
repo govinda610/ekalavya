@@ -10,7 +10,7 @@ os.environ.setdefault("EKLAVYA_HOME", tempfile.mkdtemp(prefix="eklavya-pj-"))
 import pytest  # noqa: E402
 
 from eklavya import config, exercises, lab_downloads, path, project_code, report, tools  # noqa: E402
-from tests.test_lab_downloads import _archive  # noqa: E402
+from test_lab_downloads import _archive  # noqa: E402
 
 CODE = {"app/price.py": "def total(prices):\n    return sum(prices)\n", "README.md": "# shop\n"}
 
