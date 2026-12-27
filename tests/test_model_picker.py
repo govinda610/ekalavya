@@ -131,6 +131,14 @@ def test_settings_model_saved_per_provider_and_reset_on_switch():
     assert settings.get_model() is None
 
 
+def test_a_model_picked_on_a_fresh_install_is_used():
+    settings._save({})   # nobody has chosen a provider yet
+    c = TestClient(webapp.create_app())
+    _mock(lambda req: httpx.Response(200, json={"data": [{"id": "glm-9"}]}))
+    r = c.put("/api/settings", json={"model": "glm-9"}).json()
+    assert r["active_model"] == "glm-9" and c.get("/api/config").json()["model"] == "glm-9"
+
+
 def test_agent_gets_the_saved_model(monkeypatch):
     """Settings -> agent_for -> build_agent(provider=, model=) on a real /api/stream turn."""
     import eklavya.agent as agent_mod

@@ -507,11 +507,14 @@ def create_app():
             from .fallback import forget_served
 
             forget_served()
+        pinned = body.get("provider")
+        if body.get("model") and not pinned and settings.get_provider() != "auto":
+            pinned = _active_provider().key   # the list it was picked from; a model alone would be ignored
         updated = settings.update(
             death_on_cheat=body.get("death_on_cheat"),
             reduced_motion=body.get("reduced_motion"),
             guru_voice=body.get("guru_voice"),
-            provider=body.get("provider"),
+            provider=pinned,
             model=body.get("model"),
             review_emails=body.get("review_emails"),
             email_frequency=body.get("email_frequency"),
