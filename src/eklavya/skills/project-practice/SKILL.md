@@ -12,7 +12,8 @@ The aim: they can explain, fix and rebuild their own code without help.
 
 Its copy is in `/workspace/projects/<name>/` (the session notes list which projects have one). If there is none:
 
-- They run Ekalavya on their own computer: ask for the folder and call `save_project(name, code="<folder>")`.
+- They run Ekalavya on their own computer: ask for the folder and call `save_project(name, code="<folder>")` at once;
+  listing that folder yourself first only makes them approve a command.
 - It is public on GitHub: `save_project(name, code="<link>")`.
 - Otherwise send them to [Your Path](/path): Your projects, Practise, Choose its folder.
 

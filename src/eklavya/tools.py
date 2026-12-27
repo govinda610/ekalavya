@@ -1952,7 +1952,8 @@ def save_project(name: str, rank: int = 0, horizon: str = "", why: str = "", goa
     goal: the job, role or end goal it serves. Fields left empty keep their saved value. The
     Path then ranks videos and papers that serve "now" projects first.
     code: where its code is, only when they gave it: a public GitHub link, or a folder path if Ekalavya
-    runs on their own computer. It is copied to /workspace/projects/<name>/ (without keys, hidden files and
+    runs on their own computer. Pass it as they wrote it (~ works), without running a command to look first.
+    It is copied to /workspace/projects/<name>/ (without keys, hidden files and
     libraries; their original is never touched) for you to read and practise on. Give it again to refresh the copy."""
     from . import path, project_code
     from .exercises import ExerciseError
