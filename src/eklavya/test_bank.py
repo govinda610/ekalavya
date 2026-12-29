@@ -5,11 +5,13 @@ A coding problem file has:
   TITLE, LEVEL (1 to 4), TOPIC (a curriculum idea), MINUTES, STATEMENT, LIMITS (list of lines)
   PARAMS   [(name, type)]; types: int, float, str, bool, int[], float[], str[], int[][], float[][]
   RETURNS  one of those types
+  WIDE     (optional) the names of parameters, or "return", whose numbers need more than 32 bits
   SAMPLES  argument lists the learner sees; WHY says how the first answer comes about
   IDEA     the way in, shown after the test
   solve    the reference; slow (optional): right but too slow, to prove that the big cases bite
   edges()  argument lists for the hidden cases; small(r) one random small one; big(r) the large ones
   BROKEN   (optional) code with a bug: the task is to repair it
+The other languages are files: answers/<slug>.java (.cpp, .js) hold the reference, broken/ the code to repair.
 An SQL problem has KIND = "sql", SCHEMA, QUERY (the reference), SAMPLE (rows by table), WHY, IDEA,
 edges() and big(r), which return rows by table.
 """
@@ -18,19 +20,25 @@ from __future__ import annotations
 
 import functools
 import importlib
+import inspect
 import json
 import random
 import re
 import sqlite3
 from pathlib import Path
 
+from . import test_langs as langs
+
 FOLDER = Path(__file__).parent / "test_problems"
 QUIZ = Path(__file__).parent / "data" / "test_quiz.json"
-TIME_LIMIT = 4.0   # seconds for one case; the reference needs well under one
 
 
-@functools.lru_cache(maxsize=None)
 def problem(slug: str):
+    """A problem of the bank, or one the tutor wrote for this learner (test_writer.py)."""
+    if slug.startswith("own-"):
+        from . import test_writer
+
+        return test_writer.problem(slug)
     if slug not in slugs():
         raise KeyError(slug)
     return importlib.import_module(f"eklavya.test_problems.{slug}")
@@ -41,8 +49,15 @@ def slugs() -> tuple[str, ...]:
     return tuple(sorted(p.stem for p in FOLDER.glob("*.py") if not p.stem.startswith("_")))
 
 
-@functools.lru_cache(maxsize=None)
 def quiz() -> dict[str, dict]:
+    """The multiple-choice questions: ours, and those written for this learner."""
+    from . import test_writer
+
+    return {**_quiz(), **test_writer.quiz()}
+
+
+@functools.lru_cache(maxsize=None)
+def _quiz() -> dict[str, dict]:
     return {q["id"]: q for q in json.loads(QUIZ.read_text(encoding="utf-8"))}
 
 
@@ -112,17 +127,6 @@ def output_format(p) -> str:
     return text + (" Answers within 0.0001 of the right one are accepted." if t.startswith("float") else "")
 
 
-_PY = {"int": "int", "float": "float", "str": "str", "bool": "bool"}
-
-
-def python_type(t: str) -> str:
-    return _PY[t] if t in _PY else f"list[{python_type(t[:-2])}]"
-
-
-def signature(p) -> str:
-    return "def solution(%s) -> %s:" % (", ".join(f"{n}: {python_type(t)}" for n, t in p.PARAMS), python_type(p.RETURNS))
-
-
 def reader(p) -> str:
     """The lines that read this problem's input and print what `solution` returns."""
     out, names = ["import sys", "", "lines = sys.stdin.read().split(\"\\n\")", "at = 0"], [n for n, _ in p.PARAMS]
@@ -146,16 +150,43 @@ def reader(p) -> str:
     return "\n".join(out + [shown]) + "\n"
 
 
-def starter(p, how: str) -> str:
+def _file(p, folder: str, lang: str) -> str:
+    """The reference or the broken code of a problem in another language than Python; "" if there is none."""
+    path = FOLDER / folder / f"{getattr(p, '__name__', '').rsplit('.', 1)[-1]}.{langs.ENDINGS[lang]}"
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def languages(p) -> list[str]:
+    """What this problem can be answered in here."""
+    if is_sql(p):
+        return ["sql"]
+    return [k for k in langs.available() if k == "python" or not hasattr(p, "BROKEN") or _file(p, "broken", k)]
+
+
+def starter(p, how: str, lang: str = "python") -> str:
     """What the editor holds when the question opens."""
     if is_sql(p):
         return "-- Write one SELECT query (SQLite)\n"
     broken = getattr(p, "BROKEN", "").strip("\n")
+    if lang != "python":
+        return langs.starter(p, lang, how) if not broken else _file(p, "broken", lang) if how == "function" else langs.program(p, lang, _file(p, "broken", lang))
     if broken:
         return broken + "\n" + ("" if how == "function" else "\n\n" + reader(p))
     if how == "function":
-        return signature(p) + "\n    \n"
+        return langs.signature(p, lang) + "\n    \n"
     return "import sys\n\n\ndef main():\n    \n\n\nmain()\n"
+
+
+def solution(p, how: str, lang: str = "python") -> tuple[str, str]:
+    """A good answer and its language: Python's where there is none in `lang`."""
+    if is_sql(p):
+        return p.QUERY.strip(), "sql"
+    if lang != "python":
+        text = p.ANSWERS.get(lang, "") if hasattr(p, "ANSWERS") else _file(p, "answers", lang)
+        if text:
+            return (text if how == "function" else langs.program(p, lang, text)), lang
+    text = p.ANSWERS["python"] if hasattr(p, "ANSWERS") else inspect.getsource(p.solve).replace("def solve(", "def solution(", 1)
+    return (text if how == "function" else text + "\n\n" + reader(p)), "python"
 
 
 # --- cases and expected answers ---------------------------------------------------------------------
@@ -184,14 +215,21 @@ def expected(p, args):
 
 def samples(p) -> list[dict]:
     """The cases the learner sees."""
+    if hasattr(p, "CASES"):
+        return [c for c in p.CASES if c["group"] == "sample"]
     given = [p.SAMPLE] if is_sql(p) else p.SAMPLES
     return [{"args": a, "expected": expected(p, a), "group": "sample"} for a in given]
 
 
-@functools.lru_cache(maxsize=2)
 def hidden(slug: str) -> list[dict]:
     """The cases that count: "correct" ones (corner cases, small random ones) and "fast" ones (large).
     The same every time, so two tries at a problem can be compared."""
+    p = problem(slug)
+    return [c for c in p.CASES if c["group"] != "sample"] if hasattr(p, "CASES") else _made(slug)
+
+
+@functools.lru_cache(maxsize=2)
+def _made(slug: str) -> list[dict]:
     p, r = problem(slug), random.Random(slug)
     small = [] if is_sql(p) else [p.small(r) for _ in range(5)]
     return ([{"args": a, "expected": expected(p, a), "group": "correct"} for a in p.edges() + small]
@@ -220,14 +258,18 @@ def _same_text(type_: str, got: str, want: str) -> bool:
         return False
 
 
-def check(p, answer: str, cases: list[dict], how: str) -> tuple[list[dict], str]:
-    """Run an answer on the cases. Returns ([{ok, got, error, stdout, timed_out, seconds}], problem)."""
+def check(p, answer: str, cases: list[dict], how: str, lang: str = "python") -> tuple[list[dict], str]:
+    """Run an answer on the cases. Returns ([{ok, got, error, stdout, timed_out, seconds, build}], problem)."""
     from . import sandbox
 
     how = "sql" if is_sql(p) else how
+    other = lang not in ("python", "sql")
+    if other and not langs.tools(lang):
+        return [], f"{langs.NAMES[lang]} is not installed here. It needs {langs.INSTALL[lang]}."
     given = [{"schema": p.SCHEMA, "rows": c["args"]} if how == "sql"
-             else to_input(p.PARAMS, c["args"]) if how == "stdin" else c["args"] for c in cases]
-    rows, problem_ = sandbox.run_cases(answer, given, how=how, limit=TIME_LIMIT)
+             else to_input(p.PARAMS, c["args"]) if how == "stdin" or other else c["args"] for c in cases]
+    rows, problem_ = sandbox.run_cases(answer, given, how=how, limit=langs.LIMITS[lang if other else "python"],
+                                       plan=langs.plan(lang, how, p, answer) if other else None)
     out = []
     for c, r in zip(cases, rows):
         crashed = r["exit"] != 0 and not r["timed_out"]
@@ -245,13 +287,17 @@ def check(p, answer: str, cases: list[dict], how: str) -> tuple[list[dict], str]
             else:
                 ok = c.get("expected") is None or _close(value, c["expected"])
             got = value
-        out.append({"ok": ok, "got": got, "error": error_text(r["stderr"]) if crashed or not ok else "",
-                    "stdout": "" if how == "stdin" else r["stdout"], "timed_out": r["timed_out"], "seconds": r["seconds"]})
+        out.append({"ok": ok, "got": got, "error": error_text(r["stderr"], lang, r["exit"]) if crashed or not ok else "",
+                    "stdout": "" if how == "stdin" else r["stdout"], "timed_out": r["timed_out"], "seconds": r["seconds"],
+                    "build": bool(r.get("build"))})
     return out, problem_
 
 
-def error_text(text: str) -> str:
-    """The traceback without the lines of our own caller."""
+def error_text(text: str, lang: str = "python", exit_code: int = 0) -> str:
+    """The error without the lines of our own caller."""
+    if lang not in ("python", "sql"):
+        text = langs.clean_error(text, lang)
+        return text or ("The program crashed. Often that is an index outside a list, or a recursion without an end." if exit_code else "")
     lines = re.sub(r'"[^"\n]*/(solution\.(?:py|sql))"', r'"\1"', text.strip()).split("\n")
     at = next((i for i, x in enumerate(lines) if "solution.py" in x or "solution.sql" in x), None)
     return "\n".join((["Traceback (most recent call last):"] + lines[at:] if at else lines))[-2000:]

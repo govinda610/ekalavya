@@ -8,7 +8,7 @@ PARAMS, RETURNS = [("rows", "int"), ("cols", "int"), ("bookings", "int[][]")], "
 LIMITS = ["`rows` and `cols` are from 1 to 300", "1 to 50 000 bookings; positions are from -5 to 400"]
 SAMPLES = [[2, 3, [[0, 1], [1, 2], [0, 1], [5, 0]]]]
 WHY = "Seat (0, 1) was booked twice, and row 5 does not exist."
-IDEA = "`[[0] * cols] * rows` is one row, shown `rows` times. And a negative position is not an error in Python: it counts from the end, so test both limits."
+IDEA = "In Python, Java and JavaScript one row was put in `rows` times (`[[0] * cols] * rows`, `Arrays.fill`, `Array(rows).fill`), so a booking shows up in all of them: make a new row each time. In C++ a seat’s place in the one long list is `row * cols + col`. And test both limits of row and column: a negative position is outside too."
 BROKEN = """
 def solution(rows: int, cols: int, bookings: list[list[int]]) -> list[list[int]]:
     plan = [[0] * cols] * rows

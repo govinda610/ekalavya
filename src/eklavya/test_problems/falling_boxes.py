@@ -5,7 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "Falling boxes", 3, ARRAYS, 20
 STATEMENT = """A store room is drawn row by row, the top row first: `o` is a box, `#` is a shelf, `.` is empty. All boxes fall straight down
 until they lie on the floor, on a shelf or on another box. Shelves do not move. Return the drawing afterwards."""
 PARAMS, RETURNS = [("room", "str[]")], "str[]"
-LIMITS = ["1 to 500 rows, all of the same length of 1 to 500"]
+LIMITS = ["1 to 1000 rows, all of the same length of 1 to 1000"]
 SAMPLES = [[["o.o", "o#.", "...", "#.o"]]]
 WHY = "In the left column the two boxes fall onto the shelf in the last row. In the right column one box lands on the other."
 IDEA = "Each column is on its own. Go from the bottom up and remember the lowest empty place; a shelf sets it to the row above the shelf."
@@ -46,4 +46,4 @@ def small(r):
 
 
 def big(r):
-    return [[["".join(r.choice("ooo......#" if r.random() < .1 else "oo...") for _ in range(500)) for _ in range(500)]]]
+    return [[["".join(r.choice("ooo......#" if r.random() < .1 else "oo...") for _ in range(1000)) for _ in range(1000)]]]

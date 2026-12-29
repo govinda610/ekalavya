@@ -61,6 +61,7 @@ sudo systemctl restart eklavya
 Everything people have done is in `/var/lib/eklavya`. Copy that folder somewhere else regularly, with the service stopped or with `sqlite3 <file> ".backup <copy>"`.
 
 ### What keeps people apart
+- Online tests in Java, C++ and JavaScript need `openjdk-17-jdk-headless`, `g++` and Node.js on the server; without them the page offers fewer languages.
 - Practice code and shell commands run in the bubblewrap sandbox with only that person's workspace, and no network.
 - Each account has its own database and workspace, a rate limit and a daily limit.
 - Lab downloads (packages and repositories) are off, because they use your disk. `EKLAVYA_LAB_DOWNLOADS=1` allows them.

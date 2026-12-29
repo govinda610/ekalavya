@@ -667,13 +667,15 @@ def labs(
 
 @app.command("online-test")
 def online_test_command(
-    action: str = typer.Argument("list", help="list, start, show, run, submit, finish or result"),
-    what: str = typer.Argument("", help="start: the kind of test. show, run, submit: the question's number. result: the test's number"),
+    action: str = typer.Argument("list", help="list, start, show, run, submit, finish, result or write"),
+    what: str = typer.Argument("", help="start: the kind of test. show, run, submit: the question's number. result: the test's number. write: the kind of question"),
     choice: str = typer.Option("", "--choice", help="with submit: the letter you choose in a multiple-choice question"),
     input_file: Path = typer.Option(None, "--input", help="with run: a file with your own input"),
+    language: str = typer.Option("", "--language", "-l", help="with start or show: python, java, cpp or javascript"),
 ) -> None:
     """A timed test as companies send them (HackerRank, CodeSignal, Codility and others), in your own editor."""
     from . import online_test as ot
+    from . import test_langs as langs
     from .workspace import workspace_dir
 
     init_db()
@@ -687,7 +689,7 @@ def online_test_command(
     def file_of(t: dict, q: dict) -> Path:
         folder = workspace_dir() / "online-tests" / f"test-{t['id']}"
         folder.mkdir(parents=True, exist_ok=True)
-        return folder / f"question-{q['n'] + 1}.{'sql' if q['language'] == 'sql' else 'py'}"
+        return folder / f"question-{q['n'] + 1}.{langs.ENDINGS[q['language']]}"
 
     def left(t: dict) -> str:
         return f"{max(0, t['deadline'] - t['now']) / 60:.0f} minutes left"
@@ -732,7 +734,9 @@ def online_test_command(
         path = file_of(t, q)
         if not path.exists():
             path.write_text(q["draft"], encoding="utf-8")
-        console.print("\nWrite your answer in this file:")
+        names = ", ".join(x["key"] for x in q["languages"] if x["key"] != q["language"])
+        console.print(f"\nWrite your answer in {langs.NAMES.get(q['language'], 'SQL')} in this file"
+                      + (f" (or add --language: {names})" if names else "") + ":")
         console.print(f"[cyan]{path}[/]", soft_wrap=True, highlight=False)
         console.print(f"Then `eklavya online-test run {q['n'] + 1}` and `eklavya online-test submit {q['n'] + 1}`.")
 
@@ -756,7 +760,7 @@ def online_test_command(
             for r in ot.results(5):
                 console.print(f"  test {r['id']}: {r['name']}, {r['score']:.0f} of 100", highlight=False)
         elif action == "start":
-            t = ot.start(what)
+            t = ot.start(what, lang=language.lower() or None)
             f = next(f for f in ot.formats() if f["name"] == t["name"])
             for line in f["rules"][:-1]:
                 console.print(f"- {line}", highlight=False)
@@ -768,6 +772,10 @@ def online_test_command(
             if what:
                 q = question(t)
                 ot.save(t["id"], q["n"])
+                if language and language.lower() != q.get("language"):
+                    path = file_of(t, q) if q["kind"] != "quiz" else None
+                    t = ot.language(t["id"], q["n"], language.lower(), path.read_text(encoding="utf-8") if path and path.exists() else None)
+                    q = question(t)
                 show(t, q)
             else:
                 overview(t)
@@ -787,7 +795,9 @@ def online_test_command(
             if action == "run":
                 r = ot.run(t["id"], q["n"], answer, input_file.read_text(encoding="utf-8") if input_file else None)
                 for k, c in enumerate([r] if r["own"] else r["cases"], 1):
-                    if not r["own"]:
+                    if c["build"]:
+                        console.print("[red]It does not compile:[/]")
+                    elif not r["own"]:
                         console.print(f"Example {k}: " + ("[green]right[/]" if c["ok"] else "[red]wrong[/]"))
                     if r["own"] or not c["ok"]:
                         got = c["got"]
@@ -797,7 +807,8 @@ def online_test_command(
             else:
                 r = ot.submit(t["id"], q["n"], answer)
                 console.print("Received. Your last submission counts." if "passed" not in r
-                              else f"{r['passed']} of {r['total']} hidden cases pass.")
+                              else f"It does not compile, so no hidden case passes:\n{r['build']}" if r.get("build")
+                              else f"{r['passed']} of {r['total']} hidden cases pass.", highlight=False, markup=False)
             console.print(f"[dim]{left(t)}[/]")
         elif action == "finish":
             t = running()
@@ -816,8 +827,25 @@ def online_test_command(
             if not what and not past:
                 raise ot.TestError("No test is finished yet.")
             show_result(ot.result(int(what) if what.isdigit() else past[0]["id"]))
+        elif action == "write":
+            from . import test_writer
+
+            if what not in test_writer.KINDS:
+                raise ot.TestError("Say what to write: " + ", ".join(f"{k} ({v})" for k, v in test_writer.KINDS.items()) + ".")
+            if not test_writer.ready():
+                raise ot.TestError("Writing questions needs a model key. Add one to the `.env` file first.")
+            console.print("This takes a few minutes: each question is checked, and a second model solves it from the text alone.")
+            try:
+                if what.startswith("quiz-"):
+                    n = len(test_writer.write_quiz(what[5:], say=lambda s: console.print(f"[dim]{s}[/]")))
+                else:
+                    test_writer.write(what, 2, test_writer.weak_topic(what), ot.last_language(), say=lambda s: console.print(f"[dim]{s}[/]"))
+                    n = 1
+            except test_writer.Refused as e:
+                raise ot.TestError(f"No draft was good enough this time. The last one: {e}") from None
+            console.print(f"[green]Added {n} new question{'s' if n > 1 else ''}.[/] New ones are asked first in your next tests.")
         else:
-            raise ot.TestError("Use list, start, show, run, submit, finish or result.")
+            raise ot.TestError("Use list, start, show, run, submit, finish, result or write.")
     except ot.TestError as e:
         console.print(f"[red]{e}[/]", highlight=False)
         raise typer.Exit(1) from None
@@ -1293,6 +1321,11 @@ def doctor() -> None:
     console.print(f"{ok} code runs in a sandbox" if sandbox.jail_active() else
                   f"{no} no sandbox: code will not run. On Linux: sudo apt install bubblewrap"
                   if sandbox._JAIL_MODE != "off" else f"{warn} sandbox switched off: code can read your files")
+    from . import test_langs
+
+    for key, name in test_langs.NAMES.items():
+        if key != "python":
+            console.print(f"{ok} {name} for online tests" if test_langs.tools(key) else f"{warn} no {name} for online tests (optional): install {test_langs.INSTALL[key]}")
 
     # --- Dependency stack ----------------------------------------------------
     core = {"typer": "typer", "rich": "rich", "dotenv": "python-dotenv"}

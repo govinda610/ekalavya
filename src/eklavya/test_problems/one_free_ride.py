@@ -6,6 +6,7 @@ STATEMENT = """Towns are numbered from 0 to `n - 1`. A road is a row `[a, b, cos
 town `n - 1` and have one voucher: on one road of your choice you pay only half, rounded down. Return the lowest total cost, or -1 if
 there is no way."""
 PARAMS, RETURNS = [("n", "int"), ("roads", "int[][]")], "int"
+WIDE = ("return",)
 LIMITS = ["`n` is from 2 to 20 000", "0 to 50 000 roads with costs from 0 to 1 000 000"]
 SAMPLES = [[4, [[0, 1, 4], [1, 3, 10], [0, 2, 6], [2, 3, 7]]]]
 WHY = "Over town 1 it is 4 + 5 = 9, over town 2 it is 6 + 3 = 9 as well (half of 7, rounded down)."

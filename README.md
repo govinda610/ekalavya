@@ -46,7 +46,7 @@ uv sync
 cp .env.example .env
 ```
 
-On Linux, also install the sandbox that practice code runs in: `sudo apt install bubblewrap`. macOS has one built in.
+On Linux, also install the sandbox that practice code runs in: `sudo apt install bubblewrap`. macOS has one built in. For online tests in other languages than Python, install what you want to use: a JDK (17 or later), g++, or Node.js (18 or later). `uv run eklavya doctor` shows what it found.
 
 **2. Add one key.** Open `.env` and paste your key after the matching name:
 
@@ -109,7 +109,9 @@ Many companies start with a timed test on HackerRank, CodeSignal, Codility, Hack
 </tr>
 </table>
 
-There are 55 original problems in Python and SQL and 54 multiple-choice questions on computer science and machine learning. New ones come first, then your weaker topics. In a terminal: `eklavya online-test`.
+Answer in Python, Java, C++ or JavaScript, chosen per question, and in SQL. There are 55 original problems and 54 multiple-choice questions on computer science and machine learning. New ones come first, then your weaker topics. In a terminal: `eklavya online-test`.
+
+When they run low, Ekalavya writes more. A model can be wrong, so a new problem only counts after its hidden cases catch a typical mistake, a slow method fails on the harder ones, and a second model, which sees only the text, gets every case right.
 
 ## Labs: practise the round, not the puzzle
 
@@ -303,7 +305,7 @@ Run each one from the `ekalavya` folder with `uv run` in front.
 | `uv run eklavya mock --minutes N` | A mock technical interview with an honest scorecard |
 | `uv run eklavya takehome --minutes N` | A simulated company take-home, reviewed like the real thing |
 | `uv run eklavya labs` | Multi-file labs in your own editor: `list`, `open`, `test`, `submit`, `reset` |
-| `uv run eklavya online-test` | A timed test as companies send them: `list`, `start`, `show`, `run`, `submit`, `finish`, `result` |
+| `uv run eklavya online-test` | A timed test as companies send them: `list`, `start`, `show`, `run`, `submit`, `finish`, `result`, and `write` for new questions; `--language java` |
 | `uv run eklavya collect` | Refresh what you follow (run daily by a timer on a server) |
 | `uv run eklavya assess` | An AI-off sitting on the frozen benchmark → your ability score θ |
 | `uv run eklavya scan PATH` | Tailor your pillars to a repo you work on (asks first) |

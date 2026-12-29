@@ -1,5 +1,6 @@
 """Runs one answer to a test problem on many inputs, one process per input. This file is copied into the
-sandbox and run there: python ek_cases.py <job.json> <report.json>. It knows no expected answers."""
+sandbox and run there: python ek_cases.py <job.json> <report.json>. It knows no expected answers.
+Another language than Python comes with `build` (run once) and `argv` (run per input)."""
 
 import json
 import subprocess
@@ -40,18 +41,35 @@ def main(job_path: str, report_path: str) -> None:
         job = json.load(f)
     how, limit, most = job["how"], job["limit"], job["max_output"]
     slow, report = 0, []
+    if job.get("build"):
+        try:
+            built = subprocess.run(job["build"], capture_output=True, text=True, errors="replace", timeout=50)
+            problem = built.returncode and (built.stderr or built.stdout or "The compiler failed.")[:6000]
+        except subprocess.TimeoutExpired:
+            problem = "Compiling took more than 50 seconds."
+        if problem:
+            job["cases"], report = [], [{"build": True, "timed_out": False, "seconds": 0, "stdout": "", "stderr": problem, "exit": 1} for _ in job["cases"]]
+
+    def limits():   # memory, for a program that has no limit of its own
+        import resource
+        try:
+            resource.setrlimit(resource.RLIMIT_AS, (job["memory"] << 20,) * 2)
+        except (ValueError, OSError):
+            pass
+
     for i, case in enumerate(job["cases"]):
         if slow >= job["max_timeouts"]:   # it is too slow: do not spend minutes finding that out again
             report.append({"timed_out": True, "seconds": limit, "stdout": "", "stderr": "", "exit": -1})
             continue
         with open(f"in_{i}", "w") as f:
-            f.write(case) if how == "stdin" else json.dump(case, f)
-        argv = {"stdin": [sys.executable, "solution.py"],
+            f.write(case) if isinstance(case, str) else json.dump(case, f)
+        argv = [x.replace("{out}", f"out_{i}") for x in job["argv"]] if job.get("argv") else {"stdin": [sys.executable, "solution.py"],
                 "function": [sys.executable, "-c", _CALL, f"in_{i}", f"out_{i}"],
                 "sql": [sys.executable, "-c", _SQL, f"in_{i}", f"out_{i}"]}[how]
         start, timed_out = time.monotonic(), False
         with open(f"in_{i}") as fin, open(f"std_{i}", "w") as fout, open(f"err_{i}", "w") as ferr:
-            p = subprocess.Popen(argv, stdin=fin if how == "stdin" else subprocess.DEVNULL, stdout=fout, stderr=ferr)
+            p = subprocess.Popen(argv, stdin=fin if isinstance(case, str) else subprocess.DEVNULL, stdout=fout, stderr=ferr,
+                                 preexec_fn=limits if job.get("memory") else None)
             try:
                 p.wait(timeout=limit)
             except subprocess.TimeoutExpired:

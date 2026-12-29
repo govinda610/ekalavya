@@ -8,7 +8,7 @@ STATEMENT = """For each class, precision is the share of the examples predicted 
 found, and F1 is `2 * precision * recall / (precision + recall)`. A share with nothing to divide by is 0, and F1 is 0 when both are 0. Return the
 plain average of F1 over all classes that appear in `truth` or in `predicted`."""
 PARAMS, RETURNS = [("truth", "int[]"), ("predicted", "int[]")], "float"
-LIMITS = ["1 to 100 000 examples, the same number in both", "classes are from 0 to 1000"]
+LIMITS = ["1 to 200 000 examples, the same number in both", "classes are from 0 to 5000"]
 SAMPLES = [[[0, 0, 1, 1], [0, 1, 1, 1]]]
 WHY = "Class 0: precision 1, recall 0.5, F1 0.6667. Class 1: precision 0.6667, recall 1, F1 0.8. The average is 0.7333."
 IDEA = "F1 is also `2 * hits / (predicted + real)`, which has no division by zero for a class that appears. Count the three numbers per class in one pass."
@@ -39,4 +39,4 @@ def small(r):
 
 
 def big(r):
-    return [[[r.randint(0, 1000) for _ in range(100_000)] for _ in range(2)]]
+    return [[[r.randint(0, 5000) for _ in range(200_000)] for _ in range(2)]]

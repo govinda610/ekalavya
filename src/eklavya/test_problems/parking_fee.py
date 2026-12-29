@@ -7,6 +7,7 @@ longer stay pays for all its minutes in blocks of 30, and a block that has begun
 24-hour period costs more than `cap`: the periods are counted from the moment the car arrives, and the last one may be shorter.
 Return the fee for a stay of `minutes`."""
 PARAMS, RETURNS = [("minutes", "int"), ("rate", "int"), ("cap", "int")], "int"
+WIDE = ("return",)
 LIMITS = ["`minutes` is from 0 to 1 000 000 000", "`rate` and `cap` are from 1 to 10 000"]
 SAMPLES = [[40, 20, 300], [1500, 20, 300]]
 WHY = "40 minutes are two blocks, 40. In the second sample the first 24 hours (1440 minutes) reach the cap of 300, and the last 60 minutes add two blocks: 340."

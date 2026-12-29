@@ -5,6 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "Joining files", 3, HEAPS, 15
 STATEMENT = """Joining two files of sizes `a` and `b` takes `a + b` seconds and gives one file of size `a + b`. Return the least total time to
 join all files into one. You may choose any two files each time."""
 PARAMS, RETURNS = [("sizes", "int[]")], "int"
+WIDE = ("return",)
 LIMITS = ["1 to 100 000 files of size 1 to 1 000 000"]
 SAMPLES = [[[4, 3, 2, 6]]]
 WHY = "2 + 3 = 5, then 5 + 4 = 9, then 9 + 6 = 15: together 29."

@@ -10,7 +10,7 @@ body::before{display:none}
 button,input,select,textarea{font:inherit;color:inherit}
 [hidden]{display:none!important}
 section{padding:0}
-pre,code,textarea{font-variant-ligatures:none}
+pre,code,textarea{font-variant-ligatures:none!important}   /* `font:` below would bring => and >= back as one sign */
 :focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
 .btn{min-height:44px;padding:0 18px;border:1px solid var(--line-gold);border-radius:8px;background:transparent;color:var(--parch);font:600 15px var(--f-body);letter-spacing:0;cursor:pointer}
 .btn:hover{border-color:var(--gold)}
@@ -72,6 +72,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
 .ask .io{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 12px}
 .ask .io>div>span{display:block;margin:0 0 4px;font:14px var(--f-body);color:var(--parch-mute)}
 .ask .io pre{max-height:260px}
+.ask .io>div{min-width:0}
 .tbl{overflow:auto;margin:0 0 14px}
 .tbl table{border-collapse:collapse;font:13px/1.5 var(--f-mono)}
 .tbl caption{text-align:left;padding:0 0 4px;font:14px var(--f-mono);color:var(--gold-bright)}
@@ -82,6 +83,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
 #ed textarea{width:100%;height:100%;padding:10px 12px;border:0;resize:none;background:#0a1018;color:#dfe7f2;font:16px/1.5 var(--f-mono)}
 .acts{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:10px 14px;border-top:1px solid var(--line-gold);background:#0b0f1c}
 .acts .sp{flex:1}
+.go select,.acts select{height:44px;padding:0 10px;border:1px solid var(--line-gold);border-radius:8px;background:#0b1122;font:15px var(--f-body);color:var(--parch)}
 .acts label{display:inline-flex;align-items:center;gap:8px;min-height:44px;font:15px var(--f-body);color:var(--parch-dim);cursor:pointer}
 .out{max-height:42%;overflow:auto;padding:14px;border-top:1px solid var(--line-soft);font:15px/1.55 var(--f-body);color:var(--parch-dim)}
 .out>*+*{margin-top:10px}
@@ -144,6 +146,11 @@ dialog .go{margin-top:20px}
   .split[data-side=ask] .work,.split[data-side=work] .ask{display:none}
   .work{border-left:0}
   .ask{padding:18px 16px 50px}
+  .acts{gap:8px;padding:10px}
+  .acts .sp{flex-basis:100%}
+  .acts .btn{padding:0 11px}
+  #run,#submit{flex:1;text-align:center}
+  .acts select{padding:0 4px}
   .two,.ask .io{grid-template-columns:1fr}
 }
 </style></head><body>
@@ -156,7 +163,7 @@ dialog .go{margin-top:20px}
     <section class="work"><div id="ed"></div>
       <div class="out" id="ownbox" hidden><label for="own">Your own input, as the program will read it</label><textarea class="own" id="own" spellcheck="false"></textarea></div>
       <div class="out" id="out" aria-live="polite" hidden></div>
-      <div class="acts"><label id="ownl"><input type="checkbox" id="ownon">Own input</label><button class="btn" id="reset">Start over</button><span class="sp"></span>
+      <div class="acts"><select id="lang" aria-label="Language"></select><label id="ownl"><input type="checkbox" id="ownon">Own input</label><button class="btn" id="reset">Start over</button><span class="sp"></span>
         <button class="btn" id="run" title="Ctrl or ⌘ + Enter">Run</button><button class="btn main" id="submit">Submit</button></div></section></div>
   <section class="quiz" id="quiz" hidden></section>
 </div>
@@ -197,7 +204,8 @@ async function showHome(){
   if(d.running) return enter(d.running);
   home=d; $('room').hidden=true; app.hidden=false; document.title='Online test · Ekalavya';
   const row=(key,name,time,like,inside)=>'<section class="fmt"><button aria-expanded="false" data-open="'+key+'"><span class="n">'+esc(name)+'</span><span class="m">'+time+'</span><span class="l">'+esc(like)+'</span></button><div class="in" hidden>'+inside+'</div></section>';
-  const go=key=>'<div class="go"><button class="btn main" data-start="'+key+'">Start the clock</button><label><input type="checkbox" data-full checked>Full screen</label></div><p class="err" hidden></p>';
+  const pick=d.languages.length>1?'<label>Language<select data-lang>'+d.languages.map(l=>'<option value="'+l.key+'"'+(l.key===d.language?' selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label>':'';
+  const go=key=>'<div class="go"><button class="btn main" data-start="'+key+'">Start the clock</button>'+pick+'<label><input type="checkbox" data-full checked>Full screen</label></div><p class="err" hidden></p>';
   const num=(k,label,v,max,min)=>'<label>'+label+'<input type="number" name="'+k+'" value="'+v+'" min="'+(min||0)+'" max="'+max+'"></label>';
   app.innerHTML='<a class="back" href="/">Back to Ekalavya</a><h1>Online test</h1>'+
     '<p class="lead">The timed test a company sends before it talks to you. Pick the kind on your invitation, or the one you know least. New questions each time, chosen for your weaker topics. Ekalavya stays out until the end, then goes through it with you.</p>'+
@@ -210,11 +218,25 @@ async function showHome(){
       '<label>After a submission you see<select name="feedback"><option value="cases">which hidden cases passed</option><option value="count">how many hidden cases passed</option><option value="none">nothing until the end</option></select></label>'+
       '<label class="tick"><input type="checkbox" name="negative">Wrong choices cost points</label></form>'+go('custom'))+
     '<h2>One large task in levels</h2><p class="lead" style="margin:0">Some tests give you a single project that grows step by step over 90 minutes, such as CodeSignal\'s industry assessment. Practise those in <a href="/arena?labs=1">Labs</a>: “A bank in levels” and “In-memory database” work that way, with a clock.</p>'+
+    (d.write.ready?'<h2>New questions</h2><p class="lead" style="margin:0 0 14px">Ekalavya can write more for you, on your weaker topics. One is only used if its hidden cases catch a typical mistake, slow code fails on the harder ones, and a second model reaches the same answers from the text alone. It takes a few minutes, and you can leave this page.</p>'+
+      '<div class="go"><label>Kind<select id="wkind">'+Object.entries(d.write.kinds).map(([k,v])=>'<option value="'+k+'">'+esc(v)+'</option>').join('')+'</select></label><button class="btn" id="wgo">Write one</button></div><p class="lead" id="wsay" role="status" style="margin:12px 0 0"></p>':'')+
+    (d.missing.length?'<h2>More languages</h2><p class="lead" style="margin:0">Not installed on this computer yet. '+d.missing.map(esc).join('. ')+'. Then restart Ekalavya.</p>':'')+
     (d.results.length?'<h2>Your tests</h2><table class="past"><tbody>'+d.results.map(r=>'<tr><td><a href="/test?result='+r.id+'"><span>'+esc(r.name)+'</span><span class="d">'+day(r.started_at)+'</span><span class="s">'+Math.round(r.score)+'</span></a></td></tr>').join('')+'</tbody></table>':'');
+  wrote(d.write);
+}
+let watching=0;
+function wrote(w){
+  const s=$('wsay'); if(!s) return; clearTimeout(watching);
+  const have=w.written?n(w.written,'question')+' written for you, '+(w.new?w.new+' not asked yet.':'all asked by now.'):'';
+  $('wgo').disabled=w.state==='writing';
+  s.textContent=w.state==='writing'?w.step+'…':(w.state==='done'?(w.done?'Added '+n(w.done,'question')+'. ':'No draft was good enough this time, so nothing was added. Try again. '):'')+have;
+  if(w.state==='writing') watching=setTimeout(()=>api('/written').then(wrote).catch(()=>{ watching=setTimeout(()=>api('/written').then(wrote).catch(()=>{}),10000); }),4000);
 }
 const day=t=>new Date(t*1000).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'});
 app.addEventListener('click',async e=>{
   const b=e.target.closest('button'); if(!b) return;
+  if(b.id==='wgo'){ b.disabled=true; try{ await api('/write',{kind:$('wkind').value}); wrote(await api('/written')); }catch(x){ $('wsay').textContent=x.message; b.disabled=false; } return; }
+  if(b.dataset.drop){ b.disabled=true; try{ await api('/drop',{slug:b.dataset.drop}); b.textContent='It will not be asked again'; }catch(x){ b.disabled=false; } return; }
   if(b.dataset.open){
     const open=b.getAttribute('aria-expanded')==='true';
     app.querySelectorAll('[data-open]').forEach(x=>{ x.setAttribute('aria-expanded',x===b&&!open); x.nextElementSibling.hidden=!(x===b&&!open); });
@@ -223,7 +245,7 @@ app.addEventListener('click',async e=>{
     if(f){ custom=Object.fromEntries(new FormData(f)); for(const k of ['minutes','code','sql','quiz']) custom[k]=parseInt(custom[k],10); custom.negative=!!f.negative.checked; }
     b.disabled=true; err.hidden=true;
     const full=box.querySelector('[data-full]').checked && document.documentElement.requestFullscreen ? document.documentElement.requestFullscreen().catch(()=>{}) : null;
-    try{ const t=await api('/start',{format:b.dataset.start,custom}); await full; enter(t); }
+    try{ const t=await api('/start',{format:b.dataset.start,custom,language:(box.querySelector('[data-lang]')||{}).value}); await full; enter(t); }
     catch(x){ if(document.fullscreenElement) document.exitFullscreen(); err.textContent=x.message; err.hidden=false; b.disabled=false; }
   }
 });
@@ -310,11 +332,19 @@ function drawTask(q){
   }
   $('ask').innerHTML=h; $('ask').scrollTop=0;
   filling=true; editor.set(q.draft,q.language); filling=false;
+  $('lang').hidden=q.languages.length<2; $('lang').innerHTML=q.languages.map(l=>'<option value="'+l.key+'"'+(l.key===q.language?' selected':'')+'>'+esc(l.name)+'</option>').join('');
   const own=T.answer==='stdin'&&q.language!=='sql'; $('ownl').hidden=!own; $('ownbox').hidden=!own||!$('ownon').checked;
   if(own&&q.own===undefined) q.own=q.samples[0].input; $('own').value=q.own||'';
   out(outs[at]||''); buttons();
 }
-function buttons(){ $('run').disabled=$('submit').disabled=busy; }
+function buttons(){ $('run').disabled=$('submit').disabled=$('lang').disabled=busy; }
+// each language keeps its own draft; questions not begun yet open in the new one too
+$('lang').addEventListener('change',async e=>{
+  const q=Q(), i=at, to=e.target.value; clearTimeout(saveTimer); dirty=false; busy=true; buttons();
+  try{ const t=await api('/language',{id:T.id,n:i,language:to,answer:q.draft}); if(!t.questions) return leave(T.id);
+    t.questions.forEach((x,k)=>{ x.own=T.questions[k].own; if(k!==i&&x.language===T.questions[k].language) x.draft=T.questions[k].draft; }); T.questions=t.questions; outs[i]=''; busy=false; show(at,true); }
+  catch(x){ busy=false; if(x.data&&x.data.over) return leave(T.id); e.target.value=q.language; buttons(); out('<p class="err" style="margin:0">'+esc(x.message)+'</p>'); }
+});
 function out(html){ outs[at]=html; $('out').innerHTML=html; $('out').hidden=!html; }
 function side(s){ $('split').dataset.side=s; $('sides').querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.side===s)); if(s==='work'&&editor) editor.layout(); }
 $('sides').addEventListener('click',e=>{ const b=e.target.closest('button'); if(b) side(b.dataset.side); });
@@ -333,6 +363,7 @@ const shown=v=>v&&v.columns?table('',v.columns,v.rows):'<pre>'+esc(v===''||v==nu
 const said=r=>(r.timed_out?'<p class="no">Stopped: out of time.</p>':r.error?'<pre>'+esc(r.error)+'</pre>':'');
 $('run').addEventListener('click',()=>work('Running…',async q=>{
   const own=!$('ownl').hidden&&$('ownon').checked, d=await api('/run',Object.assign({id:T.id,n:at,answer:q.draft},own?{input:q.own}:{}));
+  const b=d.own?d:d.cases[0]; if(b.build) return '<b class="no">It does not compile</b><pre>'+esc(b.error)+'</pre>';
   if(d.own) return '<b>Your input</b>'+said(d)+'<p>Printed in '+d.seconds.toFixed(2)+' s:</p>'+shown(d.got);
   return d.cases.map((c,i)=>'<div><b class="'+(c.ok?'ok':'no')+'">Example '+(i+1)+(c.ok?': right':': wrong')+'</b></div>'+
     (c.ok?'':said(c)+(c.timed_out||(c.error&&T.answer!=='stdin')?'':'<p>Your answer:</p>'+shown(c.got)))+(c.stdout?'<p>You also printed:</p><pre>'+esc(c.stdout)+'</pre>':'')).join('')+
@@ -341,6 +372,7 @@ $('run').addEventListener('click',()=>work('Running…',async q=>{
 $('submit').addEventListener('click',()=>work(T.feedback==='none'?'Sending…':'Running the hidden cases…',async q=>{
   const d=await api('/submit',{id:T.id,n:at,answer:q.draft}); q.tries.push(d); const best=Math.max(...q.tries.map(t=>t.passed||0));
   if(T.feedback==='none') return '<p><b>Received.</b> You can still change your answer and submit again. The last one counts.</p>';
+  if(d.build) return '<b class="no">It does not compile, so no hidden case passes</b><pre>'+esc(d.build)+'</pre>'+(best?'<p>Your best submission still counts ('+best+').</p>':'');
   return '<p><b class="'+(d.passed===d.total?'ok':'no')+'">'+d.passed+' of '+d.total+' hidden cases pass.</b>'+(q.tries.length>1&&best>d.passed?' An earlier submission did better ('+best+'); the better one counts.':'')+'</p>'+
     (d.cases?'<ul class="marks">'+d.cases.map((c,i)=>'<li class="'+(c.ok?'ok':'no')+'">'+(i+1)+' '+(c.ok?'passed':c.slow?'too slow':'failed')+'</li>').join('')+'</ul>':'');
 }));
@@ -382,14 +414,15 @@ function showResult(r){
   document.title='Result · Ekalavya'; $('room').hidden=true; app.hidden=false; scrollTo(0,0);
   const mins=s=>Math.max(1,Math.round(s/60))+' min';
   const flags=[r.away?'left the page '+n(r.away,'time'):'',r.pastes?'pasted '+n(r.pastes,'large block'):''].filter(Boolean).join(' and ');
+  const wrongOne=q=>q.own?'<p>Ekalavya wrote this question for you. <button class="btn" data-drop="'+esc(q.own)+'">Something is wrong with it: never ask it again</button></p>':'';
   const item=q=>{
     if(q.kind==='quiz') return '<details class="rq"><summary><span class="t">'+(q.n+1)+'. '+code(q.q)+'</span><span class="p">'+q.points+' of '+q.of+'</span><span class="w '+(q.right?'ok':q.chose===null?'':'no')+'">'+(q.right?'Right':q.chose===null?'No answer':'Wrong')+'</span></summary><div class="in">'+
-      (q.code?'<pre>'+esc(q.code)+'</pre>':'')+(q.right?'':'<p>'+(q.chose===null?'':'You chose: '+code(q.chose)+'. ')+'The answer: '+code(q.answer)+'.</p>')+'<p>'+code(q.why)+'</p></div></details>';
+      (q.code?'<pre>'+esc(q.code)+'</pre>':'')+(q.right?'':'<p>'+(q.chose===null?'':'You chose: '+code(q.chose)+'. ')+'The answer: '+code(q.answer)+'.</p>')+'<p>'+code(q.why)+'</p>'+wrongOne(q)+'</div></details>';
     const c=q.correct, f=q.fast;
-    const how=!q.tries?'No answer':q.points===q.of?'Everything right':[c[0]+' of '+c[1]+' correctness cases',f[1]?f[0]+' of '+f[1]+' large cases'+(q.slow&&f[0]<f[1]?', too slow':''):''].filter(Boolean).join(', ');
+    const how=!q.tries?'No answer':q.build?'Did not compile':q.points===q.of?'Everything right':[c[0]+' of '+c[1]+' correctness cases',f[1]?f[0]+' of '+f[1]+' large cases'+(q.slow&&f[0]<f[1]?', too slow':''):''].filter(Boolean).join(', ');
     return '<details class="rq"><summary><span class="t">'+(q.n+1)+'. '+esc(q.title)+'</span><span class="p">'+q.points+' of '+q.of+'</span><span class="w">'+how+'. '+(q.seconds<5?'':mins(q.seconds)+' (about '+q.minutes+' is usual). ')+esc(q.topic)+'</span></summary><div class="in">'+
-      '<h3>The idea</h3><p>'+code(q.idea)+'</p>'+(q.miss?'<h3>A case that failed</h3><pre>'+esc(q.miss.input.trimEnd()+'\n\nexpected: '+q.miss.expected+'\nyours:    '+q.miss.got)+'</pre>':'')+
-      '<div class="two"><div><h3>Your answer</h3><pre>'+esc(q.answer||'(none)')+'</pre></div><div><h3>One good solution</h3><pre>'+esc(q.solution)+'</pre></div></div><h3>The question</h3>'+prose(q.statement)+'</div></details>';
+      '<h3>The idea</h3><p>'+code(q.idea)+'</p>'+(q.build?'<h3>The compiler said</h3><pre>'+esc(q.build)+'</pre>':'')+(q.miss?'<h3>A case that failed</h3><pre>'+esc(q.miss.input.trimEnd()+'\n\nexpected: '+q.miss.expected+'\nyours:    '+q.miss.got)+'</pre>':'')+
+      '<div class="two"><div><h3>Your answer'+(q.language==='SQL'?'':' in '+esc(q.language))+'</h3><pre>'+esc(q.answer||'(none)')+'</pre></div><div><h3>One good solution'+(q.solution_language===q.language?'':' (in '+esc(q.solution_language)+')')+'</h3><pre>'+esc(q.solution)+'</pre></div></div><h3>The question</h3>'+prose(q.statement)+wrongOne(q)+'</div></details>';
   };
   app.innerHTML='<a class="back" href="/test">All tests</a><div class="score"><b>'+Math.round(r.score)+'</b><span>of 100 · '+esc(r.name)+', '+mins(r.used)+' of '+r.minutes+'</span></div>'+
     '<ul class="adv">'+r.advice.map(x=>'<li>'+esc(x)+'</li>').join('')+(flags?'<li>You '+flags+'. Many platforms report that to the company.</li>':'')+'</ul>'+

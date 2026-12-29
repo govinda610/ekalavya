@@ -4,6 +4,7 @@ from ._topics import ARRAYS
 TITLE, LEVEL, TOPIC, MINUTES = "Pairs that fill a crate", 4, ARRAYS, 22
 STATEMENT = """Return in how many ways you can choose two boxes (positions `i < j`) so that their weights together are a multiple of `size`."""
 PARAMS, RETURNS = [("weights", "int[]"), ("size", "int")], "int"
+WIDE = ("return",)
 LIMITS = ["1 to 200 000 boxes of weight 0 to 1 000 000 000", "`size` is from 1 to 1 000 000 000"]
 SAMPLES = [[[3, 7, 5, 10, 0], 5]]
 WHY = "3 + 7, 5 + 10, 5 + 0 and 10 + 0."

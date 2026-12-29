@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from eklavya import cli, online_test as ot, sandbox, test_bank as bank, webapp
+from eklavya import cli, online_test as ot, sandbox, test_bank as bank, test_langs as langs, test_writer as writer, webapp
 from eklavya.db import connect, init_db
 
 CODE = [s for s in bank.slugs() if not bank.is_sql(bank.problem(s))]
@@ -16,6 +16,7 @@ CODE = [s for s in bank.slugs() if not bank.is_sql(bank.problem(s))]
 @pytest.fixture(autouse=True)
 def home(tmp_path, monkeypatch):
     monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path))
+    monkeypatch.setattr(writer, "ready", lambda: False)   # no model is asked in these tests
     init_db()
     return tmp_path
 
@@ -25,11 +26,11 @@ def graded(monkeypatch):
     """No sandbox: an answer is the list of hidden cases it passes, written as `+++-`, repeated to the end."""
     seen = []
 
-    def check(p, answer, cases, how):
+    def check(p, answer, cases, how, lang="python"):
         seen.append(answer)
         marks = answer.strip() or "-"
         return [{"ok": marks[min(i, len(marks) - 1)] == "+", "got": [] if not bank.is_sql(p) else {"columns": [], "rows": []},
-                 "error": "", "stdout": "", "timed_out": False, "seconds": 0.1} for i, _ in enumerate(cases)], ""
+                 "error": "", "stdout": "", "timed_out": False, "seconds": 0.1, "build": False} for i, _ in enumerate(cases)], ""
     monkeypatch.setattr(bank, "check", check)
     return seen
 
@@ -73,9 +74,9 @@ def test_quiz_questions_are_complete():
 def test_an_answer_is_checked_in_both_forms_and_a_slow_or_broken_one_fails():
     p = bank.problem("badge_check")
     cases = bank.samples(p)
-    text = ot._solution(p, "function")
+    text = bank.solution(p, "function")[0]
     assert all(r["ok"] for r in bank.check(p, text, cases, "function")[0])
-    assert all(r["ok"] for r in bank.check(p, ot._solution(p, "stdin"), cases, "stdin")[0])
+    assert all(r["ok"] for r in bank.check(p, bank.solution(p, "stdin")[0], cases, "stdin")[0])
     assert not any(r["ok"] for r in bank.check(p, "print('maybe')", cases, "stdin")[0])
     [r] = bank.check(p, "def solution(code):\n    return 1 / 0", cases[:1], "function")[0]
     assert "ZeroDivisionError" in r["error"] and "/" not in r["error"].split("line")[0]
@@ -86,6 +87,268 @@ def test_an_answer_is_checked_in_both_forms_and_a_slow_or_broken_one_fails():
 def test_a_program_that_never_ends_is_stopped():
     rows, _ = sandbox.run_cases("while True: pass", ["1", "2"], how="stdin", limit=0.5, max_timeouts=1)
     assert [r["timed_out"] for r in rows] == [True, True]
+
+
+# --- other languages ---
+
+OTHER = ["java", "cpp", "javascript"]
+EXAMPLES = ["digit_steps", "seat_groups", "version_order", "turn_the_ring", "ml_nearest", "badge_check"]   # between them every type
+
+
+def needs(lang):
+    if not langs.tools(lang):
+        pytest.skip(f"no {lang} here")
+
+
+@pytest.mark.parametrize("slug", CODE)
+def test_every_problem_can_be_answered_in_every_language(slug):
+    p = bank.problem(slug)
+    for lang in OTHER:
+        assert bank._file(p, "answers", lang), (slug, lang)
+        assert hasattr(p, "BROKEN") == bool(bank._file(p, "broken", lang)), (slug, lang)
+    wide = {n for i, (n, _) in enumerate(p.PARAMS) for c in bank.samples(p) + bank.hidden(slug) if writer._biggest(c["args"][i]) >= 2**31}
+    wide |= {"return" for c in bank.hidden(slug) if writer._biggest(c["expected"]) >= 2**31}
+    assert wide <= set(getattr(p, "WIDE", ()))
+    assert all(writer._biggest([c["args"], c["expected"]]) < 2**53 for c in bank.hidden(slug))   # exact in JavaScript
+
+
+@pytest.mark.parametrize("lang", OTHER)
+@pytest.mark.parametrize("slug", EXAMPLES)
+def test_answers_in_other_languages_run_in_both_forms(lang, slug):
+    needs(lang)
+    p = bank.problem(slug)
+    for how in ("function", "stdin"):
+        text, said = bank.solution(p, how, lang)
+        rows, problem = bank.check(p, text, bank.samples(p) + bank.hidden(slug)[:4], how, lang)
+        assert said == lang and rows and all(r["ok"] for r in rows), (problem, rows[:1])
+
+
+@pytest.mark.parametrize("lang", OTHER)
+def test_a_repair_starts_with_code_that_runs_and_is_wrong(lang):
+    needs(lang)
+    for slug in (s for s in CODE if hasattr(bank.problem(s), "BROKEN")):
+        p = bank.problem(slug)
+        cases = [c for c in bank.hidden(slug) if c["group"] == "correct"]
+        rows, _ = bank.check(p, bank.starter(p, "function", lang), cases, "function", lang)
+        assert not rows[0]["build"] and not all(r["ok"] for r in rows), slug
+
+
+@pytest.mark.parametrize("lang, code, told", [
+    ("java", "class Solution { public boolean solution(String code) { return 1; } }", "Solution.java:1"),
+    ("cpp", "bool solution(int x) { return y; }", "solution.cpp:1"),
+])
+def test_what_does_not_compile_says_so_without_our_folders(lang, code, told):
+    needs(lang)
+    p = bank.problem("badge_check")
+    rows, _ = bank.check(p, code, bank.samples(p), "function", lang)
+    assert all(r["build"] and not r["ok"] for r in rows)
+    assert told in rows[0]["error"] and "/eklavya" not in rows[0]["error"] and "ek_main" not in rows[0]["error"]
+
+
+@pytest.mark.parametrize("lang, code, told", [
+    ("java", "class Solution { public boolean solution(String code) { return code.charAt(999) == 'a'; } }", "Solution.java:1"),
+    ("cpp", '#include <bits/stdc++.h>\nusing namespace std;\nbool solution(string& code) { throw runtime_error("no such thing"); }', "no such thing"),
+    ("javascript", "function solution(code) {\n    return code.nothing.here;\n}", "solution.js:2"),
+])
+def test_a_crash_is_shown_with_its_line(lang, code, told):
+    needs(lang)
+    p = bank.problem("badge_check")
+    [r] = bank.check(p, code, bank.samples(p)[:1], "function", lang)[0]
+    assert not r["ok"] and not r["build"] and told in r["error"] and "EkMain" not in r["error"] and "node:internal" not in r["error"]
+
+
+@pytest.mark.parametrize("lang, code", [
+    ("java", "public class Main { public static void main(String[] a) { while (true) { } } }"), ("cpp", "int main() { volatile int x = 0; while (true) x = x; }"), ("javascript", "while (true) { }")])
+def test_a_program_without_an_end_is_stopped_in_every_language(lang, code):
+    needs(lang)
+    [r] = bank.check(bank.problem("badge_check"), code, bank.samples(bank.problem("badge_check"))[:1], "stdin", lang)[0]
+    assert r["timed_out"] and not r["ok"]
+
+
+@pytest.mark.skipif(not sandbox.jail_active(), reason="no jail here")
+@pytest.mark.parametrize("lang, code", [
+    ("java", "import java.nio.file.*;\npublic class Main { public static void main(String[] a) throws Exception { System.out.print(Files.readString(Path.of(\"PATH\"))); } }"),
+    ("cpp", '#include <bits/stdc++.h>\nint main() { std::ifstream f("PATH"); std::string s; std::getline(f, s); std::cout << s; }'),
+    ("javascript", 'console.log(require("fs").readFileSync("PATH", "utf8"))'),
+])
+def test_other_languages_cannot_read_your_files_either(lang, code, tmp_path):
+    needs(lang)
+    (tmp_path / "private.txt").write_text("secret")
+    p = bank.problem("badge_check")
+    [r] = bank.check(p, code.replace("PATH", str(tmp_path / "private.txt")), bank.samples(p)[:1], "stdin", lang)[0]
+    assert "secret" not in r["got"] + r["error"]
+
+
+def test_a_question_keeps_a_draft_per_language(monkeypatch):
+    monkeypatch.setattr(langs, "available", lambda: list(langs.NAMES))
+    t = ot.start("print")
+    fix_or_code = t["questions"][0]
+    assert fix_or_code["language"] == "python" and len(fix_or_code["languages"]) == 4
+    t = ot.language(t["id"], 0, "java", answer="my python")
+    assert t["questions"][0]["language"] == "java" and "class Main" in t["questions"][0]["draft"]
+    assert [q["language"] for q in t["questions"]] == ["java", "sql", "java"]   # the one not begun yet follows
+    ot.save(t["id"], 2, answer="// begun")
+    t = ot.language(t["id"], 0, "cpp", answer="my java")
+    assert t["questions"][2]["language"] == "java" and t["questions"][2]["draft"] == "// begun"
+    assert ot.language(t["id"], 0, "python")["questions"][0]["draft"] == "my python"
+    assert ot.language(t["id"], 0, "java")["questions"][0]["draft"] == "my java"
+    with pytest.raises(ot.TestError):
+        ot.language(t["id"], 1, "java")   # SQL stays SQL
+    conn = connect()
+    conn.execute("UPDATE online_tests SET ended_at = 1, score = 1")
+    conn.commit()
+    assert ot.start("single")["questions"][0]["language"] in ("java", "sql")   # what they wrote last
+
+
+def test_a_test_from_before_the_languages_still_opens(graded):
+    t = ot.start("four")
+    row = ot._running()
+    row["data"].pop("lang")
+    for q in row["data"]["questions"]:
+        q.pop("lang")
+    ot._write(row)
+    assert {q["language"] for q in ot.current()["questions"]} == {"python"}
+    ot.submit(t["id"], 0, "+")
+    assert ot.finish(t["id"])["questions"][0]["language"] == "Python"
+
+
+# --- questions written for the learner ---
+
+DRAFT = """<title>Even steps</title><params>[["steps", "int[]"]]</params><returns>int</returns>
+<statement>Return the sum of the even numbers in `steps`, or 0 if there are none.</statement><limits>["1 to 100 000 numbers from -1000 to 1000"]</limits>
+<samples>[[[1, 2, 4]]]</samples><why>2 + 4.</why><idea>One loop.</idea>
+<solution>def solution(steps):
+    return sum(x for x in steps if x % 2 == 0)</solution>
+<slow>def solution(steps):
+    if len(steps) > 1000:
+        while True: pass
+    return sum(x for x in steps if x % 2 == 0)</slow>
+<wrong1>def solution(steps):
+    return sum(x for x in steps if x % 2)</wrong1>
+<wrong2>def solution(steps):
+    return sum(x for x in steps if x > 0 and x % 2 == 0)</wrong2>
+<cases>def edges():
+    return [[[1]], [[2]], [[0]], [[-2, 3]], [[-4, -6]], [[7, 8, 9]]]
+def small(r):
+    return [[r.randint(-9, 9) for _ in range(6)]]
+def big(r):
+    return [[[r.randint(-1000, 1000) for _ in range(100_000)]]]</cases>"""
+RIGHT = "<solution>def solution(steps):\n    return sum(x for x in steps if x % 2 == 0)</solution><idea>**Zero** is even too.</idea>"
+
+
+@pytest.fixture
+def quick_limit(monkeypatch):
+    monkeypatch.setitem(langs.LIMITS, "python", 2.0)
+    monkeypatch.setattr(writer, "QUICK", 0.9)   # a busy computer is not a slow solution
+
+
+def model(*answers):
+    from types import SimpleNamespace
+
+    left, asked = list(answers), []
+
+    def invoke(messages):
+        asked.append(str(messages[-1].content))
+        return SimpleNamespace(content=left.pop(0))
+    return SimpleNamespace(invoke=invoke, asked=asked)
+
+
+def test_a_written_problem_is_proved_stored_and_asked_first(quick_limit):
+    solver = model(RIGHT)
+    slug = writer.write("code", 2, "A topic", author=model(DRAFT), solver=solver)
+    assert "wrong1" not in solver.asked[0] and "One loop" not in solver.asked[0] and "<cases>" not in solver.asked[0]   # it sees what the learner sees
+    p = bank.problem(slug)
+    assert p.IDEA == "Zero is even too."   # from the one who solved it, without Markdown
+    assert writer.slugs() == [slug] and p.TITLE == "Even steps" and {c["group"] for c in p.CASES} == {"sample", "correct", "fast"}
+    ot.start("custom", {"minutes": 30, "code": 1, "sql": 0, "quiz": 0, "answer": "function", "feedback": "count"})   # one question of level 2
+    row = ot._running()
+    assert row["data"]["questions"][0]["slug"] == slug
+    assert ot.submit(row["id"], 0, p.ANSWERS["python"])["passed"] == len(bank.hidden(slug))
+    q = ot.finish(row["id"])["questions"][0]
+    assert q["own"] == slug and q["points"] == q["of"]
+    writer.drop(slug)
+    assert writer.slugs() == [] and ot.result(row["id"])["questions"][0]["title"] == "Even steps"   # old results still open
+
+
+@pytest.mark.parametrize("change, why", [
+    (("x % 2 == 0)</solution>", "x % 2 == 0 or x == 7)</solution>"), "disagree"),
+    (("while True: pass", "pass"), "finishes the large cases"),
+    (("return sum(x for x in steps if x % 2)</wrong1>", "return sum(x for x in steps if x % 2 == 0)</wrong1>"), None),
+    (("[[1]], [[2]]", '[["a"]], [[2]]'), "types of <params>"),
+    (("return [[[1]], [[2]]", "return [[1], [[2]]"), None),   # one parameter without the list around it
+    (("<why>2 + 4.</why>", ""), "section <why> is missing"),
+    (("return [[[1]]", "return\n    [[[1]]"), "must return lists"),
+])
+def test_a_draft_with_a_flaw_is_refused_and_its_author_told_why(change, why, quick_limit):
+    author = model(DRAFT.replace(*change), DRAFT)
+    writer.write("code", 3, "A topic", author=author, solver=model(RIGHT))
+    assert len(writer.slugs()) == 1 and (why in author.asked[1] if why else len(author.asked) == 1)   # one real mistake is enough
+
+
+def test_random_cases_are_searched_for_one_that_catches_a_rare_mistake(quick_limit):
+    rare = DRAFT.replace("x > 0 and x % 2 == 0", "x % 2 == 0 and x != -8").replace("sum(x for x in steps if x % 2)</wrong1>", "sum(x for x in steps if x % 2 == 0)</wrong1>")
+    p = bank.problem(writer.write("code", 2, "A topic", author=model(rare), solver=model(RIGHT)))
+    assert any(-8 in c["args"][0] for c in p.CASES if c["group"] == "correct")
+    nothing = rare.replace(" and x != -8", "")
+    author = model(nothing, DRAFT)
+    writer.write("code", 2, "A topic", author=author, solver=model(RIGHT))
+    assert "Neither <wrong1> nor <wrong2>" in author.asked[1]
+
+
+def test_a_problem_two_models_read_differently_is_never_stored(quick_limit, monkeypatch):
+    other = RIGHT.replace("== 0", "== 0 and x")   # agrees
+    assert writer.write("code", 2, "A topic", author=model(DRAFT), solver=model(other))
+    disagrees = RIGHT.replace("sum(", "len(list(").replace("== 0)", "== 0))")
+    monkeypatch.setattr(writer, "ATTEMPTS", 2)
+    with pytest.raises(writer.Refused) as e:
+        writer.write("code", 2, "A topic", author=model(*[DRAFT] * 2), solver=model(*[disagrees] * 2))
+    assert "saw only the statement" in str(e.value) and len(writer.slugs()) == 1
+
+
+def test_a_written_repair_starts_from_the_mistake_that_is_harder_to_see():
+    slug = writer.write("fix", 1, "A topic", author=model(DRAFT), solver=model(RIGHT))
+    p = bank.problem(slug)
+    assert bank.kind(p) == "fix" and "x > 0" in bank.starter(p, "function") and bank.languages(p) == ["python"]
+
+
+def test_a_written_sql_question():
+    draft = """<title>Late orders</title><statement>Return ids of late orders.
+Columns: `id`. Order by id.</statement><schema>CREATE TABLE orders(id INTEGER, days INTEGER);</schema><sample>{"orders": [[1, 9], [2, 3], [3, 8]]}</sample><why>9 and 8.</why><idea>A filter.</idea>
+<solution>SELECT id FROM orders WHERE days > 7 ORDER BY id</solution><wrong1>SELECT id FROM orders WHERE days >= 7 ORDER BY id</wrong1><wrong2>SELECT id FROM orders WHERE NOT days <= 7 OR days IS NULL ORDER BY id</wrong2>
+<cases>def edges():
+    return [{"orders": []}, {"orders": [[1, 7]]}, {"orders": [[1, None], [2, 8]]}, {"orders": [{"id": 5, "days": 10}, [4, 11]]}, {"orders": [[1, 100]]}]
+def small(r):
+    return {"orders": [[i, r.randint(5, 9)] for i in range(4)]}</cases>"""
+    slug = writer.write("sql", 2, "SQL", author=model(draft), solver=model("<solution>SELECT id FROM orders WHERE days > 7 ORDER BY 1</solution>"))
+    p = bank.problem(slug)
+    assert bank.is_sql(p) and bank.solution(p, "function")[1] == "sql" and len(bank.hidden(slug)) == 13
+
+
+def test_written_choices_are_kept_only_where_both_models_agree(monkeypatch):
+    topic = next(q["topic"] for q in bank.quiz().values() if q["area"] == "cs")
+    made = [{"topic": topic, "q": f"New {n}?", "code": "", "options": ["yes", "no", "maybe", "never"], "why": "Because."} for n in range(2)]
+    long = {**made[0], "q": "Given away?", "options": ["the only answer that is long and careful", "no", "maybe", "never"]}
+    r = random.Random(3)
+    seeded = random.Random(3)
+    monkeypatch.setattr(writer.random, "Random", lambda: seeded)
+    right = ["abcd"[r.sample(range(4), 4).index(0)] for _ in made]
+    solver = model(json.dumps({"answers": {"0": right[0], "1": "none"}}))
+    [slug] = writer.write_quiz("cs", author=model(json.dumps({"questions": [long, *made]})), solver=solver)
+    assert bank.quiz()[slug]["q"] == "New 0?" and "Because" not in solver.asked[0]
+    writer.drop(slug)
+    assert bank.quiz()[slug]["dropped"]
+
+
+def test_more_are_written_only_when_the_bank_runs_low(monkeypatch):
+    calls = []
+    monkeypatch.setattr(writer, "ready", lambda: True)
+    monkeypatch.setattr(writer, "start", lambda *a: calls.append(a))
+    writer.refill(ot.FORMATS["four"])
+    assert not calls
+    seen = {s: 1 for s in CODE if bank.problem(s).LEVEL == 4}
+    monkeypatch.setattr(ot, "_history", lambda: (seen, {}))
+    writer.refill(ot.FORMATS["four"])
+    assert calls == [("code", 4)]
 
 
 # --- the test ---
@@ -107,7 +370,7 @@ def test_new_questions_come_before_known_ones_and_weak_topics_first():
     t = ot.start("four")
     asked = {q["slug"] for q in ot._running()["data"]["questions"]}
     ot.finish(t["id"])
-    assert not asked & {q["slug"] for q in ot._choose(ot.FORMATS["four"], random.Random(1))}
+    assert not asked & {q["slug"] for q in ot._choose(ot.FORMATS["four"], random.Random(1), "python")}
     conn = connect()
     topics = {bank.problem(s).TOPIC for s in CODE}
     weak = bank.problem("badge_check").TOPIC
@@ -117,7 +380,7 @@ def test_new_questions_come_before_known_ones_and_weak_topics_first():
     conn.commit()
     conn.close()
     f = {"coding": [("code", 1, 1)], "answer": "stdin"}
-    assert {bank.problem(ot._choose(f, random.Random(n))[0]["slug"]).TOPIC for n in range(8)} == {weak}
+    assert {bank.problem(ot._choose(f, random.Random(n), "python")[0]["slug"]).TOPIC for n in range(8)} == {weak}
 
 
 def test_what_a_submission_tells_depends_on_the_format(graded):
@@ -190,7 +453,7 @@ def test_only_one_test_runs_and_custom_values_are_checked():
         with pytest.raises(ot.TestError):
             ot._custom({**ok, **wrong})
     big = ot._custom({**ok, "code": 6, "sql": 4, "quiz": 30})
-    assert len(ot._choose(big, random.Random(0))) == 40
+    assert len(ot._choose(big, random.Random(0), "python")) == 40
 
 
 def test_the_report_and_the_note_to_the_tutor(graded, home):
@@ -221,6 +484,10 @@ def test_the_page_and_its_routes(graded):
     r = c.post("/api/test/finish", json={"id": t["id"], "sure": {"0": 1}}).json()
     assert r["pastes"] == 1 and c.get(f"/api/test/result/{t['id']}").json()["score"] == r["score"]
     assert c.get("/api/test/result/99").status_code == 404
+    home = c.get("/api/test").json()
+    assert home["languages"][0] == {"key": "python", "name": "Python"} and home["write"]["state"] == "idle"
+    assert c.post("/api/test/write", json={"kind": "code"}).status_code == 400   # no model key here
+    assert c.post("/api/test/start", json={"format": "single", "language": "cobol"}).status_code == 400
 
 
 def test_the_terminal_command(graded, home):

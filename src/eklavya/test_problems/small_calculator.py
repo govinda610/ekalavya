@@ -6,7 +6,8 @@ STATEMENT = """Work out a sum written as text. It has whole numbers, `+`, `-`, `
 `-`, brackets come first, and equal signs are done from the left. A `-` is always between two values, never in front of one. Return
 the result. Do not use `eval`."""
 PARAMS, RETURNS = [("text", "str")], "int"
-LIMITS = ["1 to 50 000 characters; the sum is written correctly", "brackets are at most 100 deep", "every value on the way is between -10^18 and 10^18"]
+WIDE = ("return",)
+LIMITS = ["1 to 50 000 characters; the sum is written correctly", "brackets are at most 100 deep", "every value on the way is between -10^15 and 10^15"]
 SAMPLES = [["2+3*4"], ["10-(2+3)*2-1"]]
 WHY = "3 x 4 first gives 14. In the second sample 10 - 10 - 1 = -1."
 IDEA = "A sum is a list of parts to add; `*` joins to the last part, `-` adds a negative one. A bracket is a sum of its own: put the unfinished one on a stack, or call the same function again."

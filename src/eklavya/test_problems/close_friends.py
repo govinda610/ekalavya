@@ -5,6 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "Neighbours", 4, SEARCH, 20
 STATEMENT = """People live along one road; `homes` has their positions in any order, and several may share one. Return how many pairs of people live
 at most `far` metres apart."""
 PARAMS, RETURNS = [("homes", "int[]"), ("far", "int")], "int"
+WIDE = ("return",)
 LIMITS = ["1 to 200 000 people at positions 0 to 1 000 000 000", "`far` is from 0 to 1 000 000 000"]
 SAMPLES = [[[10, 1, 4, 4], 3]]
 WHY = "1 with each 4, and the two at 4 with each other."

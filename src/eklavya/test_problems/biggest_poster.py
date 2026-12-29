@@ -5,6 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "The biggest poster", 4, STACKS, 28
 STATEMENT = """Houses stand side by side, each one metre wide, with the heights given. A poster is a rectangle that hangs flat on the house fronts:
 its bottom is on the ground, and no part of it is higher than the house behind it. Return the largest area a poster can have."""
 PARAMS, RETURNS = [("heights", "int[]")], "int"
+WIDE = ("return",)
 LIMITS = ["1 to 200 000 houses with heights from 0 to 1 000 000"]
 SAMPLES = [[[2, 1, 5, 6, 2, 3]]]
 WHY = "Over the houses of height 5 and 6 it can be 5 high and 2 wide."

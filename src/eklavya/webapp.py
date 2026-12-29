@@ -1717,10 +1717,13 @@ def create_app():
     @app.get("/api/test")
     async def test_home(request: Request):
         """The kinds of test, past results, and the running test if there is one."""
-        from . import online_test
+        from . import online_test, test_langs, test_writer
 
         return await _ex(request, "read", 240, lambda: {
-            "running": online_test.current(), "formats": online_test.formats(), "results": online_test.results()})
+            "running": online_test.current(), "formats": online_test.formats(), "results": online_test.results(),
+            "languages": [{"key": k, "name": test_langs.NAMES[k]} for k in test_langs.available()], "language": online_test.last_language(),
+            "missing": [] if config.DEPLOYED else [f"{n}: install {test_langs.INSTALL[k]}" for k, n in test_langs.NAMES.items() if not test_langs.tools(k)],
+            "write": {"ready": test_writer.ready(), "kinds": test_writer.KINDS, **test_writer.status()}})
 
     @app.get("/api/test/result/{test_id}")
     async def test_result(request: Request, test_id: int):
@@ -1733,7 +1736,7 @@ def create_app():
         from . import online_test
 
         body = await request.json()
-        return await _ex(request, "start", 30, online_test.start, body.get("format"), body.get("custom"))
+        return await _ex(request, "start", 30, online_test.start, body.get("format"), body.get("custom"), body.get("language"))
 
     @app.post("/api/test/save")
     async def test_save(request: Request):
@@ -1742,6 +1745,36 @@ def create_app():
         b = await request.json()
         return await _ex(request, "save", 240, online_test.save, b.get("id"), b.get("n"), b.get("answer"),
                          b.get("choice"), b.get("clear") is True)
+
+    @app.post("/api/test/language")
+    async def test_language(request: Request):
+        """Answer a question in another language; returns the running test with its new drafts."""
+        from . import online_test
+
+        b = await request.json()
+        return await _ex(request, "edit", 60, online_test.language, b.get("id"), b.get("n"), b.get("language"), b.get("answer"))
+
+    @app.post("/api/test/write")
+    async def test_write(request: Request):
+        """Let the tutor's model write new questions for this learner, in the background."""
+        from . import test_writer
+
+        b = await request.json()
+        return await _ex(request, "start", 30, test_writer.start, b.get("kind"), b.get("level"), b.get("count", 1))
+
+    @app.get("/api/test/written")
+    async def test_written(request: Request):
+        from . import test_writer
+
+        return await _ex(request, "read", 240, test_writer.status)
+
+    @app.post("/api/test/drop")
+    async def test_drop(request: Request):
+        """A question written for this learner is wrong: never ask it again."""
+        from . import test_writer
+
+        b = await request.json()
+        return await _ex(request, "edit", 60, test_writer.drop, b.get("slug"))
 
     @app.post("/api/test/note")
     async def test_note(request: Request):
@@ -1766,10 +1799,16 @@ def create_app():
 
     @app.post("/api/test/finish")
     async def test_finish(request: Request):
-        from . import online_test
+        from . import online_test, test_writer
 
         b = await request.json()
-        return await _ex(request, "read", 240, online_test.finish, b.get("id"), b.get("sure"))
+
+        def done():
+            r = online_test.finish(b.get("id"), b.get("sure"))
+            if r["format"] in online_test.FORMATS:
+                test_writer.refill(online_test.FORMATS[r["format"]])
+            return r
+        return await _ex(request, "read", 240, done)
 
     # --- owner-only admin (approve/reject pending signups) -----------------
     # Every route is auth-required (the middleware) AND admin-gated (_require_admin → 404 for
@@ -6458,8 +6497,10 @@ function openGuide(){
       '<h3>Online tests</h3>'+
       '<p class="gd-lead">The timed test a company sends before an interview, as on HackerRank, CodeSignal, Codility, HackerEarth or Mettl. Open <a href="/test">Online test</a> here or from New session.</p>'+
       row('Choosing one','Pick the kind that matches your invitation, or enter its times and questions under “My invitation says…”. “Surprise me” hides the format until the clock starts.')+
+      row('Languages','Python, Java, C++ or JavaScript, chosen for each question under the editor. Each language keeps its own draft. SQL questions stay SQL.')+
       row('During the test','Run tries the examples, Submit runs hidden cases. Ekalavya does not help until it is over.')+
       row('Afterwards','You see your score, where points were lost and a good solution. Then Ekalavya goes through it with you, and the topics come back in your reviews.')+
+      row('New questions','Ekalavya writes more when you ask for them on that page, or when a kind runs low. Each is tried out first and solved by a second model. If one still seems wrong, say so under its result and it is never asked again.')+
       '<h3>Labs</h3>'+
       '<p class="gd-lead">Small projects of a few files, like a real interview round. Open them with <b>Labs</b> above the editor, or from New session. You can also ask in the chat, for example “give me a debugging lab”.</p>'+
       row('Finding one','Search by firm, topic or kind, or use the filters. Some labs say which firms were reported to ask rounds like them.')+

@@ -5,6 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "Exactly on budget", 4, ARRAYS, 22
 STATEMENT = """An account changes by `moves[i]` on day `i`; moves can be negative. Return how many stretches of one or more days in a row add up to
 exactly `goal`."""
 PARAMS, RETURNS = [("moves", "int[]"), ("goal", "int")], "int"
+WIDE = ("return",)
 LIMITS = ["1 to 200 000 days with moves from -10 000 to 10 000", "`goal` is from -1 000 000 000 to 1 000 000 000"]
 SAMPLES = [[[1, 2, -2, 2, 1], 3]]
 WHY = "Days 0 to 1, days 0 to 3, days 1 to 4 and days 3 to 4."

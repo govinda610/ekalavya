@@ -5,7 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "Repair: the moving average", 2, ARRAYS, 12
 STATEMENT = """The function should return the average of every `k` values in a row, from the first group to the last. It gives wrong numbers, and for
 long lists it is too slow. Repair both."""
 PARAMS, RETURNS = [("values", "int[]"), ("k", "int")], "float[]"
-LIMITS = ["1 to 100 000 values from -1000 to 1000", "`k` is from 1 to the number of values"]
+LIMITS = ["1 to 200 000 values from -1000 to 1000", "`k` is from 1 to the number of values"]
 SAMPLES = [[[4, 8, 6, 2], 2]]
 WHY = "4 and 8, 8 and 6, 6 and 2."
 IDEA = "There are `n - k + 1` groups, the last included. For speed keep the sum: add the value that comes in and take away the one that leaves."
@@ -44,4 +44,4 @@ def small(r):
 
 
 def big(r):
-    return [[[r.randint(-1000, 1000) for _ in range(100_000)], 50_000]]
+    return [[[r.randint(-1000, 1000) for _ in range(200_000)], 100_000]]

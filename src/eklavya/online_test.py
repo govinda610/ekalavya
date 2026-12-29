@@ -3,6 +3,7 @@
 Test platforms differ in a handful of ways, and FORMATS holds those as settings over one bank of
 problems (test_bank.py): whether an answer reads input and prints or fills in a function, what a
 submission tells you, whether multiple-choice or SQL questions are part of it, and the clock.
+Each coding question can be answered in any language this computer runs (test_langs.py).
 `custom` takes the same settings from the learner's own invitation.
 
 A test is one row in `online_tests`; its questions, drafts and submissions are JSON in `data`. The
@@ -13,13 +14,13 @@ writes a report into the workspace, which the tutor reads to go through it with 
 
 from __future__ import annotations
 
-import inspect
 import json
 import random
 import threading
 import time
 
 from . import test_bank as bank
+from . import test_langs as langs
 from .db import connect
 from .exercises import ExerciseError as TestError
 from .exercises import _run_slot
@@ -71,6 +72,7 @@ def rules(f: dict) -> list[str]:
         out.append("Your program reads its input as text and prints the answer. Print nothing else." if f["answer"] == "stdin"
                    else "You fill in a function called `solution` and return the answer.")
         out.append("Run uses the sample cases" + (" or your own input" if f["answer"] == "stdin" else "") + ". Hidden cases decide the score, and some are large: slow code loses those points.")
+        out.append("You choose the language for each question: " + ", ".join(langs.NAMES[k] for k in langs.available()) + ". Repair and SQL questions may allow fewer.")
         out.append({"cases": "A submission shows which hidden cases passed, not what is in them. Your best submission counts.",
                     "count": "A submission shows how many hidden cases passed, not which. Your best submission counts.",
                     "none": "A submission only says that it arrived. Your last one counts, and you see the result when the test is over."}[f["feedback"]])
@@ -168,43 +170,58 @@ def _history() -> tuple[dict, dict]:
     return asked, good
 
 
-def _choose(f: dict, r: random.Random) -> list[dict]:
-    """New questions first, then the learner's weaker topics, and no topic twice if it can be helped."""
+def _choose(f: dict, r: random.Random, lang: str) -> list[dict]:
+    """New questions first (those written for the learner before ours), then the weaker topics, and no topic twice if it can be helped."""
+    from . import test_writer
+
     asked, good = _history()
     chosen, topics = [], set()
 
     def best(options: list[tuple[str, str]]) -> str:
-        slug, topic = min(options, key=lambda o: (asked.get(o[0], 0), o[1] in topics, good.get(o[1], 0.5) + r.random() * 0.4))
+        slug, topic = min(options, key=lambda o: (asked.get(o[0], 0), not o[0].startswith("own-"), o[1] in topics, good.get(o[1], 0.5) + r.random() * 0.4))
         topics.add(topic)
         chosen.append(slug)
         return slug
 
     questions = []
     for _ in range(f.get("quiz", 0)):
-        slug = best([(k, q["topic"]) for k, q in bank.quiz().items() if q["area"] == f["area"] and k not in chosen])
+        slug = best([(k, q["topic"]) for k, q in bank.quiz().items() if q["area"] == f["area"] and k not in chosen and not q.get("dropped")])
         questions.append({"kind": "quiz", "slug": slug, "order": r.sample(range(4), 4), "choice": None, "seconds": 0})
     topics.clear()
     for kinds, low, high in f["coding"]:
-        fits = [(s, bank.problem(s)) for s in bank.slugs() if s not in chosen]
-        fits = [(s, p.TOPIC) for s, p in fits if bank.kind(p) in kinds.split() and low <= p.LEVEL <= high]
-        p = bank.problem(slug := best(fits))
-        questions.append({"kind": bank.kind(p), "slug": slug, "draft": bank.starter(p, f["answer"]), "tries": [], "seconds": 0})
+        fits = [(s, bank.problem(s)) for s in (*bank.slugs(), *test_writer.slugs()) if s not in chosen]
+        fits = [(s, p) for s, p in fits if bank.kind(p) in kinds.split() and low <= p.LEVEL <= high]
+        mine = [(s, p) for s, p in fits if lang in bank.languages(p) or bank.is_sql(p)]   # a repair may not exist in it
+        p = bank.problem(slug := best([(s, p.TOPIC) for s, p in mine or fits]))
+        use = lang if lang in bank.languages(p) else bank.languages(p)[0]
+        questions.append({"kind": bank.kind(p), "slug": slug, "lang": use, "draft": bank.starter(p, f["answer"], use), "tries": [], "seconds": 0})
     return questions
 
 
-def start(key: str, custom: dict | None = None) -> dict:
+def last_language() -> str:
+    """What the learner wrote in last time."""
+    t = _row("1 ORDER BY id DESC LIMIT 1")
+    lang = t["data"].get("lang", "python") if t else "python"
+    return lang if lang in langs.available() else "python"
+
+
+def start(key: str, custom: dict | None = None, lang: str | None = None) -> dict:
     if key == "surprise":
         key = random.choice([k for k in FORMATS if k != "single"])
     if key != "custom" and key not in FORMATS:
         raise TestError("There is no such kind of test.", 404)
     f = _custom(custom or {}) if key == "custom" else FORMATS[key]
+    lang = lang or last_language()
+    if lang not in langs.available():
+        raise TestError(f"{langs.NAMES[lang]} is not installed here. It needs {langs.INSTALL[lang]}." if lang in langs.NAMES
+                        else "Choose one of these languages: " + ", ".join(langs.available()) + ".")
     settle()
     with _lock:
         if _running():
             raise TestError("A test is already running. Finish it first.", 409)
-        questions, now = _choose(f, random.Random()), time.time()
+        questions, now = _choose(f, random.Random(), lang), time.time()
         data = {**{k: f.get(k) for k in ("name", "like", "minutes", "answer", "feedback", "negative")},
-                "questions": questions, "at": [0, now], "away": 0, "pastes": 0}
+                "lang": lang, "questions": questions, "at": [0, now], "away": 0, "pastes": 0}
         conn = _conn()
         try:
             conn.execute("INSERT INTO online_tests(format, started_at, deadline, data) VALUES(?, ?, ?, ?)",
@@ -223,20 +240,30 @@ def _shown(i: int, q: dict, d: dict) -> dict:
         item = bank.quiz()[q["slug"]]
         return {"n": i, "kind": "quiz", "points": QUIZ_POINTS, "q": item["q"], "code": item["code"],
                 "options": [item["options"][k] for k in q["order"]], "choice": q["choice"]}
-    p = bank.problem(q["slug"])
+    p, lang = bank.problem(q["slug"]), _lang(q)
     out = {"n": i, "kind": q["kind"], "points": POINTS[p.LEVEL], "title": p.TITLE, "statement": p.STATEMENT, "why": p.WHY,
-           "draft": q["draft"], "starter": bank.starter(p, d["answer"]), "language": "sql" if bank.is_sql(p) else "python",
+           "draft": q["draft"], "starter": bank.starter(p, d["answer"], lang), "language": lang,
+           "languages": [{"key": k, "name": langs.NAMES[k]} for k in bank.languages(p)] if not bank.is_sql(p) else [],
            "tries": [_told(x, d["feedback"]) for x in q["tries"]]}
     if bank.is_sql(p):
-        return {**out, "schema": p.SCHEMA, "tables": p.SAMPLE, "limits": [], "samples": [{"output": bank.expected(p, p.SAMPLE)}]}
+        return {**out, "schema": p.SCHEMA, "tables": p.SAMPLE, "limits": [], "samples": [{"output": bank.samples(p)[0]["expected"]}]}
     stdin = d["answer"] == "stdin"
     samples = []
     for c in bank.samples(p):
         samples.append({"input": bank.to_input(p.PARAMS, c["args"]), "output": bank.to_output(p.RETURNS, c["expected"])} if stdin else
-                       {"input": "\n".join(f"{n} = {v!r}" for (n, _), v in zip(p.PARAMS, c["args"])), "output": repr(c["expected"])})
-    return {**out, "limits": [*p.LIMITS, f"time limit: {bank.TIME_LIMIT:g} seconds for each case"], "samples": samples,
+                       {"input": _arguments(p, c["args"], lang), "output": langs.literal(c["expected"], lang)})
+    return {**out, "limits": [*p.LIMITS, f"time limit: {langs.LIMITS[lang]:g} seconds for each case in {langs.NAMES[lang]}"], "samples": samples,
             "input_format": bank.input_format(p) if stdin else [], "output_format": bank.output_format(p) if stdin else
-            (f"Return {bank.python_type(p.RETURNS)}." + (" Answers within 0.0001 of the right one are accepted." if p.RETURNS.startswith("float") else ""))}
+            (f"Return `{langs.type_name(langs.returns(p), lang)}`." + (" Answers within 0.0001 of the right one are accepted." if p.RETURNS.startswith("float") else ""))}
+
+
+def _lang(q: dict) -> str:
+    """The language a question is answered in; the first tests knew only Python and SQL."""
+    return q.get("lang") or ("sql" if q["kind"] == "sql" else "python")
+
+
+def _arguments(p, args: list, lang: str) -> str:
+    return "\n".join(f"{n} = {langs.literal(v, lang)}" for (n, _), v in zip(p.PARAMS, args))
 
 
 def _told(x: dict, feedback: str) -> dict:
@@ -244,6 +271,8 @@ def _told(x: dict, feedback: str) -> dict:
     if feedback == "none":
         return {"at": x["at"]}
     out = {"at": x["at"], "passed": sum(x["ok"]), "total": len(x["ok"])}
+    if x.get("build"):
+        out["build"] = x["build"]
     if feedback == "cases":
         out["cases"] = [{"ok": ok, "slow": slow} for ok, slow in zip(x["ok"], x["slow"])]
     return out
@@ -291,6 +320,28 @@ def save(test_id: int, i: int, answer=None, choice=None, clear: bool = False) ->
         _write(t)
 
 
+def language(test_id: int, i: int, lang: str, answer=None) -> dict:
+    """Answer a question in another language. What was written in the old one is kept, and questions
+    not begun yet open in the new one."""
+    save(test_id, i, answer=answer)
+    with _lock:
+        t = _open(test_id)
+        d, q = t["data"], _question(t, i)
+        if q["kind"] == "quiz" or lang not in bank.languages(p := bank.problem(q["slug"])):
+            raise TestError("This question cannot be answered in that language.")
+        q.setdefault("drafts", {})[_lang(q)] = q["draft"]
+        q["lang"], q["draft"] = lang, q["drafts"].get(lang) or bank.starter(p, d["answer"], lang)
+        if lang != "sql":
+            d["lang"] = lang
+            for other in d["questions"]:
+                if other["kind"] in ("quiz", "sql") or other is q or other["tries"] or lang not in bank.languages(p := bank.problem(other["slug"])):
+                    continue
+                if other["draft"] == bank.starter(p, d["answer"], _lang(other)):
+                    other["lang"], other["draft"] = lang, bank.starter(p, d["answer"], lang)
+        _write(t)
+    return current()
+
+
 def note(test_id: int, what: str) -> None:
     """The page was left, or something large was pasted."""
     if what in ("away", "pastes"):
@@ -307,52 +358,55 @@ def run(test_id: int, i: int, answer: str, own_input: str | None = None) -> dict
     q = _question(t, i)
     if q["kind"] == "quiz":
         raise TestError("There is nothing to run here.")
-    p, how = bank.problem(q["slug"]), t["data"]["answer"]
+    p, how, lang = bank.problem(q["slug"]), t["data"]["answer"], _lang(q)
     if own_input is not None:
         from . import sandbox
 
         if bank.is_sql(p) or how != "stdin":
             raise TestError("Your own input works only where a program reads it.")
         with _run_slot():
-            rows, problem = sandbox.run_cases(answer, [own_input[:1_000_000]], how="stdin", limit=bank.TIME_LIMIT, max_output=20_000)
+            rows, problem = sandbox.run_cases(answer, [own_input[:1_000_000]], how="stdin", limit=langs.LIMITS[lang], max_output=20_000,
+                                              plan=langs.plan(lang, how, p, answer) if lang != "python" else None)
         if not rows:
             raise TestError(problem, 503)
         r = rows[0]
-        return {"own": True, "got": r["stdout"], "error": bank.error_text(r["stderr"]) if r["exit"] and not r["timed_out"] else "",
-                "timed_out": r["timed_out"], "seconds": r["seconds"]}
+        return {"own": True, "got": r["stdout"], "error": bank.error_text(r["stderr"], lang, r["exit"]) if r["exit"] and not r["timed_out"] else "",
+                "build": bool(r.get("build")), "timed_out": r["timed_out"], "seconds": r["seconds"]}
     cases = bank.samples(p)
     with _run_slot():
-        rows, problem = bank.check(p, answer, cases, how)
+        rows, problem = bank.check(p, answer, cases, how, lang)
     if not rows:
         raise TestError(problem, 503)
-    return {"own": False, "cases": [{**r, "got": _printed(r["got"], how, p), "stdout": r["stdout"][:4000]} for r in rows]}
+    if rows[0]["build"]:   # it did not compile: said once, not per case
+        rows = rows[:1]
+    return {"own": False, "cases": [{**r, "got": _printed(r["got"], how, p, lang), "stdout": r["stdout"][:4000]} for r in rows]}
 
 
-def _printed(got, how: str, p) -> object:
+def _printed(got, how: str, p, lang: str) -> object:
     if bank.is_sql(p):
         return {"columns": got["columns"], "rows": got["rows"][:50]} if isinstance(got, dict) else None
-    return (got if how == "stdin" else repr(got))[:4000]
+    return (got if how == "stdin" else langs.literal(got, lang))[:4000]
 
 
-def _graded(q: dict, answer: str, how: str) -> dict:
+def _graded(q: dict, answer: str, how: str, lang: str) -> dict:
     """One answer against the hidden cases."""
     p = bank.problem(q["slug"])
     cases = bank.hidden(q["slug"])
     with _run_slot():
-        rows, problem = bank.check(p, answer, cases, how)
+        rows, problem = bank.check(p, answer, cases, how, lang)
     if not rows:
         raise TestError(problem, 503)
-    out = {"at": time.time(), "answer": answer, "ok": [r["ok"] for r in rows], "slow": [r["timed_out"] for r in rows],
+    out = {"at": time.time(), "answer": answer, "lang": lang, "build": rows[0]["error"] if rows[0]["build"] else "", "ok": [r["ok"] for r in rows], "slow": [r["timed_out"] for r in rows],
            "groups": [c["group"] for c in cases]}
     miss = next(((c, r) for c, r in zip(cases, rows) if not r["ok"] and c["group"] == "correct"), None)
-    if miss:   # one failed case, shown when the test is over
+    if miss and not out["build"]:   # one failed case, shown when the test is over
         c, r = miss
         out["miss"] = {"input": json.dumps(c["args"])[:1500] if bank.is_sql(p) else bank.to_input(p.PARAMS, c["args"])[:1500] if how == "stdin"
-                       else "\n".join(f"{n} = {v!r}" for (n, _), v in zip(p.PARAMS, c["args"]))[:1500],
+                       else _arguments(p, c["args"], lang)[:1500],
                        "expected": (json.dumps(c["expected"]["rows"]) if bank.is_sql(p) else bank.to_output(p.RETURNS, c["expected"]) if how == "stdin"
-                                    else repr(c["expected"]))[:800],
+                                    else langs.literal(c["expected"], lang))[:800],
                        "got": "ran out of time" if r["timed_out"] else r["error"][-600:] or (
-                           json.dumps(r["got"]["rows"]) if isinstance(r["got"], dict) else r["got"] if how == "stdin" else repr(r["got"]))[:800]}
+                           json.dumps(r["got"]["rows"]) if isinstance(r["got"], dict) else r["got"] if how == "stdin" else langs.literal(r["got"], lang))[:800]}
     return out
 
 
@@ -380,7 +434,7 @@ def submit(test_id: int, i: int, answer: str) -> dict:
         raise TestError(f"You have used all {MAX_TRIES} submissions for this question.")
     feedback = t["data"]["feedback"]
     # nothing is run where nothing is told: it is graded when the test is over
-    x = {"at": time.time(), "answer": answer, "ok": None} if feedback == "none" else _graded(q, answer, t["data"]["answer"])
+    x = {"at": time.time(), "answer": answer, "lang": _lang(q), "ok": None} if feedback == "none" else _graded(q, answer, t["data"]["answer"], _lang(q))
     with _lock:
         t = _row("id = ?", test_id)
         if t["ended_at"]:
@@ -441,12 +495,12 @@ def _grade(test_id: int) -> dict:
                 most += QUIZ_POINTS
             else:
                 p = bank.problem(q["slug"])
-                last = q["tries"][-1]["answer"] if q["tries"] else bank.starter(p, d["answer"])
+                last = q["tries"][-1]["answer"] if q["tries"] else bank.starter(p, d["answer"], _lang(q))
                 if q["draft"].strip() and q["draft"].strip() != last.strip():
-                    q["tries"].append(_graded(q, q["draft"], d["answer"]) | {"handed_in": True})
+                    q["tries"].append(_graded(q, q["draft"], d["answer"], _lang(q)) | {"handed_in": True})
                 if d["feedback"] == "none":   # only the last one counts there
                     q["tries"] = q["tries"][-1:]
-                q["tries"] = [x if x["ok"] is not None else _graded(q, x["answer"], d["answer"]) for x in q["tries"]]
+                q["tries"] = [x if x["ok"] is not None else _graded(q, x["answer"], d["answer"], x.get("lang") or _lang(q)) for x in q["tries"]]
                 speed = _speed_counts(q)
                 q["best"] = max(q["tries"], key=lambda x: (fraction(x, speed), x["at"]), default=None)
                 q["points"] = round(POINTS[p.LEVEL] * fraction(q["best"], speed))
@@ -489,13 +543,6 @@ def _record(d: dict) -> None:
                              item_content=f"online_test:{q['slug']}")
 
 
-def _solution(p, how: str) -> str:
-    if bank.is_sql(p):
-        return p.QUERY.strip()
-    text = inspect.getsource(p.solve).replace("def solve(", "def solution(", 1)
-    return text if how == "function" else text + "\n\n" + bank.reader(p)
-
-
 def result(test_id: int) -> dict:
     """A finished test with everything open: answers, solutions and where the time went."""
     t = _row("id = ?", test_id)
@@ -507,9 +554,10 @@ def result(test_id: int) -> dict:
             item = bank.quiz()[q["slug"]]
             out.append({"n": i, "kind": "quiz", "points": q["points"], "of": QUIZ_POINTS, "q": item["q"], "code": item["code"], "right": q["right"],
                         "chose": item["options"][q["order"][q["choice"]]] if q["choice"] is not None else None,
-                        "answer": item["options"][0], "why": item["why"], "seconds": q["seconds"]})
+                        "answer": item["options"][0], "why": item["why"], "own": q["slug"] if q["slug"].startswith("own-") else "", "seconds": q["seconds"]})
             continue
         p, x = bank.problem(q["slug"]), q["best"]
+        solution, solved_in = bank.solution(p, d["answer"], (x or {}).get("lang") or _lang(q))
         groups = {}
         for g in ("correct", "fast"):
             marks = [ok for ok, k in zip(x["ok"], x["groups"]) if k == g] if x else []
@@ -517,8 +565,9 @@ def result(test_id: int) -> dict:
         out.append({"n": i, "kind": q["kind"], "title": p.TITLE, "level": p.LEVEL, "topic": p.TOPIC, "points": q["points"], "of": POINTS[p.LEVEL],
                     "statement": p.STATEMENT, "minutes": p.MINUTES, "seconds": q["seconds"], "tries": len(q["tries"]), "sure": q["sure"], **groups,
                     "speed": _speed_counts(q), "slow": bool(x and any(x["slow"])), "answer": x["answer"] if x else "", "miss": x.get("miss") if x else None,
-                    "idea": p.IDEA, "solution": _solution(p, d["answer"])})
-    return {"id": test_id, "name": d["name"], "like": d["like"], "score": t["score"], "started_at": t["started_at"],
+                    "idea": p.IDEA, "own": q["slug"] if q["slug"].startswith("own-") else "", "solution": solution, "build": x.get("build", "") if x else "",
+                    "language": langs.NAMES.get((x or {}).get("lang") or _lang(q), "SQL"), "solution_language": langs.NAMES.get(solved_in, "SQL")})
+    return {"id": test_id, "format": t["format"], "name": d["name"], "like": d["like"], "score": t["score"], "started_at": t["started_at"],
             "used": round(t["ended_at"] - t["started_at"]), "minutes": d["minutes"], "away": d["away"], "pastes": d["pastes"],
             "answer": d["answer"], "questions": out, "advice": _advice(d, out)}
 
@@ -537,6 +586,9 @@ def _advice(d: dict, questions: list[dict]) -> list[str]:
     slow = [q for q in code if q["speed"] and q["correct"][1] and q["correct"][0] == q["correct"][1] and q["fast"][0] < q["fast"][1]]
     if slow:
         out.append("Right but too slow: " + ", ".join(f"“{q['title']}”" for q in slow) + ". Read the limits before you write: with 100 000 entries, a loop inside a loop is out.")
+    broken = [q for q in code if q["build"]]
+    if broken:
+        out.append("Did not compile: " + ", ".join(f"“{q['title']}”" for q in broken) + ". That scores nothing, so press Run once before you hand in, even with a minute left.")
     corner = [q for q in code if 0 < q["correct"][0] < q["correct"][1]]
     if corner:
         out.append("Corner cases cost points in " + ", ".join(f"“{q['title']}”" for q in corner) + ". Before you submit, try the smallest input, equal values, and both ends.")
@@ -575,7 +627,7 @@ def _report(t: dict) -> str:
         elif d["answer"] == "stdin":
             lines += ["Input: " + "; ".join(bank.input_format(p)) + ". " + bank.output_format(p)]
         else:
-            lines.append(f"To fill in: `{bank.signature(p)}`")
+            lines.append(f"To fill in: `{langs.signature(p, (x or {}).get('lang') or _lang(q))}`")
         lines.append(f"\n{q['seconds'] / 60:.0f} minutes (about {p.MINUTES} expected), {len(q['tries'])} submissions, confidence {q['sure']} of 3.")
         if not x:
             lines.append("No answer: they wrote nothing for this question.")
@@ -585,7 +637,9 @@ def _report(t: dict) -> str:
                 lines.append(f"{name}: {sum(marks)} of {len(marks)} passed" + (", some ran out of time" if g == "fast" and any(x["slow"]) else ""))
             if x.get("miss"):
                 lines += ["A case that failed:", "```", x["miss"]["input"], f"expected: {x['miss']['expected']}", f"got: {x['miss']['got']}", "```"]
-            lines += ["Their answer:", "```", x["answer"].rstrip(), "```"]
+            if x.get("build"):
+                lines += ["It did not compile:", "```", x["build"], "```"]
+            lines += [f"Their answer, in {langs.NAMES.get(x.get('lang') or _lang(q), 'SQL')} (speak about it in that language):", "```", x["answer"].rstrip(), "```"]
         lines.append(f"Reference idea (ours, not theirs: let them find it): {p.IDEA}")
     return "\n".join(lines) + "\n"
 

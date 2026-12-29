@@ -5,7 +5,7 @@ TITLE, LEVEL, TOPIC, MINUTES = "Above the lowest price", 1, ARRAYS, 8
 STATEMENT = """You get the price of one item on each day. For every day return how much higher its price is than the lowest price
 of all days up to and including it."""
 PARAMS, RETURNS = [("prices", "int[]")], "int[]"
-LIMITS = ["`prices` has 1 to 100 000 entries, each from -1 000 000 to 1 000 000"]
+LIMITS = ["`prices` has 1 to 200 000 entries, each from -1 000 000 to 1 000 000"]
 SAMPLES = [[[5, 3, 8, 2, 2, 7]]]
 WHY = "The lowest prices so far are 5, 3, 3, 2, 2, 2."
 IDEA = "Carry the lowest price along instead of looking back each day."
@@ -32,4 +32,4 @@ def small(r):
 
 
 def big(r):
-    return [[[r.randint(-10**6, 10**6) for _ in range(100_000)]], [list(range(100_000, 0, -1))]]
+    return [[[r.randint(-10**6, 10**6) for _ in range(200_000)]], [list(range(200_000, 0, -1))]]

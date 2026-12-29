@@ -9,7 +9,7 @@ PARAMS, RETURNS = [("versions", "str[]")], "str[]"
 LIMITS = ["1 to 20 000 versions of 1 to 6 numbers, each from 0 to 100 000"]
 SAMPLES = [[["1.10", "1.9.3", "1.0", "1", "0.7"]]]
 WHY = "As numbers 10 is more than 9. `1.0` and `1` are equal and stay in that order."
-IDEA = "Python's sort is stable, so the work is in the key: the numbers as integers, with the zeros at the end removed, so that `1.0` and `1` have the same key."
+IDEA = "Use a sort that keeps equal entries in order (a stable one); then the work is in the key: the numbers as integers, with the zeros at the end removed, so that `1.0` and `1` have the same key."
 
 
 def solve(versions):

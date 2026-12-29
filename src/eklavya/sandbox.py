@@ -55,9 +55,10 @@ _JAIL_MODE = os.environ.get("EKLAVYA_SANDBOX_JAIL", "auto").strip().lower()  # a
 
 
 def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
-                cwd: str | None = None, read_only: str = "") -> list[str]:
+                cwd: str | None = None, read_only: str = "", tools: tuple = ()) -> list[str]:
     """Wrap `inner` in a bubblewrap jail: a read-only view of the system + Python,
-    ONLY `workdir` writable (and `read_only`, one more folder, readable), no network, and the home dir / .env / codebase simply
+    ONLY `workdir` writable (and `read_only`, one more folder, and `tools`, the folders of a
+    compiler or runtime, readable), no network, and the home dir / .env / codebase simply
     absent from the mount namespace."""
     ro: list[str] = ["--ro-bind-try", "/etc/ld.so.cache", "/etc/ld.so.cache"]
     # System dirs — LITERAL paths (do NOT realpath: on usr-merged systems realpath
@@ -71,7 +72,7 @@ def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
     _ROOTS = {"/", "/usr", "/bin", "/sbin", "/lib", "/lib64", "/etc", "/opt", "/var", "/home", "/root", "/tmp"}
     py: list[str] = []
     for p in (sys.prefix, sys.base_prefix, os.path.dirname(sys.base_prefix),
-              os.path.dirname(os.path.realpath(sys.executable))):
+              os.path.dirname(os.path.realpath(sys.executable)), *tools):
         rp = os.path.realpath(p) if p else ""
         if rp and rp not in _ROOTS and rp.count("/") >= 3 and os.path.isdir(rp):
             py.append(rp)
@@ -90,7 +91,8 @@ def _bwrap_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
         "--setenv", "PATH", _CLEAN_ENV["PATH"], "--setenv", "LANG", "C.UTF-8",
         "--setenv", "LC_ALL", "C.UTF-8", "--setenv", "HOME", workdir, "--setenv", "TMPDIR", workdir,
         *[a for k, v in (env_extra or {}).items() for a in ("--setenv", k, str(v))],
-        *ro, "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
+        *ro, *(x for t in tools if t.startswith("/etc/java-") for x in ("--ro-bind", t, t)),  # a JDK keeps its settings there
+        "--proc", "/proc", "--dev", "/dev", "--tmpfs", "/tmp",
         *(["--ro-bind", read_only, read_only] if read_only else []),  # after /tmp, which would hide it
         "--bind", workdir, workdir, "--chdir", cwd or workdir,
         "--", *inner,
@@ -101,11 +103,11 @@ def _python_dirs() -> list[str]:
     return sorted({os.path.realpath(p) for p in (sys.prefix, sys.base_prefix)})
 
 
-def _seatbelt_argv(inner: list[str], workdir: str, read_only: str = "") -> list[str]:
+def _seatbelt_argv(inner: list[str], workdir: str, read_only: str = "", tools: tuple = ()) -> list[str]:
     """Wrap `inner` in macOS's own sandbox: the same promise as `_bwrap_argv`."""
     def dirs(paths): return " ".join(f'(subpath "{os.path.realpath(p)}")' for p in paths)
     read = ["/usr", "/bin", "/sbin", "/System", "/Library/Frameworks", "/private/etc/ssl", "/private/var/select",
-            *_python_dirs(), workdir, *([read_only] if read_only else [])]
+            *_python_dirs(), workdir, *([read_only] if read_only else []), *tools]
     profile = ('(version 1)(deny default)(import "system.sb")'
                "(allow process-exec process-fork signal sysctl-read mach-lookup ipc-posix-sem ipc-posix-shm file-read-metadata)"
                f"(allow file-read* {dirs(read)})"
@@ -114,10 +116,10 @@ def _seatbelt_argv(inner: list[str], workdir: str, read_only: str = "") -> list[
 
 
 def _jail_argv(inner: list[str], workdir: str, env_extra: dict | None = None,
-               cwd: str | None = None, read_only: str = "") -> list[str]:
+               cwd: str | None = None, read_only: str = "", tools: tuple = ()) -> list[str]:
     if sys.platform == "darwin":
-        return _seatbelt_argv(inner, workdir, read_only)
-    return _bwrap_argv(inner, workdir, env_extra, cwd, read_only)
+        return _seatbelt_argv(inner, workdir, read_only, tools)
+    return _bwrap_argv(inner, workdir, env_extra, cwd, read_only, tools)
 
 
 @functools.lru_cache(maxsize=1)
@@ -151,7 +153,7 @@ class RunResult:
 
 
 def _run_jailed(argv: list[str], workdir: str, *, timeout: float, stdin: str = "",
-                env_extra: dict | None = None, cwd: str | None = None, read_only: str = "") -> RunResult:
+                env_extra: dict | None = None, cwd: str | None = None, read_only: str = "", tools: tuple = ()) -> RunResult:
     """Run `argv` with only `workdir` writable: inside the jail, or not at all
     (`EKLAVYA_SANDBOX_JAIL=off`: with a clean env and rlimits only). The caller owns `workdir`.
 
@@ -163,7 +165,7 @@ def _run_jailed(argv: list[str], workdir: str, *, timeout: float, stdin: str = "
         # Fail CLOSED: the model writes some of this code, and nobody is asked before it runs.
         return RunResult(False, "", NO_JAIL, -1, 0.0)
     env = dict(_CLEAN_ENV, HOME=workdir, TMPDIR=workdir, **(env_extra or {}))
-    cmd = _jail_argv(argv, workdir, env_extra, cwd, read_only) if jailed else argv
+    cmd = _jail_argv(argv, workdir, env_extra, cwd, read_only, tools) if jailed else argv
     start = time.monotonic()
     timed_out = False
     # anonymous temp files: invisible to the learner's code, unlike files in its workdir
@@ -337,14 +339,35 @@ def _read_report(report: str) -> list[dict]:
     return list(rows.values())
 
 
+def run_script(files: dict[str, str], script: str, *, timeout: float, max_output: int) -> tuple[str, str]:
+    """Run one of `files` with the name of a file to write as its argument. Returns (that file's text, problem)."""
+    workdir = os.path.realpath(tempfile.mkdtemp(prefix="eklavya-script-"))
+    try:
+        for name, text in files.items():
+            with open(os.path.join(workdir, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        r = _run_jailed([sys.executable, script, "out"], workdir, timeout=timeout, env_extra={"PYTHONDONTWRITEBYTECODE": "1"}, cwd=workdir)
+        try:
+            with open(os.path.join(workdir, "out"), encoding="utf-8") as f:
+                text = f.read(max_output + 1)
+        except (OSError, ValueError):
+            text = ""
+        if not r.ok or not text or len(text) > max_output:
+            return "", r.stderr or "It wrote nothing, or too much."
+        return text, ""
+    finally:
+        shutil.rmtree(workdir, ignore_errors=True)
+
+
 _CASES_RUNNER = os.path.join(os.path.dirname(__file__), "ek_cases.py")
 
 
 def run_cases(answer: str, cases: list, *, how: str, limit: float, max_timeouts: int = 2,
-              max_output: int = 2_000_000) -> tuple[list[dict], str]:
+              max_output: int = 2_000_000, plan: dict | None = None) -> tuple[list[dict], str]:
     """Run one answer on every case, each in its own process with `limit` seconds. `how` is "stdin" (a
     program that reads its input; a case is that text), "function" (`solution(...)`; a case is the list
-    of arguments) or "sql" (one query; a case is {"schema", "rows"}). After `max_timeouts` cases that ran
+    of arguments) or "sql" (one query; a case is {"schema", "rows"}). `plan` (test_langs.plan) is for an
+    answer in another language than Python; every case is then the text it reads. After `max_timeouts` cases that ran
     out of time the rest count as too slow. Returns (rows, problem): a row per case with its stdout,
     stderr, result (JSON text, for function and sql), seconds, exit and timed_out."""
     import json
@@ -352,17 +375,22 @@ def run_cases(answer: str, cases: list, *, how: str, limit: float, max_timeouts:
     workdir = os.path.realpath(tempfile.mkdtemp(prefix="eklavya-cases-"))
     try:
         def write(name: str, text: str) -> None:
-            with open(os.path.join(workdir, name), "w", encoding="utf-8") as f:
+            path = os.path.join(workdir, name)
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            with open(path, "w", encoding="utf-8") as f:
                 f.write(text)
 
         report = f"report-{secrets.token_hex(8)}.json"
         shutil.copy(_CASES_RUNNER, workdir)
-        write("solution.sql" if how == "sql" else "solution.py", answer)
+        for name, text in (plan["files"] if plan else {"solution.sql" if how == "sql" else "solution.py": answer}).items():
+            write(name, text)
         write("job.json", json.dumps({"how": how, "limit": limit, "max_timeouts": max_timeouts,
-                                      "max_output": max_output, "cases": cases}))
+                                      "max_output": max_output, "cases": cases,
+                                      **({k: plan.get(k) for k in ("build", "argv", "memory")} if plan else {})}))
         env = {"PYTHONDONTWRITEBYTECODE": "1", "PYTHONHASHSEED": "0"}
         r = _run_jailed([sys.executable, "ek_cases.py", "job.json", report], workdir,
-                        timeout=(max_timeouts + 1) * limit + 3 * len(cases), env_extra=env, cwd=workdir)
+                        timeout=(max_timeouts + 1) * limit + 3 * len(cases) + (60 if plan else 0),
+                        env_extra=env, cwd=workdir, tools=tuple(plan["dirs"]) if plan else ())
         try:
             with open(os.path.join(workdir, report), encoding="utf-8") as f:
                 return json.load(f), ""
