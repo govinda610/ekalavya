@@ -12,7 +12,7 @@ os.environ["EKLAVYA_PROFILE"] = str(Path(_TMP) / "profile.md")
 
 import pytest  # noqa: E402
 
-from eklavya import progress, scoring, tools  # noqa: E402
+from eklavya import progress, sandbox, scoring, tools  # noqa: E402
 from eklavya.db import connect, init_db  # noqa: E402
 from eklavya.sandbox import run_python, run_tests  # noqa: E402
 from eklavya.scheduling import schedule  # noqa: E402
@@ -224,3 +224,11 @@ def test_session_links_attempts_and_finalises():
     row = c.execute("SELECT ended_at, xp FROM sessions WHERE id=?", (sid,)).fetchone()
     c.close()
     assert row["ended_at"] is not None and row["xp"] > 0
+
+
+@pytest.mark.parametrize("jail, said", [(True, "verified in sandbox"), (False, "run without a sandbox")])
+def test_a_graded_answer_says_whether_it_ran_in_a_sandbox(monkeypatch, jail, said):
+    monkeypatch.setattr(sandbox, "_JAIL_MODE", "off")
+    monkeypatch.setattr(sandbox, "jail_active", lambda: jail)
+    out = tools.grade_and_record("python", "recall", "demo", "x = 1", "assert x == 1", 3, "x = 1")
+    assert out.startswith(f"PASS ✓ ({said}, ")

@@ -962,7 +962,7 @@ def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str
             solution they could not explain. These sit beside ai_off (never replace it) and keep the
             unaided-vs-assisted picture honest. No penalty.
     """
-    from .sandbox import run_tests
+    from .sandbox import jail_active, run_tests
 
     # Self-check: the tests must be valid — your reference solution must pass them.
     ref = run_tests(reference, tests)
@@ -980,7 +980,8 @@ def grade_and_record(pillar: str, axis: str, concept: str, code: str, tests: str
                              item_grader="hidden_tests", item_content=tests,
                              hints_given=hints_given, answers_revealed=answers_revealed,
                              pasted_solution=pasted_solution)
-    out = f"{verdict} (verified in sandbox, {r.seconds:.2f}s; tests validated against reference)\n"
+    where = "verified in sandbox" if jail_active() else "run without a sandbox"
+    out = f"{verdict} ({where}, {r.seconds:.2f}s; tests validated against reference)\n"
     if r.stdout.strip():
         out += f"stdout:\n{r.stdout.strip()}\n"
     if not r.ok and r.stderr.strip():
