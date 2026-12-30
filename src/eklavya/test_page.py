@@ -5,6 +5,7 @@ PAGE = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Online test · Ekalavya</title>
 <link rel="stylesheet" href="/static/fonts.css"><link rel="stylesheet" href="/static/eklavya.css">
 <style>
+:root{color-scheme:dark}
 body{padding:0;min-height:100vh;background-image:none}
 body::before{display:none}
 button,input,select,textarea{font:inherit;color:inherit}
@@ -12,7 +13,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 section{padding:0}
 pre,code,textarea{font-variant-ligatures:none!important}   /* `font:` below would bring => and >= back as one sign */
 :focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px}
-.btn{min-height:44px;padding:0 18px;border:1px solid var(--line-gold);border-radius:8px;background:transparent;color:var(--parch);font:600 15px var(--f-body);letter-spacing:0;cursor:pointer}
+.btn{justify-content:center;min-height:44px;padding:0 18px;border:1px solid var(--line-gold);border-radius:8px;background:transparent;color:var(--parch);font:600 15px var(--f-body);letter-spacing:0;cursor:pointer}
 .btn:hover{border-color:var(--gold)}
 .btn.main{background:var(--gold);border-color:var(--gold);color:#1d1406}
 .btn.main:hover{background:var(--gold-bright)}
@@ -24,7 +25,9 @@ pre{margin:0;padding:12px 14px;background:#0a1018;border-radius:8px;font:13px/1.
 /* choosing */
 .page a:not(.btn){color:var(--gold-bright);text-underline-offset:3px}
 .page{max-width:820px;margin:0 auto;padding:clamp(28px,5vw,60px) 20px 80px}
-.back{color:var(--parch-dim);font:15px var(--f-body);display:inline-flex;align-items:center;min-height:44px}
+.page a.back{display:inline-flex;align-items:center;gap:8px;min-height:44px;margin:0 0 10px;padding:0 16px 0 12px;border:1px solid var(--line-gold);border-radius:8px;font:600 15px var(--f-body);color:var(--parch);text-decoration:none}
+.page a.back:hover{border-color:var(--gold)}
+.back svg{flex:none;color:var(--gold)}
 .page h1{margin:8px 0 12px;font:700 clamp(30px,5vw,44px)/1.15 var(--f-title);color:var(--parch)}
 .page h2{margin:52px 0 12px;font:600 21px/1.3 var(--f-title);color:var(--parch)}
 .lead{margin:0 0 34px;max-width:62ch;font:18px/1.6 var(--f-body);color:var(--parch-dim)}
@@ -32,6 +35,7 @@ pre{margin:0;padding:12px 14px;background:#0a1018;border-radius:8px;font:13px/1.
 .fmt:last-of-type{border-bottom:1px solid var(--line-gold)}
 .fmt>button{display:grid;grid-template-columns:1fr auto;gap:2px 18px;width:100%;padding:18px 4px;border:0;background:none;text-align:left;cursor:pointer}
 .fmt>button:hover .n{color:var(--gold-bright)}
+.fmt .n,.past a span:first-child{min-width:0;overflow-wrap:anywhere}
 .fmt .n{font:600 19px/1.35 var(--f-title);color:var(--parch)}
 .fmt .m{font:15px/1.6 var(--f-mono);color:var(--gold);white-space:nowrap}
 .fmt .l{grid-column:1/-1;font:16px/1.5 var(--f-body);color:var(--parch-dim)}
@@ -64,7 +68,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
 .clock.low{color:#ff9d88}
 .split{flex:1;min-height:0;display:grid;grid-template-columns:minmax(320px,42%) 1fr}
 .ask{overflow:auto;padding:24px 26px 60px;font:17px/1.65 var(--f-body);color:var(--parch)}
-.ask h1{margin:0 0 4px;font:600 25px/1.3 var(--f-title)}
+.ask h1{overflow-wrap:anywhere;margin:0 0 4px;font:600 25px/1.3 var(--f-title)}
 .ask .pts{margin:0 0 18px;font:14px var(--f-body);color:var(--parch-mute)}
 .ask h2{margin:26px 0 8px;font:600 16px var(--f-title);color:var(--parch-dim)}
 .ask p{margin:0 0 12px;max-width:68ch}
@@ -117,7 +121,7 @@ dialog .go{margin-top:20px}
 
 /* the result */
 .score{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 18px;margin:0 0 6px}
-.score b{font:700 clamp(52px,10vw,80px)/1 var(--f-title);color:var(--gold-bright)}
+.score b{font:700 clamp(52px,10vw,80px)/1 var(--f-body);font-variant-numeric:lining-nums;color:var(--gold-bright)}
 .score span{font:18px/1.5 var(--f-body);color:var(--parch-dim)}
 .adv{margin:22px 0 26px;padding:0;list-style:none;font:17px/1.6 var(--f-body)}
 .adv li{margin:0 0 10px;max-width:66ch}
@@ -171,6 +175,7 @@ dialog .go{margin-top:20px}
 <script src="/static/monaco/vs/loader.js"></script>
 <script>
 const $=id=>document.getElementById(id), app=$('app');
+const back=(to,label)=>'<a class="back" href="'+to+'"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>'+label+'</a>';
 const esc=s=>String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const code=s=>esc(s).split(/(`[^`]+`)/).map(x=>/^`.+`$/s.test(x)?'<code>'+x.slice(1,-1)+'</code>':x.replace(/\*(\w[^*]*)\*/g,'<em>$1</em>')).join('');
 const n=(k,one,many)=>k+' '+(k===1?one:many||one+'s');
@@ -197,7 +202,7 @@ async function showHome(){
   for(;;){
     try{ d=await api(''); break; }
     catch(e){
-      if(e.status!==429&&!(e.data&&e.data.wait)){ app.innerHTML='<p class="err">'+esc(e.message)+'</p><button class="btn" onclick="showHome()">Try again</button>'; return; }
+      if(e.status!==429&&!(e.data&&e.data.wait)){ app.innerHTML=back('/','Back to Ekalavya')+'<p class="err">'+esc(e.message)+'</p><button class="btn" onclick="showHome()">Try again</button>'; return; }
       app.innerHTML='<p class="lead">Checking the answers of your last test…</p>'; await new Promise(r=>setTimeout(r,2500));
     }
   }
@@ -207,7 +212,7 @@ async function showHome(){
   const pick=d.languages.length>1?'<label>Language<select data-lang>'+d.languages.map(l=>'<option value="'+l.key+'"'+(l.key===d.language?' selected':'')+'>'+esc(l.name)+'</option>').join('')+'</select></label>':'';
   const go=key=>'<div class="go"><button class="btn main" data-start="'+key+'">Start the clock</button>'+pick+'<label><input type="checkbox" data-full checked>Full screen</label></div><p class="err" hidden></p>';
   const num=(k,label,v,max,min)=>'<label>'+label+'<input type="number" name="'+k+'" value="'+v+'" min="'+(min||0)+'" max="'+max+'"></label>';
-  app.innerHTML='<a class="back" href="/">Back to Ekalavya</a><h1>Online test</h1>'+
+  app.innerHTML=back('/','Back to Ekalavya')+'<h1>Online test</h1>'+
     '<p class="lead">The timed test a company sends before it talks to you. Pick the kind on your invitation, or the one you know least. New questions each time, chosen for your weaker topics. Ekalavya stays out until the end, then goes through it with you.</p>'+
     d.formats.map(f=>row(f.key,f.name,f.minutes+' min','Like '+f.like+'. '+f.about,'<ul>'+f.rules.map(x=>'<li>'+code(x)+'</li>').join('')+'</ul>'+go(f.key))).join('')+
     row('surprise','Surprise me','60 to 90 min','You learn the format when the clock starts, as with a platform you have never seen.',go('surprise'))+
@@ -424,12 +429,12 @@ function showResult(r){
       '<h3>The idea</h3><p>'+code(q.idea)+'</p>'+(q.build?'<h3>The compiler said</h3><pre>'+esc(q.build)+'</pre>':'')+(q.miss?'<h3>A case that failed</h3><pre>'+esc(q.miss.input.trimEnd()+'\n\nexpected: '+q.miss.expected+'\nyours:    '+q.miss.got)+'</pre>':'')+
       '<div class="two"><div><h3>Your answer'+(q.language==='SQL'?'':' in '+esc(q.language))+'</h3><pre>'+esc(q.answer||'(none)')+'</pre></div><div><h3>One good solution'+(q.solution_language===q.language?'':' (in '+esc(q.solution_language)+')')+'</h3><pre>'+esc(q.solution)+'</pre></div></div><h3>The question</h3>'+prose(q.statement)+wrongOne(q)+'</div></details>';
   };
-  app.innerHTML='<a class="back" href="/test">All tests</a><div class="score"><b>'+Math.round(r.score)+'</b><span>of 100 · '+esc(r.name)+', '+mins(r.used)+' of '+r.minutes+'</span></div>'+
+  app.innerHTML=back('/test','All tests')+'<div class="score"><b>'+Math.round(r.score)+'</b><span>of 100 · '+esc(r.name)+', '+mins(r.used)+' of '+r.minutes+'</span></div>'+
     '<ul class="adv">'+r.advice.map(x=>'<li>'+esc(x)+'</li>').join('')+(flags?'<li>You '+flags+'. Many platforms report that to the company.</li>':'')+'</ul>'+
     '<div class="go"><a class="btn main" style="display:inline-flex;align-items:center;text-decoration:none" href="/arena?test='+r.id+'">Go through it with Ekalavya</a><a class="btn" style="display:inline-flex;align-items:center;text-decoration:none" href="/">Back to the forest</a></div>'+
     '<h2>Question by question</h2>'+r.questions.map(item).join('')+'<p class="lead" style="margin-top:22px">Every question you answered now counts in your Forest, and the topics come back in your reviews: soon where you slipped, later where you did well.</p>';
 }
 const wanted=new URLSearchParams(location.search).get('result');
-if(wanted) api('/result/'+encodeURIComponent(wanted)).then(showResult).catch(e=>{ app.innerHTML='<a class="back" href="/test">All tests</a><p class="err">'+esc(e.message)+'</p>'; });
+if(wanted) api('/result/'+encodeURIComponent(wanted)).then(showResult).catch(e=>{ app.innerHTML=back('/test','All tests')+'<p class="err">'+esc(e.message)+'</p>'; });
 else showHome();
 </script></body></html>"""
