@@ -3373,7 +3373,7 @@ body.calm-motion *,body.calm-motion *::before,body.calm-motion *::after{animatio
 .ap-seg i.cs-done{background:var(--gold)}.ap-seg i.cs-avail{background:rgba(87,211,206,.6)}
 .ap-stat{font:12.5px var(--f-mono);color:var(--parch-dim);margin:0 0 4px}.ap-stat b{color:var(--parch)}
 .ap-sec{font:600 13px var(--f-title);letter-spacing:.04em;color:var(--gold);margin:20px 0 8px}
-.ap-p{font:14px/1.5 var(--f-body);color:var(--parch-dim);margin:0 0 6px}.ap-p b{color:var(--parch);font-weight:600}
+.ap-p{font:14px/1.5 var(--f-body);color:var(--parch-dim);margin:0 0 6px}.ap-p b{color:var(--parch);font-weight:600}.ap-p a{color:var(--gold-bright);text-underline-offset:3px}
 .ap-mono{font:12.5px/1.5 var(--f-mono)}
 .ap-warn{font:13px/1.45 var(--f-body);color:#ffb59f;background:rgba(214,59,42,.1);border:1px solid rgba(255,90,60,.3);border-radius:8px;padding:7px 10px;margin:8px 0 0}
 .ap-pri{display:flex;gap:4px;flex-wrap:wrap}
