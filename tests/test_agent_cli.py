@@ -221,6 +221,10 @@ def test_chosen_with_no_key_does_every_job_with_the_chosen_model():
 def test_chosen_by_environment(monkeypatch):
     monkeypatch.setattr(config, "DEFAULT_PROVIDER", "antigravity")
     assert providers.pick(None).key == "antigravity"
+    monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "k")
+    assert fallback.priority_order() == ["antigravity", "glm"]
+    monkeypatch.setattr(config, "DEPLOYED", True)
+    assert fallback.priority_order() == ["glm"]
 
 
 @BOTH

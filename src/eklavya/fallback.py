@@ -25,7 +25,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from . import config
-from .providers import configured_providers, get_provider
+from .providers import all_providers, configured_providers, get_provider
 
 _log = logging.getLogger(__name__)
 
@@ -89,6 +89,9 @@ def priority_order(provider_key: str | None = None) -> list[str]:
     A preferred ``provider_key`` (an explicit Settings choice) is bumped to the very front so
     it becomes the sticky primary, with the priority order as its failover tail.
     """
+    chosen = all_providers().get(config.DEFAULT_PROVIDER)
+    if provider_key is None and chosen and chosen.api == "cli":
+        provider_key = chosen.key   # EKLAVYA_PROVIDER asks for the app login by name
     configured = [p.key for p in configured_providers()]
     if provider_key and provider_key not in configured and get_provider(provider_key).is_configured():
         configured.append(provider_key)   # an app login, which takes part only when asked for by name
