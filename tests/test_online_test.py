@@ -165,6 +165,13 @@ def test_a_program_without_an_end_is_stopped_in_every_language(lang, code):
     assert r["timed_out"] and not r["ok"]
 
 
+@pytest.mark.parametrize("always, exits", [(False, 0), (True, -11)])
+def test_a_runtime_that_dies_without_a_word_gets_one_more_try(always, exits):
+    code = f"import os\nfirst = not os.path.exists('seen')\nopen('seen', 'a').write('x')\nif first or {always}: os.kill(os.getpid(), 11)\nprint(open('seen').read())"
+    [r], _ = sandbox.run_cases(code, ["1"], how="stdin", limit=5)
+    assert r["exit"] == exits and (always or r["stdout"] == "xx\n")
+
+
 @pytest.mark.skipif(not sandbox.jail_active(), reason="no jail here")
 @pytest.mark.parametrize("lang, code", [
     ("java", "import java.nio.file.*;\npublic class Main { public static void main(String[] a) throws Exception { System.out.print(Files.readString(Path.of(\"PATH\"))); } }"),

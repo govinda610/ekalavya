@@ -3,6 +3,7 @@ sandbox and run there: python ek_cases.py <job.json> <report.json>. It knows no 
 Another language than Python comes with `build` (run once) and `argv` (run per input)."""
 
 import json
+import os
 import subprocess
 import sys
 import time
@@ -66,17 +67,22 @@ def main(job_path: str, report_path: str) -> None:
         argv = [x.replace("{out}", f"out_{i}") for x in job["argv"]] if job.get("argv") else {"stdin": [sys.executable, "solution.py"],
                 "function": [sys.executable, "-c", _CALL, f"in_{i}", f"out_{i}"],
                 "sql": [sys.executable, "-c", _SQL, f"in_{i}", f"out_{i}"]}[how]
-        start, timed_out = time.monotonic(), False
-        with open(f"in_{i}") as fin, open(f"std_{i}", "w") as fout, open(f"err_{i}", "w") as ferr:
-            p = subprocess.Popen(argv, stdin=fin if isinstance(case, str) else subprocess.DEVNULL, stdout=fout, stderr=ferr,
-                                 preexec_fn=limits if job.get("memory") else None)
-            try:
-                p.wait(timeout=limit)
-            except subprocess.TimeoutExpired:
-                timed_out = True
-                slow += 1
-                p.kill()
-                p.wait()
+        for attempt in (1, 2):
+            start, timed_out = time.monotonic(), False
+            with open(f"in_{i}") as fin, open(f"std_{i}", "w") as fout, open(f"err_{i}", "w") as ferr:
+                p = subprocess.Popen(argv, stdin=fin if isinstance(case, str) else subprocess.DEVNULL, stdout=fout, stderr=ferr,
+                                     preexec_fn=limits if job.get("memory") else None)
+                try:
+                    p.wait(timeout=limit)
+                except subprocess.TimeoutExpired:
+                    timed_out = True
+                    slow += 1
+                    p.kill()
+                    p.wait()
+            # a runtime (not a compiled program) killed by a signal without a word: seen once with Node, on a
+            # right answer. An answer that really crashes it does so again.
+            if timed_out or p.returncode >= 0 or argv[0].startswith("./") or os.path.getsize(f"err_{i}"):
+                break
         row = {"timed_out": timed_out, "seconds": round(time.monotonic() - start, 2), "exit": p.returncode}
         for key, name in (("stdout", f"std_{i}"), ("stderr", f"err_{i}"), ("result", f"out_{i}")):
             try:

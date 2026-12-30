@@ -300,7 +300,7 @@ def plan(lang: str, how: str, p, answer: str) -> dict:
                 "argv": ["./answer", *(["{out}"] if how == "function" else [])], "dirs": t["dirs"], "memory": 512}
     tail = "" if how == "stdin" else ('\n;{ const fs = process.getBuiltinModule ? process.getBuiltinModule("fs") : require("fs"), lines = fs.readFileSync(0, "utf8").split("\\n");\n'
                                       + _indent(_js_read(args), 2) + f"  fs.writeFileSync(process.argv[2], JSON.stringify({call}) ?? \"null\");\n}}\n")
-    return {"files": {"solution.js": answer + tail}, "build": [], "argv": [t["node"], "--stack-size=3900", "--max-old-space-size=384", "solution.js", *(["{out}"] if how == "function" else [])], "dirs": t["dirs"]}
+    return {"files": {"solution.js": answer + tail}, "build": [], "argv": [t["node"], "--max-old-space-size=384", "solution.js", *(["{out}"] if how == "function" else [])], "dirs": t["dirs"]}
 
 
 def clean_error(text: str, lang: str) -> str:

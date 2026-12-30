@@ -296,8 +296,9 @@ def check(p, answer: str, cases: list[dict], how: str, lang: str = "python") -> 
 def error_text(text: str, lang: str = "python", exit_code: int = 0) -> str:
     """The error without the lines of our own caller."""
     if lang not in ("python", "sql"):
-        text = langs.clean_error(text, lang)
-        return text or ("The program crashed. Often that is an index outside a list, or a recursion without an end." if exit_code else "")
+        text = langs.clean_error(text, lang) or text.strip()[-500:]   # never hide the only thing it said
+        return text or ("The program crashed. Often that is an index outside a list, or a recursion without an end."
+                        + (f" (signal {-exit_code})" if exit_code < 0 else "") if exit_code else "")
     lines = re.sub(r'"[^"\n]*/(solution\.(?:py|sql))"', r'"\1"', text.strip()).split("\n")
     at = next((i for i, x in enumerate(lines) if "solution.py" in x or "solution.sql" in x), None)
     return "\n".join((["Traceback (most recent call last):"] + lines[at:] if at else lines))[-2000:]
