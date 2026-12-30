@@ -429,7 +429,7 @@ def render() -> str:
             f'  <div class="efstat"><b>{bm["n_assessments"]}</b><span>sittings</span></div>'
             f'  <div class="efstat"><b>{bm["bank_size"]}</b><span>frozen items</span></div>'
             f'</div>'
-            f'<div class="muted" style="font-size:11px;margin-top:6px">'
+            f'<div class="muted" style="font-size:12px;margin-top:6px">'
             f'Rasch θ on a frozen, AI-off benchmark · {slope_txt}{delta_txt} · '
             f'the ruler the tutor never teaches from</div>'
         )
@@ -546,7 +546,7 @@ def render() -> str:
     <section class="card ef-unaided">
       <h2>{_icon("trend")} Unaided accuracy over time</h2>
       {unaided_spark}
-      <div class="muted" style="font-size:11px;margin-top:6px">AI-off success rate · recent active days · {u["unaided_n"]} attempts</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">AI-off success rate · recent active days · {u["unaided_n"]} attempts</div>
     </section>
     <section class="card ef-gap">
       <h2>{_icon("scale")} The dependency gap</h2>
@@ -555,7 +555,7 @@ def render() -> str:
     <section class="card ef-elo">
       <h2>{_icon("bars")} Ability trajectory (Elo)</h2>
       {elo_spark}
-      <div class="muted" style="font-size:11px;margin-top:6px">mean rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} pillars</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">mean rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} pillars</div>
     </section>
     <section class="card ef-strong">
       <h2>{_icon("gem")} Strengths</h2>
@@ -627,10 +627,10 @@ _EFCSS = """
 /* real-world outcomes: one crafted row per outcome */
 .ocrow{display:flex;align-items:center;gap:12px;padding:9px 12px;border-radius:8px;
   background:var(--panel-inner);box-shadow:var(--panel-inner-lift);margin-top:8px}
-.ockind{font-family:var(--f-mono);font-size:10px;letter-spacing:.1em;text-transform:uppercase;
+.ockind{font-family:var(--f-mono);font-size:12px;letter-spacing:.1em;text-transform:uppercase;
   color:var(--gold-bright);border:1px solid var(--line-gold);border-radius:20px;padding:3px 10px;flex:none}
 .oclabel{font-family:var(--f-body);font-size:14px;color:var(--parch);flex:1}
-.ocwhen{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);flex:none}
+.ocwhen{font-family:var(--f-mono);font-size:12px;color:var(--parch-mute);flex:none}
 /* every card fills its grid row so paired cards share a bottom baseline (no ragged rows) */
 .efgrid .card{display:flex;flex-direction:column;min-height:180px}
 .efgrid .card>h2{flex:none}
@@ -654,7 +654,7 @@ _EFCSS = """
 .efspark{width:100%;height:64px}
 .efrow{display:flex;gap:22px;align-items:flex-end;flex-wrap:wrap}
 .efstat b{display:block;font-family:var(--f-display);font-weight:700;font-size:28px;color:var(--gold-bright);line-height:1}
-.efstat span{color:var(--parch-mute);font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-family:var(--f-mono)}
+.efstat span{color:var(--parch-mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-family:var(--f-mono)}
 .efstat.gap b{color:var(--peacock-bright)}
 .efbig{font-family:var(--f-display);font-weight:800;font-size:40px;color:var(--gold-bright);line-height:1;margin-bottom:4px}
 .efpills{display:flex;flex-direction:column;gap:8px}
@@ -670,7 +670,7 @@ _EFCSS = """
   display:flex;flex-direction:column;gap:2px;min-width:0}
 .dico{color:var(--gold-bright)}.dico .ic{color:var(--gold-bright)}
 .dval{font-family:var(--f-display);font-size:20px;font-weight:700;color:var(--parch);font-variant-numeric:tabular-nums}
-.dlabel{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--parch-mute)}
+.dlabel{font-family:var(--f-mono);font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--parch-mute)}
 @media(max-width:560px){.drow{grid-template-columns:repeat(2,1fr)}.card{max-width:100%;min-width:0}}
 """
 

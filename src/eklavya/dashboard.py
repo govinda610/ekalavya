@@ -298,16 +298,16 @@ def render(ov: dict) -> str:
             extra = '<div class="agnote muted">Try a check with AI help sometime to see the gap.</div>'
         inferred = ag.get("unaided_rate_inferred")
         inferred_txt = f"{inferred}%" if inferred is not None else "n/a"
-        agree = (f'<div class="muted" style="font-size:11px;margin-top:6px">'
+        agree = (f'<div class="muted" style="font-size:12px;margin-top:6px">'
                  f'you reported {ag["unaided_rate"]}% unaided · chat shows {inferred_txt} unaided</div>')
         if ag.get("mismatch_n"):
-            agree += (f'<div class="muted" style="font-size:11px;margin-top:4px">'
+            agree += (f'<div class="muted" style="font-size:12px;margin-top:4px">'
                       f'{ag["mismatch_n"]} attempts where your account and the chat disagreed '
                       f'(no penalty; it just keeps your skill picture honest)</div>')
         aigap = (f'<div class="agrow"><div class="agstat"><b>{ag["unaided_rate"]}%</b>'
                  f'<span>unaided</span></div>{extra}</div>'
                  f'<div class="trend">{tbars}</div>'
-                 f'<div class="muted" style="font-size:11px;margin-top:6px">unaided accuracy · recent days</div>'
+                 f'<div class="muted" style="font-size:12px;margin-top:6px">unaided accuracy · recent days</div>'
                  f'{agree}')
 
     goals = "".join(
@@ -510,7 +510,7 @@ h2 .ic{width:16px;height:16px}
 .rank{font-family:var(--f-title);font-size:22px;font-weight:600;letter-spacing:.06em;color:var(--gold-bright)}
 .prog-line{font-family:var(--f-mono);font-size:13px;color:var(--parch-dim);margin:8px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .prog-line b{color:var(--gold-bright)}
-.prog-xp{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute)}
+.prog-xp{font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
 .chips{display:flex;gap:8px;flex-wrap:wrap}
 .chip{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);background:var(--panel-inner);
   box-shadow:var(--panel-inner-lift);border:1px solid var(--line-soft);border-radius:999px;padding:4px 12px}
@@ -568,7 +568,7 @@ h2 .ic{width:16px;height:16px}
 .cal-fact b{font-family:var(--f-display);font-size:22px;font-weight:700;color:var(--parch)}
 .cal-fact b.ok{color:var(--forest-lit)}.cal-fact b.cool{color:var(--peacock-bright)}
 .cal-fact b.warn{color:var(--vermilion-glow)}
-.cal-fact .muted{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.03em;max-width:20ch}
+.cal-fact .muted{font-family:var(--f-mono);font-size:12px;letter-spacing:.03em;max-width:20ch}
 .cal-caption{margin-top:14px;font-family:var(--f-body);font-size:13px;line-height:1.5}
 .cal-guru{font-family:var(--f-serif);font-style:italic;font-size:15px;line-height:1.5;color:var(--parch);
   margin:0 0 16px;padding:11px 16px;border-left:2px solid var(--gold);background:var(--panel-inner);border-radius:0 8px 8px 0}
@@ -587,21 +587,21 @@ h2 .ic{width:16px;height:16px}
 /* skill map */
 table{width:100%;border-collapse:separate;border-spacing:5px}
 .heat th.ax{color:var(--parch-mute);font-family:var(--f-mono);font-weight:400;text-align:center;
-  font-size:11px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
+  font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
 .heat th.pillar{text-align:left;color:var(--parch);white-space:nowrap;font-size:13px;font-weight:400;
   font-family:var(--f-title);padding-right:8px}
-.cell{text-align:center;border:1px solid var(--line-soft);border-radius:7px;padding:9px 6px;font-size:10px;
+.cell{text-align:center;border:1px solid var(--line-soft);border-radius:7px;padding:9px 6px;font-size:12px;
   font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.03em;transition:transform .1s}
 .cell:hover{transform:translateY(-1px)}
 .cell.empty{border-style:dashed;border-color:var(--line-soft)}.cell.empty::after{content:"·";color:var(--parch-mute)}
-.legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);
+.legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);
   letter-spacing:.06em;text-transform:uppercase;flex-wrap:wrap}
 .legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:5px;vertical-align:middle}
 .legend .legend-int i.grad{width:32px;border-radius:3px;background:linear-gradient(90deg,rgba(231,182,75,.16),var(--gold))}
 
 /* axis bars */
 .bars{display:flex;flex-direction:column;gap:13px;margin-top:4px}
-.barlabel{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);text-transform:uppercase;
+.barlabel{font-family:var(--f-mono);font-size:12px;color:var(--parch-mute);text-transform:uppercase;
   letter-spacing:.05em;margin-bottom:4px}
 .bartrack{height:12px;border-radius:999px;background:rgba(6,9,20,.7);border:1px solid var(--line-soft);overflow:hidden}
 .bar{height:100%;border-radius:999px;transition:width .5s}
@@ -615,7 +615,7 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 .quest .qtext{flex:1;min-width:0;line-height:1.45;color:var(--parch-dim);
   display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .quest.open .qtext{-webkit-line-clamp:unset;overflow:visible}
-.hz{font-family:var(--f-mono);font-size:10px;text-transform:uppercase;letter-spacing:.06em;
+.hz{font-family:var(--f-mono);font-size:12px;text-transform:uppercase;letter-spacing:.06em;
   padding:3px 8px;border-radius:5px;border:1px solid}
 .hz.vision{color:var(--parch);border-color:var(--gold-deep);background:rgba(231,182,75,.14)}
 .hz.long{color:var(--vermilion-glow);border-color:rgba(214,59,42,.4);background:rgba(143,35,24,.12)}
@@ -630,12 +630,12 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 .badge .bico{display:grid;place-items:center;width:34px;height:34px;flex:none;border-radius:9px;
   color:var(--gold-bright);background:rgba(231,182,75,.08);border:1px solid var(--gold-deep)}
 .badge .bico .ic{color:var(--gold-bright)}
-.badge b{display:block;font-size:13px;font-family:var(--f-title);color:var(--parch)}.badge .muted{font-size:11px;font-family:var(--f-mono)}
+.badge b{display:block;font-size:13px;font-family:var(--f-title);color:var(--parch)}.badge .muted{font-size:12px;font-family:var(--f-mono)}
 
 /* ai gap */
 .agrow{display:flex;gap:22px;align-items:flex-end;margin-bottom:12px}
 .agstat b{display:block;font-family:var(--f-display);font-weight:700;font-size:28px;color:var(--gold-bright);line-height:1}
-.agstat span{color:var(--parch-mute);font-size:10px;text-transform:uppercase;letter-spacing:.05em;font-family:var(--f-mono)}
+.agstat span{color:var(--parch-mute);font-size:12px;text-transform:uppercase;letter-spacing:.05em;font-family:var(--f-mono)}
 .agstat.gap b{color:var(--peacock-bright)}
 .trend{display:flex;align-items:flex-end;gap:5px;height:56px;padding:4px 0;border-bottom:1px solid var(--line-soft)}
 .tbar{flex:1;min-width:6px;border-radius:4px 4px 0 0;background:linear-gradient(180deg,var(--gold-bright),var(--gold-deep))}
@@ -645,7 +645,7 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 .chron td{padding:8px;border-bottom:1px solid var(--line-soft);font-size:12px;font-family:var(--f-mono);color:var(--parch-dim)}
 .chron .xp{color:var(--gold-bright);text-align:right;font-family:var(--f-mono)}
 
-.foot{text-align:center;color:var(--parch-mute);font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;margin-top:8px}
+.foot{text-align:center;color:var(--parch-mute);font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;margin-top:8px}
 
 /* mobile: keep the wide skill-map table inside its card (scroll there, never the page),
    and let the XP-bar readout shrink so it never overflows the hero */
@@ -655,7 +655,7 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
   /* pin the pillar column while the wide map scrolls sideways, so the skill name stays visible.
      The box-shadow fills the 5px border-spacing gap so scrolled cells don't peek through the seam. */
   .heat th.pillar{position:sticky;left:0;z-index:2;background:#141221;box-shadow:5px 0 0 #141221}
-  .xptext{font-size:10px}
+  .xptext{font-size:12px}
   .charmid{min-width:0;width:100%}
   .hero{padding:18px}
   /* never let a card or its rows push past the viewport (verification #55: +42px overflow) */

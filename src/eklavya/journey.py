@@ -156,14 +156,14 @@ def render() -> str:
                        for i, p in enumerate(curve))
         spark = (f'<svg viewBox="0 0 300 62" class="spark" preserveAspectRatio="none">'
                  f'<polyline points="{pts}" fill="none" stroke="#e7b64b" stroke-width="2"/></svg>'
-                 f'<div class="muted" style="font-size:11px;margin-top:6px">total XP over time</div>')
+                 f'<div class="muted" style="font-size:12px;margin-top:6px">total XP over time</div>')
     else:
         spark = ('<svg viewBox="0 0 300 62" class="spark" preserveAspectRatio="none">'
                  '<line x1="0" y1="6" x2="300" y2="6" stroke="#3a2f26" stroke-dasharray="3 4"/>'
                  '<line x1="0" y1="33" x2="300" y2="33" stroke="#3a2f26" stroke-dasharray="3 4"/>'
                  '<line x1="0" y1="60" x2="300" y2="60" stroke="#3a2f26"/>'
                  '<circle cx="3" cy="60" r="3" fill="#e7b64b"/></svg>'
-                 '<div class="muted" style="font-size:11px;margin-top:6px">'
+                 '<div class="muted" style="font-size:12px;margin-top:6px">'
                  'your XP curve starts here · dashed lines mark the level 2 &amp; 3 targets</div>')
 
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
@@ -179,7 +179,7 @@ def render() -> str:
   <section class="card"><h2>{_icon("medal")} Achievements</h2><div class="achgrid">{ach_html}</div></section>
   <div class="grid2">
     <section class="card"><h2>{_icon("calendar")} Activity</h2><div class="heat">{heat}</div>
-      <div class="muted" style="font-size:11px;margin-top:8px">last 12 weeks · brighter = more practice</div></section>
+      <div class="muted" style="font-size:12px;margin-top:8px">last 12 weeks · brighter = more practice</div></section>
     <section class="card"><h2>{_icon("trend")} XP over time</h2>{spark}</section>
   </div>
 </div></body></html>"""
@@ -201,7 +201,7 @@ _JCSS = """
 .rico{color:var(--gold-bright);margin-bottom:3px}.rico .ic{color:var(--gold-bright)}
 .rval{font-family:var(--f-display);font-size:22px;font-weight:700;line-height:1;color:var(--parch);
   font-variant-numeric:tabular-nums}
-.rlabel{font-family:var(--f-mono);font-size:10px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
+.rlabel{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
 @media(max-width:820px){.ribbon{grid-template-columns:repeat(3,1fr)}}
 @media(max-width:520px){.ribbon{grid-template-columns:repeat(2,1fr)}}
 
@@ -211,7 +211,7 @@ _JCSS = """
 .mdot{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;background:var(--stone-dark);
   border:1px solid var(--line-gold);z-index:1;color:var(--gold-bright);box-shadow:0 0 0 4px var(--void)}
 .mdot .ic{color:var(--gold-bright)}
-.mbody b{display:block;font-size:14px;font-family:var(--f-title);color:var(--parch)}.mbody .muted{font-family:var(--f-mono);font-size:11px}
+.mbody b{display:block;font-size:14px;font-family:var(--f-title);color:var(--parch)}.mbody .muted{font-family:var(--f-mono);font-size:12px}
 .achgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px}
 .ach{display:flex;gap:12px;align-items:center;background:var(--panel-inner);box-shadow:var(--panel-inner-lift);border:1px solid var(--line-soft);border-radius:11px;
   padding:11px 14px;transition:transform .2s cubic-bezier(.22,.7,.25,1),border-color .2s,box-shadow .2s}
@@ -222,7 +222,7 @@ _JCSS = """
   color:var(--gold-bright);background:rgba(231,182,75,.08);border:1px solid var(--gold-deep)}
 .aico .ic{color:var(--gold-bright)}
 .ach.lock .aico{background:rgba(6,9,20,.5);border-color:var(--line-soft)}
-.ach b{display:block;font-size:13px;font-family:var(--f-title);color:var(--parch)}.ach .muted{font-size:11px;font-family:var(--f-mono)}
+.ach b{display:block;font-size:13px;font-family:var(--f-title);color:var(--parch)}.ach .muted{font-size:12px;font-family:var(--f-mono)}
 .pbar{height:6px;background:rgba(6,9,20,.7);border-radius:999px;margin:5px 0 2px;overflow:hidden;width:130px}
 .pfill{height:100%;background:linear-gradient(90deg,var(--gold-deep),var(--gold-bright))}
 .heat{display:grid;grid-template-rows:repeat(7,13px);grid-auto-flow:column;grid-auto-columns:13px;gap:3px}
