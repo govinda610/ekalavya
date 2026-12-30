@@ -71,7 +71,11 @@
   /* ---- semantic mastery ramp: status is carried by the SAME four hues as everything else ---- */
   --m-strong:#e7b64b; --m-familiar:#57d3ce; --m-gap:#ff5a3c; --m-unknown:#a89670;
   --dur-1:120ms; --dur-2:240ms; --ease:cubic-bezier(.22,.7,.25,1);
+  /* what a control may animate (never "all"), and --mv: every movement is multiplied by it, 0 under reduced motion */
+  --t-ui:color .15s ease,background-color .15s ease,border-color .15s ease,box-shadow .15s ease,opacity .15s ease,filter .15s ease,transform .16s var(--ease),scale .16s var(--ease);
+  --mv:1;
 }
+@media(prefers-reduced-motion:reduce){:root{--mv:0}}
 
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -248,9 +252,9 @@ h1.eka{
 .card.span4{grid-column:span 4}.card.span6{grid-column:span 6}.card.span8{grid-column:span 8}.card.span12{grid-column:span 12}
 .card .kicker{font-family:var(--f-mono);font-size:10px;letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--peacock-bright);margin-bottom:14px;display:flex;align-items:center;gap:9px}
 
-.btn{font-family:var(--f-title);font-size:15px;letter-spacing:.06em;padding:13px 26px;border-radius:3px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:10px;transition:.22s;position:relative;text-decoration:none;white-space:nowrap}
+.btn{font-family:var(--f-title);font-size:15px;letter-spacing:.06em;padding:13px 26px;border-radius:3px;border:1px solid transparent;cursor:pointer;display:inline-flex;align-items:center;gap:10px;transition:var(--t-ui);position:relative;text-decoration:none;white-space:nowrap}
 .btn-gold{background:linear-gradient(180deg,var(--gold-bright),var(--gold) 55%,var(--gold-deep));color:#2a1c07;box-shadow:0 6px 20px -6px rgba(231,182,75,.55),inset 0 1px 0 rgba(255,255,255,.4);font-weight:600}
-.btn-gold:hover{transform:translateY(-2px);box-shadow:0 12px 28px -8px rgba(231,182,75,.7),inset 0 1px 0 rgba(255,255,255,.5)}
+@media(hover:hover) and (pointer:fine){.btn-gold:hover{transform:translateY(calc(-1px*var(--mv)));box-shadow:0 12px 28px -8px rgba(231,182,75,.7),inset 0 1px 0 rgba(255,255,255,.5)}}
 .btn-stone{background:linear-gradient(180deg,var(--stone-warm),var(--stone-dark));color:var(--parch);border:1px solid var(--line-gold);box-shadow:var(--sh-carve)}
 .btn-stone:hover{border-color:var(--gold);color:var(--gold-bright)}
 .btn-teal{background:linear-gradient(180deg,var(--peacock-bright),var(--peacock));color:#04211e;border:1px solid var(--peacock-deep)}
@@ -259,7 +263,7 @@ h1.eka{
 .btn-danger{background:linear-gradient(180deg,var(--vermilion),var(--vermilion-deep));color:#ffe9e3;box-shadow:0 6px 18px -6px rgba(214,59,42,.6)}
 .btn-row{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
 
-.inp{width:100%;background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:3px;padding:13px 15px;color:var(--parch);font-family:var(--f-body);font-size:15px;outline:none;transition:.2s}
+.inp{width:100%;background:rgba(6,9,20,.6);border:1px solid var(--line-gold);border-radius:3px;padding:13px 15px;color:var(--parch);font-family:var(--f-body);font-size:15px;outline:none;transition:var(--t-ui)}
 .inp:focus{border-color:var(--gold);box-shadow:0 0 0 3px rgba(231,182,75,.14)}
 .inp::placeholder{color:var(--parch-dim);opacity:.6}
 .field-lbl{font-family:var(--f-mono);font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--parch-dim);margin:0 0 7px;display:block}
@@ -383,8 +387,8 @@ h1.eka{
 .ttab.on{color:var(--gold-bright);border-color:var(--gold-deep);background:rgba(231,182,75,.1)}
 .mapframe{border-radius:6px;overflow:hidden;border:1px solid var(--line-gold);box-shadow:var(--sh-deep);display:flex;min-height:0;background:#101528}
 .mapframe svg{display:block;width:100%;height:100%;flex:1;min-height:0}
-.grove{cursor:pointer;transition:.25s}
-.grove:hover{filter:brightness(1.22) drop-shadow(0 0 12px rgba(231,182,75,.5))}
+.grove{cursor:pointer;transition:var(--t-ui)}
+@media(hover:hover) and (pointer:fine){.grove:hover{filter:brightness(1.22) drop-shadow(0 0 12px rgba(231,182,75,.5))}}
 .track-panel{padding:24px 26px;display:flex;flex-direction:column}
 .track-panel .tp-eye{font-family:var(--f-mono);font-size:10px;letter-spacing:var(--ls-label);text-transform:uppercase;color:var(--peacock-bright)}
 .track-panel .tp-title{font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);margin:4px 0 2px}
@@ -439,8 +443,8 @@ h1.eka{
 .p-rail{border-right:1px solid var(--line-soft);padding:20px 16px;display:flex;flex-direction:column;gap:6px;background:rgba(6,9,20,.4)}
 .p-logo{display:flex;align-items:center;gap:10px;margin-bottom:20px}
 .p-logo .pn{font-family:var(--f-display);font-weight:700;font-size:17px;color:var(--gold-bright);letter-spacing:.06em}
-.rail-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:4px;font-family:var(--f-title);font-size:14px;color:var(--parch-dim);cursor:pointer;transition:.18s}
-.rail-item:hover{background:rgba(231,182,75,.06);color:var(--parch)}
+.rail-item{display:flex;align-items:center;gap:11px;padding:10px 12px;border-radius:4px;font-family:var(--f-title);font-size:14px;color:var(--parch-dim);cursor:pointer;transition:var(--t-ui)}
+@media(hover:hover) and (pointer:fine){.rail-item:hover{background:rgba(231,182,75,.06);color:var(--parch)}}
 .rail-item.on{background:linear-gradient(90deg,rgba(231,182,75,.16),transparent);color:var(--gold-bright);border-left:2px solid var(--gold)}
 .rail-mini-hud{margin-top:auto;border-top:1px solid var(--line-soft);padding-top:16px}
 .p-center{display:flex;flex-direction:column;min-height:0}
@@ -773,8 +777,8 @@ footer .fm{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);lette
 .setrow .sd{font-family:var(--f-body);font-size:13px;color:var(--parch-dim);margin-top:2px}
 .toggle{width:52px;height:28px;border-radius:20px;background:rgba(6,9,20,.7);border:1px solid var(--line-gold);position:relative;flex:none}
 .toggle.on{background:linear-gradient(90deg,var(--gold-deep),var(--gold));border-color:var(--gold)}
-.toggle i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--parch);transition:.2s}
-.toggle.on i{left:26px;background:#2a1c07}
+.toggle i{position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;background:var(--parch);transition:var(--t-ui)}
+.toggle.on i{transform:translateX(24px);background:#2a1c07}
 .toggle.danger.on{background:linear-gradient(90deg,var(--vermilion-deep),var(--vermilion));border-color:var(--vermilion)}
 
 /* state chips (empty/loading/error) row */
@@ -996,12 +1000,12 @@ footer .fm{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);lette
 }
 .ttab:hover,.htab:hover,.artpill:hover,.gchip:hover,.seg span:hover,
 .auth-tabs span:hover,.tbtn:hover{border-color:var(--gold-deep);color:var(--gold-bright)}
-.artcard:hover,.jach:hover,.dbadge:hover,.rcell:hover{border-color:var(--line-gold);transform:translateY(-1px)}
+.artcard:hover,.jach:hover,.dbadge:hover,.rcell:hover{border-color:var(--line-gold)}
 .mini-quest:hover .mqn,.citem:hover .ct{color:var(--gold-bright)}
 .land-nav .links span{cursor:pointer}
-.btn:active{transform:translateY(1px)}
+.btn:not(:disabled):active{scale:calc(1 - .03*var(--mv))}
 .toggle{transition:background var(--dur-2) var(--ease),border-color var(--dur-2) var(--ease)}
-.toggle i{transition:left var(--dur-2) var(--ease),background var(--dur-2) var(--ease)}
+.toggle i{transition:transform var(--dur-2) var(--ease),background-color var(--dur-2) ease}
 /* every number in the product is tabular — was applied in 4 places out of 40 */
 .hstats,.hstats b,.big-stat .v,.rv,.agstat .v,.mqx,.tl-xp,.qreward,.chron td,.prog-num,
 .land-proof .pp .v,.streak .sinfo .n,.dbadge span{font-variant-numeric:tabular-nums}

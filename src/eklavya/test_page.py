@@ -36,6 +36,8 @@ pre{margin:0;padding:12px 14px;background:#0a1018;border-radius:8px;font:13px/1.
 .fmt .m{font:15px/1.6 var(--f-mono);color:var(--gold);white-space:nowrap}
 .fmt .l{grid-column:1/-1;font:16px/1.5 var(--f-body);color:var(--parch-dim)}
 .fmt .in{padding:0 4px 24px}
+.fmt .in,.rq[open]>.in{animation:in .2s var(--ease)}
+@keyframes in{from{opacity:0;transform:translateY(calc(-6px*var(--mv)))}}
 .fmt ul{margin:0 0 18px;padding-left:20px;font:16px/1.65 var(--f-body);color:var(--parch-dim);max-width:66ch}
 .fmt li{margin:4px 0}
 .go{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
@@ -97,7 +99,7 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
 .quiz .pts{margin:0 0 10px;font:14px var(--f-body);color:var(--parch-mute)}
 .quiz h1{margin:0 0 18px;font:500 21px/1.5 var(--f-body);color:var(--parch)}
 .quiz pre{margin:0 0 18px;font-size:14px}
-.opt{display:flex;gap:12px;align-items:flex-start;margin:0 0 10px;padding:12px 16px;border:1px solid var(--line-soft);border-radius:8px;cursor:pointer}
+.opt{display:flex;gap:12px;align-items:flex-start;margin:0 0 10px;padding:12px 16px;border:1px solid var(--line-soft);border-radius:8px;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
 .opt:hover{border-color:var(--line-gold)}
 .opt:has(input:checked){border-color:var(--gold);background:rgba(231,182,75,.08)}
 .opt input{margin:6px 0 0;width:16px;height:16px;accent-color:var(--gold);flex:none}
@@ -106,6 +108,10 @@ input[type=checkbox]{width:18px;height:18px;accent-color:var(--gold)}
 .sides{display:none}
 dialog{max-width:560px;width:calc(100% - 32px);max-height:calc(100dvh - 32px);overflow:auto;padding:26px;border:1px solid var(--line-gold);border-radius:12px;background:#121a30;color:var(--parch);font:16px/1.6 var(--f-body)}
 dialog::backdrop{background:rgba(4,6,14,.72)}
+dialog,dialog::backdrop{opacity:0;transition:opacity .15s ease,transform .15s ease,display .15s allow-discrete,overlay .15s allow-discrete}
+dialog{transform:scale(calc(1 - .03*var(--mv)))}
+dialog[open],dialog[open]::backdrop{opacity:1;transform:none;transition-duration:.22s;transition-timing-function:var(--ease)}
+@starting-style{dialog[open]{opacity:0;transform:scale(calc(1 - .04*var(--mv)))}dialog[open]::backdrop{opacity:0}}
 dialog h2{margin:0 0 10px;font:600 23px/1.3 var(--f-title)}
 dialog p{margin:0 0 14px;color:var(--parch-dim)}
 .sure{margin:0 0 14px;padding:0;border:0}
