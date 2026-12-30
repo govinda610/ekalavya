@@ -337,7 +337,7 @@ def render(ov: dict) -> str:
   <header class="hero">
     <div class="brand">
       <div class="logo"><span class="bowmark">{_BOW}</span> <span class="g">EKALAVYA</span></div>
-      <div class="creed">स्वाध्याय · साधना · सिद्धि</div>
+      <div class="creed">स्वाध्याय · साधना · सिद्धि · self-study, practice, mastery</div>
     </div>
     <div class="char">
       <div class="rank-medallion">{_rank_ring(level, into)}
@@ -562,7 +562,7 @@ h2 .ic{width:16px;height:16px}
   box-shadow:0 0 24px -6px rgba(231,182,75,.4)}
 .cal-ring-in{width:82px;height:82px;border-radius:50%;background:var(--indigo-night);display:grid;place-items:center;text-align:center}
 .cal-score{font-family:var(--f-display);font-weight:800;font-size:30px;color:var(--gold-bright);line-height:1}
-.cal-score-k{font-family:var(--f-mono);font-size:9px;letter-spacing:.14em;text-transform:uppercase;color:var(--parch-mute);margin-top:2px}
+.cal-score-k{font-family:var(--f-body);font-size:12px;color:var(--parch-mute);margin-top:2px}
 .cal-facts{display:flex;gap:30px;flex-wrap:wrap}
 .cal-fact{display:flex;flex-direction:column;gap:2px}
 .cal-fact b{font-family:var(--f-display);font-size:22px;font-weight:700;color:var(--parch)}

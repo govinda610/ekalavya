@@ -627,7 +627,7 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
                if u["gap"] is not None else "difference not measured yet")
     ret_txt = (f'{ret["rate"]}% retained' if ret["rate"] is not None else "retention pending")
     clar_txt = (f'knowing-what-you-know score {clarity}' if clarity is not None else "rate your confidence on answers")
-    dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]} days'
+    dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]} day{"" if dz["active_days"] == 1 else "s"}'
 
     subj_pillars = {n: c for n, c in report.grid(subject)["pillars"].items() if n in shown}
     invest = _invest(subj_pillars, focus, {p["pillar"] for p in el["strengths"]})
