@@ -28,6 +28,7 @@ def seeded():
     art_root = _cfg.paths().workspace / "artifacts"
     if art_root.exists():
         shutil.rmtree(art_root)
+    _cfg.PROFILE_PATH.unlink(missing_ok=True)  # another test file may have written one
     init_db()
     tools.set_baseline_rating("FastAPI", "debugging", "gap")
     yield
