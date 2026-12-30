@@ -3050,15 +3050,24 @@ body:not([data-rail="feed"]) .fd-head p{max-width:760px}
 .pr-item .pr-sub{font-family:var(--f-mono);font-size:12px;color:var(--parch-mute);margin-top:2px}
 .pr-item .pr-note{font-family:var(--f-body);font-size:12.5px;line-height:1.45;color:var(--parch-dim);margin-top:5px}
 .pr-item .pr-warn{font-family:var(--f-serif);font-style:italic;font-size:12.5px;color:var(--vermilion-glow);margin-top:5px}
-.pr-item .pr-acts{display:flex;flex-wrap:wrap;gap:5px;margin-top:auto;padding-top:7px}
-.pr-item .pr-acts button{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);background:none;border:1px solid var(--line-soft);border-radius:5px;padding:4px 7px;cursor:pointer;min-height:32px;min-width:28px}
-.pr-item .pr-acts button:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
+.pr-item .pr-acts{position:relative;display:flex;gap:6px;margin-top:auto;padding-top:9px}
+.pr-item .pr-acts .pr-to{padding:4px 12px;margin-right:auto}
+.pr-item .pr-acts button:disabled{opacity:.4;cursor:default}
+.pr-menu{position:absolute;left:0;top:calc(100% + 6px);z-index:30;min-width:180px;padding:6px;display:flex;flex-direction:column;background:#0d1124;border:1px solid var(--line-gold);border-radius:10px;box-shadow:0 18px 44px -14px rgba(0,0,0,.85);transform-origin:30px 0}
+.pr-menu.up{top:auto;bottom:calc(100% + 2px);transform-origin:30px 100%}
+.pr-item .pr-acts .pr-menu button{border:0;padding:8px 12px 8px 30px;text-align:left;font:15px var(--f-body);color:var(--parch);position:relative}
+.pr-item .pr-acts .pr-menu button:focus-visible,.pr-item .pr-acts .pr-menu button:hover{background:rgba(231,182,75,.1);color:var(--gold-bright);outline:none}
+.pr-item .pr-menu button[aria-checked="true"]::before{content:"✓";position:absolute;left:11px;color:var(--gold)}
+.pr-msg{font:14px var(--f-body);color:var(--vermilion-glow)}
+.pr-item .pr-acts button{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);background:none;border:1px solid var(--line-soft);border-radius:5px;padding:4px 7px;cursor:pointer;min-height:34px;min-width:34px}
+.pr-item .pr-acts button:not(:disabled):hover{color:var(--gold-bright);border-color:var(--gold-deep)}
 .pr-empty{font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-mute);padding:4px}
 .pr-unset{margin-top:18px}
 .pr-unset summary{padding:9px 0;cursor:pointer;font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--parch-dim)}
 .pr-unset .pr-cols{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));grid-auto-rows:1fr;gap:12px}
 .pr-unset .pr-item{margin-bottom:0}
-@media(max-width:900px){.pr-cols{grid-template-columns:1fr}.pr-item .pr-acts button{min-height:40px;padding:8px 10px}}
+@media(max-width:900px){.pr-cols{grid-template-columns:1fr}.pr-item .pr-acts button{min-height:44px;min-width:44px}}
+@media(pointer:coarse){.pr-item .pr-acts button{min-height:44px;min-width:44px}}
 .lb-head{display:flex;align-items:flex-end;gap:14px;margin-bottom:6px;flex-wrap:wrap}
 .lb-head .lb-title{font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);line-height:1.1}
 .lb-head .lb-sub{font-family:var(--f-serif);font-style:italic;font-size:15px;color:var(--parch-dim)}
@@ -4112,7 +4121,7 @@ button:where(:not(:disabled)):active,.rail-item:active,.rail-mini-hud:active,.ar
 button.modetile:active,button.ekch-panel:active:not(:disabled),.artcard:active:not(:has(button:active)),button.ld-card:active,button.ekch-camp:active,button.fd-opt:active:not(:disabled),button.mm-item:active,button.ap-row:active{scale:calc(1 - .015*var(--mv))}
 button.fc-play:active{scale:none}
 /* menus and popovers grow out of the control that opened them */
-.mpop,.acctmenu,.tmenu,.ex-menu,.atl-legend,.selpop,.askpop{transition:opacity .16s var(--ease),transform .16s var(--ease),display .16s allow-discrete}
+.mpop,.acctmenu,.tmenu,.ex-menu,.pr-menu,.atl-legend,.selpop,.askpop{transition:opacity .16s var(--ease),transform .16s var(--ease),display .16s allow-discrete}
 .mpop{transform-origin:70px 100%}.acctmenu,.atl-legend,.selpop,.askpop{transform-origin:30px 100%}.tmenu,.ex-menu{transform-origin:calc(100% - 24px) 0}
 .mpop[hidden],.acctmenu[hidden],.tmenu[hidden],.ex-menu[hidden],.atl-legend[hidden],.selpop:not(.on),.askpop:not(.on){opacity:0;transform:scale(calc(1 - .05*var(--mv)));pointer-events:none;transition-duration:.11s}
 /* overlays: the backdrop fades, the card settles */
@@ -4135,7 +4144,7 @@ button.fc-play:active{scale:none}
 .atl-panel{transition:opacity .22s var(--ease),transform .22s var(--ease),display .22s allow-discrete}
 .atl-panel[hidden]{opacity:0;transform:translateX(calc(28px*var(--mv)));pointer-events:none;transition-duration:.15s}
 @starting-style{
- .mpop,.acctmenu,.tmenu,.ex-menu,.atl-legend,.selpop.on,.askpop.on{opacity:0;transform:scale(calc(1 - .05*var(--mv)))}
+ .mpop,.acctmenu,.tmenu,.ex-menu,.pr-menu,.atl-legend,.selpop.on,.askpop.on{opacity:0;transform:scale(calc(1 - .05*var(--mv)))}
  .modes-ov.on:not(#chooser-ov),.guide-ov.on,#wrapcard.on,#ceremony.on,#death.on{opacity:0}
  .on>.modes-card,.on>.guide-card,.on>.wrapbox,.on>.cerbox,.on>.deathcard{transform:scale(calc(1 - .03*var(--mv)))}
  #pdfreader.on{opacity:0;transform:translateY(calc(12px*var(--mv)))}
@@ -5446,18 +5455,42 @@ function loadPriorities(){
   fetch('/api/priorities').then(r=>{ if(!r.ok) throw 0; return r.json(); }).then(d=>{ _prPillars=d.pillars||[]; _prGoals=d.goals||[]; root.innerHTML=renderPriorities(); })
     .catch(()=>{ root.innerHTML="<div class='pr-wrap'><div class='lb-empty'>Could not load your priorities.</div></div>"; });
 }
-function _prCard(p){
-  const n=esc(p.name), btn=(act,arg,label,title)=>"<button data-pr='"+act+"' data-name='"+n+"' data-arg='"+arg+"'"+
-    (title?" title='"+title+"'":"")+">"+label+"</button>";
-  const acts=['now','next','later','paused'].filter(h=>h!==p.horizon).map(h=>btn('set',h,'→ '+PR_LABEL[h])).join('');
-  const order=p.horizon?(btn('move','-1','↑','Move up')+btn('move','1','↓','Move down')+btn('set','none','✕','Clear')):'';
+function _prCard(p,i,col){
+  const n=esc(p.name), btn=(act,arg,label,name,off)=>"<button data-pr='"+act+"' data-name='"+n+"' data-arg='"+arg+"' aria-label='"+name+"' title='"+name+"'"+(off?" disabled":"")+">"+label+"</button>";
+  const menu="<button class='pr-to' data-pr='menu' data-name='"+n+"' aria-haspopup='menu' aria-expanded='false' aria-label='Move "+n+" to'>Move to <span aria-hidden='true'>▾</span></button>";
+  const order=p.horizon?btn('move','-1','↑','Move '+n+' up',i===0)+btn('move','1','↓','Move '+n+' down',i===col.length-1):'';
   const warn=(p.warnings||[]).map(w=>"<div class='pr-warn'>"+esc(w)+" — ask the tutor for a short primer first, or go ahead.</div>").join('');
   return "<div class='pr-item'><div class='pr-name'>"+n+"</div><div class='pr-sub'>"+esc(p.subject)+(p.practised?' · practised':'')+"</div>"+
-    (p.note?"<div class='pr-note'>"+esc(p.note)+"</div>":'')+warn+"<div class='pr-acts'>"+order+acts+"</div></div>";
+    (p.note?"<div class='pr-note'>"+esc(p.note)+"</div>":'')+warn+"<div class='pr-acts'>"+menu+order+"</div></div>";
+}
+// The "Move to" menu: one at a time, built inside the card that opened it.
+function prMenuClose(){
+  const m=document.querySelector('#priorities .pr-menu'); if(!m) return null;
+  const b=m.parentNode.querySelector('.pr-to'); b.setAttribute('aria-expanded','false'); m.remove(); return b;
+}
+function prMenuOpen(b){
+  const p=_prPillars.find(x=>x.name===b.dataset.name), m=document.createElement('div');
+  m.className='pr-menu'; m.setAttribute('role','menu'); m.setAttribute('aria-label','Move '+p.name+' to');
+  m.innerHTML=Object.entries({...PR_LABEL,none:'Not prioritised'}).map(([h,l])=>"<button role='menuitemradio' tabindex='-1' aria-checked='"+(h===(p.horizon||'none'))+
+    "' data-pr='set' data-name='"+esc(p.name)+"' data-arg='"+h+"'>"+l+"</button>").join('');
+  b.parentNode.appendChild(m); b.setAttribute('aria-expanded','true');
+  m.classList.toggle('up',m.getBoundingClientRect().bottom>document.getElementById('priorities').getBoundingClientRect().bottom);
+  m.firstChild.focus({preventScroll:true});
 }
 document.addEventListener('click',function(e){
-  const b=e.target.closest && e.target.closest('#priorities button[data-pr]'); if(!b) return;
-  if(b.dataset.pr==='set') prSet(b.dataset.name,b.dataset.arg); else prMove(b.dataset.name,+b.dataset.arg);
+  const b=e.target.closest && e.target.closest('#priorities button[data-pr]'), was=prMenuClose(); if(!b) return;
+  if(b.dataset.pr==='menu'){ if(b!==was) prMenuOpen(b); return; }
+  const done=()=>prFocus(b.dataset.name,b.dataset.pr==='move'?b.dataset.arg:'',e.detail>0);
+  if(b.getAttribute('aria-checked')==='true') return done();   // it is there already
+  (b.dataset.pr==='set'?prSet(b.dataset.name,b.dataset.arg):prMove(b.dataset.name,+b.dataset.arg)).then(done);
+});
+document.addEventListener('keydown',function(e){
+  const m=document.querySelector('#priorities .pr-menu'); if(!m) return;
+  const items=[...m.children], i=items.indexOf(document.activeElement);
+  const to={ArrowDown:i+1,ArrowUp:i-1,Home:0,End:items.length-1}[e.key];
+  if(e.key==='Escape'){ e.preventDefault(); prMenuClose().focus(); }
+  else if(e.key==='Tab') prMenuClose().focus();   // Tab then goes on from the card
+  else if(to!==undefined){ e.preventDefault(); items[(to+items.length)%items.length].focus(); }
 });
 function renderPriorities(){
   const cols=['now','next','later','paused'].map(h=>{
@@ -5465,16 +5498,24 @@ function renderPriorities(){
     return "<div class='pr-col'><h3>"+PR_LABEL[h]+"<small>"+PR_HINT[h]+"</small></h3>"+
       (items.map(_prCard).join('')||"<div class='pr-empty'>Nothing here yet.</div>")+"</div>";
   }).join('');
+// The page is drawn again after a move: keep the keyboard on the same card.
+function prFocus(name,arg,still){
+  const mine=[...document.querySelectorAll('#priorities .pr-acts button')].filter(b=>b.dataset.name===name && !b.disabled);
+  let b=mine.find(b=>arg && b.dataset.arg===arg) || mine[0]; if(!b) return;
+  const shut=b.closest('details:not([open])'); if(shut) b=shut.querySelector('summary');
+  b.focus({preventScroll:still});
+}
   // practised tracks first, then the rest alphabetically
   const unset=_prPillars.filter(p=>!p.horizon).sort((a,b)=>(b.practised-a.practised)||a.name.localeCompare(b.name));
   return "<div class='pr-wrap'><div class='lb-head'><div><div class='lb-title'>Priorities</div>"+
     "<div class='lb-sub'>What you are working on now, next and later. Several tracks can run in parallel. "+
-    "They follow from your vision and goals below.</div></div>"+
+    "They follow from your vision and goals below.</div><div class='pr-msg' role='status'></div></div>"+
     "<button class='pr-suggest' onclick='prSuggest()'>✦ Suggest from my vision and goals</button></div>"+
     (_prGoals.length?"<div class='pr-goals'>"+_prGoals.map(g=>"<div class='pr-goal "+(g.horizon==='vision'?'vision':'')+"'><span class='pr-h'>"+esc(g.horizon)+
       "</span><span class='pr-gt'>"+esc(g.text)+"</span>"+(g.deadline?"<span class='pr-gd'>"+esc(g.deadline)+"</span>":"")+"</div>").join('')+"</div>":'')+
+  const open=!_prPillars.some(p=>p.horizon) || !!document.querySelector('.pr-unset[open]');
     "<div class='pr-cols'>"+cols+"</div>"+
-    (unset.length?"<details class='pr-unset'"+(_prPillars.some(p=>p.horizon)?'':' open')+"><summary>Not prioritised ("+unset.length+")</summary>"+
+    (unset.length?"<details class='pr-unset'"+(open?' open':'')+"><summary>Not prioritised ("+unset.length+")</summary>"+
       "<div class='pr-cols'>"+unset.map(_prCard).join('')+"</div></details>":'')+"</div>";
 }
 function lbTip(el){ const b=el.querySelector('.lb-tip-body'), r=el.getBoundingClientRect();
@@ -5482,11 +5523,11 @@ function lbTip(el){ const b=el.querySelector('.lb-tip-body'), r=el.getBoundingCl
   b.style.left=Math.max(8, Math.min(r.right-w, window.innerWidth-w-8))+'px'; b.style.top=(r.bottom+8)+'px'; }
 function _prSave(items){
   return fetch('/api/priorities',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({items})})
-    .then(r=>r.json()).then(d=>{ if(d.pillars){ _prPillars=d.pillars; document.getElementById('priorities').innerHTML=renderPriorities(); } });
+    .then(r=>r.json()).then(d=>{ if(!d.pillars) throw 0; _prPillars=d.pillars; document.getElementById('priorities').innerHTML=renderPriorities(); })
+    .catch(()=>{ document.querySelector('#priorities .pr-msg').textContent='That move was not saved. Check your connection and try again.'; });
 }
 function prSet(name,h){
-  const rank=_prPillars.filter(p=>p.horizon===h).length;
-  return _prSave([{pillar:name,horizon:h,rank}]);
+  return _prSave([{pillar:name,horizon:h}]);   // it goes to the end of that list
 }
 function prMove(name,delta){
   const p=_prPillars.find(x=>x.name===name); if(!p||!p.horizon) return;
