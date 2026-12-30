@@ -5,8 +5,8 @@
 > स्वाध्याय · साधना · सिद्धि — *self-study · devoted practice · mastery*
 
 <p align="center">
-  <a href="docs/screenshots/demo.mp4"><img src="docs/screenshots/demo.gif" width="94%" alt="A learner fixes a payment agent that charged a customer twice, runs the tests, and submits it against hidden checks"></a>
-  <br><a href="docs/screenshots/demo.mp4"><b>Watch the tour</b></a> (2 minutes 3 seconds, no sound). Every screen is the real app, on a demo account.
+  <a href="docs/screenshots/demo.mp4"><img src="docs/screenshots/demo.gif" width="94%" alt="From the film: the tutor finds a bug and asks the learner to predict the result, a payment agent charges one order twice, and Ekalavya's arrow hits the target"></a>
+  <br><a href="docs/screenshots/demo.mp4"><b>Watch the film</b></a> (2 minutes 10 seconds, with sound). The app screens are the real app, on a demo account.
 </p>
 
 <p align="center">
