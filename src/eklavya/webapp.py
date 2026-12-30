@@ -448,7 +448,8 @@ def create_app():
         s = settings.get_all()
         # the full provider catalogue (key + label + whether a key is set), so the
         # selector can list glm/minimax/qwen/kimi and mark the configured ones.
-        provs = [{"key": p.key, "label": p.label, "configured": p.is_configured()}
+        provs = [{"key": p.key, "label": p.label, "configured": p.is_configured(),
+                  "why_not": "not installed" if p.api == "cli" else "no key"}
                  for p in providers.all_providers().values()]
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
         from . import mailer
@@ -458,9 +459,9 @@ def create_app():
     def _model_choices(active: str) -> dict:
         """The model dropdown for the active provider (none under Auto). Never carries a key."""
         if active == "auto":
-            return {"models": [], "active_model": None}
+            return {"models": [], "active_model": None, "provider_problem": ""}
         prov = _active_provider()
-        return {"models": providers_mod.list_models(prov),
+        return {"models": providers_mod.list_models(prov), "provider_problem": providers_mod.login_problem(prov),
                 "active_model": _active_model(prov) or prov.default_model}
 
     @app.get("/api/reviews")
@@ -4799,7 +4800,7 @@ function loadSettings(){
     const autoOpt="<option value='auto'"+(s.active_provider==='auto'?" selected":"")+">Auto (sticky · fails over on exhaustion)</option>";
     const provOpts=autoOpt+(s.providers||[]).map(p=>
       "<option value='"+p.key+"'"+(p.key===s.active_provider?" selected":"")+(p.configured?"":" disabled")+">"+
-      p.label+(p.configured?"":" · no key")+"</option>").join('');
+      p.label+(p.configured?"":" · "+p.why_not)+"</option>").join('');
     const tog=(on,danger)=>"<div class='toggle"+(danger?" danger":"")+(on?" on":"")+"' role='switch' tabindex='0' aria-checked='"+(!!on)+"'><i></i></div>";
     document.getElementById('settings').innerHTML=
      "<div class='settings'>"+
@@ -4811,7 +4812,7 @@ function loadSettings(){
      "<div class='setrow' id='sr-round'><div class='si'><div class='st'>What Ekalavya sees in a timed lab</div><div class='sd'>Like the real round: in a live round it watches your code and the first line of each failing test, as an interviewer would. In a take-home it sees nothing until you submit.</div></div>"+
      "<select id='roundselect'>"+[['real','Like the real round'],['all','Always my code and failures'],['none','Nothing until I submit']].map(o=>"<option value='"+o[0]+"'"+(o[0]===s.round_view?" selected":"")+">"+o[1]+"</option>").join('')+"</select></div>"+
      (s.email_available?emailSettingsRows(s,tog):"")+
-     "<div class='setrow' id='sr-prov'><div class='si'><div class='st'>Provider</div><div class='sd'>Which model powers the tutor. Only providers with a key set are selectable.</div></div>"+
+     "<div class='setrow' id='sr-prov'><div class='si'><div class='st'>Provider</div><div class='sd'>Which model powers the tutor. You can pick any provider that has a key"+(_deployed?"":", or the Claude Code or Antigravity app on this computer, with the login it already has")+".</div><div class='sd' id='provproblem' role='status'>"+esc(s.provider_problem)+"</div></div>"+
      "<select id='provselect'>"+provOpts+"</select></div>"+
      "<div class='setrow' id='sr-model'"+(s.active_provider==='auto'?" hidden":"")+"><div class='si'><div class='st'>Model</div><div class='sd'>Listed from the provider when it offers a list, otherwise a built-in set.</div></div>"+
      "<select id='modelselect'>"+modelOpts(s.models,s.active_model)+"</select></div>"+
@@ -4836,8 +4837,9 @@ function loadSettings(){
     const refreshWho=()=>fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
     document.getElementById('provselect').onchange=e=>{
       const key=e.target.value;
-      saveSetting({provider:key}).then(()=>{
+      saveSetting({provider:key}).then(saved=>{
         modelRow.hidden=(key==='auto');
+        document.getElementById('provproblem').textContent=saved.provider_problem;
         if(key!=='auto') fetch('/api/models?provider='+encodeURIComponent(key)).then(r=>r.json()).then(d=>{
           modelSel.innerHTML=modelOpts(d.models,d.default);   // the provider's default is in use until one is picked
         });
@@ -8250,16 +8252,18 @@ async function openModelPicker(e){
   const pop=document.getElementById('mpop'); if(!pop) return;
   if(!pop.hidden){ pop.hidden=true; return; }
   let s; try{ s=await fetch('/api/settings').then(r=>r.json()); }catch(err){ return; }
-  const opts=[["auto","Auto: use whichever is working",true]].concat((s.providers||[]).map(p=>[p.key, p.label+(p.configured?"":" (not set up)"), p.configured]));
+  const opts=[["auto","Auto: use whichever is working",true]].concat((s.providers||[]).map(p=>[p.key, p.label+(p.configured?"":" ("+p.why_not+")"), p.configured]));
   pop.innerHTML="<div class='mp-h'>Which AI answers</div>"+
     "<label>Provider<select id='mpProv'>"+opts.map(([k,l,ok])=>"<option value='"+esc(k)+"'"+(k===s.active_provider?" selected":"")+(ok?"":" disabled")+">"+esc(l)+"</option>").join('')+"</select></label>"+
     "<label id='mpModelRow'"+(s.active_provider==='auto'?" hidden":"")+">Model<select id='mpModel'>"+modelOpts(s.models,s.active_model)+"</select></label>"+
+    "<div class='mp-note' id='mpProblem' role='status'"+(s.provider_problem?"":" hidden")+">"+esc(s.provider_problem)+"</div>"+
     "<div class='mp-note'>Takes effect from your next message. If the one you pick is out of quota or down, the next working one answers and the chip shows which.</div>";
   pop.hidden=false;
   const row=document.getElementById('mpModelRow'), msel=document.getElementById('mpModel');
   document.getElementById('mpProv').onchange=ev=>{ const key=ev.target.value;
     saveSetting({provider:key}).then(d=>{ row.hidden=(key==='auto');
       if(key!=='auto') msel.innerHTML=modelOpts(d.models,d.active_model);
+      const why=document.getElementById('mpProblem'); why.textContent=d.provider_problem; why.hidden=!d.provider_problem;
       refreshWho(); }).catch(()=>{ pop.hidden=true; refreshWho(); }); };
   msel.onchange=ev=>{ saveSetting({model:ev.target.value}).then(refreshWho).catch(()=>{ pop.hidden=true; refreshWho(); }); };
 }

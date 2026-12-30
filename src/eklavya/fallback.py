@@ -25,7 +25,7 @@ from typing import Any
 from langchain_core.language_models.chat_models import BaseChatModel
 
 from . import config
-from .providers import configured_providers
+from .providers import configured_providers, get_provider
 
 _log = logging.getLogger(__name__)
 
@@ -90,6 +90,8 @@ def priority_order(provider_key: str | None = None) -> list[str]:
     it becomes the sticky primary, with the priority order as its failover tail.
     """
     configured = [p.key for p in configured_providers()]
+    if provider_key and provider_key not in configured and get_provider(provider_key).is_configured():
+        configured.append(provider_key)   # an app login, which takes part only when asked for by name
     if not configured:
         return [provider_key or config.DEFAULT_PROVIDER]
 

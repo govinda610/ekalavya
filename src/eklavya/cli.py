@@ -18,7 +18,7 @@ from rich.table import Table
 
 from . import __version__, banner, config
 from .db import init_db, schema_version
-from .providers import all_providers, configured_providers
+from .providers import all_providers, configured_providers, login_problem
 
 app = typer.Typer(
     add_completion=False,
@@ -114,7 +114,8 @@ def _configured_provider(provider):
     load_mcp_tools()
     p = pick(provider)
     if not p.is_configured():
-        console.print(f"[red]✗[/red] No API key for provider [bold]{p.label}[/]. "
+        console.print(f"[red]✗[/red] {login_problem(p)}" if p.api == "cli" else
+                      f"[red]✗[/red] No API key for provider [bold]{p.label}[/]. "
                       "Set your provider key (e.g. EKLAVYA_GLM_API_KEY) in the environment or .env.")
         raise typer.Exit(1)
     return p
@@ -1360,11 +1361,11 @@ def doctor() -> None:
     prov_table.add_column("default model")
     prov_table.add_column("key")
     for p in all_providers().values():
-        prov_table.add_row(
-            p.label,
-            p.default_model,
-            _try_key(p) if p.is_configured() else f"- set {p.token_env[0]} in .env",
-        )
+        if p.api == "cli":   # asking for the login costs nothing; a request would use their plan
+            status = login_problem(p) or f"{ok} signed in: pick it in Settings, or set EKLAVYA_PROVIDER={p.key}"
+        else:
+            status = _try_key(p) if p.is_configured() else f"- set {p.token_env[0]} in .env"
+        prov_table.add_row(p.label, p.default_model, status)
     console.print(prov_table)
     if not configured_providers():
         console.print(

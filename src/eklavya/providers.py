@@ -36,7 +36,8 @@ class Provider:
     # build_chat_model(max_tokens=MAX_OUTPUT) sends this instead of a fixed cap of our own.
     max_output: int = 32_768
     # Which wire protocol: "anthropic" (Messages API, incl. the compatible GLM/MiniMax/Qwen/Kimi
-    # endpoints) or "openai" (OpenAI's Responses API).
+    # endpoints), "openai" (OpenAI's Responses API) or "cli" (a program on this computer that is
+    # already signed in, see agent_cli.py: no address and no key).
     api: str = "anthropic"
     # False for models that reject sampling settings (current Claude and OpenAI reasoning models
     # 400 on temperature/top_p/top_k): build_chat_model drops them instead of failing the call.
@@ -56,6 +57,10 @@ class Provider:
         return None
 
     def is_configured(self) -> bool:
+        if self.api == "cli":
+            from . import agent_cli
+
+            return agent_cli.find(self.key) is not None
         return self.token() is not None
 
 
@@ -131,6 +136,16 @@ PROVIDERS: dict[str, Provider] = {
         min_output=8_000,    # reasoning tokens count toward the output cap
         models=("gpt-6.2-sol", "gpt-6.2-astra", "gpt-6.1-terra", "gpt-6-luna"),
     ),
+    # The Claude Code or Antigravity app on the learner's own computer, with the login it already
+    # has. Used only when chosen by name (see configured_providers), and never when hosted.
+    "claude-code": Provider(
+        key="claude-code", label="Claude Code (your login)", base_url="", token_env=(), api="cli",
+        default_model="default", models=("default", "opus", "sonnet", "haiku"),
+    ),
+    "antigravity": Provider(
+        key="antigravity", label="Antigravity (your login)", base_url="", token_env=(), api="cli",
+        default_model="default", models=("default",),
+    ),
 }
 
 
@@ -190,7 +205,7 @@ def load_custom_providers() -> list[tuple[Provider, bool]]:
 def all_providers() -> dict[str, Provider]:
     """Built-ins merged with providers.json. A built-in wins a key clash unless the file
     entry sets "override": true. Re-read on each call (a tiny file), so edits apply live."""
-    merged = dict(PROVIDERS)
+    merged = {k: p for k, p in PROVIDERS.items() if p.api != "cli" or not config.DEPLOYED}
     for provider, override in load_custom_providers():
         if provider.key not in PROVIDERS or override:
             merged[provider.key] = provider
@@ -206,13 +221,29 @@ def get_provider(key: str | None = None) -> Provider:
 
 
 def configured_providers() -> list[Provider]:
-    return [p for p in all_providers().values() if p.is_configured()]
+    """The providers that may be used without being asked for by name. An app login never joins
+    them on its own: only when the learner chose it and there is no provider with a key."""
+    ready = [p for p in all_providers().values() if p.is_configured()]
+    with_key = [p for p in ready if p.api != "cli"]
+    return with_key or [p for p in ready if p.key in (_saved("provider"), config.DEFAULT_PROVIDER)]
+
+
+def _saved(setting: str) -> str | None:
+    from . import settings
+
+    return settings.get_all().get(setting)
 
 
 def key_problem(exc: Exception) -> str:
     """What to tell the learner when a model call failed because of their key ('' = another cause)."""
+    from .agent_cli import AgentCliError
+
+    for cause in (exc, *(e for _, e in getattr(exc, "errors", ()))):
+        if isinstance(cause, AgentCliError):
+            return str(cause)
     if not configured_providers():
-        return "There is no model key yet. Add one to the `.env` file (see `.env.example`), then restart Ekalavya."
+        return ("There is no model key yet. Add one to the `.env` file (see `.env.example`), then restart Ekalavya."
+                + ("" if config.DEPLOYED else " Or pick Claude Code or Antigravity in Settings, if you have one of them."))
     if getattr(exc, "status_code", None) in (401, 403):
         return "The model provider refused your key. Check it in the `.env` file, then restart Ekalavya."
     return ""
@@ -255,6 +286,10 @@ def list_models(provider: Provider) -> list[str]:
     """Model ids to offer for a provider: discovered from its /v1/models (cached ~1 hour),
     else the hard-coded `models` tuple when there is no key, the call fails, or it lists nothing.
     The provider's default_model is always included."""
+    if provider.api == "cli":
+        from . import agent_cli
+
+        return agent_cli.check(provider.key)[0] or list(provider.models)
     cache_key = (provider.key, provider.base_url)
     now = time.time()
     with _models_lock:
@@ -277,6 +312,15 @@ def list_models(provider: Provider) -> list[str]:
     if provider.default_model not in ids:
         ids.insert(0, provider.default_model)
     return ids
+
+
+def login_problem(provider: Provider) -> str:
+    """For an app login (Claude Code, Antigravity): what the learner must fix first, or ''."""
+    if provider.api != "cli":
+        return ""
+    from . import agent_cli
+
+    return agent_cli.check(provider.key)[1]
 
 
 def _clear_models_cache() -> None:
@@ -311,6 +355,13 @@ def build_chat_model(provider_key: str | None = None, model: str | None = None, 
     message history.
     """
     provider = get_provider(provider_key)
+    if provider.api == "cli":
+        from .agent_cli import AgentCliModel
+
+        if model is None and _saved("provider") == provider.key:
+            model = _saved("model")   # the smaller jobs around a chat use the learner's choice too
+        return AgentCliModel(key=provider.key, model=model or provider.default_model, quick=quick,
+                             timeout=kwargs.get("timeout") or 150)
     token = provider.token()
     if not token:
         raise RuntimeError(f"{provider.label} is not configured (set {provider.token_env[0]}).")
