@@ -449,7 +449,7 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
             f'  <div class="efstat"><b>{bm["n_assessments"]}</b><span>times tested</span></div>'
             f'  <div class="efstat"><b>{bm["bank_size"]}</b><span>fixed questions</span></div>'
             f'</div>'
-            f'<div class="muted" style="font-size:11px;margin-top:6px">'
+            f'<div class="muted" style="font-size:12px;margin-top:6px">'
             f'Ability score on a fixed set of questions, answered without AI help · {slope_txt}{delta_txt} · '
             f'the tutor never teaches these questions, so the score stays fair</div>'
         )
@@ -548,11 +548,11 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
       <section class="card ef-bench"><h2>{_icon("trend")} Ability score (fixed questions)</h2>{bm_html}</section>
       <section class="card ef-unaided"><h2>{_icon("trend")} Score on your own over time</h2>
         {unaided_spark}
-        <div class="muted" style="font-size:11px;margin-top:6px">right answers without AI help · recent active days · {u["unaided_n"]} attempts</div></section>
+        <div class="muted" style="font-size:12px;margin-top:6px">right answers without AI help · recent active days · {u["unaided_n"]} attempts</div></section>
       <section class="card ef-gap"><h2>{_icon("scale")} Own vs with AI help</h2>{gap_html}</section>
       <section class="card ef-elo"><h2>{_icon("bars")} Skill rating over time</h2>
         {elo_spark}
-        <div class="muted" style="font-size:11px;margin-top:6px">average rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} topics</div></section>
+        <div class="muted" style="font-size:12px;margin-top:6px">average rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} topics</div></section>
       <section class="card ef-strong"><h2>{_icon("gem")} Strengths</h2><div class="efpills">{strengths}</div></section>
       <section class="card ef-weak"><h2>{_icon("target")} Where to focus</h2><div class="efpills">{weaknesses}</div></section>
       <section class="card ef-ret"><h2>{_icon("prayer")} Retention</h2>{ret_html}</section>
@@ -627,7 +627,7 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
                if u["gap"] is not None else "difference not measured yet")
     ret_txt = (f'{ret["rate"]}% retained' if ret["rate"] is not None else "retention pending")
     clar_txt = (f'knowing-what-you-know score {clarity}' if clarity is not None else "rate your confidence on answers")
-    dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]} days'
+    dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]} day{"" if dz["active_days"] == 1 else "s"}'
 
     subj_pillars = {n: c for n, c in report.grid(subject)["pillars"].items() if n in shown}
     invest = _invest(subj_pillars, focus, {p["pillar"] for p in el["strengths"]})
@@ -933,13 +933,13 @@ _OVCSS = """
 .ov-cred.rising{border-top-color:var(--forest-lit)}
 .ov-cred.falling{border-top-color:var(--vermilion-glow)}
 .ov-cred.flat{border-top-color:var(--peacock-bright)}
-.ovc-k{font-family:var(--f-mono);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
+.ovc-k{font-family:var(--f-mono);font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--parch-mute)}
 .ovc-v{font-family:var(--f-display);font-size:26px;font-weight:800;line-height:1;color:var(--gold-bright);
   font-variant-numeric:tabular-nums;text-transform:capitalize}
 .ov-cred.rising .ovc-v{color:var(--forest-lit)}
 .ov-cred.falling .ovc-v{color:var(--vermilion-glow)}
 .ov-cred.flat .ovc-v{color:var(--peacock-bright)}
-.ovc-s{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim)}
+.ovc-s{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim)}
 @media(max-width:900px){.ov-hero-id{min-width:0}.ov-creds{grid-template-columns:repeat(3,minmax(0,1fr));min-width:0;flex-basis:100%}}
 @media(max-width:520px){.ov-creds{grid-template-columns:1fr}.ov-hero-l{width:100%}}
 
@@ -948,7 +948,7 @@ _OVCSS = """
 .ov-quests,.ov-about{display:flex;flex-direction:column}
 .ov-about .ab-name{font-family:var(--f-title);font-size:16px;color:var(--parch);margin-bottom:6px}
 .ov-about .ab-lead{font-family:var(--f-body);font-size:14px;line-height:1.55;color:var(--parch-dim);margin:0 0 10px}
-.ov-about .ab-meta{font-family:var(--f-mono);font-size:11px;color:var(--parch-mute);letter-spacing:.04em}
+.ov-about .ab-meta{font-family:var(--f-mono);font-size:12px;color:var(--parch-mute);letter-spacing:.04em}
 .ov-about .ab-link{margin-top:auto;padding-top:14px;align-self:flex-start;font-family:var(--f-mono);font-size:12px;
   color:var(--gold-bright);text-decoration:none;border-bottom:1px solid var(--gold-deep)}
 .ov-about .ab-link:hover,.ov-about .ab-link:focus-visible{color:var(--parch);border-bottom-color:var(--gold-bright)}
@@ -989,22 +989,22 @@ _OVCSS = """
 .ss-verdict.rising .ss-vword{color:var(--forest-lit)}
 .ss-verdict.falling .ss-vword{color:var(--vermilion-glow)}
 .ss-verdict.flat .ss-vword{color:var(--peacock-bright)}
-.ss-vdetail{font-family:var(--f-mono);font-size:10.5px}
+.ss-vdetail{font-family:var(--f-mono);font-size:12px}
 .ss-theta-row{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 .ss-theta{font-family:var(--f-display);font-size:18px;font-weight:700;color:var(--gold-bright);font-variant-numeric:tabular-nums}
 .ss-theta.muted{color:var(--parch-mute)}
-.ss-theta-s{font-family:var(--f-mono);font-size:10.5px}
+.ss-theta-s{font-family:var(--f-mono);font-size:12px}
 .ov-spark{width:100%;height:52px}
-.ov-spark-empty{min-height:52px;font-family:var(--f-mono);font-size:11.5px;line-height:1.6;
+.ov-spark-empty{min-height:52px;font-family:var(--f-mono);font-size:12px;line-height:1.6;
   background:var(--panel-inner);box-shadow:var(--panel-inner-lift);border-radius:8px;padding:14px}
 .ov-spark-empty code{white-space:nowrap}
 .ss-meta{display:flex;flex-wrap:wrap;gap:8px}
-.ss-tag{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.02em;color:var(--parch-dim);
+.ss-tag{font-family:var(--f-mono);font-size:12px;letter-spacing:.02em;color:var(--parch-dim);
   background:var(--panel-inner);box-shadow:var(--panel-inner-lift);border:1px solid var(--line-soft);
   border-radius:20px;padding:4px 11px}
 .ss-tag.rising{color:var(--forest-lit);border-color:rgba(82,160,97,.4)}
 .ss-tag.falling{color:var(--vermilion-glow);border-color:rgba(214,59,42,.4)}
-.ss-elo-k{font-family:var(--f-mono);font-size:10px;letter-spacing:.05em;text-transform:uppercase;color:var(--parch-mute);
+.ss-elo-k{font-family:var(--f-mono);font-size:12px;letter-spacing:.05em;text-transform:uppercase;color:var(--parch-mute);
   display:flex;align-items:center;gap:6px;margin-bottom:7px}
 .ss-elo-k .ic{width:13px;height:13px;color:var(--gold-bright)}
 .ss-pills{display:flex;flex-direction:column;gap:6px}
@@ -1021,7 +1021,7 @@ _OVCSS = """
 .ov-trio .ov-activity{overflow:visible}
 .ov-xp .ov-spark-empty{margin:auto 0}
 .act-grid{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:4px 8px;margin-top:6px}
-.act-months{grid-column:2;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
+.act-months{grid-column:2;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
 .act-days{grid-row:2;display:grid;grid-template-rows:repeat(7,1fr);gap:4px;font-family:var(--f-mono);font-size:9px;color:var(--parch-mute);align-items:center}
 .act-cells{grid-row:2;grid-column:2;display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(12,1fr);gap:4px}
 .act-cells .hc{aspect-ratio:1;width:100%;border-radius:3px;background:rgba(231,182,75,.07);border:1px solid rgba(231,182,75,.10)}
@@ -1030,17 +1030,17 @@ _OVCSS = """
 .act-stats,.xp-head{display:flex;gap:10px;margin-top:14px}
 .act-stats div{flex:1;background:var(--panel-inner);border:1px solid var(--line-soft);border-radius:8px;padding:8px 10px;display:flex;flex-direction:column;gap:2px}
 .act-stats b,.xp-head b{font-family:var(--f-display);font-size:20px;color:var(--gold-bright);font-variant-numeric:tabular-nums}
-.act-stats span,.xp-head span{font-family:var(--f-mono);font-size:10px;letter-spacing:.04em;color:var(--parch-mute)}
+.act-stats span,.xp-head span{font-family:var(--f-mono);font-size:12px;letter-spacing:.04em;color:var(--parch-mute)}
 .xp-head{align-items:baseline;margin:6px 0 10px}
 .xp-head b{font-size:26px}
-.xp-head em{margin-left:auto;font-style:normal;font-family:var(--f-mono);font-size:11px;color:var(--peacock-bright)}
+.xp-head em{margin-left:auto;font-style:normal;font-family:var(--f-mono);font-size:12px;color:var(--peacock-bright)}
 .xp-chart{position:relative;flex:1;min-height:120px;padding-left:34px}
 .xp-chart svg{width:100%;height:100%;min-height:120px;display:block;border-bottom:1px solid var(--line-soft)}
 .xp-gl{stroke:rgba(231,182,75,.12);stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
 .xp-y{position:absolute;left:0;font-family:var(--f-mono);font-size:9px;color:var(--parch-mute)}
 .xp-y.top{top:0}.xp-y.mid{top:calc(50% - 6px)}
-.xp-x{display:flex;justify-content:space-between;padding-left:34px;margin-top:4px;font-family:var(--f-mono);font-size:10px;color:var(--parch-mute)}
-.ov-note{font-size:11px;margin-top:8px}
+.xp-x{display:flex;justify-content:space-between;padding-left:34px;margin-top:4px;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
+.ov-note{font-size:12px;margin-top:8px}
 .ov-ach .achgrid{display:block}
 .ov-ach .badgegrid{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ov-chron .chronfeed{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
@@ -1101,8 +1101,8 @@ _OVCSS = """
 .bmeta{min-width:0;display:flex;flex-direction:column;gap:1px}
 .bmeta b{font-family:var(--f-title);font-size:13.5px;color:var(--parch);line-height:1.15}
 .badge.earned .bmeta b{color:var(--gold-bright)}
-.bdesc{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);line-height:1.3}
-.btag{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
+.bdesc{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);line-height:1.3}
+.btag{font-family:var(--f-mono);font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
 .bempty{font-family:var(--f-mono);font-size:12px;padding:14px 0}
 /* a sheen crosses an epic earned coin once, when it is pointed at */
 .badge.earned.tier-epic .bemblem::before{content:"";position:absolute;inset:0;border-radius:50%;
@@ -1131,9 +1131,9 @@ _OVCSS = """
 .cbody{flex:1;min-width:0}
 .cline{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .cmode{font-family:var(--f-title);font-size:13.5px;color:var(--parch)}
-.cwhen{font-family:var(--f-mono);font-size:10.5px;color:var(--parch-mute);flex:none}
+.cwhen{font-family:var(--f-mono);font-size:12px;color:var(--parch-mute);flex:none}
 .ctags{display:flex;flex-wrap:wrap;gap:6px;margin-top:5px}
-.ctag{font-family:var(--f-mono);font-size:10px;color:var(--parch-dim);display:inline-flex;align-items:center;gap:4px;
+.ctag{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);display:inline-flex;align-items:center;gap:4px;
   background:rgba(6,9,20,.4);border:1px solid var(--line-soft);border-radius:20px;padding:2px 8px}
 .ctag .ic{width:11px;height:11px;color:var(--parch-mute)}
 .ov-go{min-height:40px;padding:8px 16px;margin-top:8px;border-radius:999px;border:1px solid var(--line-gold);background:none;color:var(--gold-bright);font:600 14px var(--f-title);cursor:pointer}
@@ -1142,7 +1142,7 @@ _OVCSS = """
 .cxp{flex:none;font-family:var(--f-display);font-size:19px;font-weight:800;font-variant-numeric:tabular-nums;
   line-height:1;padding:8px 12px;border-radius:10px;display:flex;align-items:baseline;gap:3px;
   color:var(--gold-bright);background:rgba(231,182,75,.10);border:1px solid var(--line-gold)}
-.cxp span{font-family:var(--f-mono);font-size:9px;font-weight:500;letter-spacing:.08em;color:var(--parch-mute)}
+.cxp span{font-family:var(--f-mono);font-size:12px;font-weight:500;letter-spacing:.08em;color:var(--parch-mute)}
 .cxp.xp-neg{color:var(--vermilion-glow);background:rgba(214,59,42,.10);border-color:rgba(214,59,42,.35)}
 .cxp.xp-zero{color:var(--parch-mute);background:rgba(6,9,20,.4);border-color:var(--line-soft)}
 .chron-empty{font-family:var(--f-mono);font-size:12px;padding:14px 0}
@@ -1160,7 +1160,7 @@ table.hm{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3
   line-height:1.25;padding:2px 10px 2px 0;overflow-wrap:anywhere}
 .hm th.hm-ax{vertical-align:bottom;height:128px;padding:0 0 4px;font-weight:400}
 .hm th.hm-ax span{display:inline-block;writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;
-  font-family:var(--f-mono);font-size:10.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--parch-mute)}
+  font-family:var(--f-mono);font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--parch-mute)}
 /* few, wide columns: labels lie flat once every column can hold its longest label */
 .ov-map{container-type:inline-size}
 @container (min-width:1060px){
@@ -1171,7 +1171,7 @@ table.hm{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3
 .hm td.hm-c i{display:block;height:100%;border-radius:4px;border:1px solid;border-color:transparent}
 .hm td.hm-c.none i{border:1px dashed var(--line-soft);opacity:.45}
 .hm td.hm-c:hover i{outline:1px solid var(--gold-bright);outline-offset:1px}
-.hm tr.hm-grp th{text-align:left;padding:12px 0 4px;font-family:var(--f-mono);font-size:11px;font-weight:400;
+.hm tr.hm-grp th{text-align:left;padding:12px 0 4px;font-family:var(--f-mono);font-size:12px;font-weight:400;
   letter-spacing:.08em;text-transform:uppercase;color:var(--gold-bright);border-bottom:1px solid var(--line-soft)}
 .hm tr.hm-grp th span{color:var(--parch-mute);margin-left:6px}
 .hm tbody tr:not(.hm-grp):hover th.hm-p{color:var(--gold-bright)}

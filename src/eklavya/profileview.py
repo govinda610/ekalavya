@@ -304,7 +304,7 @@ h2 .grow{flex:1}
 .ptitle{font-family:var(--f-display);font-size:22px;font-weight:700;color:var(--parch);margin:0 0 12px}
 .ptitle:empty{display:none}
 .ptoc{position:sticky;top:16px;border-right:1px solid var(--line-soft);padding-right:16px}
-.ptoc>summary{list-style:none;cursor:pointer;font-family:var(--f-mono);font-size:11px;letter-spacing:.08em;
+.ptoc>summary{list-style:none;cursor:pointer;font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;
   text-transform:uppercase;color:var(--parch-mute);padding:4px 0 8px}
 .ptoc>summary::-webkit-details-marker{display:none}
 .ptoc>summary:hover{color:var(--gold-bright)}
@@ -342,7 +342,7 @@ h2 .grow{flex:1}
 .psec-body table,.prose table{border-collapse:collapse;font-size:13px}
 .psec-body table th,.psec-body table td,.prose table th,.prose table td{
   border:1px solid var(--line-soft);padding:6px 11px;text-align:left;white-space:nowrap}
-.psec-body table th,.prose table th{font-family:var(--f-mono);font-size:10.5px;letter-spacing:.05em;
+.psec-body table th,.prose table th{font-family:var(--f-mono);font-size:12px;letter-spacing:.05em;
   text-transform:uppercase;color:var(--parch-mute);background:rgba(6,9,20,.5)}
 .psec-body table tr:nth-child(even) td,.prose table tr:nth-child(even) td{background:rgba(6,9,20,.28)}
 #pedit{width:100%;min-height:340px;background:rgba(6,9,16,.85);color:var(--peacock-bright);border:1px solid var(--line-gold);
