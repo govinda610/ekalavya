@@ -59,6 +59,8 @@ On Linux, also install the sandbox that practice code runs in: `sudo apt install
 | Qwen | `EKLAVYA_QWEN_API_KEY` | [Alibaba Model Studio](https://www.alibabacloud.com/help/en/model-studio/get-api-key), **Token Plan** key only |
 | Kimi | `EKLAVYA_KIMI_API_KEY` | [kimi.com](https://www.kimi.com/code), **coding plan** key only |
 
+No key? If you already use Claude Code or Antigravity on this computer, Ekalavya can [teach with that login](#use-your-claude-code-or-antigravity-login) instead.
+
 Optional: a [Tavily](https://app.tavily.com) key as `TAVILY_API_KEY` lets the tutor look up current job posts and interview questions.
 
 **What it costs.** Ekalavya is free; the provider charges you for the model. A session of about ten messages used 0.6 to 1.4 million tokens in our tests, more than 90% of them cached. At list prices that is a few US cents on a small model such as Qwen Flash, and roughly $0.50 to $1.20 on Claude Opus, the default for a Claude key. You can pick a cheaper model under **Settings**.
@@ -333,6 +335,28 @@ Claude and OpenAI read only the `EKLAVYA_`-prefixed key, so an `ANTHROPIC_API_KE
 
 Set **one** and it just works. Set **several** and a session automatically fails over to the next configured provider if one is down or rate-limited.
 
+### Use your Claude Code or Antigravity login
+
+If you run Ekalavya on your own computer and already use [Claude Code](https://code.claude.com/docs) or [Antigravity](https://antigravity.google) there, it can teach with that login instead of an API key. It uses your plan's own limits.
+
+1. Sign in once in a terminal, with `claude` or `agy`.
+2. In Ekalavya, open **Settings** and choose **Claude Code (your login)** or **Antigravity (your login)** as the provider, then a model. A small one, such as Haiku or Gemini Flash, uses less of your plan.
+
+Or set it before starting, which also works for the terminal app:
+
+```bash
+EKLAVYA_PROVIDER=claude-code uv run eklavya serve    # or antigravity
+```
+
+`uv run eklavya doctor` shows whether each program is installed and signed in, without using any of your plan.
+
+- **Only if you choose it.** It never joins the failover list by itself. If you choose it and have also set API keys, those providers still take over when it fails, and they charge as usual.
+- **Only Ekalavya's tools.** Ekalavya starts the program in an empty temporary folder with its own shell, file and browser tools off, and without your MCP servers, hooks, memory or project settings.
+- **Your login stays where it is.** The program signs in by itself; Ekalavya never reads its login. Keys such as `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` are hidden from it, so they are not billed by accident.
+- **Your own computer only.** It is switched off when `EKLAVYA_DEPLOYED=1`.
+- **A short wait first.** In our tests the first words came after 5 to 16 seconds.
+- **Antigravity limits.** It gives up on a tool after 3 minutes and shortens long tool results. When that is about to happen, Ekalavya starts it again with the conversation so far, which costs extra time and tokens.
+
 ### Drive it from another agent (MCP)
 
 Ekalavya can run as an [MCP](https://modelcontextprotocol.io) server. Point a coding agent at it and *that* agent becomes the teacher, while Ekalavya keeps the real state: your profile, goals, priorities, ratings, reviews and graded attempts. Agents that connect get short teaching instructions (Socratic, confidence first, every answer through a grader), and a `practice_session` prompt with the full method.
@@ -362,6 +386,24 @@ or in an `.mcp.json`:
                                 "env": { "EKLAVYA_USER": "you@example.com" } } } }
 ```
 
+For [Pi](https://pi.dev):
+
+```bash
+pi mcp add ekalavya --env EKLAVYA_USER=you@example.com -- /path/to/ekalavya/.venv/bin/eklavya mcp
+```
+
+For Antigravity:
+
+```bash
+agy mcp add -e EKLAVYA_USER=you@example.com ekalavya -- /path/to/ekalavya/.venv/bin/eklavya mcp
+```
+
+When Antigravity runs without a screen (`agy -p`), nobody can approve a tool, so allow Ekalavya's tools for that run:
+
+```bash
+agy --settings '{"permissions":{"allow":["mcp(ekalavya/*)"]}}' -p "Start my Ekalavya practice"
+```
+
 `EKLAVYA_USER` picks the account (it can be left out when there is only one); `EKLAVYA_DATA_ROOT` points at a data folder other than `~/.eklavya-data`. Then ask the agent something like "start my Ekalavya practice".
 
 <img src="docs/screenshots/mcp.jpg" width="80%" alt="Claude Code calling Ekalavya's MCP tools on a demo account">
@@ -387,6 +429,7 @@ Built-in providers, each read from the first env var that is set:
 | `kimi` | `EKLAVYA_KIMI_API_KEY`, `KIMI_API_KEY`, `MOONSHOT_API_KEY` |
 | `claude` | `EKLAVYA_ANTHROPIC_API_KEY` |
 | `openai` | `EKLAVYA_OPENAI_API_KEY` |
+| `claude-code`, `antigravity` | none: [your own login](#use-your-claude-code-or-antigravity-login), only when chosen |
 
 GLM is the default when its key is set; otherwise the first configured provider in `EKLAVYA_PROVIDER_ORDER` (default `glm,qwen,kimi,minimax`) is used, and the rest remain as failover.
 
@@ -414,7 +457,7 @@ GLM is the default when its key is set; otherwise the first configured provider 
 
 ## Configuration reference
 
-Every variable is optional except a provider key. Full annotated list in [`.env.example`](.env.example).
+Every variable is optional except a provider key, or `EKLAVYA_PROVIDER` when you use your Claude Code or Antigravity login. Full annotated list in [`.env.example`](.env.example).
 
 | Variable | Purpose | Default |
 |---|---|---|
