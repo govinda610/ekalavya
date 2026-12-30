@@ -89,7 +89,7 @@ def test_a_sidecar_that_vanishes_while_copying_does_not_break_the_snapshot(monke
 
     def copy(src, dst):
         if str(src).endswith("-shm"):
-            shm.unlink()  # gone just before it is read
+            shm.unlink(missing_ok=True)  # gone just before it is read
         return real(src, dst)
 
     monkeypatch.setattr(bk.shutil, "copy2", copy)

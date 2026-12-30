@@ -106,7 +106,7 @@ def test_dashboard_panel_shows_both_numbers_and_mismatch_note():
     tools.record_attempt("P", "recall", "a", 2, True, ai_off=True)
     tools.record_attempt("P", "recall", "b", 2, False, ai_off=True, answers_revealed=1)
     html = render(report.overview())
-    assert "you reported 50% unaided" in html and "chat shows 100% unaided" in html
+    assert "you reported 50% on your own" in html and "your chats show 100%" in html
     assert "1 attempts where your account and the chat disagreed" in html
 
 
