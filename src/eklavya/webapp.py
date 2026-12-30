@@ -190,7 +190,14 @@ def create_app():
             agents[key] = build_agent(_PROMPTS[mode], tools, provider=prov.key, model=model)
         return agents[key]
 
-    app = FastAPI(title="Ekalavya", docs_url=None, redoc_url=None)
+    @contextlib.asynccontextmanager
+    async def lifespan(_app):
+        yield
+        from . import agent_cli
+
+        agent_cli.close_all()  # when stopped by a signal, Python itself runs no exit code
+
+    app = FastAPI(title="Ekalavya", docs_url=None, redoc_url=None, lifespan=lifespan)
 
     @app.middleware("http")
     async def _no_store_dynamic(request: Request, call_next):
@@ -505,6 +512,8 @@ def create_app():
 
     @app.put("/api/settings")
     async def settings_put(request: Request):
+        from starlette.concurrency import run_in_threadpool
+
         from . import settings
 
         body = await request.json()
@@ -533,7 +542,8 @@ def create_app():
             timezone=body.get("timezone"),
         )
         active = "auto" if settings.get_provider() == "auto" else _active_provider().key
-        return {**updated, "active_provider": active, **_model_choices(active)}
+        choices = await run_in_threadpool(_model_choices, active)  # asking a provider or an app takes seconds
+        return {**updated, "active_provider": active, **choices}
 
     # thread -> (reply, judge_context): a finished turn's reply awaiting its OUT-OF-BAND
     # self-check. Filled at the end of a turn, popped by POST /api/selfcheck. Keeps the
@@ -4844,12 +4854,12 @@ function loadSettings(){
     const refreshWho=()=>fetch('/api/config').then(r=>r.json()).then(c=>setWho(c));
     document.getElementById('provselect').onchange=e=>{
       const key=e.target.value;
+      modelSel.disabled=true;   // until this provider's list is here: an app takes a few seconds
       saveSetting({provider:key}).then(saved=>{
+        modelSel.disabled=false;
         modelRow.hidden=(key==='auto');
         document.getElementById('provproblem').textContent=saved.provider_problem;
-        if(key!=='auto') fetch('/api/models?provider='+encodeURIComponent(key)).then(r=>r.json()).then(d=>{
-          modelSel.innerHTML=modelOpts(d.models,d.default);   // the provider's default is in use until one is picked
-        });
+        if(key!=='auto') modelSel.innerHTML=modelOpts(saved.models,saved.active_model);
         refreshWho();
       });
     };
@@ -8267,8 +8277,8 @@ async function openModelPicker(e){
     "<div class='mp-note'>Takes effect from your next message. If the one you pick is out of quota or down, the next working one answers and the chip shows which.</div>";
   pop.hidden=false;
   const row=document.getElementById('mpModelRow'), msel=document.getElementById('mpModel');
-  document.getElementById('mpProv').onchange=ev=>{ const key=ev.target.value;
-    saveSetting({provider:key}).then(d=>{ row.hidden=(key==='auto');
+  document.getElementById('mpProv').onchange=ev=>{ const key=ev.target.value; msel.disabled=true;
+    saveSetting({provider:key}).then(d=>{ row.hidden=(key==='auto'); msel.disabled=false;
       if(key!=='auto') msel.innerHTML=modelOpts(d.models,d.active_model);
       const why=document.getElementById('mpProblem'); why.textContent=d.provider_problem; why.hidden=!d.provider_problem;
       refreshWho(); }).catch(()=>{ pop.hidden=true; refreshWho(); }); };
