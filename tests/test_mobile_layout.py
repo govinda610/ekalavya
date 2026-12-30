@@ -161,6 +161,28 @@ def test_phone_bottom_nav_reaches_every_section(browser, server):
         ctx.close()
 
 
+def test_the_online_test_is_in_the_menu_on_a_phone_and_on_a_desktop(browser, server):
+    ctx, page = open_app(browser, server, PHONE)
+    try:
+        page.locator("#mnavmore").click()
+        page.locator("#mmore .mm-item[data-rail='test']").click()
+        page.wait_for_url("**/test")
+        page.locator(".back", has_text="Back to Ekalavya").click()
+        page.wait_for_selector("#mnav")
+    finally:
+        ctx.close()
+    for height in (900, 768):
+        ctx, page = open_app(browser, server, {"width": 1440, "height": height})
+        try:
+            page.evaluate("closeChooser(); document.querySelectorAll('[data-rail][hidden]').forEach(x=>x.hidden=false)")
+            assert visible_in_viewport(page, "#prail .rail-item[data-rail='test']")
+            assert visible_in_viewport(page, "#acctbtn")
+            page.locator("#prail .rail-item[data-rail='test']").click()
+            page.wait_for_url("**/test")
+        finally:
+            ctx.close()
+
+
 def test_desktop_keeps_the_rail_and_hides_phone_chrome(browser, server):
     ctx, page = open_app(browser, server, {"width": 1280, "height": 800})
     try:

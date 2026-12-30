@@ -2158,10 +2158,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
  #prail::-webkit-scrollbar{display:none}
  #prail>*{flex-shrink:0}
 }
+@media (min-width:901px) and (max-height:960px){   /* with Admin and Leaderboard shown too, the menu still fits */
+ #prail{padding-top:14px !important;padding-bottom:10px !important;gap:1px !important}
+ #prail .rail-item{padding-top:5px !important;padding-bottom:5px !important}
+}
 @media (min-width:901px) and (max-height:880px){   /* a laptop: the whole menu fits without scrolling */
  #prail{padding-top:12px !important;padding-bottom:8px !important;gap:1px !important}
  #prail .rail-sub{display:none !important}
- #prail .rail-item{padding-top:7px !important;padding-bottom:7px !important}
+ #prail .rail-item{padding-top:6px !important;padding-bottom:6px !important}
  #prail .rail-group{margin:8px 12px 4px !important}
  #prail .rail-new{margin-bottom:6px !important}
 }
@@ -2172,8 +2176,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
  box-shadow:inset -1px 0 0 var(--line-soft),inset 0 20px 60px -50px rgba(231,182,75,.5)}
 #prail::after{content:"";position:absolute;top:0;bottom:0;right:0;width:1px;
  background:linear-gradient(180deg,transparent,var(--line-gold) 30%,var(--line-gold) 70%,transparent)}
-#prail .rail-group{font-family:var(--f-mono);font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;
- color:var(--gold);opacity:.7;margin:14px 12px 7px;display:flex;align-items:center;gap:8px}
+#prail .rail-group{font-family:var(--f-mono);font-size:12px;letter-spacing:.14em;text-transform:uppercase;
+ color:var(--gold);opacity:.8;margin:12px 12px 6px;display:flex;align-items:center;gap:8px}
 #prail .rail-group:first-child{margin-top:2px}
 #prail .rail-group::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line-soft),transparent)}
 #prail .rail-item{display:flex;align-items:center;gap:11px;font-family:var(--f-title);font-size:14.5px;color:var(--parch-dim);
@@ -2183,10 +2187,11 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 #prail .rail-item.on::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:2px;
  background:linear-gradient(180deg,var(--gold-bright),var(--gold-deep));box-shadow:0 0 8px rgba(231,182,75,.5)}
 #prail .rail-item svg{flex:none}
+#prail a.rail-item{text-decoration:none}
 #prail .rail-item[hidden]{display:none}   /* Admin/Leaderboard stay hidden unless unlocked */
 #prail .rl{display:flex;flex-direction:column;line-height:1.15;min-width:0}
-#prail .rail-sub{font:10px/1.3 var(--f-mono);letter-spacing:.04em;color:var(--parch-dim);opacity:.7;margin-top:2px;text-transform:lowercase}
-.helpbtn{flex:none;width:28px;height:28px;border-radius:50%;border:1px solid var(--line-gold);background:rgba(231,182,75,.06);
+#prail .rail-sub{font:12.5px/1.25 var(--f-body);color:var(--parch-mute);margin-top:1px;white-space:nowrap}
+.helpbtn{flex:none;position:relative;width:32px;height:32px;border-radius:50%;border:1px solid var(--line-gold);background:rgba(231,182,75,.06);
  color:var(--gold-bright);font:600 14px/1 var(--f-title);cursor:pointer;padding:0;margin-right:6px}
 .helpbtn:hover{background:rgba(231,182,75,.16)}
 .showme{display:inline-flex;align-items:center;gap:4px;margin:2px;padding:3px 10px;border-radius:999px;border:1px solid var(--line-gold);
@@ -2237,7 +2242,7 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
  background:linear-gradient(90deg,transparent,var(--line-gold),transparent)}
 #prail .rmh-meta{flex:1;min-width:0}
 #prail .rmh-name{font-family:var(--f-title);font-size:14px;color:var(--parch);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#prail .rmh-title{font-family:var(--f-mono);font-size:10px;color:var(--gold-deep);letter-spacing:.1em;text-transform:uppercase;margin-top:3px}
+#prail .rmh-title{font:12.5px/1.3 var(--f-body);color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
 #prail .rmh-caret{color:var(--parch-dim);font-size:9px;flex:none}
 /* top-left "new session" — the AI-app convention (Claude/ChatGPT new-chat), pinned to the
    head of the rail so starting fresh is always one click top-left, not buried in the drawer. */
@@ -4111,8 +4116,8 @@ body.reduce-motion .atl-glow{animation:none}
     </button>
     <div class="rail-group">Practice</div>
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Arena</span><small class="rail-sub">practice</small></span></div>
-    <div class="rail-item" data-rail="feed" onclick="railGo('feed')" title="Short cards from the videos, papers and posts you follow: watch, prove it, grow your Forest"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="rl"><span>Feed</span><small class="rail-sub">learn from what you follow</small></span></div>
-    <div class="rail-item" data-rail="path" onclick="railGo('path')" title="What you follow, your projects, and the order the Feed serves it in"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Your Path</span><small class="rail-sub">what you follow, in order</small></span></div>
+    <div class="rail-item" data-rail="feed" onclick="railGo('feed')" title="Short cards from the videos, papers and posts you follow: watch, prove it, grow your Forest"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="rl"><span>Feed</span><small class="rail-sub">from your sources</small></span></div>
+    <div class="rail-item" data-rail="path" onclick="railGo('path')" title="What you follow, your projects, and the order the Feed serves it in"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Your Path</span><small class="rail-sub">what comes next</small></span></div>
     <div class="rail-item" data-rail="oss" onclick="railGo('oss')" title="Real issues to fix in projects that teach your topics, and your merged work"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4v10M7 14a3 3 0 100 6 3 3 0 000-6zM17 4a3 3 0 100 6 3 3 0 000-6zM17 10c0 4-4 5-7.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Open source</span><small class="rail-sub">fix real issues</small></span></div>
     <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
     <div class="rail-item" data-rail="tree" onclick="railGo('tree')" title="Your skill map: every topic from your setup, growing as you master it"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M12 21V11M12 11a5 5 0 100-8 5 5 0 000 8z" stroke="currentColor" stroke-width="1.5"/></svg><span class="rl"><span>Forest Map</span><small class="rail-sub">your skill map</small></span></div>
@@ -4128,6 +4133,7 @@ body.reduce-motion .atl-glow{animation:none}
       <div class="rmh-meta"><div class="rmh-name" id="railname">You</div><div class="rmh-title" id="railtitle">Level 1</div></div>
       <span class="rmh-caret">▴</span>
     </div>
+    <a class="rail-item" data-rail="test" href="/test" title="A timed coding test like the ones companies send, with a clock and hidden cases"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 9v4l3 2M9 2h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Online test</span><small class="rail-sub">timed job tests</small></span></a>
     <div class="acctmenu" id="acctmenu" hidden>
       <div class="am-hd">Signed in as</div>
       <div class="am-email" id="am_email">—</div>
@@ -4392,6 +4398,7 @@ body.reduce-motion .atl-glow{animation:none}
 <div id="drawer">
   <div class="drawerhead"><span class="t">Chats</span><button class="x" onclick="closeDrawer()">×</button></div>
   <button class="newchat" onclick="newChat()">+ New chat</button>
+  <a class="mm-item" data-rail="test" href="/test"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 9v4l3 2M9 2h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Online test</span></a>
   <div class="chatlist" id="chatlist"></div>
 </div>
 
@@ -4570,7 +4577,7 @@ function openAddress(){   // show what the address names (Back, Forward)
   if(v==='practice' && chat && chat!==thread) openChat(chat);
   else if(v!==document.body.dataset.rail) showView(v);
 }
-document.querySelectorAll('#prail .rail-item').forEach(x=>{ x.tabIndex=0; x.setAttribute('role','button');
+document.querySelectorAll('#prail .rail-item:not(a)').forEach(x=>{ x.tabIndex=0; x.setAttribute('role','button');
   x.addEventListener('keydown',e=>{ if(e.target===x && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); x.click(); } }); });
 // Chat | editor divider: drag to resize (desktop). The chat's share is remembered per browser.
 (function(){
