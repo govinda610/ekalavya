@@ -11,7 +11,7 @@ from datetime import timedelta
 
 from . import progress
 from .db import connect
-from .dashboard import _BOW, _CSS, _icon, _rank
+from .dashboard import _BACK, _BOW, _CSS, _icon, _rank
 
 
 def _all(sql: str, params=()):
@@ -105,10 +105,10 @@ def render() -> str:
     ribbon_cells = [
         ("layers", "Level", str(st["level"])),
         ("crown", "Rank", _rank(st["level"])),
-        ("flame", "Streak", f"{st['streak']}d"),
-        ("trend", "Total XP", str(st["xp"])),
-        ("scale", "Clarity", clarity),          # the illusion-of-knowing signal, at a glance
-        ("gem", "Skills strong", str(strong)),
+        ("flame", "Streak", f"{st['streak']} day{'' if st['streak'] == 1 else 's'}"),
+        ("trend", "Total XP", f"{st['xp']:,}"),
+        ("scale", "Knowing what you know", clarity),          # the illusion-of-knowing signal, at a glance
+        ("gem", "Strong skills", str(strong)),
     ]
     ribbon = "".join(
         f'<div class="rcell"><div class="rico">{_icon(ic, 16)}</div>'
@@ -170,6 +170,7 @@ def render() -> str:
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Journey</title>
 <link rel="stylesheet" href="/static/fonts.css">
 <style>{_CSS}{_JCSS}</style></head><body><div class="wrap">
+  {_BACK}
   <header class="jhero">
     <div class="brand"><div class="logo"><span class="bowmark">{_BOW}</span> <span class="g">YOUR JOURNEY</span></div>
       <div class="creed" style="font-family:var(--f-serif);font-style:italic">how far you've come</div></div>

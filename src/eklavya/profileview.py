@@ -284,7 +284,8 @@ h2 .grow{flex:1}
 .gftitle{font:600 14px var(--f-title);color:var(--gold-bright)}
 #gmsg.bad{color:var(--vermilion-glow)}
 .pbtn{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);background:rgba(6,9,20,.5);border:1px solid var(--line-soft);
-  border-radius:6px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}
+  border-radius:6px;min-height:36px;padding:6px 12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;text-transform:none;letter-spacing:0}
+@media(pointer:coarse){.pbtn{min-height:44px}}
 .pbtn:hover{color:var(--gold-bright);border-color:var(--gold-deep)}
 .pbtn.ok{color:var(--gold-bright);border-color:var(--gold-deep)}
 .prose{font-size:15px;line-height:1.65;overflow-wrap:anywhere}

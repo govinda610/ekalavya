@@ -192,8 +192,8 @@ def test_summary_includes_benchmark():
 def test_render_shows_theta_panel():
     _sit(lambda d: d <= 3, context="baseline")
     html = effectiveness.render()
-    assert "Benchmark ability (θ)" in html
-    assert "frozen" in html.lower()
+    assert "Ability score (fixed questions)" in html
+    assert "the tutor never teaches these questions" in html and "Rasch" not in html
 
 
 # --- P5: per-subject benchmarks + θ ----------------------------------------

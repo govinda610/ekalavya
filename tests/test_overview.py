@@ -43,10 +43,10 @@ def _seed():
 
 # -- landmarks that prove each former view's content is present in the one page --
 DASHBOARD_LANDMARKS = ["illusion of knowing", "Skill map", "Your skills",
-                       "On your own", "Achievements", "Chronicle", "TODAY'S QUEST", "Your goals"]
+                       "On your own", "Achievements", "Past sessions", "TODAY'S QUEST", "Your goals"]
 JOURNEY_LANDMARKS = ["Milestones", "Activity", "XP over time", "last 12 weeks"]
-EFFECTIVENESS_LANDMARKS = ["Ability score", "Own vs with AI help", "Skill rating over time",
-                           "Retention", "Knowing what you know", "Effort so far", "Real-world outcomes",
+EFFECTIVENESS_LANDMARKS = ["Ability score", "With and without AI help", "Skill rating over time",
+                           "What you remember", "Knowing what you know", "Effort so far", "Real-world outcomes",
                            "By subject"]
 
 
@@ -135,6 +135,6 @@ def test_overview_shows_self_reported_vs_chat_inferred_unaided():
     _seed()
     tools.record_attempt("Python", "recall", "heavy help", 2, True, 10.0, ai_off=True, answers_revealed=1)
     html = overview_view.render()
-    assert "you said" in html and "chat shows" in html
-    assert "1 to review" in html          # said unaided, the chat showed a reveal
+    assert "you reported" in html and "chats show" in html
+    assert "they differ on 1" in html          # said unaided, the chat showed a reveal
     assert "undefined" not in html and "NaN" not in html

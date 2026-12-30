@@ -375,7 +375,7 @@ def render() -> str:
     """
     import html as _html
 
-    from .dashboard import _BOW, _CSS, _icon
+    from .dashboard import _BACK, _BOW, _CSS, _icon
 
     s = summary()
     u, el, cal, ret, ds = s["unaided"], s["elo"], s["calibration"], s["retention"], s["dose"]
@@ -384,19 +384,19 @@ def render() -> str:
     # --- verdict banner: the guardrail (does unaided ability rise?) ---
     if u["unaided_n"] and u["unaided_slope"] is not None:
         if u["rising"]:
-            verdict = ("rising", "Unaided skill is RISING",
-                       f"Your AI-off accuracy is trending up ({u['unaided_slope']:+.1f}%/active day). "
-                       "This is the guardrail passing — real ability, not dependency.")
+            verdict = ("rising", "Your skill on your own is RISING",
+                       f"Your score without AI help is going up ({u['unaided_slope']:+.1f}% per active day). "
+                       "That is real ability, not leaning on the AI.")
         elif u["unaided_slope"] < 0:
-            verdict = ("falling", "Unaided skill is slipping",
-                       f"Your AI-off accuracy is trending down ({u['unaided_slope']:+.1f}%/active day). "
-                       "Practice more with the AI off — this is the number that matters.")
+            verdict = ("falling", "Your skill on your own is slipping",
+                       f"Your score without AI help is going down ({u['unaided_slope']:+.1f}% per active day). "
+                       "Practise more without AI help — this is the number that matters.")
         else:
-            verdict = ("flat", "Unaided skill is holding steady",
-                       "Your AI-off accuracy is flat. Keep the streak — more unaided reps move it.")
+            verdict = ("flat", "Your skill on your own is holding steady",
+                       "Your score without AI help is flat. More practice on your own moves it.")
     else:
-        verdict = ("flat", "Not enough unaided data yet",
-                   "Answer a few drills with the AI off and your true, unaided trend appears here.")
+        verdict = ("flat", "Not enough data yet on your own work",
+                   "Answer a few questions without AI help and your real trend appears here.")
     vcls, vtitle, vbody = verdict
 
     # --- unaided trend sparkline (AI-off accuracy over active days) ---
@@ -419,52 +419,52 @@ def render() -> str:
         delta = None
         if bm["baseline_theta"] is not None and bm["n_assessments"] >= 2:
             delta = bm["current_theta"] - bm["baseline_theta"]
-        slope_txt = (f"{bm['slope']:+.2f}/sitting" if bm["slope"] is not None
-                     else "one sitting so far")
-        delta_txt = (f' · Δ {delta:+.2f} vs baseline' if delta is not None else "")
+        slope_txt = (f"{bm['slope']:+.2f} per test" if bm["slope"] is not None
+                     else "tested once so far")
+        delta_txt = (f' · {delta:+.2f} since your first test' if delta is not None else "")
         bm_html = (
             f'{theta_spark}'
             f'<div class="efrow" style="margin-top:8px">'
-            f'  <div class="efstat"><b>{bm["current_theta"]:+.2f}</b><span>θ ability</span></div>'
-            f'  <div class="efstat"><b>{bm["n_assessments"]}</b><span>sittings</span></div>'
-            f'  <div class="efstat"><b>{bm["bank_size"]}</b><span>frozen items</span></div>'
+            f'  <div class="efstat"><b>{bm["current_theta"]:+.2f}</b><span>ability score</span></div>'
+            f'  <div class="efstat"><b>{bm["n_assessments"]}</b><span>times tested</span></div>'
+            f'  <div class="efstat"><b>{bm["bank_size"]}</b><span>fixed questions</span></div>'
             f'</div>'
             f'<div class="muted" style="font-size:12px;margin-top:6px">'
-            f'Rasch θ on a frozen, AI-off benchmark · {slope_txt}{delta_txt} · '
-            f'the ruler the tutor never teaches from</div>'
+            f'Ability score on a fixed set of questions, answered without AI help · {slope_txt}{delta_txt} · '
+            f'the tutor never teaches these questions, so the score stays fair</div>'
         )
     else:
         bm_html = (
             '<div class="efempty">'
             '<span class="efdash">—</span>'
-            f'<span>No benchmark sittings yet · run <code>eklavya assess</code> '
-            f'({bm["bank_size"]} frozen, AI-off items) to fix a baseline θ.</span>'
+            f'<span>No ability score yet: a short test, with no AI help, of {bm["bank_size"]} fixed questions '
+            'you retake now and then to see real progress.</span>'
             '</div>'
             '<div class="empty-cta-wrap"><a class="empty-cta" href="/">'
-            'Take the calibration assessment</a></div>'
+            'Take the ability test</a></div>'
         )
 
     # --- gap card (AI-off ↔ AI-on, and whether it's closing) ---
     if u["gap"] is not None:
         gap_state = "closing" if u["closing"] else ("open" if u["gap"] > 0 else "none")
-        gap_word = {"closing": "closing", "open": "still open", "none": "no gap"}[gap_state]
+        gap_word = {"closing": "shrinking", "open": "not shrinking yet", "none": "nothing lost on your own"}[gap_state]
         gap_html = (
             f'<div class="efrow">'
-            f'  <div class="efstat"><b>{u["unaided_rate"]}%</b><span>unaided</span></div>'
+            f'  <div class="efstat"><b>{u["unaided_rate"]}%</b><span>on your own</span></div>'
             f'  <div class="efstat"><b>{u["assisted_rate"] if u["assisted_rate"] is not None else "—"}%</b>'
             f'    <span>with AI</span></div>'
-            f'  <div class="efstat gap"><b>{u["gap"]:+d}</b><span>gap · {gap_word}</span></div>'
+            f'  <div class="efstat gap"><b>{u["gap"]:+d}</b><span>difference · {gap_word}</span></div>'
             f'</div>'
         )
     else:
         gap_html = ('<div class="efempty"><span class="efdash">—</span>'
-                    '<span>Do an "AI-on check" to measure the gap between your assisted '
-                    'and unaided accuracy.</span></div>')
+                    '<span>Do a check with AI help to see the difference between your score with '
+                    'AI help and on your own.</span></div>')
 
     # --- strengths vs weaknesses (per-pillar Elo) ---
     def _pill_rows(items: list[dict], cls: str) -> str:
         if not items:
-            return '<div class="muted">No pillars rated yet.</div>'
+            return '<div class="muted">No topics rated yet.</div>'
         return "".join(
             f'<div class="efpill {cls}"><span class="efpn">{_html.escape(p["pillar"])}</span>'
             f'<span class="efpr">{p["rating"]}</span></div>' for p in items
@@ -475,17 +475,17 @@ def render() -> str:
     # --- retention ---
     if ret["rate"] is not None:
         ret_html = (f'<div class="efbig">{ret["rate"]}%</div>'
-                    f'<div class="muted">recalled on due reviews · {ret["recalled"]}/{ret["n"]} graduated cards</div>')
+                    f'<div class="muted">remembered when quizzed again · {ret["recalled"]}/{ret["n"]} cards</div>')
     else:
         ret_html = ('<div class="efempty"><span class="efdash">—</span>'
-                    '<span>No cards have survived a review interval yet · keep practising.</span></div>')
+                    '<span>Nothing has been quizzed again after a gap yet · keep practising.</span></div>')
 
     # --- calibration (reused signal, shown as the clarity headline) ---
     if cal.get("brier") is not None:
         clarity = max(0, min(100, round((1 - cal["brier"]) * 100)))
         cw = cal.get("confidently_wrong", 0)
         cal_html = (f'<div class="efbig">{clarity}</div>'
-                    f'<div class="muted">clarity · {cw} confidently wrong · Brier {cal["brier"]:.2f}</div>')
+                    f'<div class="muted">out of 100 · {cw} {"time" if cw == 1 else "times"} you were sure, yet wrong</div>')
     else:
         cal_html = ('<div class="efempty"><span class="efdash">—</span>'
                     '<span>Answer drills with a confidence level to see how well you know '
@@ -520,17 +520,18 @@ def render() -> str:
     else:
         outcomes_html = ('<div class="efempty"><span class="efdash">—</span>'
                          '<span>Log real wins as they happen — an interview passed, an offer, a '
-                         'problem you solved unaided at work — with <code>eklavya outcome</code>. '
+                         'problem you solved alone at work — with <code>eklavya outcome</code>. '
                          'This is the proof it mattered beyond the app.</span></div>')
 
     return f"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Effectiveness</title>
 <link rel="stylesheet" href="/static/fonts.css">
 <style>{_CSS}{_EFCSS}</style></head><body><div class="wrap">
+  {_BACK}
   <header class="jhero">
     <div class="brand"><div class="logo"><span class="bowmark">{_BOW}</span>
       <span class="g">AM I GETTING BETTER?</span></div>
-      <div class="creed" style="font-family:var(--f-serif);font-style:italic">the honest mirror · unaided, not assisted</div></div>
+      <div class="creed" style="font-family:var(--f-serif);font-style:italic">an honest look · on your own, not with AI help</div></div>
   </header>
 
   <section class="verdict {vcls}">
@@ -540,37 +541,37 @@ def render() -> str:
 
   <div class="efgrid">
     <section class="card ef-bench">
-      <h2>{_icon("trend")} Benchmark ability (θ)</h2>
+      <h2>{_icon("trend")} Ability score (fixed questions)</h2>
       {bm_html}
     </section>
     <section class="card ef-unaided">
-      <h2>{_icon("trend")} Unaided accuracy over time</h2>
+      <h2>{_icon("trend")} Score on your own over time</h2>
       {unaided_spark}
-      <div class="muted" style="font-size:12px;margin-top:6px">AI-off success rate · recent active days · {u["unaided_n"]} attempts</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">right answers without AI help · recent active days · {u["unaided_n"]} attempts</div>
     </section>
     <section class="card ef-gap">
-      <h2>{_icon("scale")} The dependency gap</h2>
+      <h2>{_icon("scale")} With and without AI help</h2>
       {gap_html}
     </section>
     <section class="card ef-elo">
-      <h2>{_icon("bars")} Ability trajectory (Elo)</h2>
+      <h2>{_icon("bars")} Skill rating over time</h2>
       {elo_spark}
-      <div class="muted" style="font-size:12px;margin-top:6px">mean rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} pillars</div>
+      <div class="muted" style="font-size:12px;margin-top:6px">average rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} topics</div>
     </section>
     <section class="card ef-strong">
       <h2>{_icon("gem")} Strengths</h2>
       <div class="efpills">{strengths}</div>
     </section>
     <section class="card ef-weak">
-      <h2>{_icon("target")} Where to invest</h2>
+      <h2>{_icon("target")} Where to focus</h2>
       <div class="efpills">{weaknesses}</div>
     </section>
     <section class="card ef-ret">
-      <h2>{_icon("prayer")} Retention</h2>
+      <h2>{_icon("prayer")} What you remember</h2>
       {ret_html}
     </section>
     <section class="card ef-cal">
-      <h2>{_icon("scale")} Calibration</h2>
+      <h2>{_icon("scale")} Knowing what you know</h2>
       {cal_html}
     </section>
     <section class="card ef-dose">

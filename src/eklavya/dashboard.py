@@ -137,14 +137,15 @@ def _pct(rating: float) -> int:
 
 
 def _cell(cell: dict | None, pillar: str = "", axis: str = "") -> str:
-    """A single skill-map cell, coloured by its evidence state (untested cells read dim)."""
+    """A single skill-map cell, coloured by its evidence state (untested cells are plain)."""
     if not cell:
         return '<td class="cell empty"></td>'
     state = cell.get("state", "untested")
     c = STATE_COLOR.get(state, STATE_COLOR["untested"])
-    op = 0.55 if state == "untested" else 1.0
     tip = html.escape(cell_tip(pillar, axis, cell))
-    return (f'<td class="cell" style="color:{c};opacity:{op:.2f};border-color:{c}aa;'
+    if state == "untested":
+        return f'<td class="cell untested" title="{tip}">{state}</td>'
+    return (f'<td class="cell" style="color:{c};border-color:{c}aa;'
             f'background:{c}26;box-shadow:0 0 12px {c}33 inset" title="{tip}">{state}</td>')
 
 
@@ -209,13 +210,13 @@ def _calibration(cal: dict) -> str:
         guru = ("You were sure, and still wrong, more than once — that is the illusion of knowing. "
                 "Slow down and prove each answer before you trust it.")
     elif lean == "overconfident":
-        guru = "You trust yourself more than the evidence does. Draw the string fully before you loose."
+        guru = "You trust yourself more than the evidence does. Check each answer before you commit to it."
     elif lean == "underconfident":
         guru = "You know more than you let yourself believe — back your judgment; hesitation is its own error."
     else:
         guru = "Your instinct and the evidence agree. That honest self-reading is rare — keep testing the edges."
     return (
-        f'<div class="cal-guru">“{guru}” <b>— the stone guru</b></div>'
+        f'<div class="cal-guru">“{guru}” <b>— Ekalavya</b></div>'
         f'<div class="cal-row">'
         f'  <div class="cal-ring" style="background:{ring}"><div class="cal-ring-in">'
         f'    <div class="cal-score">{clarity}</div><div class="cal-score-k">out of 100</div></div></div>'
@@ -251,14 +252,14 @@ def render(ov: dict) -> str:
                 weakest = (pillar, axis, cell["rating"])
     if weakest:
         quest = (f"Sharpen <b>{html.escape(weakest[0])} · "
-                 f"{html.escape(weakest[1].replace('_', ' '))}</b> — your weakest skill.")
+                 f"{html.escape(axis_label(weakest[1]))}</b> — your weakest skill.")
     else:
         quest = "Run <code>eklavya onboard</code> to map your skills, then your quests appear here."
-    due_line = (f"<span class='due'>⚡ {ov['due']} review(s) due</span>" if ov.get("due") else
+    due_line = (f"<span class='due'>⚡ {ov['due']} review{'' if ov['due'] == 1 else 's'} due</span>" if ov.get("due") else
                 "<span class='muted'>no reviews due — learn something new</span>")
 
     # skill map
-    axis_head = "".join(f'<th class="ax">{a.replace("_", " ")}</th>' for a in axes)
+    axis_head = "".join(f'<th class="ax">{axis_label(a)}</th>' for a in axes)
     if g["pillars"]:
         rows = "".join(
             f"<tr><th class='pillar'>{html.escape(p)}</th>" + "".join(_cell(cells.get(a), p, a) for a in axes) + "</tr>"
@@ -277,7 +278,7 @@ def render(ov: dict) -> str:
         vals = sums[a]
         avg = sum(vals) / len(vals) if vals else 800
         col = AXIS_COLOR.get(a, "#5ef2b8")
-        bars += (f'<div class="barwrap"><div class="barlabel">{a.replace("_", " ")}</div>'
+        bars += (f'<div class="barwrap"><div class="barlabel">{axis_label(a)}</div>'
                  f'<div class="bartrack"><div class="bar" style="width:{_pct(avg)}%;'
                  f'background:linear-gradient(90deg,{col}55,{col});box-shadow:0 0 10px {col}66">'
                  f'</div></div></div>')
@@ -285,7 +286,7 @@ def render(ov: dict) -> str:
     # unaided vs AI-assisted gap
     ag = ov.get("ai_gap", {})
     if not ag.get("unaided_n"):
-        aigap = '<span class="muted">No attempts yet — practice to watch your unaided accuracy climb.</span>'
+        aigap = '<span class="muted">No answers yet. Practise, and your score without AI help shows here.</span>'
     else:
         tbars = "".join(
             f'<div class="tbar" style="height:{max(6, t["rate"] or 0)}%" '
@@ -293,21 +294,21 @@ def render(ov: dict) -> str:
         )
         if ag.get("assisted_n"):
             extra = (f'<div class="agstat"><b>{ag["assisted_rate"]}%</b><span>with AI</span></div>'
-                     f'<div class="agstat gap"><b>{ag["gap"]:+d}</b><span>gap to close</span></div>')
+                     f'<div class="agstat gap"><b>{ag["gap"]:+d}</b><span>points AI help adds</span></div>')
         else:
             extra = '<div class="agnote muted">Try a check with AI help sometime to see the gap.</div>'
         inferred = ag.get("unaided_rate_inferred")
         inferred_txt = f"{inferred}%" if inferred is not None else "n/a"
         agree = (f'<div class="muted" style="font-size:12px;margin-top:6px">'
-                 f'you reported {ag["unaided_rate"]}% unaided · chat shows {inferred_txt} unaided</div>')
+                 f'you reported {ag["unaided_rate"]}% on your own · your chats show {inferred_txt}</div>')
         if ag.get("mismatch_n"):
             agree += (f'<div class="muted" style="font-size:12px;margin-top:4px">'
                       f'{ag["mismatch_n"]} attempts where your account and the chat disagreed '
                       f'(no penalty; it just keeps your skill picture honest)</div>')
         aigap = (f'<div class="agrow"><div class="agstat"><b>{ag["unaided_rate"]}%</b>'
-                 f'<span>unaided</span></div>{extra}</div>'
+                 f'<span>on your own</span></div>{extra}</div>'
                  f'<div class="trend">{tbars}</div>'
-                 f'<div class="muted" style="font-size:12px;margin-top:6px">unaided accuracy · recent days</div>'
+                 f'<div class="muted" style="font-size:12px;margin-top:6px">right answers without AI help · recent days</div>'
                  f'{agree}')
 
     goals = "".join(
@@ -316,7 +317,7 @@ def render(ov: dict) -> str:
         f'<span class="qtext">{html.escape(x["text"])}</span>'
         + (f'<span class="muted qd">· {html.escape(x["deadline"])}</span>' if x.get("deadline") else "") + "</div>"
         for x in ov["goals"]
-    ) or '<span class="muted">No quests yet.</span>'
+    ) or '<span class="muted">No goals yet.</span>'
 
     sessions = "".join(
         f'<tr><td>{html.escape((x["started_at"] or "")[:16])}</td><td>{html.escape(x["mode"] or "practice")}</td>'
@@ -333,7 +334,7 @@ def render(ov: dict) -> str:
 <style>{_CSS}</style></head><body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="ringGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b8862f"/><stop offset="1" stop-color="#f7d98a"/></linearGradient></defs></svg>
 <div class="wrap">
-
+  {_BACK}
   <header class="hero">
     <div class="brand">
       <div class="logo"><span class="bowmark">{_BOW}</span> <span class="g">EKALAVYA</span></div>
@@ -341,14 +342,14 @@ def render(ov: dict) -> str:
     </div>
     <div class="char">
       <div class="rank-medallion">{_rank_ring(level, into)}
-        <div class="rmlabel"><div class="rmnum">{level}</div><div class="rmtag">RANK</div></div>
+        <div class="rmlabel"><div class="rmnum">{level}</div><div class="rmtag">LEVEL</div></div>
       </div>
       <div class="charmid">
         <div class="rank">{rank}</div>
-        <div class="prog-line">Lv <b>{level}</b> · <b>{into}%</b> → R{level + 1}
+        <div class="prog-line">Level <b>{level}</b> · <b>{into}%</b> to level {level + 1}
           <span class="prog-xp">{xp:,} total XP</span></div>
         <div class="chips"><span class="chip flame">{_icon("flame")} {streak} day streak</span>
-          <span class="chip">✦ {into} / 100 XP to next</span></div>
+          <span class="chip">✦ {into} / 100 XP to next level</span></div>
       </div>
     </div>
   </header>
@@ -361,7 +362,7 @@ def render(ov: dict) -> str:
 
   <div class="bento">
     <section class="card b-cal">
-      <h2>{_icon("scale")} The illusion of knowing</h2>
+      <h2>{_icon("scale")} Knowing what you know</h2>
       {calibration}
     </section>
     <section class="card b-map">
@@ -372,15 +373,15 @@ def render(ov: dict) -> str:
       </div>
     </section>
     <section class="card b-axes">
-      <h2>{_icon("bars")} Skill axes</h2>
+      <h2>{_icon("bars")} Your skills</h2>
       <div class="bars">{bars}</div>
     </section>
     <section class="card b-quests">
-      <h2>{_icon("target")} Active quests</h2>
+      <h2>{_icon("target")} Your goals</h2>
       <div class="quests">{goals}</div>
     </section>
     <section class="card b-gap">
-      <h2>{_icon("scale")} Unaided vs AI-assisted</h2>
+      <h2>{_icon("scale")} With and without AI help</h2>
       {aigap}
     </section>
     <section class="card b-ach">
@@ -388,7 +389,7 @@ def render(ov: dict) -> str:
       <div class="badges">{badges}</div>
     </section>
     <section class="card b-chron">
-      <h2>{_icon("scroll")} Chronicle</h2>
+      <h2>{_icon("scroll")} Past sessions</h2>
       <table class="chron">{sessions}</table>
     </section>
   </div>
@@ -428,7 +429,16 @@ _BOW = ('<svg width="20" height="26" viewBox="0 0 58 76" aria-hidden="true" '
 # markup. Same class hooks the Python render already emits — only the look changes (gold
 # on uniform indigo-night, Cinzel/Marcellus/Spectral/Tiro-Devanagari/JetBrains-Mono, the
 # Raji-style gold hairline frames, semantic mastery ramp gold/teal/vermilion).
+# The way back to the app from a page that stands on its own.
+_BACK = ('<a class="backlink" href="/overview"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" aria-hidden="true">'
+         '<path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" '
+         'stroke-linejoin="round"/></svg>Back to Overview</a>')
+
 _CSS = """
+.backlink{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 16px 0 12px;border:1px solid var(--line-gold);
+  border-radius:8px;font:600 15px var(--f-body);color:var(--parch);text-decoration:none;transition:border-color .15s ease}
+.backlink:hover{border-color:var(--gold)}
+.backlink svg{flex:none;color:var(--gold)}
 :root{
   --indigo-night:#101528; --indigo-deep:#0b1122; --void:#0a0d1c;
   --stone:#231d18; --stone-dark:#181310; --stone-warm:#3a2f26;
@@ -504,8 +514,8 @@ h2 .ic{width:16px;height:16px}
 .rank-medallion .rank-ring{width:84px;height:84px;display:block;filter:drop-shadow(0 0 18px rgba(231,182,75,.4))}
 .rank-medallion .rank-ring .arc{transition:stroke-dashoffset 1.2s cubic-bezier(.22,.7,.25,1)}
 .rank-medallion .rmlabel{position:absolute;inset:0;display:grid;place-items:center;align-content:center;text-align:center}
-.rank-medallion .rmnum{font-family:var(--f-display);font-size:30px;font-weight:800;line-height:1;color:var(--gold-bright);text-shadow:0 2px 8px rgba(231,182,75,.4)}
-.rank-medallion .rmtag{font-family:var(--f-mono);font-size:9px;letter-spacing:.12em;color:var(--parch-mute);margin-top:1px}
+.rank-medallion .rmnum{font-family:var(--f-display);font-size:26px;font-weight:800;line-height:1;color:var(--gold-bright);text-shadow:0 2px 8px rgba(231,182,75,.4)}
+.rank-medallion .rmtag{font-family:var(--f-mono);font-size:12px;letter-spacing:0;line-height:1;color:var(--parch-mute);margin-top:1px}
 .charmid{min-width:260px}
 .rank{font-family:var(--f-title);font-size:22px;font-weight:600;letter-spacing:.06em;color:var(--gold-bright)}
 .prog-line{font-family:var(--f-mono);font-size:13px;color:var(--parch-dim);margin:8px 0 10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -590,6 +600,7 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
   font-size:12px;text-transform:uppercase;letter-spacing:.05em;padding-bottom:4px}
 .heat th.pillar{text-align:left;color:var(--parch);white-space:nowrap;font-size:13px;font-weight:400;
   font-family:var(--f-title);padding-right:8px}
+.cell.untested{color:var(--parch-mute)}
 .cell{text-align:center;border:1px solid var(--line-soft);border-radius:7px;padding:9px 6px;font-size:12px;
   font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.03em}
 .cell.empty{border-style:dashed;border-color:var(--line-soft)}.cell.empty::after{content:"·";color:var(--parch-mute)}

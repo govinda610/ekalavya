@@ -250,32 +250,32 @@ def _headline(ov: dict, eff: dict, strong: int) -> str:
 
     if u["unaided_n"] and u["unaided_slope"] is not None:
         if u["rising"]:
-            uv_cls, uv_word, uv_sub = "rising", "rising", f'{u["unaided_slope"]:+.1f}%/day'
+            uv_cls, uv_word, uv_sub = "rising", "rising", f'{u["unaided_slope"]:+.1f}% a day'
         elif u["unaided_slope"] < 0:
-            uv_cls, uv_word, uv_sub = "falling", "slipping", f'{u["unaided_slope"]:+.1f}%/day'
+            uv_cls, uv_word, uv_sub = "falling", "slipping", f'{u["unaided_slope"]:+.1f}% a day'
         else:
             uv_cls, uv_word, uv_sub = "flat", "steady", "holding"
     else:
         uv_cls, uv_word, uv_sub = "flat", "—", "no data yet"
 
     gap_val = f'{u["gap"]:+d}' if u["gap"] is not None else "—"
-    gap_sub = (("closing" if u["closing"] else "still open") if u["gap"] is not None
-               else "try a check with AI help")
+    gap_sub = (("points more with AI help" + (", and shrinking" if u["closing"] else "") if u["gap"] > 0
+                else "you do as well on your own") if u["gap"] is not None else "try a check with AI help")
 
     # Self-reported unaided rate beside what the chat shows (only attempts logged after the help
     # signal existed carry chat data, so "n/a" is normal for older history).
     chat_rate = u.get("unaided_rate_inferred")
-    assist_line = (f'you said {u["unaided_rate_self"]}% · chat shows '
+    assist_line = (f'you reported {u["unaided_rate_self"]}% · your chats show '
                    f'{f"{chat_rate}%" if chat_rate is not None else "n/a"}'
                    if u.get("unaided_rate_self") is not None else "")
     if u.get("mismatch_n"):
-        assist_line += f' · {u["mismatch_n"]} to review'
+        assist_line += f' · they differ on {u["mismatch_n"]}'
 
     creds = (
         f'<div class="ov-cred {uv_cls}"><div class="ovc-k">On your own (no AI help)</div>'
         f'<div class="ovc-v">{uv_word}</div><div class="ovc-s">{uv_sub}</div>'
         + (f'<div class="ovc-s">{assist_line}</div>' if assist_line else "") + '</div>'
-        f'<div class="ov-cred"><div class="ovc-k">Own vs with AI help</div>'
+        f'<div class="ov-cred"><div class="ovc-k">What AI help adds</div>'
         f'<div class="ovc-v">{gap_val}</div><div class="ovc-s">{gap_sub}</div></div>'
         f'<div class="ov-cred"><div class="ovc-k">Knowing what you know</div>'
         f'<div class="ovc-v">{clarity if clarity is not None else "—"}</div>'
@@ -389,9 +389,9 @@ def _mastery_band(ov: dict, shown: dict) -> str:
                  f'</div></div></div>')
 
     return f"""
-  <section class="ov-band">
-    <div class="ov-band-head"><span class="ov-band-t">{_icon("grid")} Skill mastery</span>
-      <span class="muted ov-band-s">what you know, and how well you know what you know</span></div>
+  <details class="ov-band ov-fold" open>
+    <summary class="ov-band-head"><span class="ov-band-t">{_icon("grid")} Skill mastery</span>
+      <span class="muted ov-band-s">what you know, and how well you know what you know</span></summary><div class="ov-fold-b">
     {skill_map(g)}
     <div class="ov-pair">
       <section class="card b-cal ov-cal"><h2>{_icon("scale")} Knowing what you know</h2>
@@ -399,7 +399,7 @@ def _mastery_band(ov: dict, shown: dict) -> str:
       <section class="card ov-axes"><h2>{_icon("bars")} Your skills</h2>
         <div class="bars">{bars}</div></section>
     </div>
-  </section>"""
+  </div></details>"""
 
 
 # --- effectiveness band (aggregate cards + per-subject strips) ---------------
@@ -461,7 +461,7 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
 
     # dependency gap
     if u["gap"] is not None:
-        gap_word = "closing" if u["closing"] else ("still open" if u["gap"] > 0 else "no difference")
+        gap_word = "shrinking" if u["closing"] else ("not shrinking yet" if u["gap"] > 0 else "nothing lost on your own")
         gap_html = (
             f'<div class="efrow">'
             f'  <div class="efstat"><b>{u["unaided_rate"]}%</b><span>on your own</span></div>'
@@ -537,9 +537,9 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
                     'problem solved unaided at work (terminal app: <code>eklavya outcome</code>).</span></div>')
 
     return f"""
-  <section class="ov-band">
-    <div class="ov-band-head"><span class="ov-band-t">{_icon("trend")} Am I actually getting better?</span>
-      <span class="muted ov-band-s">an honest look · on your own, not with AI help</span></div>
+  <details class="ov-band ov-fold" open>
+    <summary class="ov-band-head"><span class="ov-band-t">{_icon("trend")} Am I actually getting better?</span>
+      <span class="muted ov-band-s">an honest look · on your own, not with AI help</span></summary><div class="ov-fold-b">
     <section class="verdict {vcls}">
       <div class="vtitle">{_icon("trend")} {vtitle}</div>
       <div class="vbody">{vbody}</div>
@@ -549,18 +549,18 @@ def _effectiveness_band(eff: dict, shown: dict, focus: set[str]) -> str:
       <section class="card ef-unaided"><h2>{_icon("trend")} Score on your own over time</h2>
         {unaided_spark}
         <div class="muted" style="font-size:12px;margin-top:6px">right answers without AI help · recent active days · {u["unaided_n"]} attempts</div></section>
-      <section class="card ef-gap"><h2>{_icon("scale")} Own vs with AI help</h2>{gap_html}</section>
+      <section class="card ef-gap"><h2>{_icon("scale")} With and without AI help</h2>{gap_html}</section>
       <section class="card ef-elo"><h2>{_icon("bars")} Skill rating over time</h2>
         {elo_spark}
         <div class="muted" style="font-size:12px;margin-top:6px">average rating over time · overall {el["overall_rating"] if el["overall_rating"] is not None else "—"} across {el["n_pillars"]} topics</div></section>
       <section class="card ef-strong"><h2>{_icon("gem")} Strengths</h2><div class="efpills">{strengths}</div></section>
       <section class="card ef-weak"><h2>{_icon("target")} Where to focus</h2><div class="efpills">{weaknesses}</div></section>
-      <section class="card ef-ret"><h2>{_icon("prayer")} Retention</h2>{ret_html}</section>
+      <section class="card ef-ret"><h2>{_icon("prayer")} What you remember</h2>{ret_html}</section>
       <section class="card ef-cal"><h2>{_icon("scale")} Knowing what you know</h2>{cal_html}</section>
       <section class="card ef-dose"><h2>{_icon("flame")} Effort so far</h2><div class="drow">{dose_html}</div></section>
       <section class="card ef-out"><h2>{_icon("medal")} Real-world outcomes</h2>{outcomes}</section>
     </div>
-  </section>"""
+  </div></details>"""
 
 
 def _subject_name(key: str) -> str:
@@ -587,11 +587,11 @@ def _subjects_band(eff: dict, shown: dict, focus: set[str]) -> str:
                          '<span>Practise a subject without AI help and its row '
                          '(ability score, progress on your own, strengths &amp; weak spots) appears here.</span></div>')
     return f"""
-  <section class="ov-band">
-    <div class="ov-band-head"><span class="ov-band-t">{_icon("layers")} By subject</span>
-      <span class="muted ov-band-s">each subject is scored on its own, so don't compare them with each other</span></div>
+  <details class="ov-band ov-fold" open>
+    <summary class="ov-band-head"><span class="ov-band-t">{_icon("layers")} By subject</span>
+      <span class="muted ov-band-s">each subject is scored on its own, so don't compare them with each other</span></summary><div class="ov-fold-b">
     {subjects_html}
-  </section>"""
+  </div></details>"""
 
 
 def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
@@ -619,14 +619,14 @@ def _subject_strip(subject: str, d: dict, shown: dict, focus: set[str]) -> str:
             v_cls, v_word = "falling", "slipping"
         else:
             v_cls, v_word = "flat", "steady"
-        v_detail = f'{u["unaided_rate"]}% right on your own · {u["unaided_slope"]:+.1f}%/day'
+        v_detail = f'{u["unaided_rate"]}% right on your own · {u["unaided_slope"]:+.1f}% a day'
     else:
         v_cls, v_word, v_detail = "flat", "—", "not enough practice on your own yet"
 
-    gap_txt = (f'{u["gap"]:+d} difference · ' + ("closing" if u["closing"] else "open")
-               if u["gap"] is not None else "difference not measured yet")
-    ret_txt = (f'{ret["rate"]}% retained' if ret["rate"] is not None else "retention pending")
-    clar_txt = (f'knowing-what-you-know score {clarity}' if clarity is not None else "rate your confidence on answers")
+    gap_txt = (f'{u["gap"]:+d} points with AI help' + (" · shrinking" if u["closing"] else "")
+               if u["gap"] is not None else "not yet compared with AI help")
+    ret_txt = (f'{ret["rate"]}% remembered later' if ret["rate"] is not None else "memory not tested yet")
+    clar_txt = (f'knows what they know: {clarity} of 100' if clarity is not None else "rate your confidence on answers")
     dose_txt = f'{dz["attempts"]} attempts · {dz["active_days"]} day{"" if dz["active_days"] == 1 else "s"}'
 
     subj_pillars = {n: c for n, c in report.grid(subject)["pillars"].items() if n in shown}
@@ -867,9 +867,9 @@ def _journey_band(ov: dict) -> str:
     chronicle = _chronicle(ov["sessions"])
 
     return f"""
-  <section class="ov-band">
-    <div class="ov-band-head"><span class="ov-band-t">{_icon("hourglass")} Your journey</span>
-      <span class="muted ov-band-s">milestones · achievements · the rhythm of your practice</span></div>
+  <details class="ov-band ov-fold" open>
+    <summary class="ov-band-head"><span class="ov-band-t">{_icon("hourglass")} Your journey</span>
+      <span class="muted ov-band-s">milestones · achievements · how often you practise</span></summary><div class="ov-fold-b">
     <div class="ov-trio">
       <section class="card ov-timeline"><h2>{_icon("hourglass")} Milestones</h2>
         <div class="timeline">{timeline}</div></section>
@@ -878,9 +878,9 @@ def _journey_band(ov: dict) -> str:
     </div>
     <section class="card ov-ach"><h2>{_icon("medal")} Achievements</h2>
       <div class="achgrid">{ach_html}</div></section>
-    <section class="card ov-chron"><h2>{_icon("scroll")} Chronicle</h2>
+    <section class="card ov-chron"><h2>{_icon("scroll")} Past sessions</h2>
       {chronicle}</section>
-  </section>"""
+  </div></details>"""
 
 
 def render() -> str:
@@ -908,6 +908,7 @@ def render() -> str:
   {_subjects_band(eff, shown, focus)}
   {_effectiveness_band(eff, shown, focus)}
   {_journey_band(ov)}
+  <script>if(matchMedia('(max-width:700px)').matches)document.querySelectorAll('.ov-fold').forEach(d=>d.open=false)</script>
   <footer class="foot">Ekalavya · the archer who mastered it alone</footer>
 </div></body></html>"""
 
@@ -958,6 +959,19 @@ _OVCSS = """
 .ov-band{display:flex;flex-direction:column;gap:16px}
 .ov-band-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;
   padding-bottom:10px;border-bottom:1px solid var(--line-soft)}
+.ov-fold-b{display:flex;flex-direction:column;gap:16px;padding-top:16px}
+summary.ov-band-head{cursor:pointer;list-style:none;min-height:44px}
+summary.ov-band-head::-webkit-details-marker{display:none}
+summary.ov-band-head::after{content:"";width:8px;height:8px;margin:0 6px 0 auto;align-self:center;flex:none;border-right:1.5px solid var(--gold);
+  border-bottom:1.5px solid var(--gold);transform:rotate(45deg);transition:transform .2s cubic-bezier(.22,.7,.25,1)}
+.ov-fold[open]>summary::after{transform:rotate(225deg)}
+summary.ov-band-head:hover .ov-band-t{color:var(--gold-bright)}
+@media(max-width:700px){   /* long sections start closed on a phone; the subtitle says what is inside */
+  .ov-wrap{gap:22px}
+  summary.ov-band-head{display:grid;grid-template-columns:1fr auto;gap:2px 14px}
+  summary.ov-band-head .ov-band-s{grid-row:2}
+  summary.ov-band-head::after{grid-row:1/3;grid-column:2}
+}
 .ov-band-t{font-family:var(--f-title);font-size:19px;color:var(--parch);display:flex;align-items:center;gap:10px}
 .ov-band-t.sm{font-size:16px}
 .ov-band-t .ic{color:var(--gold-bright);width:18px;height:18px}
@@ -1022,7 +1036,7 @@ _OVCSS = """
 .ov-xp .ov-spark-empty{margin:auto 0}
 .act-grid{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto 1fr;gap:4px 8px;margin-top:6px}
 .act-months{grid-column:2;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
-.act-days{grid-row:2;display:grid;grid-template-rows:repeat(7,1fr);gap:4px;font-family:var(--f-mono);font-size:9px;color:var(--parch-mute);align-items:center}
+.act-days{grid-row:2;display:grid;grid-template-rows:repeat(7,1fr);gap:4px;font-family:var(--f-mono);font-size:12px;line-height:1;color:var(--parch-mute);align-items:center}
 .act-cells{grid-row:2;grid-column:2;display:grid;grid-template-rows:repeat(7,1fr);grid-auto-flow:column;grid-template-columns:repeat(12,1fr);gap:4px}
 .act-cells .hc{aspect-ratio:1;width:100%;border-radius:3px;background:rgba(231,182,75,.07);border:1px solid rgba(231,182,75,.10)}
 .act-cells .hc.l1{background:rgba(231,182,75,.35)}.act-cells .hc.l2{background:rgba(231,182,75,.55)}
@@ -1034,12 +1048,12 @@ _OVCSS = """
 .xp-head{align-items:baseline;margin:6px 0 10px}
 .xp-head b{font-size:26px}
 .xp-head em{margin-left:auto;font-style:normal;font-family:var(--f-mono);font-size:12px;color:var(--peacock-bright)}
-.xp-chart{position:relative;flex:1;min-height:120px;padding-left:34px}
+.xp-chart{position:relative;flex:1;min-height:120px;padding-left:44px}
 .xp-chart svg{width:100%;height:100%;min-height:120px;display:block;border-bottom:1px solid var(--line-soft)}
 .xp-gl{stroke:rgba(231,182,75,.12);stroke-dasharray:3 4;vector-effect:non-scaling-stroke}
-.xp-y{position:absolute;left:0;font-family:var(--f-mono);font-size:9px;color:var(--parch-mute)}
+.xp-y{position:absolute;left:0;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
 .xp-y.top{top:0}.xp-y.mid{top:calc(50% - 6px)}
-.xp-x{display:flex;justify-content:space-between;padding-left:34px;margin-top:4px;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
+.xp-x{display:flex;justify-content:space-between;padding-left:44px;margin-top:4px;font-family:var(--f-mono);font-size:12px;color:var(--parch-mute)}
 .ov-note{font-size:12px;margin-top:8px}
 .ov-ach .achgrid{display:block}
 .ov-ach .badgegrid{grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1193,7 +1207,7 @@ table.hm{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:3
 @media(max-width:560px){
   table.hm{border-spacing:1px}
   .hm th.hm-p{width:36%;font-size:12px;padding-right:6px}
-  .hm th.hm-ax{height:112px}.hm th.hm-ax span{font-size:9px;letter-spacing:0}
+  .hm th.hm-ax{height:140px}.hm th.hm-ax span{letter-spacing:0}
   .hm td.hm-c{height:20px}.hm td.hm-c i{border-radius:2px}
 }
 """
