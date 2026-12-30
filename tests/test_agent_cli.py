@@ -140,6 +140,23 @@ def test_stopping_a_reply_in_a_chat_ends_the_program_at_once(key, monkeypatch):
 
 
 @BOTH
+def test_stopping_a_reply_leaves_the_next_one_in_the_chat_alone(key):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from eklavya.agent import build_agent
+    from eklavya.tui import make_stream_responder
+
+    agent = build_agent("Teach.", [look_up], provider=key, checkpointer=InMemorySaver())
+    respond = make_stream_responder(agent, {"configurable": {"thread_id": "t1"}})
+    first, second = respond("FAKE_SLOW"), respond("FAKE_SLOW")
+    assert next(first) == next(second) == "tick "
+    first.close()        # noticed late, when the learner had already sent the next message
+    assert next(second) == "tick "
+    second.close()
+    assert not agent_cli._by_secret
+
+
+@BOTH
 def test_only_ekalavyas_tools_and_no_api_keys(key, monkeypatch):
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.setenv(name, "secret")

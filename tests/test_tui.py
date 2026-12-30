@@ -4,9 +4,18 @@ use_worker=False makes the responder run synchronously, so the tests are
 deterministic (no threads).
 """
 
+import pytest
 from langgraph.types import Command
 
 from eklavya.tui import ApprovalScreen, EklavyaApp, make_stream_responder
+
+
+@pytest.fixture(autouse=True)
+def own_home(monkeypatch, tmp_path):
+    from eklavya.db import init_db
+
+    monkeypatch.setenv("EKLAVYA_HOME", str(tmp_path))
+    init_db()
 
 
 class Recorder:
@@ -305,3 +314,40 @@ def test_serve_says_so_when_the_port_is_taken(monkeypatch, tmp_path):
         port = s.getsockname()[1]
         result = CliRunner().invoke(cli.app, ["serve", "--no-open", "--port", str(port)])
     assert result.exit_code == 1 and f"Port {port} is already in use" in result.output
+
+
+async def test_esc_ends_the_reply_itself_and_the_next_message_is_answered():
+    import threading
+
+    said, closed, go_on = [], threading.Event(), threading.Event()
+
+    def stream_fn(text):
+        said.append(text)
+        if text != "long":
+            yield "short answer"
+            return
+        try:
+            yield "Once upon"
+            go_on.wait(5)
+            for _ in range(100):
+                yield ""        # a tool step: nothing to show
+                yield " a time"
+        finally:
+            closed.set()
+
+    app = EklavyaApp(responder=lambda t: "unused", stream_fn=stream_fn, stats_fn=_stats)
+    async with app.run_test() as pilot:
+        msg = app.query_one("#msg")
+        msg.focus()
+        msg.value = "long"
+        await pilot.press("enter")
+        await pilot.pause(0.2)
+        await pilot.press("escape")
+        go_on.set()
+        assert closed.wait(5), "the reply went on after Esc"
+        assert not msg.disabled
+        msg.value = "short"
+        await pilot.press("enter")
+        await pilot.pause(0.3)
+        assert said == ["long", "short"]
+        assert [text for who, text in app.history if who == "agent"] == ["short answer"]

@@ -565,6 +565,7 @@ def create_app():
         from .config import set_current_thread  # (the `config` param shadows the module here)
         from .verify import enabled as _verify_on, worth_checking
 
+        config = agent_cli.for_one_reply(config)
         set_current_thread(thread)  # so an artifact file written this turn links to this chat
 
         try:  # the learner's message (a fresh turn) → context for the judge; "" on resume
@@ -626,7 +627,7 @@ def create_app():
                             buf.append(tok)
                             yield json.dumps({"t": tok}) + "\n"
             except GeneratorExit:  # the learner stopped the reply
-                agent_cli.stop(thread)
+                agent_cli.stop(config)
                 raise
             except Exception as exc:  # a plain line in the UI; the detail goes to the log
                 _log.exception("stream error")

@@ -272,7 +272,7 @@ class _Session:
         self.calls: dict[str, Future] = {}      # tool call id -> its result, once there is one
         self.open_calls: set[str] = set()       # the calls LangGraph is running now
         self.seen = ""                          # fingerprint of the messages before the last reply
-        self.thread = (ensure_config().get("configurable") or {}).get("thread_id")   # the chat it is for
+        self.reply_id = _current_reply()        # the reply it is working on
         self.stopped_by_learner = False
         self.closed = False
         self.timer: threading.Timer | None = None
@@ -531,10 +531,20 @@ def _usage(fresh: int, output: int, cache_read: int, cache_write: int) -> AIMess
         "input_token_details": {"cache_read": cache_read, "cache_creation": cache_write}})
 
 
-def stop(thread: str) -> None:
-    """The learner stopped the reply in this chat: end it now rather than let it use up their plan."""
+def for_one_reply(run_config: dict) -> dict:
+    """The same LangGraph config with a mark of its own, so that `stop` ends this reply and never the
+    next one in the same chat, which may have begun already."""
+    return {**run_config, "configurable": {**run_config.get("configurable", {}), "__reply": uuid.uuid4().hex}}
+
+
+def _current_reply() -> str | None:
+    return (ensure_config().get("configurable") or {}).get("__reply")
+
+
+def stop(run_config: dict) -> None:
+    """The learner stopped this reply: end it now rather than let it use up their plan."""
     for session in list(_by_secret.values()):
-        if session.thread == thread:
+        if session.reply_id == run_config["configurable"]["__reply"]:
             session.stopped_by_learner = True
             session.close()
 
@@ -603,6 +613,7 @@ class AgentCliModel(BaseChatModel):
 
     def _stream(self, messages, stop=None, run_manager=None, **kwargs):
         session = self._waiting_session(messages) or self._new_session(messages)
+        session.reply_id = _current_reply()
         reply_id = f"{self.key}-{uuid.uuid4().hex}"
         finished = False
         try:

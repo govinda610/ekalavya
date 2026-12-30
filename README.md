@@ -350,7 +350,7 @@ EKLAVYA_PROVIDER=claude-code uv run eklavya serve    # or antigravity
 
 `uv run eklavya doctor` shows whether each program is installed and signed in, without using any of your plan.
 
-- **Only if you choose it.** It never joins the failover list by itself. If you choose it and have also set API keys, those providers still take over when it fails, and they charge as usual.
+- **Only if you choose it.** It never joins the failover list by itself. If you have also set API keys, those providers are still used in two cases, and charge as usual: when the login fails, and to check the tutor's answers and grades with a second model. Remove the keys if you want only the login.
 - **Only Ekalavya's tools.** Ekalavya starts the program in an empty temporary folder with its own shell, file and browser tools off, and without your MCP servers, hooks, memory or project settings.
 - **Your login stays where it is.** The program signs in by itself; Ekalavya never reads its login. Keys such as `ANTHROPIC_API_KEY` or `GEMINI_API_KEY` are hidden from it, so they are not billed by accident.
 - **Your own computer only.** It is switched off when `EKLAVYA_DEPLOYED=1`.

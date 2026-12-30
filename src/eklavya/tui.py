@@ -215,12 +215,19 @@ class EklavyaApp(App):
         self.call_from_thread(self._stream_start)
         worker = get_current_worker()
         try:
-            for token in self.stream_fn(text):
-                buf.append(token)
-                self.call_from_thread(self._stream_update, "".join(buf))
+            tokens = self.stream_fn(text)
+            for token in tokens:
+                if worker.is_cancelled:   # Esc: the reply itself has to end too, not only what is shown
+                    tokens.close()
+                    return
+                if token:
+                    buf.append(token)
+                    self.call_from_thread(self._stream_update, "".join(buf))
         except Exception as exc:  # a failed reply must not close the app and lose the chat
             if not worker.is_cancelled:
                 self.call_from_thread(self._stream_end, "".join(buf) + _what_failed(exc))
+            return
+        if worker.is_cancelled:
             return
         full = "".join(buf)
         self.call_from_thread(self._stream_end, full)
@@ -230,6 +237,8 @@ class EklavyaApp(App):
 
     def show_step(self, n: int) -> None:
         """The tutor used its n-th tool this turn: saving a plan can take minutes, so show it is alive."""
+        if get_current_worker().is_cancelled:
+            return
         self.call_from_thread(setattr, self.query_one("#msg", Input), "placeholder", f"working, step {n}…  (Esc to cancel)")
 
     def ask_bash_approval(self, command: str, explanation: str) -> bool:
@@ -466,7 +475,7 @@ def _chunk_text(message_chunk) -> str:
     return ""
 
 
-def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | None = None, mode: str = "practice",
+def make_stream_responder(agent, chat, approve: Callable[[str, str], bool] | None = None, mode: str = "practice",
                           on_step: Callable[[int], None] | None = None):
     """Yield the agent's reply token-by-token for live streaming in the UI.
 
@@ -481,6 +490,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
     def stream(text: str):
         from .report import with_session_context
 
+        config = agent_cli.for_one_reply(chat)
         surface = "terminal app: Ctrl+E editor, Ctrl+R run, Ctrl+S send code, /end ends the session"
         if mode == "onboard":
             surface += ("; when onboarding is complete: Ctrl+Q, then `eklavya tui` opens daily practice, and `eklavya serve` "
@@ -506,6 +516,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
                     if started and on_step:
                         steps += started
                         on_step(steps)
+                        yield ""   # a moment to stop at, also while the tutor only uses tools
                     token = _chunk_text(message_chunk)
                     if token:
                         # A new message after a tool call starts a new paragraph, not mid-sentence.
@@ -514,7 +525,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
                         last_id = getattr(message_chunk, "id", None)
                         yield token
             except GeneratorExit:  # the learner stopped the reply
-                agent_cli.stop(config["configurable"]["thread_id"])
+                agent_cli.stop(config)
                 raise
             appr = pending_bash_approval(agent, config)
             if appr is None:
