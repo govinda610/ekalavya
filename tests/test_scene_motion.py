@@ -127,6 +127,25 @@ def test_slider_box_clamps_and_slider_only_scene_hides_transport(server):
         browser.close()
 
 
+def test_a_seek_made_while_the_scene_loads_is_kept(server):
+    # The end of loading used to put the scene back at its start, whatever had been asked meanwhile.
+    with sync_api.sync_playwright() as p:
+        try:
+            browser = p.chromium.launch(channel="chrome", args=ARGS)
+        except Exception:  # noqa: BLE001 - no browser installed
+            pytest.skip("chrome not available")
+        page = browser.new_page(viewport={"width": 1000, "height": 760})
+        page.goto(f"{server}/static/scenes/preview.html?still#06_bfs")
+        page.wait_for_function("window.player", timeout=15000)
+        for autoplay in ("false", "true"):
+            got = page.evaluate("""async autoplay => { const el = document.createElement('div'); document.body.prepend(el);
+                const p = window.EkScene.mount(el, window.player.spec, {autoplay});
+                const early = !p.isReady; p.seek(p.duration); await p.ready; await new Promise(r => setTimeout(r, 600));
+                return [early, p.t === p.duration, el.innerText.split('Visited:').pop()]; }""", autoplay == "true")
+            assert got[:2] == [True, True] and all(n in got[2] for n in "ABCDE"), got
+        browser.close()
+
+
 def test_selfcheck_note_keeps_a_live_scene(server):
     # The out-of-band self-check note used to re-render the whole reply from markdown, which
     # wiped a scene that was already drawn (the learner saw it vanish a moment after the reply).

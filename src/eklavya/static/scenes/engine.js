@@ -80,9 +80,9 @@ class Player {
       return;
     }
     this.isReady = true;
-    this.t = this.autoplay ? 0 : this.tl.settleTime();
+    if (!this.moved) this.t = this.autoplay ? 0 : this.tl.settleTime();   // a step or seek made while loading stays
     this.render();
-    if (this.autoplay) this.armAutoplay();
+    if (this.autoplay && !this.moved) this.armAutoplay();
     this.container.dataset.ekReady = '1';
     this.container.dispatchEvent(new CustomEvent('ekscene:ready', { bubbles: true }));
   }
@@ -174,6 +174,7 @@ class Player {
     if (this.view?.spinBy) this.view.spin = 0;
   }
   seek(t) {
+    this.moved = true;
     this.stopSpin();
     for (const [name, tw] of Object.entries(this.tweens)) this.overrides[name] = tw.to;   // a slider glide in flight lands, its highlight ends: the frame depends only on (t, params)
     this.tweens = {};
@@ -238,6 +239,7 @@ class Player {
     const idx = Math.min(last, Math.max(0, this.tl.stepIndexAt(this.t) + n));
     this.clearAnimatedOverrides();
     if (this.reduce) { this.seek(this.tl.restTime(idx)); return; }
+    this.moved = true;
     this.glide = { from: this.t, to: this.tl.restTime(idx), start: performance.now(), ms: 650 };
     this.last = performance.now();
     this.loop();
