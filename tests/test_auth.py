@@ -129,7 +129,7 @@ def test_login_form_is_reachable_without_session(mu):
     c = TestClient(_app(), follow_redirects=False)
     r = c.get("/login")
     assert r.status_code == 200
-    assert "Sign in" in r.text
+    assert "Log in" in r.text
 
 
 def test_login_query_params_are_html_escaped(mu):

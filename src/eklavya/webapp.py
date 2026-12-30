@@ -2811,11 +2811,17 @@ button:disabled{opacity:.42;cursor:default}
 /* ===== Feed: one idea per screen, swipe up for the next; Path tab = the order behind it ===== */
 #feed{display:none;height:100%;flex-direction:column;min-height:0}
 .fd-tabs{display:flex;gap:4px;justify-content:center;padding:10px 12px 6px;flex:none}
-.fd-head{flex:none;padding:10px 16px 4px;text-align:center}
-.fd-head p{margin:0 auto;max-width:640px;font:14px/1.5 var(--f-body);color:var(--parch-dim)}
+.fd-head{flex:none;padding:14px 16px 4px}
+.fd-head h2{margin:0 auto 2px;max-width:600px;font-family:var(--f-display);font-weight:700;font-size:26px;color:var(--parch);line-height:1.1}
+.fd-head p{margin:0 auto;max-width:600px;font:14px/1.5 var(--f-body);color:var(--parch-dim)}
 /* these pages are a left-aligned column of 760px, and their first line belongs to it */
-body:not([data-rail="feed"]) .fd-head{padding-top:18px;text-align:left}
-body:not([data-rail="feed"]) .fd-head p{max-width:760px}
+body:not([data-rail="feed"]) .fd-head{padding-top:18px}
+body:not([data-rail="feed"]) :is(.fd-head h2,.fd-head p){max-width:760px}
+@media(max-width:900px){   /* phone: title and links on one line, so the card keeps its room */
+ body[data-rail="feed"] .fd-head{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 14px;padding-top:10px}
+ body[data-rail="feed"] .fd-head h2,body[data-rail="feed"] .fd-head p{margin:0}
+ body[data-rail="feed"] .fd-lead{display:none}
+}
 .fd-head a,.fd-empty a{color:var(--gold-bright);text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
 .fd-tab{min-height:38px;padding:7px 18px;border-radius:var(--r-pill);border:1px solid var(--line-soft);background:none;
   color:var(--parch-dim);font:500 14px var(--f-title);letter-spacing:.04em;cursor:pointer}
@@ -3094,7 +3100,7 @@ table.lb .lb-handle{font-family:var(--f-title);font-size:15px;color:var(--parch)
 table.lb tr.me{background:linear-gradient(90deg,rgba(231,182,75,.14),rgba(231,182,75,.03))}
 table.lb tr.me td{color:var(--parch)}
 table.lb tr.me .lb-handle{color:var(--gold-bright)}
-table.lb tr.me .lb-handle::after{content:"you";font-family:var(--f-mono);font-size:9px;letter-spacing:.08em;
+table.lb tr.me .lb-handle::after{content:"you";font-family:var(--f-mono);font-size:12px;letter-spacing:.08em;
   margin-left:8px;padding:2px 6px;border-radius:4px;border:1px solid var(--gold-deep);color:var(--gold-bright);vertical-align:middle}
 /* prestige styling on the Unassisted-skill column — the honesty flex */
 table.lb .lb-unassist{color:var(--peacock-bright);font-weight:600}
@@ -3287,7 +3293,7 @@ body.calm-motion *,body.calm-motion *::before,body.calm-motion *::after{animatio
 .st-locked .atl-ico path{stroke:#a3967d}
 .atl-pct{font:600 12px var(--f-mono);fill:var(--peacock-bright);text-anchor:middle}
 .st-progress .atl-pct{fill:var(--gold-bright)}
-.atl-pct.full{font-size:10px}
+.atl-pct.full{font-size:12px;letter-spacing:-.04em}
 .atl-tag{font:600 12px var(--f-mono);letter-spacing:.02em;fill:var(--peacock-bright)}
 .st-progress .atl-tag,.loose .atl-tag{fill:var(--gold)}
 .st-mastered .atl-tag{fill:var(--gold-bright)}
@@ -3322,7 +3328,7 @@ body.calm-motion *,body.calm-motion *::before,body.calm-motion *::after{animatio
 .atl-bridge-knot{cursor:help}
 .atl-bridge-knot rect{fill:#0c1a26;stroke:var(--peacock-bright);stroke-width:1.5}
 .atl-bridge:hover .atl-bridge-glow,.focusing .atl-bridge.nb .atl-bridge-glow{opacity:.18}
-.atl-bridge-knot text{font:700 11px var(--f-mono);fill:var(--peacock-bright);pointer-events:none}
+.atl-bridge-knot text{font:700 12px var(--f-mono);fill:var(--peacock-bright);pointer-events:none}
 .atl-bridge:hover .atl-bridge-line{opacity:1;stroke-width:2.6}
 .focusing .atl-node:not(.nb){opacity:.3}
 .focusing .atl-edge{opacity:.1}
@@ -3768,7 +3774,7 @@ body.calm-motion .atl-glow{animation:none}
  .tab,#chatsbtn,#penaltybtn,.timerwrap>button,#wrapbtn{padding:8px 10px;min-height:38px}
  .hud{font-size:12px;gap:6px}
  #mnav{padding:3px 8px 4px}
- #mnav .ni{min-height:38px;padding:3px 6px;font-size:9px}
+ #mnav .ni{min-height:38px;padding:3px 6px;font-size:12px;gap:1px}
  #mnav .ni.center{margin-top:-14px}
  #mnav .ni.center .orb{width:40px;height:40px}
  .resumebar{display:none}   /* reclaim the optional résumé-upload row for the editor/chat in landscape */
@@ -4110,7 +4116,7 @@ body.calm-motion .atl-glow{animation:none}
 }
 @media(max-height:480px) and (max-width:1000px){
  #mnav{padding-bottom:calc(4px + env(safe-area-inset-bottom,0px))}
- #mnav .ni{min-height:38px;padding:3px 6px;font-size:9px}
+ #mnav .ni{min-height:38px;padding:3px 6px;font-size:12px;gap:1px}
 }
 /* ===== Motion: one place for what opens, closes and is pressed =====
    Panels are display:none when closed. `display … allow-discrete` keeps them on screen while they leave, and
@@ -4192,7 +4198,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
       <button class="tm-stop" onclick="stopTimer()">Stop timer</button>
     </div>
   </span>
-  <button id="wrapbtn" onclick="endSession()" title="Finish this session — the guru summarizes and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>End session</button>
+  <button id="wrapbtn" onclick="endSession()" title="Finish this session: Ekalavya sums it up and saves your progress"><svg class="bico" viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" stroke="currentColor" stroke-width="1.6"/></svg>End session</button>
   </div>
   <button class="helpbtn" onclick="openGuide()" title="Guide &amp; tour: what every button does" aria-label="Help: guide and tour">?</button>
   <div class="hud" id="hud"></div>
@@ -4201,7 +4207,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
 </header>
 <main>
   <nav id="prail" aria-label="Sections">
-    <button class="rail-new" onclick="showChooser()" title="Begin a fresh session — choose a grove or a mode">
+    <button class="rail-new" onclick="showChooser()" title="Begin a new session: choose a topic or a mode">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
       <span>New session</span>
     </button>
@@ -4290,7 +4296,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
       </div>
       <div id="modes" class="modes-ov" onclick="if(event.target===this)closeModes()">
         <div class="modes-card">
-          <div class="modes-h">Choose your trial</div>
+          <div class="modes-h">Choose a mode</div>
           <div class="modes-grid" id="modesgrid"></div>
         </div>
       </div>
@@ -4341,9 +4347,9 @@ body.calm-motion .log{scroll-behavior:auto!important}
       <div class="ed-tests hidden" id="exres" aria-live="polite"></div>
       <div class="ed-tests hidden" id="edtests">
         <div class="ed-run" id="edrun" hidden></div>
-        <div class="ed-tests-h"><span>Test arrows</span><span class="et-count" id="etcount"><b>0</b> / 0 strike</span></div>
+        <div class="ed-tests-h"><span>Tests</span><span class="et-count" id="etcount"><b>0</b> / 0 pass</span></div>
         <div class="et-list" id="etlist"></div>
-        <div class="ed-tests-f"><span class="et-hint" id="ethint">Run your code — each check becomes an arrow that strikes or misses.</span>
+        <div class="ed-tests-f"><span class="et-hint" id="ethint">Run your code: each check shows here as a pass or a fail.</span>
           <button class="submit" style="flex:none" onclick="submitCode()">✓ Submit</button></div>
       </div>
       <div id="canvaspane">
@@ -4354,7 +4360,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
           <button onclick="closeReader()">Ask about it</button>
         </div>
         <div class="canvas-tabs" id="canvastabs"></div>
-        <div class="canvas-body" id="canvasbody"><div class="canvas-empty">No artifact selected. When the guru writes a lesson and you save it to your Canvas, it renders here.</div></div>
+        <div class="canvas-body" id="canvasbody"><div class="canvas-empty">Nothing open. When Ekalavya writes a lesson and you save it to your Canvas, it shows here.</div></div>
         <div class="selpop" id="selpop" onclick="askSelection()">Ask about this ✦</div>
         <div class="askpop" id="askpop" role="button" tabindex="0" onmousedown="event.preventDefault()" onclick="askPopGo()">Ask about this ✦</div>
       </div>
@@ -4365,7 +4371,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
   <div id="tree">
     <div class="treehead">
       <span class="ttitle"><span class="g">The Forest of Mastery</span></span>
-      <span class="tsub" id="treesub">groves on a winding path · a tap enters a grove</span>
+      <span class="tsub" id="treesub">every topic on one map · tap one to see inside</span>
       <span class="grow"></span>
       <div class="atl-sum" id="atlasSum" aria-live="polite"></div>
     </div>
@@ -4379,7 +4385,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
         <button type="button" id="atlLegendBtn" onclick="toggleAtlasLegend()" aria-expanded="false" aria-controls="atlasLegend" aria-label="Legend" title="What the marks mean"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg><span>Legend</span></button>
       </div>
       <div class="atl-legend" id="atlasLegend" role="region" aria-label="Legend" hidden></div>
-      <aside class="atl-panel" id="atlasPanel" aria-label="Grove details" hidden></aside></div>
+      <aside class="atl-panel" id="atlasPanel" aria-label="Topic details" hidden></aside></div>
   </div>
   <div id="library"></div>
   <div id="pdfreader" role="dialog" aria-modal="true" aria-labelledby="prtitle">
@@ -4441,9 +4447,9 @@ body.calm-motion .log{scroll-behavior:auto!important}
         <div class="ekch-kicker"><span class="ekch-dev">एकलव्य</span> · FOREST OF MASTERY</div>
       </div>
       <div class="ekch-h1line"><span class="ekch-orn"></span><h2 class="ekch-h1">◈ What shall we work on?</h2><span class="ekch-orn r"></span></div>
-      <p class="ekch-sub">Pick a grove or a mode — or let Ekalavya choose your weakest spot.</p>
+      <p class="ekch-sub">Pick a topic or a mode, or let Ekalavya choose your weakest spot.</p>
       <div class="ekch-devnag ekch-dev">धनुर्विद्या · the discipline of the bow</div>
-      <div class="ekch-seclbl" id="chooserGrovesLbl">◑&nbsp;&nbsp;CHOOSE A GROVE</div>
+      <div class="ekch-seclbl" id="chooserGrovesLbl">◑&nbsp;&nbsp;CHOOSE A TOPIC</div>
       <div class="ekch-pillars" id="chooserGroves"></div>
       <button type="button" class="ekch-reviews" id="chooserReviews" onclick="startReviews()" hidden></button>
       <div class="ekch-seclbl">◈&nbsp;&nbsp;CHOOSE A MODE</div>
@@ -4502,8 +4508,8 @@ body.calm-motion .log{scroll-behavior:auto!important}
     <div class="dbig">YOUR AIM<br>FALTERED</div>
     <div class="ddeva">पुण्य क्षीण · merit lost</div>
     <div class="deathsub" id="deathsub"></div>
-    <div class="lmerit"><span class="deva">Merit</span><span class="mn" id="deathmerit">−0 XP</span><span class="ml">merit lost ·<br>every miss teaches</span></div>
-    <div class="dnote">Type your next answer yourself to reclaim your merit.</div>
+    <div class="lmerit"><span class="deva">XP</span><span class="mn" id="deathmerit">−0 XP</span><span class="ml">lost ·<br>every miss teaches</span></div>
+    <div class="dnote">Type your next answer yourself to win the XP back.</div>
     <button onclick="dismissDeath()">Continue</button>
   </div>
 </div></div>
@@ -4533,7 +4539,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
   <button onclick="dismissCeremony()">Continue</button>
 </div></div>
 
-<div id="reclaim"><span class="rc-badge"><svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M14 3h7v7l-9 9-5-5z" stroke="currentColor" stroke-width="1.6"/><line x1="5" y1="14" x2="10" y2="19" stroke="currentColor" stroke-width="1.6"/><line x1="3" y1="21" x2="7" y2="17" stroke="currentColor" stroke-width="1.6"/></svg></span><div class="rc-info"><div class="rc-e">◆ Merit reclaimed</div><div class="rc-n" id="reclaimn">+0 XP restored</div><div class="rc-d">The forest forgives the honest.</div></div></div>
+<div id="reclaim"><span class="rc-badge"><svg width="34" height="34" viewBox="0 0 24 24" fill="none"><path d="M14 3h7v7l-9 9-5-5z" stroke="currentColor" stroke-width="1.6"/><line x1="5" y1="14" x2="10" y2="19" stroke="currentColor" stroke-width="1.6"/><line x1="3" y1="21" x2="7" y2="17" stroke="currentColor" stroke-width="1.6"/></svg></span><div class="rc-info"><div class="rc-e">◆ XP won back</div><div class="rc-n" id="reclaimn">+0 XP restored</div><div class="rc-d">The forest forgives the honest.</div></div></div>
 <div id="winpulse"><span class="wp-spark">✦</span><span class="wp-t">Struck true</span><span class="wp-n">+0 XP</span></div>
 
 <!-- marked / dompurify / highlight.js are vendored locally (like Chart.js/three/KaTeX) so the
@@ -4797,10 +4803,10 @@ function loadSettings(){
     const tog=(on,danger)=>"<div class='toggle"+(danger?" danger":"")+(on?" on":"")+"' role='switch' tabindex='0' aria-checked='"+(!!on)+"'><i></i></div>";
     document.getElementById('settings').innerHTML=
      "<div class='settings'>"+
-     "<div class='stitle'>Settings</div><div class='ssub'>How the guru of stone teaches, and how it grades.</div>"+
-     "<div class='set-sec'><div class='set-sechd'>The discipline</div>"+
-     "<div class='setrow' id='sr-cheat'><div class='si'><div class='st'>Cheat penalty</div><div class='sd'>Paste a full solution and the round is lost — merit drops, the streak breaks. Type it yourself to reclaim.</div></div>"+tog(s.death_on_cheat,true)+"</div>"+
-     "<div class='setrow' id='sr-motion'><div class='si'><div class='st'>Reduced motion</div><div class='sd'>Stills the ceremony, bloom, and flame animations. Respects your OS setting by default.</div></div>"+tog(s.reduced_motion,false)+"</div>"+
+     "<div class='stitle'>Settings</div><div class='ssub'>How Ekalavya teaches, and how it grades.</div>"+
+     "<div class='set-sec'><div class='set-sechd'>Teaching and grading</div>"+
+     "<div class='setrow' id='sr-cheat'><div class='si'><div class='st'>Cheat penalty</div><div class='sd'>Paste in a finished solution and you lose XP and your streak. Type the next answer yourself to win the XP back.</div></div>"+tog(s.death_on_cheat,true)+"</div>"+
+     "<div class='setrow' id='sr-motion'><div class='si'><div class='st'>Reduced motion</div><div class='sd'>Turns off celebrations and moving effects. Follows your device's own setting by default.</div></div>"+tog(s.reduced_motion,false)+"</div>"+
      "<div class='setrow' id='sr-voice'><div class='si'><div class='st'>Guru voice</div><div class='sd'>On: the forest guru, with archery and epic talk. Off: a plain, friendly mentor. Grading is the same either way.</div></div>"+tog(s.guru_voice,false)+"</div>"+
      "<div class='setrow' id='sr-round'><div class='si'><div class='st'>What Ekalavya sees in a timed lab</div><div class='sd'>Like the real round: in a live round it watches your code and the first line of each failing test, as an interviewer would. In a take-home it sees nothing until you submit.</div></div>"+
      "<select id='roundselect'>"+[['real','Like the real round'],['all','Always my code and failures'],['none','Nothing until I submit']].map(o=>"<option value='"+o[0]+"'"+(o[0]===s.round_view?" selected":"")+">"+o[1]+"</option>").join('')+"</select></div>"+
@@ -4809,7 +4815,7 @@ function loadSettings(){
      "<select id='provselect'>"+provOpts+"</select></div>"+
      "<div class='setrow' id='sr-model'"+(s.active_provider==='auto'?" hidden":"")+"><div class='si'><div class='st'>Model</div><div class='sd'>Listed from the provider when it offers a list, otherwise a built-in set.</div></div>"+
      "<select id='modelselect'>"+modelOpts(s.models,s.active_model)+"</select></div>"+
-     "<div class='setrow' id='sr-redo'><div class='si'><div class='st'>Update my onboarding</div><div class='sd'>Tell the guru what has changed: goals, deadlines, level, what to focus on. It starts from what it already knows and changes only what you name, or starts over if you ask. Your history, XP and earned skill ratings are kept.</div></div>"+
+     "<div class='setrow' id='sr-redo'><div class='si'><div class='st'>Update my onboarding</div><div class='sd'>Tell Ekalavya what has changed: goals, deadlines, level, what to focus on. It starts from what it already knows and changes only what you name, or starts over if you ask. Your history, XP and earned skill ratings are kept.</div></div>"+
      "<button type='button' class='ghost' onclick='updateOnboarding()'>Update my onboarding</button></div>"+
      (_deployed?lbSettingsSection():"")+
      "</div>"+
@@ -4918,11 +4924,11 @@ function fdClock(s){ s=Math.max(0,s|0); return Math.floor(s/60)+':'+String(s%60)
 function loadFeed(){
   const root=document.getElementById('feed');
   const go=(to,name)=>' <a href="/'+to+'" class="fd-forest" data-go="'+to+'">'+name+'</a>', forest='<a href="/forest" class="fd-forest">Forest Map</a>.';
-  root.innerHTML='<div class="fd-head"><p>'+{
+  root.innerHTML='<div class="fd-head"><h2>'+{feed:'Feed',path:'Your Path',learned:'What you’ve learned from',oss:'Open source'}[_fd.tab]+'</h2><p>'+{
       path:'Everything you follow, in the order the Feed serves it: your Now topics and projects first, then the weak spots in your '+forest+go('feed','Open the Feed')+' ·'+go('learned','What you’ve learned from'),
       learned:'What you watched or read, and what you got out of it. What was unclear shapes what comes next.'+go('feed','Open the Feed')+' ·'+go('path','See your Path'),
       oss:'Real issues in projects that teach your topics. You write the fix, Ekalavya guides you, and merged work grows your '+forest,
-      feed:'Short cards from what you follow. Prove one and its topic grows in your '+forest+go('path','See your Path')+' ·'+go('learned','What you’ve learned from')}[_fd.tab]+'</p></div>'+
+      feed:'<span class="fd-lead">Short cards from what you follow. Prove one and its topic grows in your '+forest+'</span>'+go('path','See your Path')+' ·'+go('learned','What you’ve learned from')}[_fd.tab]+'</p></div>'+
     '<div id="fdbody" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>';
   root.querySelectorAll('.fd-forest').forEach(a=>a.onclick=e=>{ e.preventDefault(); railGo(a.dataset.go||'tree'); });
   fdTab();
@@ -5311,7 +5317,7 @@ document.addEventListener('click',e=>{ const b=e.target.closest && e.target.clos
 function lnLoad(){
   const body=document.getElementById('fdbody');
   if(!document.getElementById('lnadd')) body.innerHTML='<div class="pathv"><section><h3>Add something you watched or read</h3><form class="pv-add" id="lnadd"><input name="what" aria-label="Its link, or its name" placeholder="Paste its link, or write the name of a book or talk" autocomplete="off" required><button class="fd-btn" type="submit">Add</button></form></section>'+
-    '<section><h3>What you’ve learned from</h3><div id="lnlist"><p class="pv-sub">Loading…</p></div></section></div>';
+    '<section><h3>Your list so far</h3><div id="lnlist"><p class="pv-sub">Loading…</p></div></section></div>';
   document.getElementById('lnadd').onsubmit=e=>{ e.preventDefault(); const f=e.target, w=f.what.value.trim(); if(!w) return; f.reset(); lnForm({what:w,title:w,kind:/youtu\.?be/.test(w)?'video':'article'}); };
   lnSend('/api/learned',null,'GET').then(d=>{ const list=document.getElementById('lnlist'); if(!list) return;
     list.innerHTML=d.notes.length ? d.notes.map(n=>'<button class="ln-row" data-ln="'+n.item_id+'" data-kind="'+n.kind+'" data-title="'+esc(n.title)+'"><b>'+esc(n.title)+'</b><span>'+
@@ -5492,12 +5498,6 @@ document.addEventListener('keydown',function(e){
   else if(e.key==='Tab') prMenuClose().focus();   // Tab then goes on from the card
   else if(to!==undefined){ e.preventDefault(); items[(to+items.length)%items.length].focus(); }
 });
-function renderPriorities(){
-  const cols=['now','next','later','paused'].map(h=>{
-    const items=_prPillars.filter(p=>p.horizon===h).sort((a,b)=>a.rank-b.rank);
-    return "<div class='pr-col'><h3>"+PR_LABEL[h]+"<small>"+PR_HINT[h]+"</small></h3>"+
-      (items.map(_prCard).join('')||"<div class='pr-empty'>Nothing here yet.</div>")+"</div>";
-  }).join('');
 // The page is drawn again after a move: keep the keyboard on the same card.
 function prFocus(name,arg,still){
   const mine=[...document.querySelectorAll('#priorities .pr-acts button')].filter(b=>b.dataset.name===name && !b.disabled);
@@ -5505,15 +5505,21 @@ function prFocus(name,arg,still){
   const shut=b.closest('details:not([open])'); if(shut) b=shut.querySelector('summary');
   b.focus({preventScroll:still});
 }
+function renderPriorities(){
+  const cols=['now','next','later','paused'].map(h=>{
+    const items=_prPillars.filter(p=>p.horizon===h).sort((a,b)=>a.rank-b.rank);
+    return "<div class='pr-col'><h3>"+PR_LABEL[h]+"<small>"+PR_HINT[h]+"</small></h3>"+
+      (items.map(_prCard).join('')||"<div class='pr-empty'>Nothing here yet.</div>")+"</div>";
+  }).join('');
   // practised tracks first, then the rest alphabetically
   const unset=_prPillars.filter(p=>!p.horizon).sort((a,b)=>(b.practised-a.practised)||a.name.localeCompare(b.name));
+  const open=!_prPillars.some(p=>p.horizon) || !!document.querySelector('.pr-unset[open]');
   return "<div class='pr-wrap'><div class='lb-head'><div><div class='lb-title'>Priorities</div>"+
     "<div class='lb-sub'>What you are working on now, next and later. Several tracks can run in parallel. "+
     "They follow from your vision and goals below.</div><div class='pr-msg' role='status'></div></div>"+
     "<button class='pr-suggest' onclick='prSuggest()'>✦ Suggest from my vision and goals</button></div>"+
     (_prGoals.length?"<div class='pr-goals'>"+_prGoals.map(g=>"<div class='pr-goal "+(g.horizon==='vision'?'vision':'')+"'><span class='pr-h'>"+esc(g.horizon)+
       "</span><span class='pr-gt'>"+esc(g.text)+"</span>"+(g.deadline?"<span class='pr-gd'>"+esc(g.deadline)+"</span>":"")+"</div>").join('')+"</div>":'')+
-  const open=!_prPillars.some(p=>p.horizon) || !!document.querySelector('.pr-unset[open]');
     "<div class='pr-cols'>"+cols+"</div>"+
     (unset.length?"<details class='pr-unset'"+(open?' open':'')+"><summary>Not prioritised ("+unset.length+")</summary>"+
       "<div class='pr-cols'>"+unset.map(_prCard).join('')+"</div></details>":'')+"</div>";
@@ -5698,12 +5704,12 @@ function loadLibrary(){
         "<div class='lib-grid'>"+groups[p].map(a=>libCard(a,false)).join('')+"</div></div>").join('')+"</div>";
     }
     const groupToggle="<div class='lib-group-toggle'>"+
-      "<span class='lib-pill"+(_libGroup==='pillar'?' on':'')+"' role='button' tabindex='0' aria-current='"+(_libGroup==='pillar'?'true':'false')+"' onclick=\"setLibGroup('pillar')\">By pillar</span>"+
+      "<span class='lib-pill"+(_libGroup==='pillar'?' on':'')+"' role='button' tabindex='0' aria-current='"+(_libGroup==='pillar'?'true':'false')+"' onclick=\"setLibGroup('pillar')\">By topic</span>"+
       "<span class='lib-pill"+(_libGroup==='chat'?' on':'')+"' role='button' tabindex='0' aria-current='"+(_libGroup==='chat'?'true':'false')+"' onclick=\"setLibGroup('chat')\">By chat</span></div>";
     const typing=(document.activeElement||{}).id==='libsearch';
     document.getElementById('library').innerHTML=
      "<div class='lib'><div class='lib-top'>"+
-     "<div><div class='lt-title'>Library</div><div class='lt-sub'>Everything you and the guru have written — grouped by "+(_libGroup==='chat'?'chat':'pillar')+", kept for revision.</div></div>"+
+     "<div><div class='lt-title'>Library</div><div class='lt-sub'>Everything you and Ekalavya have written, grouped by "+(_libGroup==='chat'?'chat':'topic')+", kept for revision.</div></div>"+
      "<span class='lib-gap'></span>"+
      "<button type='button' class='lib-import' onclick=\"libImport()\" title='Add your own lesson, notes, page or code (HTML, Markdown, SVG or a code file)'>Import a file</button>"+
      "<div class='lib-search'><input id='libsearch' placeholder='Search artifacts — recursion, SQL…'>"+
@@ -5856,7 +5862,7 @@ function loadCanvas(select){
     _artifacts=list;
     const tabs=document.getElementById('canvastabs');
     if(!list.length){ tabs.innerHTML=''; document.getElementById('canvasbody').innerHTML=
-      "<div class='canvas-empty'>No artifacts yet. Ask the guru for a lesson and save it to your Canvas — it renders here.</div>"; _curArt=null; return; }
+      "<div class='canvas-empty'>Nothing here yet. Ask Ekalavya for a lesson and save it to your Canvas: it shows here.</div>"; _curArt=null; return; }
     if(select!=null) _curArt=select;
     if(_curArt==null || !list.find(a=>a.id===_curArt)) _curArt=list[0].id;
     tabs.innerHTML=list.map(a=>"<span class='artpill"+(a.id===_curArt?' on':'')+"' role='tab' tabindex='0' aria-selected='"+(a.id===_curArt?'true':'false')+"' onclick='selectArtifact("+a.id+")'><span class='k'>"+
@@ -6315,7 +6321,7 @@ function renderAtlasPanel(){
     const list=_atlasList==='now'? all.filter(g=>g.priority==='now') : (_atlas.groves||[]).filter(_atlOpen);
     const title=_atlasList==='now'? 'Your Now tracks' : 'Open in parallel';
     const help=_atlasList==='now'
-      ? (list.length? 'The tracks you have chosen to work on now.' : 'None yet. Open a grove on the map and set its priority to Now; it will glow here and lead the session chooser.')
+      ? (list.length? 'The tracks you have chosen to work on now.' : 'None yet. Open a topic on the map and set its priority to Now: it will show here, and first when you start a session.')
       : 'Every track whose prerequisites are met. You can work on any of them side by side.';
     box.innerHTML=close+'<h3 class="ap-h">'+title+'</h3><p class="ap-p">'+help+'</p><div class="ap-list">'+list.map(_atlRowHtml).join('')+'</div>';
     box.hidden=false; box.scrollTop=0; return;
@@ -6354,7 +6360,7 @@ function renderAtlasPanel(){
   h+='<div class="ap-sec">To reach the next level</div>';
   if(st==='mastered'){ h+='<p class="ap-p">Every concept here is mastered.'+(after.length?' It feeds the tracks below.':'')+'</p>'; }
   else if(st==='locked' && g.unlock_by.length){
-    h+='<p class="ap-p">This grove opens when you master '+(g.unlock_by.length>1?'these':'this')+' first:</p><ul class="ap-need">'+
+    h+='<p class="ap-p">This topic opens when you master '+(g.unlock_by.length>1?'these':'this')+' first:</p><ul class="ap-need">'+
       g.unlock_by.map(u=>'<li><span>'+_ekEsc(u.concept)+'</span>'+(u.pillar?'<button class="ap-link" data-act="go" data-p="'+_ekEsc(u.pillar)+'">in '+_ekEsc(_atlShort(u.pillar))+'</button>':'')+'</li>').join('')+'</ul>';
   } else if(!g.loose){
     h+='<p class="ap-p">'+(g.next?'Master <b>'+_ekEsc(g.next)+'</b> next. ':'')+left+' concept'+(left===1?'':'s')+' to go to finish this track'+
@@ -6752,9 +6758,9 @@ function clearWelcome(){ const w=document.getElementById('arenawelcome'); if(w) 
 function showWelcome(sub){ const l=document.getElementById('log'); if(!document.getElementById('arenawelcome')) l.insertAdjacentHTML('afterbegin', WELCOME_HTML);
   const st=window._lastStats;   // returning learner → a warm, personalised greeting
   if(st && (st.streak>0 || st.level>1)){
-    const t=document.querySelector('#arenawelcome .aw-title'); if(t) t.textContent='Welcome back, devotee';
+    const t=document.querySelector('#arenawelcome .aw-title'); if(t) t.textContent='Welcome back';
     const s2=document.getElementById('awsub');
-    if(s2) s2.textContent=(st.streak>0?('Your '+st.streak.toLocaleString()+'-day streak is warm — '):'')+'type below to begin, or start a session.';
+    if(s2) s2.textContent=(st.streak>0?('Your '+st.streak.toLocaleString()+'-day streak is going. '):'')+'Type below to begin, or start a session.';
   }
   const bb=document.getElementById('awbegin'); if(bb) bb.textContent = mode==='onboard' ? 'Begin onboarding' : 'Start a session';
   // No ratings exist before onboarding, so "my weakest spot" means nothing yet: grey it out, say why.
@@ -7058,7 +7064,7 @@ async function stream(text, code){
   }
   if(failed && !ui.buf.trim() && ui.steps===0){             // couldn't reach the guru at all
     ui.m.remove();
-    addErrorCard("Couldn't reach the guru. Check the connection and loose again.", ()=>stream(text, code));
+    addErrorCard("Couldn't reach Ekalavya. Check your connection and try again.", ()=>stream(text, code));
     return;
   }
   if(!ui.buf.trim() && ui.steps===0){                       // the turn produced nothing (e.g. no provider key)
@@ -7213,8 +7219,8 @@ function renderTests(r){
   const passed=tests.filter(t=>t.pass).length;
   list.innerHTML=tests.map(t=>
     '<div class="ed-test '+(t.pass?'pass':'fail')+'"><span class="et-i">'+(t.pass?ET_PASS:ET_FAIL)+
-    '</span><span class="et-n">'+esc(t.name)+'</span><span class="et-t">'+(t.pass?'strike':'miss')+'</span></div>').join('');
-  document.getElementById('etcount').innerHTML='<b>'+passed+'</b> / '+tests.length+' strike';
+    '</span><span class="et-n">'+esc(t.name)+'</span><span class="et-t">'+(t.pass?'pass':'fail')+'</span></div>').join('');
+  document.getElementById('etcount').innerHTML='<b>'+passed+'</b> / '+tests.length+' pass';
   const miss=tests.find(t=>!t.pass);
   document.getElementById('ethint').innerHTML = miss
     ? 'One arrow fell short — <code>'+esc(miss.name)+'</code>. Fix it, then loose again.'
@@ -7913,10 +7919,10 @@ const _EKGLYPH={
 };
 const MODES=[
  {v:'chat',       g:_EKGLYPH.chat,       t:'Free chat',            d:'You set the direction. Ask, learn or plan anything.', c:'peacock'},
- {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Gated drills tuned to your weakest spots.',          c:'teal'},
- {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',         d:'Endless, escalating rounds. Die, learn, rematch.',  c:'red'},
+ {v:'practice',   g:_EKGLYPH.practice,   t:'Daily practice',       d:'Short drills on your weakest spots.',          c:'teal'},
+ {v:'gauntlet',   g:_EKGLYPH.gauntlet,   t:'The Gauntlet',         d:'Rounds that keep getting harder. Lose, learn, try again.',  c:'red'},
  {v:'blitz',      g:_EKGLYPH.blitz,      t:'Rapid recall',         d:'Fast recall against the clock.',                    c:'gold'},
- {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',     d:'One hard, multi-part problem to conquer a pillar.', c:'dragon'},
+ {v:'boss',       g:_EKGLYPH.boss,       t:'Trial of mastery',     d:'One hard problem in several parts, on a whole topic.', c:'dragon'},
  {v:'mock',       g:_EKGLYPH.mock,       t:'Mock interview',       d:'A realistic loop with an honest scorecard.',        c:'peacock'},
  {v:'aiinterview',g:_EKGLYPH.aiinterview,t:'AI-enabled interview', d:'Graded on how you use the AI, not just the answer.', c:'teal'},
  {v:'takehome',   g:_EKGLYPH.takehome,   t:'Take-home',            d:'A longer, build-something assignment.',             c:'forest'},
@@ -7970,7 +7976,7 @@ function showChooser(){
         '<span class="ekch-td">'+_ekEsc(m.d)+'</span></button>'; }).join('')
       + '<button class="ekch-panel ekch-pick" style="--acc:var(--gold-deep)"'+(window._firstRun?' disabled':'')+' onclick="pickChooserMode(\'practice\', PICK_KICKOFF)">'+
         _ekKal()+'<span class="ekch-glyph" style="color:var(--gold)">'+_EKGLYPH.pick+'</span><span class="ekch-tt">Ekalavya picks</span>'+
-        '<span class="ekch-td">'+(window._firstRun?'Unlocks after onboarding.':'The master finds your weakest spot.')+'</span></button>';
+        '<span class="ekch-td">'+(window._firstRun?'Unlocks after onboarding.':'Ekalavya finds your weakest spot.')+'</span></button>';
   }
   ov.classList.add('on');
   var rvb=document.getElementById('chooserReviews'); if(rvb && !rvb.innerHTML) rvb.hidden=true;
@@ -7998,7 +8004,7 @@ function showChooser(){
     if(!groves.length){ box.innerHTML=''; return; }
     var all=groves.concat(((d&&d.practised_only)||[]).map(function(p){
       return {pillar:p.pillar, total:0, done:0, priority:p.priority, last_practiced:p.last_practiced}; }));
-    var pick=all.filter(function(g){return g.priority==='now';}), lbl='YOUR NOW GROVES';
+    var pick=all.filter(function(g){return g.priority==='now';}), lbl='YOUR NOW TOPICS';
     if(!pick.length){
       pick=all.filter(function(g){return g.last_practiced;})
         .sort(function(a,b){return a.last_practiced<b.last_practiced?1:-1;}).slice(0,6);
@@ -8006,7 +8012,7 @@ function showChooser(){
     }
     if(!pick.length){
       pick=groves.filter(function(g){return g.status==='active'||g.status==='unlocked';}).slice(0,6);
-      lbl='CHOOSE A GROVE';
+      lbl='CHOOSE A TOPIC';
     }
     var lab=document.getElementById('chooserGrovesLbl'); if(lab) lab.innerHTML='◑&nbsp;&nbsp;'+lbl;
     box.innerHTML = pick.map(function(gv){
@@ -8402,6 +8408,19 @@ fetch('/api/config').then(r=>r.json()).then(c=>{
 # only `preserveAspectRatio` is parameterised so the same scene fills a full-viewport slice.
 # `_HERO_JS` is the verbatim driving IIFE (source lines 2620–2755) wrapped in a <script>.
 # One scene instance per page → no duplicate-id collisions across pages.
+def _near_scene() -> str:
+    """The same art for the pages that carry text (login, landing): the target, sun and right-hand tree stand
+    300 units nearer, so the whole scene fits beside or above the copy, and it has no sky of its own."""
+    svg = _hero_scene("xMidYMid meet")
+    for far, near in (('viewBox="0 0 1180 620"', 'viewBox="44 50 826 500"'),
+                      ('<rect width="1180" height="620" fill="#101528"/>', ''),
+                      ('translate(-20,44)', 'translate(-320,44)'), ('translate(1140,430)', 'translate(820,430)'),
+                      ('id="hit-target" transform="translate(1070,268)"', 'id="hit-target" transform="translate(770,268)"')):
+        assert svg.count(far) == 1, far
+        svg = svg.replace(far, near)
+    return svg
+
+
 def _hero_scene(preserve: str) -> str:
     return (
         '<svg viewBox="0 0 1180 620" preserveAspectRatio="' + preserve + '" role="img"'
@@ -8449,19 +8468,6 @@ def _hero_scene(preserve: str) -> str:
 
       <!-- (removed the faint upper-left Pithora animal motif — at this scale it read as a
            malformed bird rather than a horse, and it clipped at the top edge.) -->
-def _near_scene() -> str:
-    """The same art for the pages that carry text (login, landing): the target, sun and right-hand tree stand
-    300 units nearer, so the whole scene fits beside or above the copy, and it has no sky of its own."""
-    svg = _hero_scene("xMidYMid meet")
-    for far, near in (('viewBox="0 0 1180 620"', 'viewBox="44 50 826 500"'),
-                      ('<rect width="1180" height="620" fill="#101528"/>', ''),
-                      ('translate(-20,44)', 'translate(-320,44)'), ('translate(1140,430)', 'translate(820,430)'),
-                      ('id="hit-target" transform="translate(1070,268)"', 'id="hit-target" transform="translate(770,268)"')):
-        assert svg.count(far) == 1, far
-        svg = svg.replace(far, near)
-    return svg
-
-
 
       <!-- forest trees (D's tree-of-life), re-lit in gold-green -->
       <g stroke="#52a061" stroke-width="4" fill="none" opacity="0.9">
@@ -8854,6 +8860,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--indigo-night);overflow
 /* AUTH — a full-viewport section that slides its glassmorphic card UP over the same scene */
 .auth-sec{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:56px 22px;text-align:center}
+@media(min-width:1000px){.auth-sec{align-items:flex-start;padding-left:clamp(26px,6vw,90px)}}
 .glass{width:100%;max-width:460px;text-align:left;
   background:rgba(10,13,28,.55);backdrop-filter:blur(16px) saturate(1.25);-webkit-backdrop-filter:blur(16px) saturate(1.25);
   border:1px solid var(--line-gold);border-radius:18px;
@@ -8901,7 +8908,6 @@ body{min-height:100vh;margin:0;padding:0;background:var(--indigo-night);overflow
  @media(prefers-reduced-motion:reduce){.scrollcue{animation:none}}
 }
 </style></head><body>
-@media(min-width:1000px){.auth-sec{align-items:flex-start;padding-left:clamp(26px,6vw,90px)}}
 <div class="scene-fixed">""" + _near_scene() + r"""</div>
 <div class="scene-scrim"></div>
 <div class="scroll">
@@ -8946,7 +8952,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--indigo-night);overflow
         <span id="tab-signup" role="tab" tabindex="0" aria-selected="false" onclick="authMode('signup')">Sign up</span>
       </div>
       <div class="ah" id="auth-h">Welcome</div>
-      <div class="asub" id="auth-sub">The forest remembers where you left the string.</div>
+      <div class="asub" id="auth-sub">Pick up where you left off.</div>
       {{notice}}
       {{error}}
       <div class="err" id="client-err" style="display:none"></div>
@@ -8959,7 +8965,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--indigo-night);overflow
         <div class="field" id="confirm-field" style="display:none"><label class="field-lbl" for="confirm">Confirm password</label>
           <input id="confirm" class="inp" name="confirm" type="password" autocomplete="new-password"></div>
         <div class="signup-note" id="pw-hint" style="display:none;font-family:var(--f-serif);font-style:italic;font-size:13px;color:var(--parch-dim);margin:-2px 0 14px">At least 10 characters. We never store your password itself, only a scrambled form of it.</div>
-        <button type="submit" class="btn btn-gold" id="auth-submit" style="width:100%;justify-content:center;margin-top:8px">Sign in — draw the string</button>
+        <button type="submit" class="btn btn-gold" id="auth-submit" style="width:100%;justify-content:center;margin-top:8px">Log in</button>
         <p style="margin:18px 0 0;text-align:center;font-family:var(--f-body);font-size:15px"><a id="auth-other" href="/forgot" style="color:var(--gold-bright);text-underline-offset:4px;display:inline-block;padding:8px">Forgot your password?</a></p>
       </form>
       <p style="margin:14px 0 0;text-align:center;font-family:var(--f-body);font-size:15px;color:var(--parch-dim)">Free and open source: <a href="https://github.com/govinda610/ekalavya" style="color:var(--gold-bright);text-underline-offset:4px">run it on your own computer</a></p>
@@ -8983,9 +8989,9 @@ function authMode(m){
   document.getElementById('tab-login').setAttribute('aria-selected',login);
   document.getElementById('tab-signup').classList.toggle('on',!login);
   document.getElementById('tab-signup').setAttribute('aria-selected',!login);
-  document.getElementById('auth-h').textContent = login ? 'Welcome' : forgot ? 'Forgot your password?' : reset ? 'Choose a new password' : 'Raise your own statue';
+  document.getElementById('auth-h').textContent = login ? 'Welcome' : forgot ? 'Forgot your password?' : reset ? 'Choose a new password' : 'Create your account';
   document.getElementById('auth-sub').textContent = login
-    ? 'The forest remembers where you left the string.'
+    ? 'Pick up where you left off.'
     : forgot ? 'Enter your email and we will send you a link to choose a new one.'
     : reset ? 'You will be signed out everywhere else.'
     : '{{signup_note}}';
@@ -8994,7 +9000,7 @@ function authMode(m){
   document.getElementById('confirm').required = newpw;
   document.getElementById('password').setAttribute('autocomplete', login ? 'current-password' : 'new-password');
   document.getElementById('authform').setAttribute('action', '/'+m);
-  document.getElementById('auth-submit').textContent = login ? 'Sign in — draw the string' : forgot ? 'Send me a link' : reset ? 'Save the new password' : 'Raise your statue — begin';
+  document.getElementById('auth-submit').textContent = login ? 'Log in' : forgot ? 'Send me a link' : reset ? 'Save the new password' : 'Create account';
   document.getElementById('client-err').style.display='none';
 }
 // client-side guard on a new password: length + match, so obvious mistakes never round-trip.
@@ -9099,12 +9105,12 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
       </div>
     </div>
     <!-- the CTA: "enter the forest" leads into the app (multi-user → /login) -->
-    <a class="scrollcue" href="/" style="text-decoration:none">↓ enter the forest</a>
+    <a class="scrollcue" href="/" style="text-decoration:none">↓ log in or sign up</a>
   </header>
   <div class="land-feats" id="method">
     <div class="frame feat big"><div class="corner-tr"></div><div class="corner-bl"></div>
       <div class="fi"><svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="#f7d98a" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="#f7d98a" stroke-width="1.6"/><path d="M20 12 l-5 -3 M20 12 l-5 3" stroke="#f7d98a" stroke-width="1.6"/></svg></div>
-      <h4>Grades what you can do alone</h4><p>Ekalavya measures your <b>unaided</b> accuracy and separates it from AI-assisted — so you always know your real, portable skill. Paste a full answer and the round is lost; type it yourself and reclaim your merit.</p></div>
+      <h4>Grades what you can do alone</h4><p>Ekalavya measures your <b>unaided</b> accuracy and separates it from AI-assisted — so you always know your real, portable skill. Paste a full answer and the round is lost; type it yourself and win the XP back.</p></div>
     <div class="frame feat"><div class="corner-tr"></div><div class="corner-bl"></div>
       <div class="fi"><svg width="24" height="24" viewBox="0 0 24 24" fill="none"><path d="M12 3 L20 8 V16 L12 21 L4 16 V8 Z" stroke="#e7b64b" stroke-width="1.6"/></svg></div>
       <h4>A forest to walk</h4><p>Your topics on a winding path, not a tangle of hundreds. Master one, the next lights up.</p></div>

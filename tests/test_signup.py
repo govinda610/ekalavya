@@ -25,7 +25,7 @@ def client(monkeypatch):
 def test_signup_page_is_reachable_without_a_session(client):
     r = client.get("/signup")
     assert r.status_code == 200
-    assert "Raise your own statue" in r.text or "Sign up" in r.text
+    assert "Create your account" in r.text and "Sign up" in r.text
     # it starts on the signup tab and posts to /signup
     assert "authMode('signup')" in r.text and 'id="authform"' in r.text
 
