@@ -142,16 +142,12 @@ h2.sec{
 /* the hero sits on ONE uniform indigo ground, top to bottom — the scene, the scrim and the
    copy area are all the SAME indigo-night, so there is no mid-page seam or colour change. */
 .hero{position:relative;width:100%;min-height:max(100svh,740px);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;background:var(--indigo-night)}
-.hero-scene{position:absolute;left:0;right:0;top:0;height:62vh;min-height:400px;z-index:0}
+.hero-scene{position:absolute;left:0;right:0;top:0;z-index:0}
 .hero-scene svg{width:100%;height:100%;display:block}
 /* the rotating yantra behind the hero (from C) — sits behind the illustration band */
 .hero-yantra{position:absolute;top:30%;left:50%;width:min(980px,120vw);height:min(980px,120vw);transform:translate(-50%,-50%);opacity:.14;pointer-events:none;z-index:1}
 .hero-yantra .spin{transform-origin:center;animation:slowspin 120s linear infinite}
 @keyframes slowspin{to{transform:rotate(360deg)}}
-/* scrim only feathers the BOTTOM of the illustration band into the copy ground */
-.hero-scrim{position:absolute;left:0;right:0;top:0;height:62vh;min-height:400px;z-index:2;pointer-events:none;
-  /* feathers the scene into the copy using the SAME indigo-night — no different (blacker/warmer) tone below */
-  background:linear-gradient(180deg,rgba(16,21,40,0) 0%,rgba(16,21,40,0) 58%,rgba(16,21,40,.55) 82%,var(--indigo-night) 100%)}
 .hero-copy{position:relative;z-index:3;padding:0 clamp(26px,6vw,90px) clamp(40px,6vh,74px);width:100%;max-width:1460px;margin:auto auto 0;padding-top:24px}
 .hero-tag{font-family:var(--f-mono);font-size:12px;letter-spacing:var(--ls-eyebrow);text-transform:uppercase;color:var(--peacock-bright);margin-bottom:20px}
 h1.eka{
@@ -170,6 +166,18 @@ h1.eka{
 .hero-meta b{color:var(--gold)}
 .scrollcue{position:absolute;bottom:20px;left:50%;transform:translateX(-50%);white-space:nowrap;font-family:var(--f-mono);font-size:12px;letter-spacing:.3em;color:var(--parch-dim);text-transform:uppercase;z-index:4;animation:bob 2.6s ease-in-out infinite}
 @keyframes bob{0%,100%{transform:translate(-50%,0)}50%{transform:translate(-50%,7px)}}
+
+/* the copy and the scene never share space: side by side on wide screens, scene above copy on the rest */
+:root{--scene-h:clamp(170px,24vh,330px)}
+@media(min-width:1000px){
+  .hero-scene{left:57vw;height:100%}
+  .hero-copy{max-width:none;margin-left:0;padding-right:44vw}
+  .hero-copy h1.eka{font-size:clamp(52px,8.4vw,128px)}
+}
+@media(max-width:999px){
+  .hero-scene{top:58px;height:var(--scene-h)}
+  .hero-copy{margin-top:calc(58px + var(--scene-h))}
+}
 
 /* --- hero animation (the ONE orchestrated motion moment) ---
    The shot loop (draw → loose → fly → miss/HIT → celebrate) is driven by JS
@@ -575,10 +583,6 @@ footer .fm{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);lette
   .hud{flex-direction:column;text-align:center}
   .streak{flex-wrap:wrap}
   .streak .combo{margin-left:0}
-  /* on mobile the wide scene is shown WHOLE (fit width) so the archer + far target both read */
-  .hero-scene,.hero-scrim{height:auto;min-height:0}
-  .hero-scene svg{height:auto}
-  .hero-scrim{aspect-ratio:1180/620}
 }
 .g2b{display:grid;grid-template-columns:1fr 1fr;gap:18px}
 .tree-wrap{display:grid;grid-template-columns:1.15fr .85fr;gap:22px;align-items:stretch;margin-top:18px}
@@ -948,21 +952,12 @@ footer .fm{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);lette
   .hero-copy,.auth-hero .hero-copy{padding-left:20px;padding-right:18px}
   .hero-sub{font-size:clamp(15px,4.4vw,27px)}
   .eka-deva{font-size:clamp(18px,5vw,38px)}
-  /* REBALANCE (phones): pull the cinematic scene UP to fill the empty upper band and enlarge it
-     so the archer + clay Droṇa + sun actually read, instead of a small scene floating in the
-     concentric-ring void. Anchor the illustration to the TOP and let it fill the width (slice),
-     then leave a clear gap before the wordmark so nothing overlaps. */
-  .hero-scene{position:absolute;top:0;left:0;right:0;height:56vh;min-height:300px}
-  .hero-scene svg{width:100%;height:100%}
-  .hero-scrim{height:56vh;min-height:300px;
-    background:linear-gradient(180deg,rgba(16,21,40,0) 0%,rgba(16,21,40,0) 52%,rgba(16,21,40,.5) 78%,var(--indigo-night) 100%)}
   /* the concentric yantra rings were reading as dead space on a phone — shrink + fade them so
      the scene fills the eye instead of empty circles, and lift them into the illustration band. */
   .hero-yantra{top:24%;width:min(560px,120vw);height:min(560px,120vw);opacity:.08}
   .hero{min-height:100svh;justify-content:flex-end}
-  .hero-copy{margin-top:52vh;padding-bottom:36px}   /* clear gap below the scene → no overlap */
+  .hero-copy{padding-bottom:56px}   /* the scroll cue sits in this gap */
   .hero-meta{margin-top:20px;gap:8px}
-  .scene-fixed svg{object-fit:contain}
 }
 @media(max-width:400px){
   .land-nav{gap:6px;padding:12px 12px!important}

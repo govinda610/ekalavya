@@ -8408,6 +8408,19 @@ def _hero_scene(preserve: str) -> str:
 
       <!-- (removed the faint upper-left Pithora animal motif — at this scale it read as a
            malformed bird rather than a horse, and it clipped at the top edge.) -->
+def _near_scene() -> str:
+    """The same art for the pages that carry text (login, landing): the target, sun and right-hand tree stand
+    300 units nearer, so the whole scene fits beside or above the copy, and it has no sky of its own."""
+    svg = _hero_scene("xMidYMid meet")
+    for far, near in (('viewBox="0 0 1180 620"', 'viewBox="44 50 826 500"'),
+                      ('<rect width="1180" height="620" fill="#101528"/>', ''),
+                      ('translate(-20,44)', 'translate(-320,44)'), ('translate(1140,430)', 'translate(820,430)'),
+                      ('id="hit-target" transform="translate(1070,268)"', 'id="hit-target" transform="translate(770,268)"')):
+        assert svg.count(far) == 1, far
+        svg = svg.replace(far, near)
+    return svg
+
+
 
       <!-- forest trees (D's tree-of-life), re-lit in gold-green -->
       <g stroke="#52a061" stroke-width="4" fill="none" opacity="0.9">
@@ -8491,7 +8504,7 @@ def _hero_scene(preserve: str) -> str:
       </g>
 
       <!-- DISTANT TARGET — FAR RIGHT (long distance from the archer) -->
-      <g transform="translate(1070,268)">
+      <g id="hit-target" transform="translate(1070,268)">
         <line x1="0" y1="16" x2="0" y2="150" stroke="#3a2f26" stroke-width="7" stroke-linecap="round"/>
         <line x1="0" y1="16" x2="0" y2="150" stroke="#b8862f" stroke-width="2.4"/>
         <circle cx="0" cy="0" r="42" fill="#151b0f" stroke="#e7b64b" stroke-width="2"/>
@@ -8621,14 +8634,6 @@ _HERO_JS = r"""<script>
   // The loop is a small SVG WAAPI animation, so the cost on mobile is negligible.)
   var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-  // Show the WHOLE wide cinematic scene on narrow screens (contain), not a cropped centre strip.
-  try{
-    if(window.innerWidth < 720){
-      var _scenes = document.querySelectorAll('.hero-scene svg, .scene-fixed svg');
-      for(var _i=0;_i<_scenes.length;_i++){ _scenes[_i].setAttribute('preserveAspectRatio','xMidYMid meet'); }
-    }
-  }catch(_e){}
-
   // ---- the progression knob -------------------------------------------
   var LEVEL = 24, MAX_LEVEL = 40;           // illustrative current rank
   // beginners land ~1 in 5 (0.20); masters land ~9 in 10 (0.90)
@@ -8670,16 +8675,16 @@ _HERO_JS = r"""<script>
   if(bowstr) bowstr.setAttribute('d', STRING_REST);
 
   var shot = 0, hitsShown = 0;
-  // The arrow's HEAD tip sits at scene ~(476,235); the bullseye centre is at scene ~(1070,268).
-  // So to bury the head in the bullseye the arrow travels dx≈594, dy≈33.
-  var HIT = {x:594, y:33};
+  // The arrow's HEAD tip sits at scene ~(476,235): the flight to the bullseye is measured from there.
+  var mark = document.getElementById('hit-target').transform.baseVal[0].matrix;
+  var HIT = {x:mark.e-476, y:mark.f-235};
   // Misses land visibly SHORT or BELOW and stay there briefly, then fade. They never reach the target.
   var MISSES = [
     {x:300, y:150},   // falls short, into the near ground
     {x:470, y:120},   // half-way, drops low
     {x:560, y:150},   // close but drops well BELOW the bullseye
     {x:200, y:70}     // a weak early release, barely past the bow
-  ];
+  ].map(function(m){ return {x:m.x*HIT.x/594, y:m.y}; });   // written for a target 594 away
   var EASE_FLY = 'cubic-bezier(.30,.02,.34,1)';   // a smooth, weighty flight arc
   function anim(el, frames, opts){ return el.animate(frames, Object.assign({fill:'forwards'}, opts)); }
 
@@ -8788,10 +8793,14 @@ _LOGIN = (r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
    over the SAME still-running scene (visible around/through the frosted glass). ONE .scene-fixed
    instance is rendered → the background is byte-identical in both states and never reloads. */
 html{scroll-behavior:smooth;overflow-x:clip}
-body{min-height:100vh;margin:0;padding:0;background:var(--void);overflow-x:clip}
-/* 1) FIXED background layer — the animated scene fills the viewport and stays put on scroll */
-.scene-fixed{position:fixed;inset:0;z-index:0;overflow:hidden}
-.scene-fixed svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+body{min-height:100vh;margin:0;padding:0;background:var(--indigo-night);overflow-x:clip}
+/* 1) the animated scene. Wide screens: a fixed right-hand column, with the copy and the form on the left, so
+   nothing is ever read on top of it. Narrower: a band above the wordmark that scrolls away with the page. */
+.scene-fixed{position:fixed;z-index:0;top:0;bottom:0;left:57vw;right:0}
+.scene-fixed svg{width:100%;height:100%;display:block}
+@media(max-width:999px){
+ .scene-fixed{position:absolute;left:0;top:58px;bottom:auto;height:var(--scene-h)}
+}
 /* dark-indigo scrim over the scene for legibility (keeps the artwork readable behind glass) */
 .scene-scrim{position:fixed;inset:0;z-index:0;pointer-events:none;
   background:linear-gradient(180deg,rgba(10,13,28,.34) 0%,rgba(10,13,28,.20) 42%,rgba(10,13,28,.58) 100%)}
@@ -8801,7 +8810,6 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void);overflow-x:clip}
 .land-nav{position:absolute;top:0;left:0;right:0;z-index:5;border-bottom:0;background:transparent;padding:20px clamp(26px,6vw,90px)}
 /* HERO — the rich Option E hero, full-viewport, copy pinned to the bottom-left like the Option E mock */
 .auth-hero{position:relative;min-height:100svh;display:flex;flex-direction:column;justify-content:flex-end}
-.auth-hero .hero-copy{max-width:1000px}
 /* AUTH — a full-viewport section that slides its glassmorphic card UP over the same scene */
 .auth-sec{min-height:100svh;display:flex;flex-direction:column;align-items:center;justify-content:center;
   padding:56px 22px;text-align:center}
@@ -8840,7 +8848,7 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void);overflow-x:clip}
  .auth-hero{min-height:62svh;padding-bottom:14px}
  /* the shared phone rule pushes hero copy down 52vh (to clear the landing scene); on the AUTH
     route pull it back up so the hero fits ~62svh and the sign-in card peeks into the first paint. */
- .auth-hero .hero-copy{margin-top:20vh;padding-bottom:14px}
+ .auth-hero .hero-copy{padding-top:10px;padding-bottom:14px}
  .auth-hero .hero-sub{margin-bottom:8px;font-size:clamp(14px,4vw,20px)}
  .auth-hero .hero-meta{display:none}   /* the four meta chips are decorative — drop them so the card rises */
  .auth-sec{padding-top:8px}
@@ -8852,7 +8860,8 @@ body{min-height:100vh;margin:0;padding:0;background:var(--void);overflow-x:clip}
  @media(prefers-reduced-motion:reduce){.scrollcue{animation:none}}
 }
 </style></head><body>
-<div class="scene-fixed">""" + _hero_scene("xMidYMid slice") + r"""</div>
+@media(min-width:1000px){.auth-sec{align-items:flex-start;padding-left:clamp(26px,6vw,90px)}}
+<div class="scene-fixed">""" + _near_scene() + r"""</div>
 <div class="scene-scrim"></div>
 <div class="scroll">
   <!-- thin brand bar; "Log in" scrolls to the auth card over the same scene -->
@@ -9032,12 +9041,9 @@ _LANDING = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
       </g>
     </svg>
 
-    <!-- the full-bleed cinematic scene: lone Bhil archer + clay Droṇa + spinning sun + flying
-         arrow + target. Top-anchored (xMidYMin slice) so more of the scene reads, like Option E. -->
-    <div class="hero-scene">""" + _hero_scene("xMidYMin slice") + r"""</div>
-
-    <!-- feathers the scene into the copy ground (Option E's hero-scrim) -->
-    <div class="hero-scrim"></div>
+    <!-- the scene: lone Bhil archer + clay Droṇa + spinning sun + flying arrow + target, beside the copy
+         on wide screens and above it on the rest -->
+    <div class="hero-scene">""" + _near_scene() + r"""</div>
 
     <div class="hero-copy">
       <div class="hero-tag">An AI tutor for the self-taught</div>
