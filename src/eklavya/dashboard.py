@@ -580,8 +580,8 @@ h2 .ic{width:16px;height:16px}
   background:linear-gradient(180deg,var(--gold-bright),transparent)}
 .card{background:var(--card-surface);border:var(--card-edge);
   border-radius:10px;padding:20px 22px;box-shadow:var(--card-lift);position:relative;
-  transition:transform .22s cubic-bezier(.22,.7,.25,1),border-color .22s,box-shadow .22s}
-.card:hover{transform:translateY(-2px);border-color:rgba(231,182,75,.36);
+  transition:border-color .15s ease,box-shadow .15s ease}
+.card:hover{border-color:rgba(231,182,75,.36);
   box-shadow:var(--card-lift-hover)}
 
 /* skill map */
@@ -591,8 +591,7 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 .heat th.pillar{text-align:left;color:var(--parch);white-space:nowrap;font-size:13px;font-weight:400;
   font-family:var(--f-title);padding-right:8px}
 .cell{text-align:center;border:1px solid var(--line-soft);border-radius:7px;padding:9px 6px;font-size:10px;
-  font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.03em;transition:transform .1s}
-.cell:hover{transform:translateY(-1px)}
+  font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.03em}
 .cell.empty{border-style:dashed;border-color:var(--line-soft)}.cell.empty::after{content:"·";color:var(--parch-mute)}
 .legend{display:flex;gap:16px;margin-top:12px;font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);
   letter-spacing:.06em;text-transform:uppercase;flex-wrap:wrap}
@@ -677,4 +676,5 @@ table{width:100%;border-collapse:separate;border-spacing:5px}
 ::-webkit-scrollbar-thumb:hover{background:var(--gold-deep)}
 *:focus-visible{outline:2px solid var(--gold-bright);outline-offset:2px;border-radius:3px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.calm-motion *{transition:none!important;animation:none!important}  /* the app's own setting, passed on by the page around this iframe */
 """

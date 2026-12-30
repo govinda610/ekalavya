@@ -166,7 +166,7 @@ def test_clicking_a_grove_opens_its_panel(browser, server):
         assert "Calculus" in panel.locator(".ap-chips").first.inner_text()   # builds on
         assert panel.locator(".ap-bridge").count() == 1
         panel.locator(".ap-x").click()
-        assert panel.is_hidden()
+        panel.wait_for(state="hidden")   # it fades out first
         assert not errors
     finally:
         ctx.close()
