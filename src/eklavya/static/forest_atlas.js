@@ -101,7 +101,12 @@
       while (measureCtx.measureText(last).width > maxW && last.length > 2) last = last.slice(0, -2) + '…';
       lines[lines.length - 1] = last;
     }
-    return lines;
+    // one word wider than the card: cut it there
+    return lines.map(function (ln) {
+      if (measureCtx.measureText(ln).width <= maxW) return ln;
+      while (measureCtx.measureText(ln + '…').width > maxW && ln.length > 2) ln = ln.slice(0, -1);
+      return ln + '…';
+    });
   }
 
   /* ---------- layout ---------- */
@@ -243,7 +248,7 @@
     var nm = splitName(g.pillar), tx = 56, maxW = W - tx - 10;
     var word = g.loose ? T.practised : STATE_WORD[st];
     var tag = (word + (nm.tag ? ' · ' + nm.tag : '')).toUpperCase();
-    if (nm.tag && wrap(tag, '600 11px "JetBrains Mono", monospace', maxW - 16, 1)[0] !== tag)
+    if (nm.tag && wrap(tag, '600 12px "JetBrains Mono", monospace', maxW - 8, 1)[0] !== tag)
       tag = (word + ' · ' + nm.tag.replace(/^Foundations\b/, 'Fdn')).toUpperCase();
     txt('text', { 'class': 'atl-tag', x: tx, y: 20 }, tag, root);
     var lines = wrap(nm.title, '16px Marcellus, serif', maxW, 2);
@@ -440,7 +445,7 @@
   function initialView() {
     var v = viewSize(), b = S.L.box, w = v.w - panelInset();
     var n = S.L.byP[S.data.active] || S.L.nodes[0];
-    var k = clampK(Math.min(1, Math.max(w < 600 ? 0.62 : 0.8, w / b.w)));
+    var k = clampK(Math.min(1, Math.max(w < 600 ? 0.9 : 1, w / b.w)));
     S.k = k;
     S.tx = w / 2 - (b.x + b.w / 2) * k;
     if (w / b.w < k && n) S.tx = w / 2 - n.x * k;   // too wide to fit: centre the learner instead
