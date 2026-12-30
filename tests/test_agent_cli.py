@@ -67,7 +67,7 @@ def _run_tools(history):
 @BOTH
 def test_langgraph_runs_the_tools_and_the_same_program_carries_on(key):
     model, history = AgentCliModel(key=key).bind_tools([look_up]), [SystemMessage("Teach.")]
-    reply = _ask(model, history, "TOOLS please")
+    reply = _ask(model, history, "FAKE_TOOLS please")
     words = []
     while reply.tool_calls:   # Claude Code asks for both at once, Antigravity one after the other
         words += [c["args"]["word"] for c in reply.tool_calls]
@@ -83,12 +83,12 @@ def test_langgraph_runs_the_tools_and_the_same_program_carries_on(key):
 @BOTH
 def test_a_chat_goes_on_from_its_history_when_the_program_is_gone(key):
     model, history = AgentCliModel(key=key).bind_tools([look_up]), [SystemMessage("Teach.")]
-    _ask(model, history, "TOOLS please")
+    _ask(model, history, "FAKE_TOOLS please")
     agent_cli.close_all()   # as after a restart, while a tool was running
     _run_tools(history)
     reply = _ask(model, history).content
     assert reply.startswith("1: This conversation is already under way")
-    assert "TOOLS please" in reply and "meaning of a" in reply
+    assert "FAKE_TOOLS please" in reply and "meaning of a" in reply
 
 
 @BOTH
@@ -116,7 +116,7 @@ def test_two_chats_at_once_do_not_mix(key):
 
 @BOTH
 def test_text_streams_and_stopping_ends_the_program(key):
-    stream = AgentCliModel(key=key).bind_tools([look_up]).stream([HumanMessage("SLOW")])
+    stream = AgentCliModel(key=key).bind_tools([look_up]).stream([HumanMessage("FAKE_SLOW")])
     assert [next(stream).content for _ in range(3)] == ["tick "] * 3
     (session,) = agent_cli._by_secret.values()
     stream.close()
@@ -125,10 +125,25 @@ def test_text_streams_and_stopping_ends_the_program(key):
 
 
 @BOTH
+def test_stopping_a_reply_in_a_chat_ends_the_program_at_once(key, monkeypatch):
+    from langgraph.checkpoint.memory import InMemorySaver
+
+    from eklavya.agent import build_agent
+    from eklavya.tui import make_stream_responder
+
+    monkeypatch.setenv("EKLAVYA_GLM_API_KEY", "k")   # must not answer in place of the stopped reply
+    agent = build_agent("Teach.", [look_up], provider=key, checkpointer=InMemorySaver())
+    reply = make_stream_responder(agent, {"configurable": {"thread_id": "t1"}})("FAKE_SLOW")
+    assert next(reply) == "tick "
+    reply.close()   # would hang here if the program were left to finish its reply
+    assert not agent_cli._by_secret
+
+
+@BOTH
 def test_only_ekalavyas_tools_and_no_api_keys(key, monkeypatch):
     for name in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "GEMINI_API_KEY", "GOOGLE_API_KEY"):
         monkeypatch.setenv(name, "secret")
-    sees = providers.json.loads(_ask(AgentCliModel(key=key).bind_tools([look_up]), [], "SEES").content)
+    sees = providers.json.loads(_ask(AgentCliModel(key=key).bind_tools([look_up]), [], "FAKE_SEES").content)
     assert sees["tools"] == ["look_up"]
     hidden = ("ANTHROPIC_", "CLAUDECODE") if key == "claude-code" else ("GEMINI_", "GOOGLE_")
     assert not [name for name in sees["env"] if name.startswith(hidden)]
@@ -156,7 +171,7 @@ def test_antigravitys_own_tools_are_off_and_its_saved_conversation_is_removed(tm
 def test_plain_words_when_it_stops_is_signed_out_or_is_missing(key, monkeypatch):
     model = AgentCliModel(key=key)
     with pytest.raises(AgentCliError, match="stopped unexpectedly"):
-        model.invoke("DIE")
+        model.invoke("FAKE_DIE")
     monkeypatch.setenv("FAKE_SIGNED_OUT", "1")
     with pytest.raises(AgentCliError, match="not signed in"):
         model.invoke("hello")
@@ -169,7 +184,7 @@ def test_plain_words_when_it_stops_is_signed_out_or_is_missing(key, monkeypatch)
 
 def test_a_result_antigravity_would_cut_goes_through_the_history():
     model, history = AgentCliModel(key="antigravity").bind_tools([look_up]), []
-    _ask(model, history, "TOOLS please")
+    _ask(model, history, "FAKE_TOOLS please")
     call = history[-1].tool_calls[0]
     history.append(ToolMessage("x" * 20_000 + "END", tool_call_id=call["id"], name=call["name"]))
     assert "x" * 20_000 + "END" in _ask(model, history).content

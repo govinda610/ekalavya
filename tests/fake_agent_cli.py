@@ -1,7 +1,7 @@
 """A stand-in for the `claude` and `agy` programs (test_agent_cli.py links it under both names).
 
-What it does depends on words in the message: TOOLS asks for two tools and repeats their results,
-SLOW never finishes, DIE exits, SEES tells what it was started with. Anything else is echoed with
+What it does depends on words in the message: FAKE_TOOLS asks for two tools and repeats their results,
+FAKE_SLOW never finishes, FAKE_DIE exits, FAKE_SEES tells what it was started with. Anything else is echoed with
 the number of messages this process has had, so a test can tell a running program from a new one.
 """
 
@@ -33,16 +33,16 @@ def mcp(url, method, params):
 def answer(text, url, say, call_tools):
     global turn
     turn += 1
-    if "DIE" in text:
+    if "FAKE_DIE" in text:
         sys.exit(1)
-    if "SLOW" in text:
+    if "FAKE_SLOW" in text:
         while True:
             say("tick ")
             time.sleep(0.05)
-    if "SEES" in text:
+    if "FAKE_SEES" in text:
         say(json.dumps({"args": args, "env": sorted(os.environ), "cwd": os.getcwd(),
                         "tools": [t["name"] for t in mcp(url, "tools/list", {})["tools"]] if url else []}))
-    elif "TOOLS" in text and "<tool_result" not in text:
+    elif "FAKE_TOOLS" in text and "<tool_result" not in text:
         say("Let me look. ")
         say("Results: " + " | ".join(call_tools([("look_up", {"word": "a"}), ("look_up", {"word": "b"})])))
     else:

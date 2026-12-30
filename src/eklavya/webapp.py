@@ -547,6 +547,7 @@ def create_app():
     def _events(agent, config, thread, inputs):
         """One agent run (a new turn OR a resume): route tool activity to the trace,
         stream the reply, and pause for run_bash approval (auto-approving safe read-only ones)."""
+        from . import agent_cli
         from .agent import approval_is_safe, nested_model_output, resume_with
         from .tools import is_install
         from .config import set_current_thread  # (the `config` param shadows the module here)
@@ -569,7 +570,10 @@ def create_app():
         speaking = None  # the message whose text is being streamed
         while True:
             try:
-                for chunk, _meta in agent.stream(current, config=config, stream_mode="messages"):
+                # kept in a variable so that a stopped reply ends the model (below) before this is closed:
+                # closing waits for the model to finish, and would hold up the whole server
+                chunks = agent.stream(current, config=config, stream_mode="messages")
+                for chunk, _meta in chunks:
                     if nested_model_output(chunk, _meta):
                         continue  # a model called INSIDE a tool (e.g. the rubric judge): never the guru's words
                     # deepagents' documented routing: tool result / tool call → trace;
@@ -609,6 +613,9 @@ def create_app():
                             speaking = message
                             buf.append(tok)
                             yield json.dumps({"t": tok}) + "\n"
+            except GeneratorExit:  # the learner stopped the reply
+                agent_cli.stop(thread)
+                raise
             except Exception as exc:  # a plain line in the UI; the detail goes to the log
                 _log.exception("stream error")
                 yield json.dumps({"t": f"\n\n_({_what_went_wrong(exc)})_"}) + "\n"

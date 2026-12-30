@@ -475,6 +475,7 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
     Textual approval modal) whether to run it; the interrupt is then resumed with
     the matching decision. When `approve` is None (e.g. tests), commands are
     rejected — nothing runs without consent."""
+    from . import agent_cli
     from .agent import approval_is_safe, nested_model_output, pending_bash_approval, resume_with
 
     def stream(text: str):
@@ -494,22 +495,27 @@ def make_stream_responder(agent, config, approve: Callable[[str, str], bool] | N
                                     text, mode=mode, first_turn=first_turn, surface=surface)}]}
         last_id, steps = None, 0
         while True:
-            for message_chunk, _meta in agent.stream(inputs, config=config, stream_mode="messages"):
-                # Only the tutor's own words: tool results (grader verdicts, query output) are
-                # private to the tutor, as on the web.
-                if getattr(message_chunk, "type", "") == "tool" or nested_model_output(message_chunk, _meta):
-                    continue
-                started = sum(bool(c.get("name")) for c in getattr(message_chunk, "tool_call_chunks", None) or [])
-                if started and on_step:
-                    steps += started
-                    on_step(steps)
-                token = _chunk_text(message_chunk)
-                if token:
-                    # A new message after a tool call starts a new paragraph, not mid-sentence.
-                    if last_id is not None and getattr(message_chunk, "id", None) != last_id:
-                        yield "\n\n"
-                    last_id = getattr(message_chunk, "id", None)
-                    yield token
+            try:
+                chunks = agent.stream(inputs, config=config, stream_mode="messages")
+                for message_chunk, _meta in chunks:   # `chunks` is kept so that stop() comes before it is closed
+                    # Only the tutor's own words: tool results (grader verdicts, query output) are
+                    # private to the tutor, as on the web.
+                    if getattr(message_chunk, "type", "") == "tool" or nested_model_output(message_chunk, _meta):
+                        continue
+                    started = sum(bool(c.get("name")) for c in getattr(message_chunk, "tool_call_chunks", None) or [])
+                    if started and on_step:
+                        steps += started
+                        on_step(steps)
+                    token = _chunk_text(message_chunk)
+                    if token:
+                        # A new message after a tool call starts a new paragraph, not mid-sentence.
+                        if last_id is not None and getattr(message_chunk, "id", None) != last_id:
+                            yield "\n\n"
+                        last_id = getattr(message_chunk, "id", None)
+                        yield token
+            except GeneratorExit:  # the learner stopped the reply
+                agent_cli.stop(config["configurable"]["thread_id"])
+                raise
             appr = pending_bash_approval(agent, config)
             if appr is None:
                 break

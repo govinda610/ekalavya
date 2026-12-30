@@ -42,6 +42,7 @@ from langchain_core.language_models.chat_models import BaseChatModel, generate_f
 from langchain_core.messages import AIMessageChunk, BaseMessage
 from langchain_core.messages.tool import tool_call_chunk
 from langchain_core.outputs import ChatGenerationChunk
+from langchain_core.runnables.config import ensure_config
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from . import config
@@ -60,6 +61,10 @@ KEEPALIVE_SECONDS = 15   # how often a waiting tool request is told that it is s
 class AgentCliError(ConnectionError):
     """The program could not answer; the message is written for the learner. It is a ConnectionError
     so that failover treats it like any other provider that is down."""
+
+
+class ReplyStopped(Exception):
+    """The learner stopped this reply, so nothing else should answer in its place."""
 
 
 # --- finding the program ---------------------------------------------------
@@ -267,6 +272,8 @@ class _Session:
         self.calls: dict[str, Future] = {}      # tool call id -> its result, once there is one
         self.open_calls: set[str] = set()       # the calls LangGraph is running now
         self.seen = ""                          # fingerprint of the messages before the last reply
+        self.thread = (ensure_config().get("configurable") or {}).get("thread_id")   # the chat it is for
+        self.stopped_by_learner = False
         self.closed = False
         self.timer: threading.Timer | None = None
         self.folder = Path(tempfile.mkdtemp(prefix="ekalavya-"))   # private to this user account
@@ -332,7 +339,9 @@ class _Session:
             raise self.stopped()
         return event
 
-    def stopped(self) -> AgentCliError:
+    def stopped(self) -> Exception:
+        if self.stopped_by_learner:
+            return ReplyStopped()
         try:
             log.warning("%s stopped: %s", NAMES[self.key], (self.folder / "errors.log").read_text()[-2000:])
         except OSError:
@@ -520,6 +529,14 @@ def _usage(fresh: int, output: int, cache_read: int, cache_write: int) -> AIMess
     return AIMessageChunk("", usage_metadata={
         "input_tokens": total_in, "output_tokens": output, "total_tokens": total_in + output,
         "input_token_details": {"cache_read": cache_read, "cache_creation": cache_write}})
+
+
+def stop(thread: str) -> None:
+    """The learner stopped the reply in this chat: end it now rather than let it use up their plan."""
+    for session in list(_by_secret.values()):
+        if session.thread == thread:
+            session.stopped_by_learner = True
+            session.close()
 
 
 def close_all() -> None:
