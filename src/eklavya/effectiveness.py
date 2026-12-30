@@ -645,7 +645,8 @@ _EFCSS = """
 .empty-cta{display:inline-block;font-family:var(--f-title);font-size:14px;letter-spacing:.02em;cursor:pointer;
   text-decoration:none;color:#2a1c07;background:linear-gradient(180deg,var(--gold-bright),var(--gold) 55%,var(--gold-deep));
   border:1px solid var(--gold-deep);border-radius:999px;padding:10px 22px;
-  box-shadow:0 8px 22px -10px rgba(231,182,75,.7),inset 0 1px 0 rgba(255,246,223,.5);transition:.16s}
+  box-shadow:0 8px 22px -10px rgba(231,182,75,.7),inset 0 1px 0 rgba(255,246,223,.5);transition:filter .15s ease,box-shadow .15s ease,scale .16s cubic-bezier(.22,.7,.25,1)}
+.empty-cta:active{scale:.97}
 .empty-cta:hover{filter:brightness(1.06);box-shadow:0 10px 28px -8px rgba(231,182,75,.85)}
 @media(max-width:820px){
   .efgrid{grid-template-columns:1fr;grid-template-areas:"bench" "unaided" "gap" "elo" "strong" "weak" "ret" "cal" "dose" "out"}

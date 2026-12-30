@@ -1063,13 +1063,9 @@ _OVCSS = """
 .ov-hero{overflow:hidden}
 .ov-hero .rank-medallion{position:relative}
 .ov-hero .rank-medallion::after{content:"";position:absolute;inset:-6px;border-radius:50%;
-  background:radial-gradient(circle,rgba(231,182,75,.22),transparent 70%);z-index:-1;
-  animation:ovHalo 4.5s ease-in-out infinite}
-@keyframes ovHalo{0%,100%{opacity:.5;transform:scale(1)}50%{opacity:.9;transform:scale(1.06)}}
-.ov-cred{transition:transform .2s cubic-bezier(.22,.7,.25,1),border-color .2s,box-shadow .2s}
-.ov-cred:hover{transform:translateY(-2px);box-shadow:var(--panel-inner-lift),0 10px 22px -14px rgba(0,0,0,.7)}
-.chip{transition:transform .18s cubic-bezier(.22,.7,.25,1),border-color .18s,color .18s}
-.chip:hover{transform:translateY(-1px);border-color:var(--gold-deep);color:var(--gold-bright)}
+  background:radial-gradient(circle,rgba(231,182,75,.22),transparent 70%);z-index:-1;opacity:.7}
+.chip{transition:border-color .15s ease,color .15s ease}
+.chip:hover{border-color:var(--gold-deep);color:var(--gold-bright)}
 
 /* ===== Achievement BADGES — a trophy shelf, not a checklist ===== */
 .ov-ach .btally{font-family:var(--f-mono);font-size:12px;color:var(--parch-dim);margin:-4px 0 14px}
@@ -1077,7 +1073,7 @@ _OVCSS = """
 .badgegrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(196px,1fr));gap:13px}
 .badge{position:relative;display:flex;gap:13px;align-items:center;border-radius:14px;padding:13px 15px;
   background:var(--panel-inner);box-shadow:var(--panel-inner-lift);border:1px solid var(--line-soft);
-  transition:transform .2s cubic-bezier(.22,.7,.25,1),box-shadow .2s,border-color .2s;overflow:hidden}
+  transition:box-shadow .15s ease,border-color .15s ease;overflow:hidden}
 /* the emblem: a coin-like disc that carries the tier colour */
 .bemblem{position:relative;width:52px;height:52px;flex:none;display:grid;place-items:center}
 .bemblem-in{position:absolute;inset:9px;border-radius:50%;display:grid;place-items:center;
@@ -1100,7 +1096,7 @@ _OVCSS = """
 .btick{position:absolute;right:-1px;bottom:-1px;width:17px;height:17px;border-radius:50%;
   display:grid;place-items:center;background:var(--rim);box-shadow:0 0 8px -1px rgba(var(--rgb),.9)}
 .btick .ic{color:#12100a;width:11px;height:11px;stroke-width:2.4}
-.badge:hover{transform:translateY(-3px);border-color:var(--rim);
+.badge:hover{border-color:var(--rim);
   box-shadow:var(--panel-inner-lift),0 10px 24px -12px rgba(var(--rgb),.6)}
 .bmeta{min-width:0;display:flex;flex-direction:column;gap:1px}
 .bmeta b{font-family:var(--f-title);font-size:13.5px;color:var(--parch);line-height:1.15}
@@ -1108,18 +1104,19 @@ _OVCSS = """
 .bdesc{font-family:var(--f-mono);font-size:11px;color:var(--parch-dim);line-height:1.3}
 .btag{font-family:var(--f-mono);font-size:11px;letter-spacing:.05em;text-transform:uppercase;margin-top:3px}
 .bempty{font-family:var(--f-mono);font-size:12px;padding:14px 0}
-/* a gentle sheen crossing the epic earned coins — pure flourish, motion-gated */
+/* a sheen crosses an epic earned coin once, when it is pointed at */
 .badge.earned.tier-epic .bemblem::before{content:"";position:absolute;inset:0;border-radius:50%;
   background:conic-gradient(from 0deg,transparent 0deg,rgba(255,255,255,.28) 24deg,transparent 60deg);
-  animation:ovSheen 5s linear infinite;pointer-events:none;mix-blend-mode:screen}
-@keyframes ovSheen{to{transform:rotate(360deg)}}
+  opacity:0;pointer-events:none;mix-blend-mode:screen}
+@media(hover:hover) and (pointer:fine){.badge.earned.tier-epic:hover .bemblem::before{animation:ovSheen 1.1s cubic-bezier(.22,.7,.25,1)}}
+@keyframes ovSheen{from{opacity:1}to{opacity:0;transform:rotate(360deg)}}
 
 /* ===== Chronicle — a richer activity feed ===== */
 .chronfeed{display:flex;flex-direction:column;gap:9px}
 .crow{display:flex;align-items:center;gap:13px;padding:10px 13px;border-radius:12px;
   background:var(--panel-inner);box-shadow:var(--panel-inner-lift);border:1px solid var(--line-soft);
-  border-left:3px solid var(--gold-deep);transition:transform .16s cubic-bezier(.22,.7,.25,1),border-color .16s}
-.crow:hover{transform:translateX(2px);border-left-color:var(--gold)}
+  border-left:3px solid var(--gold-deep);transition:border-color .15s ease}
+.crow:hover{border-left-color:var(--gold)}
 .cemblem{width:38px;height:38px;flex:none;border-radius:10px;display:grid;place-items:center;
   color:var(--gold-bright);background:radial-gradient(circle at 50% 32%,rgba(231,182,75,.16),rgba(6,9,20,.5));
   border:1px solid var(--line-gold)}
