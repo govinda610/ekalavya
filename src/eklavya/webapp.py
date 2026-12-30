@@ -9,9 +9,11 @@ Backend is a thin FastAPI layer; the agent streams tokens over a POST stream.
 """
 
 import contextlib
+import contextvars
 import html
 import json
 import logging
+import threading
 import uuid
 
 from . import prompts, report
@@ -581,7 +583,7 @@ def create_app():
         while True:
             try:
                 # kept in a variable so that a stopped reply ends the model (below) before this is closed:
-                # closing waits for the model to finish, and would hold up the whole server
+                # closing waits for the model to finish
                 chunks = agent.stream(current, config=config, stream_mode="messages")
                 for chunk, _meta in chunks:
                     if nested_model_output(chunk, _meta):
@@ -692,6 +694,18 @@ def create_app():
             pass
         yield json.dumps({"done": True}) + "\n"
 
+    async def _off_the_loop(events):
+        """The same lines, but a stopped reply is closed on a thread of its own: closing waits for the
+        model to finish, and on the server's own loop that would freeze every page for everyone."""
+        from starlette.concurrency import iterate_in_threadpool
+
+        context = contextvars.copy_context()  # whose data it is; not known any more when the loop cleans up
+        try:
+            async for line in iterate_in_threadpool(events):
+                yield line
+        finally:
+            threading.Thread(target=context.run, args=(events.close,), daemon=True).start()
+
     @app.post("/api/stream")
     async def stream(request: Request):
         if why := _too_many(request, _current_email()):
@@ -743,7 +757,7 @@ def create_app():
 
         touch_chat(thread, mode=mode)  # persist/refresh this chat in the history
         inputs = {"messages": [{"role": "user", "content": text}]}
-        return StreamingResponse(_events(agent, config, thread, inputs),
+        return StreamingResponse(_off_the_loop(_events(agent, config, thread, inputs)),
                                  media_type="application/x-ndjson")
 
     @app.post("/api/session/close")
@@ -834,7 +848,7 @@ def create_app():
         # One decision for every command the tutor is waiting on (it may ask for several at once).
         waiting = _pending_approval(agent, config)
         cmd = resume_with(decision, waiting["count"] if waiting else 1)
-        return StreamingResponse(_events(agent, config, thread, cmd),
+        return StreamingResponse(_off_the_loop(_events(agent, config, thread, cmd)),
                                  media_type="application/x-ndjson")
 
     @app.post("/api/truncate")
