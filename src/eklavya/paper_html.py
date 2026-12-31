@@ -97,8 +97,55 @@ def clean(page: str, base: str) -> str:
     return out
 
 
+_JATS = {"italic": "em", "bold": "strong", "monospace": "code", "list": "ul", "list-item": "li", "def-list": "dl",
+         "disp-quote": "blockquote", "fig": "figure", "table-wrap": "figure", "caption": "figcaption", "label": "strong"}
+
+
+def from_jats(xml: str) -> str:
+    """A journal article in the publishers' XML format (JATS), as safe HTML. Its pictures are not in the file."""
+    parts = [m[1] for tag in ("abstract", "body") if (m := re.search(rf"(?s)<{tag}\b[^>]*>(.*?)</{tag}>", xml))]
+    if len(parts) < 2:
+        return ""
+    page = "<h2>Abstract</h2><sec>" + re.sub(r"<title>\s*Abstract\s*</title>", "", parts[0]) + "</sec>" + parts[1]
+    page = re.sub(r"(?s)<!--.*?-->|<\?.*?\?>|<((?:\w+:)?svg|tex-math|object-id|supplementary-material)\b.*?</\1>", "", page).replace("mml:", "")
+    depth, inside, opening = 0, [], True             # `opening`: still in the abstract, whose parts are small headings
+
+    def rename(m) -> str:
+        nonlocal depth, opening
+        end, tag, rest = m[1], m[2], m[3]
+        if tag == "sec":
+            depth += -1 if end else 1
+            opening = opening and depth > 0
+        if tag in ("sec", "caption"):
+            inside.pop() if end and inside else inside.append(tag)
+        if tag == "title":
+            tag = "p" if inside and inside[-1] == "caption" else "h2" if depth < 2 and not opening else "h3"
+        return f"<{end}{_JATS.get(tag, tag)}{rest}>"
+
+    return clean(re.sub(r"<(/?)([\w\-]+)([^>]*)>", rename, page), "https://europepmc.org/")
+
+
+# lines a preprint server stamps on every page, and the usual section names
+_STAMP = re.compile(r"CC-BY|CC0|made available under|is the author/funder|copyright holder for this|(?:bio|med)Rxiv preprint", re.I)
+_HEADING = re.compile(r"(?:\d+\.?\s+)?(Abstract|Introduction|Background|(?:Materials? and )?Methods?|Results|Results and discussion|"
+                      r"Discussion|Limitations|Conclusions?|References|Acknowledge?ments?|Data availability)\s*:?", re.I)
+
+
+def _without_line_numbers(lines: list[str]) -> list[str]:
+    """Reviewers' line numbers, when most lines carry one."""
+    for mark in (r"\s*\b\d{1,4}\s*$", r"^\s*\d{1,4}\b\s*"):
+        found = [int(re.search(r"\d+", m[0])[0]) for line in lines if (m := re.search(mark, line))]
+        rising = sum(b - a in (1, 2) for a, b in zip(found, found[1:]))
+        if len(found) > 40 and len(found) > len(lines) * .5 and rising > len(found) * .6:
+            return [re.sub(mark, "", line) for line in lines]
+    return lines
+
+
 def from_text(text: str) -> str:
-    """Plain text (from a PDF) as paragraphs."""
+    """Plain text (from a PDF) as paragraphs, with its section names as headings."""
+    lines = _without_line_numbers([line for line in text.split("\n") if not _STAMP.search(line)])
+    text = "\n".join(f"\n\n{line.strip()}\n\n" if _HEADING.fullmatch(line.strip()) else line for line in lines)
     text = re.sub(r"(\w)-\n(\w)", r"\1\2", text)
-    parts = [" ".join(p.split()) for p in re.split(r"\n\s*\n|(?<=[.:?])\n(?=[A-Z0-9])", text)]
-    return "".join(f"<p>{html.escape(p, quote=False)}</p>" for p in parts if p)
+    parts = [" ".join(p.split()) for p in re.split(r"\n\s*\n|(?<=[.:?])\s*\n(?=[A-Z0-9])", text)]
+    return "".join(f"<{tag}>{html.escape(p, quote=False)}</{tag}>" for p in parts if p
+                   for tag in ["h2" if _HEADING.fullmatch(p) else "p"])

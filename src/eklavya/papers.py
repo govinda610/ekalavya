@@ -22,6 +22,7 @@ _log = logging.getLogger(__name__)
 
 SHELVES = ("now", "want", "done")
 MAX_QUESTION = 2000
+MIN_PAGE = 600          # shorter than this is a sign-in or robot check, not a paper
 
 _TABLES = (
     """CREATE TABLE IF NOT EXISTS papers (
@@ -87,7 +88,10 @@ def lists() -> dict:
             "FROM papers p JOIN path_items i ON i.id = p.item_id WHERE p.shelf <> '' ORDER BY p.updated_at DESC, i.id DESC")]
     finally:
         conn.close()
+    from .paper_feed import first_page
+
     for r in rows:
+        r["page"] = first_page(r["url"])
         r["shelf"] = "done" if r["status"] == "proved" else r["shelf"]
     shelf_of = {r["url"].rstrip("/"): r["shelf"] for r in rows}
     return {"mine": {s: [r for r in rows if r["shelf"] == s] for s in SHELVES},
@@ -104,20 +108,21 @@ def block() -> str:
 
 def _abs_url(url: str) -> str:
     """One address per arXiv paper, however its link was copied."""
-    m = re.search(r"arxiv\.org/(?:abs|pdf|html)/((?:[\w\-]+/)?[\d.]+?)(?:v\d+)?(?:\.pdf)?/?(?:[?#].*)?$", url)
+    m = re.search(r"(?:arxiv|alphaxiv)\.org/(?:abs|pdf|html|overview)/((?:[\w\-]+/)?[\d.]+?)(?:v\d+)?(?:\.pdf)?/?(?:[?#].*)?$", url)
     return f"https://arxiv.org/abs/{m[1]}" if m else url
 
 
-def add(url: str, shelf: str = "want") -> dict:
-    """Put the paper at this link on a list. It stays on the list it is already on."""
+def add(url: str, shelf: str = "want", title: str = "", by: str = "") -> dict:
+    """Put the paper at this link on a list. It stays on the list it is already on. `title` and `by` name
+    it when the feed already knows them."""
     url = _abs_url(" ".join(url.split()))
     if not re.match(r"https?://", url):
         raise ValueError("Paste the paper's link.")
     item_id = learned.add(url)
-    known = _known(url)
+    known = _known(url) or {"title": " ".join(title.split())[:300], "by": " ".join(by.split())[:200]}
     conn = _conn()
     try:
-        if known:
+        if known["title"]:
             conn.execute("UPDATE path_items SET title = ?, author = ? WHERE id = ? AND title LIKE 'http%'",
                          (known["title"], known["by"], item_id))
         conn.execute("INSERT INTO papers(item_id, shelf, updated_at) VALUES(?, ?, ?) ON CONFLICT(item_id) DO UPDATE SET "
@@ -169,8 +174,13 @@ def _plain_text(page: str) -> str:
 
 def _fetch(url: str) -> tuple[str, str]:
     """(title, clean page) of a paper: arXiv's web version, then a mirror for older ones, then its PDF as text."""
-    from . import path_feeds
-    from .paper_html import clean, from_text
+    from . import paper_feed, path_feeds
+    from .paper_html import clean, from_jats, from_text
+
+    if m := re.search(r"/articles/PMC(\d+)", url):       # PubMed Central's pages turn readers away; this is the same article
+        xml = path_feeds.fetch(f"https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?db=pmc&id={m[1]}")[0]
+        return "", from_jats(xml.decode("utf-8", "replace"))
+    url = paper_feed.pdf(url) or url
 
     m = re.search(r"arxiv\.org/abs/(.+)$", url)
     tries = [f"https://arxiv.org/html/{m[1]}", f"https://ar5iv.labs.arxiv.org/html/{m[1]}"] if m else [url]
@@ -197,8 +207,12 @@ def open_paper(item_id: int) -> dict:
     """Everything the reading page shows. The paper is fetched the first time and kept."""
     row = _row(item_id)
     if row["html"] is None:
-        title, page = _fetch(row["url"])
-        if not page:
+        try:
+            title, page = _fetch(row["url"])
+        except Exception as exc:  # noqa: BLE001
+            _log.info("could not fetch a paper: %s", type(exc).__name__)
+            title = page = ""
+        if len(_plain_text(page)) < MIN_PAGE:
             raise ValueError("This paper could not be opened here. Its own page still works.")
         _set(item_id, html=page)
         path_texts.store(item_id, _plain_text(page))     # the tutor reads the same words

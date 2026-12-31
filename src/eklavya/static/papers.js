@@ -16,28 +16,90 @@
   const shelfSelect = (id, shelf) => '<select data-shelf="' + id + '" aria-label="Which list">' + Object.keys(SHELF).map(s =>
     '<option value="' + s + '"' + (s === shelf ? ' selected' : '') + '>' + SHELF[s] + '</option>').join('') + '<option value="">Take off my lists</option></select>';
 
-  // --- the lists ---
+  // --- the feed ---
+  const TABS = [['you', 'For you'], ['mine', 'My papers'], ['classics', 'Worth reading']];
+  let tab = 'you', words = '', next = 0, turn = 0, cards = [], spot = null;     // `turn`: only the latest request may draw
+  const when = d => /^\d{4}$/.test(d) ? d : d ? new Date(d + 'T00:00').toLocaleDateString(undefined, {day: 'numeric', month: 'short', year: 'numeric'}) : '';
+  const cover = p => '<span class="pp-cover"><b>' + esc(p.title) + '</b><i>' + esc(p.by || p.author || '') + '</i></span>';
+  const sheet = p => p.page ? '<img src="' + esc(p.page) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : cover(p);
+
   function lists() {
-    paper = active = null; closePop(); address('/papers');
-    root().innerHTML = '<div class="pp-scroll"><div class="pp-in"><h2>Papers</h2><p class="pp-lead">Add any paper, or start from the list below. Each one says whether it is still worth reading in full.</p>' +
-      '<form class="pp-add"><input name="url" type="url" required placeholder="Paste a paper’s link" aria-label="A paper’s link"><button class="pp-btn main">Open it</button></form><p class="pp-err" role="alert"></p><div id="pplists"><p class="pp-lead">Loading…</p></div></div></div>';
-    root().querySelector('form').onsubmit = e => { e.preventDefault(); start(e.target.url.value, e.target.querySelector('button')); };
-    lnSend('/api/papers', null, 'GET').then(render).catch(e => fail(e.message));
+    paper = active = null; closePop();
+    const at = new URLSearchParams(location.search); tab = at.get('tab') || 'you'; words = tab === 'search' ? at.get('q') || '' : '';
+    root().innerHTML = '<div class="pp-scroll"><div class="pp-in pp-feed"><div class="pp-top"><h2>Papers</h2><p class="pp-lead">New research on what you are learning, and older papers still worth your time.</p>' +
+      '<form class="pp-add"><input name="q" required value="' + esc(words) + '" placeholder="Search, or paste a paper’s link" aria-label="Search papers, or paste a link"><button class="pp-btn main">Find</button></form><p class="pp-err" role="alert"></p>' +
+      '<nav class="pp-tabs" aria-label="Which papers"></nav></div><div id="pplists" aria-live="polite"></div><aside class="pp-now" aria-label="Reading now"></aside></div></div>';
+    root().querySelector('form').onsubmit = e => { e.preventDefault(); const q = e.target.q.value.trim();
+      if (/^https?:\/\//.test(q)) start({url: q}, e.target.querySelector('button')); else { words = q; go('search'); } };
+    tabs([]); load();
   }
   const fail = text => { const p = root().querySelector('.pp-err'); if (p) p.textContent = text; };
-  function render(d) {
-    const box = document.getElementById('pplists'); if (!box) return;
-    const mine = Object.keys(SHELF).filter(s => d.mine[s].length).map(s => '<h3>' + SHELF[s] + '</h3>' + d.mine[s].map(p =>
-      '<div class="pp-row"><div><button class="pp-t" data-read="' + p.id + '">' + esc(p.title) + '</button><p class="pp-by">' + esc(p.author) +
-      (p.marks ? (p.author ? ' · ' : '') + p.marks + ' highlight' + (p.marks === 1 ? '' : 's') : '') + '</p></div><div class="pp-side">' + shelfSelect(p.id, p.shelf) + '</div></div>').join('')).join('');
-    const list = d.list.map(g => '<h3>' + esc(g.group) + '</h3>' + g.papers.map(p =>
-      '<div class="pp-row"><div><button class="pp-t" data-open="' + esc(p.url) + '">' + esc(p.title) + '</button><p class="pp-by">' + esc(p.by) + ', ' + p.year + (p.ilya ? ' · from Ilya Sutskever’s list' : '') + '</p><p class="pp-why">' + esc(p.why) + '</p></div>' +
-      '<div class="pp-side"><span class="pp-v ' + p.verdict + '">' + VERDICT[p.verdict] + '</span>' + (p.shelf ? '<span class="pp-v">' + SHELF[p.shelf] + '</span>' : '<button class="pp-link" data-want="' + esc(p.url) + '">Save for later</button>') + '</div></div>').join('')).join('');
-    box.innerHTML = mine + list;
+  function tabs(subjects) {
+    const nav = root().querySelector('.pp-tabs'), all = TABS.concat(subjects.map(s => [s.id, s.name]));
+    nav.innerHTML = all.map(([id, name]) => '<button class="pp-tab" data-tab="' + id + '"' + (id === tab ? ' aria-current="true"' : '') + '>' + esc(name) + '</button>').join('');
+    const on = nav.querySelector('[aria-current]'); if (on) nav.scrollLeft = on.offsetLeft - nav.offsetLeft - 60;
   }
-  function start(url, button) {
+  function go(to) {
+    tab = to; if (to !== 'search') { words = ''; root().querySelector('form').q.value = ''; }
+    address('/papers' + (to === 'you' ? '' : '?tab=' + to + (words ? '&q=' + encodeURIComponent(words) : ''))); load();
+  }
+  function load(more) {
+    const box = document.getElementById('pplists'), mine = ++turn; fail('');
+    if (!more) { root().querySelector('.pp-scroll').scrollTop = 0; next = 0; cards = []; box.innerHTML = '<p class="pp-lead">Finding papers…</p>'; root().querySelectorAll('.pp-tab').forEach(b => b.toggleAttribute('aria-current', b.dataset.tab === tab)); }
+    const ask = tab === 'mine' ? {cards: [], more: false} : lnSend('/api/papers/feed?tab=' + encodeURIComponent(tab) + '&page=' + next + '&q=' + encodeURIComponent(words), null, 'GET');
+    Promise.all([ask, more ? null : lnSend('/api/papers', null, 'GET')]).then(([d, my]) => {
+      if (mine !== turn || !box.isConnected) return;
+      if (my) { tabs(my.subjects); reading(my.mine); box.innerHTML = tab === 'mine' ? myPapers(my.mine) : ''; }
+      if (tab === 'mine') return;
+      box.querySelector('.pp-more')?.remove();
+      const seen = new Set(cards.map(c => c.url)), fresh = d.cards.filter(c => !seen.has(c.url)), from = cards.length; cards = cards.concat(fresh);
+      if (!more && tab === 'you' && !d.topics) box.insertAdjacentHTML('beforeend', '<p class="pp-lead">Choose what you are learning now in <a href="/priorities" data-prio>Priorities</a>, and this page fills with papers about it.</p>');
+      box.insertAdjacentHTML('beforeend', fresh.map((c, i) => (c.group && c.group !== (cards[from + i - 1] || {}).group && tab === 'classics' ? '<h3>' + esc(c.group) + '</h3>' : '') + card(c, from + i)).join('') ||
+        (more ? '' : '<p class="pp-lead">' + (tab === 'search' ? 'No papers matched that. Try fewer or more common words.' : 'No papers could be loaded just now. Try again in a minute.') + '</p>'));
+      next++;
+      if (d.more && fresh.length) box.insertAdjacentHTML('beforeend', '<button class="pp-btn pp-more">Show more papers</button>');
+      typesetMath(box); trim(box);
+      if (spot && spot.at === location.search) root().querySelector('.pp-scroll').scrollTop = spot.top;
+      spot = null;
+    }).catch(e => { if (mine !== turn) return; if (more) { const b = box.querySelector('.pp-more'); if (b) b.disabled = false; } else box.innerHTML = ''; fail(e.message); });
+  }
+  function card(c, i) {
+    const read = 'data-card="' + i + '"';
+    return '<article class="pp-card' + (c.figure ? ' wide' : '') + '"><button class="pp-pic' + (c.figure || c.page ? '' : ' drawn') + '" ' + read + ' tabindex="-1" aria-hidden="true">' +
+      (c.figure ? '<img src="' + esc(c.figure) + '" alt="" loading="lazy" referrerpolicy="no-referrer">' : sheet(c)) + '</button><div class="pp-body">' +
+      '<p class="pp-meta">' + [c.source, when(c.date)].filter(Boolean).map(esc).join(' · ') + (c.verdict ? '<span class="pp-v ' + c.verdict + '">' + VERDICT[c.verdict] + '</span>' : '') + '</p>' +
+      '<button class="pp-t" ' + read + '>' + esc(c.title) + '</button><p class="pp-by">' + esc(c.by) + (c.ilya ? ' · from Ilya Sutskever’s list' : '') + '</p>' +
+      (c.why.length ? '<p class="pp-for"><b>Why it is here</b> ' + c.why.map(esc).join(' · ') + '</p>' : '') +
+      (c.line ? '<p class="pp-line">' + esc(c.line) + '</p>' : '') +
+      (c.abstract ? '<p class="pp-abs">' + maths(esc(c.abstract)) + '</p><button class="pp-link pp-full" hidden aria-expanded="false">Read the whole abstract</button>' : '') +
+      '<div class="pp-acts"><button class="pp-btn main" ' + read + '>Read it here</button>' +
+      (c.shelf ? '<span class="pp-v">' + SHELF[c.shelf] + '</span>' : '<button class="pp-btn" data-want="' + i + '">Save for later</button>') +
+      '<a class="pp-link" href="' + esc(c.url) + '" target="_blank" rel="noopener">Original</a>' +
+      (tab === 'classics' || tab === 'search' ? '' : '<button class="pp-link" data-hide="' + i + '">Not for me</button>') + '</div></div></article>';
+  }
+  const trim = box => box.querySelectorAll('.pp-abs').forEach(p => { p.nextElementSibling.hidden = p.scrollHeight <= p.clientHeight + 2 && !p.classList.contains('all'); });
+  const row = p => '<div class="pp-row"><button class="pp-thumb" data-read="' + p.id + '" tabindex="-1" aria-hidden="true">' + sheet(p) + '</button><div><button class="pp-t" data-read="' + p.id + '">' + esc(p.title) + '</button><p class="pp-by">' + esc(p.author) +
+    (p.marks ? (p.author ? ' · ' : '') + p.marks + ' highlight' + (p.marks === 1 ? '' : 's') : '') + '</p></div><div class="pp-side">' + shelfSelect(p.id, p.shelf) + '</div></div>';
+  const myPapers = mine => Object.keys(SHELF).filter(s => mine[s].length).map(s => '<h3>' + SHELF[s] + '</h3>' + mine[s].map(row).join('')).join('') ||
+    '<p class="pp-lead">Nothing here yet. Save a paper from the feed, or paste a link above.</p>';
+  function reading(mine) {
+    const box = root().querySelector('.pp-now');
+    box.innerHTML = tab === 'mine' || !mine.now.length ? '' : '<h3>Reading now</h3>' + mine.now.slice(0, 5).map(p =>
+      '<button class="pp-mini" data-read="' + p.id + '"><span class="pp-thumb">' + sheet(p) + '</span><span>' + esc(p.title) + '</span></button>').join('') + '<button class="pp-link" data-tab="mine">All my papers</button>';
+  }
+  function hide(button, c) {
+    const art = button.closest('.pp-card');
+    lnSend('/api/papers/hide', {url: c.url}).then(() => {
+      const note = document.createElement('p'); note.className = 'pp-gone'; note.innerHTML = 'You will not see this paper again. <button class="pp-link">Undo</button>';
+      art.replaceWith(note);
+      note.querySelector('button').onclick = e => { e.stopPropagation(); lnSend('/api/papers/hide', {url: c.url, hidden: false}).then(() => note.replaceWith(art)).catch(x => fail(x.message)); };
+      note.querySelector('button').focus();
+    }).catch(e => fail(e.message));
+  }
+  function start(c, button) {
+    spot = {at: location.search, top: root().querySelector('.pp-scroll').scrollTop};      // Papers brings them back here
     if (button) button.disabled = true;
-    lnSend('/api/papers', {url, shelf: 'now'}).then(p => read(p.id)).catch(e => { fail(e.message); if (button) button.disabled = false; });
+    lnSend('/api/papers', {url: c.url, title: c.title || '', by: c.by || '', shelf: 'now'}).then(p => read(p.id)).catch(e => { fail(e.message); if (button) button.disabled = false; });
   }
 
   // --- a paper ---
@@ -210,9 +272,13 @@
       if (mark) return open(paper.marks.find(m => m.id === +mark.dataset.mark));
       if (!b) return; const x = b.dataset;
       if (x.read) read(+x.read);
-      else if (x.open) start(x.open, b);
-      else if (x.want) { b.disabled = true; lnSend('/api/papers', {url: x.want}).then(() => { const s = document.createElement('span'); s.className = 'pp-v'; s.textContent = SHELF.want; b.replaceWith(s); }).catch(er => fail(er.message)); }
-      else if ('back' in x) lists();
+      else if (x.want) { b.disabled = true; const c = cards[x.want]; lnSend('/api/papers', {url: c.url, title: c.title, by: c.by}).then(() => { const s = document.createElement('span'); s.className = 'pp-v'; s.textContent = SHELF.want; b.replaceWith(s); }).catch(er => fail(er.message)); }
+      else if ('back' in x) { address('/papers' + (spot ? spot.at : '')); lists(); }
+      else if (x.tab) { if (root().querySelector('.pp-tabs')) go(x.tab); }
+      else if (x.card) start(cards[x.card], b);
+      else if (x.hide) hide(b, cards[x.hide]);
+      else if (b.classList.contains('pp-more')) { b.disabled = true; load(true); }
+      else if (b.classList.contains('pp-full')) { const p = b.previousElementSibling, all = p.classList.toggle('all'); b.textContent = all ? 'Show less' : 'Read the whole abstract'; b.setAttribute('aria-expanded', all); }
       else if ('hide' in x || 'all' in x) { panel(); if ('all' in x) side().classList.add('on'); }
       else if (x.mark) { const m = paper.marks.find(k => k.id === +x.mark); open(m); const at = page().querySelector('mark[data-mark="' + m.id + '"]'); if (at) at.scrollIntoView({block: 'center'}); }
       else if (x.q) send(x.q);

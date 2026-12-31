@@ -3,7 +3,6 @@
 #papers{display:none;height:100%;overflow:hidden;position:relative}
 .pp-scroll{flex:1;min-width:0;overflow:hidden auto;scroll-behavior:smooth;scrollbar-color:var(--gold-ember) transparent}
 .pp-in{max-width:820px;margin:0 auto;padding:30px 24px 80px}
-.pp-in>h2{font:700 30px/1.15 var(--f-display);margin:0 0 6px;color:var(--gold-bright);text-shadow:0 0 34px rgba(231,182,75,.35)}
 .pp-lead{font-size:16px;line-height:1.55;color:var(--parch-dim);margin:0 0 20px;max-width:62ch}
 .pp-add{display:flex;gap:10px}
 .pp-add input{flex:1;min-width:0;height:46px;padding:0 18px;border-radius:var(--r-pill);border:1px solid var(--line-gold);background:rgba(6,9,20,.55);color:var(--parch);font:16px var(--f-body)}
@@ -31,6 +30,46 @@
 .pp-v.skip{color:var(--parch-mute)}
 .pp-link{background:none;border:0;padding:8px 0;color:var(--gold-bright);font:15px var(--f-body);text-decoration:underline;text-underline-offset:3px;cursor:pointer;white-space:nowrap}
 .pp-row select,.pp-bar select{height:40px;border-radius:var(--r-pill);border:1px solid var(--line-gold);background:var(--void);color:var(--parch);font:15px var(--f-body);padding:0 12px}
+
+/* the feed: a card per paper, with a picture of it */
+.pp-feed{display:grid;grid-template-columns:minmax(0,720px) 250px;gap:0 34px;justify-content:center;max-width:1040px}
+.pp-top{grid-column:1/-1;min-width:0}
+.pp-in h2{font:700 30px/1.15 var(--f-display);margin:0 0 6px;color:var(--gold-bright);text-shadow:0 0 34px rgba(231,182,75,.35)}
+#pplists{min-width:0}
+.pp-tabs{display:flex;gap:8px;margin:18px 0 20px;flex-wrap:wrap}
+.pp-tab{min-height:40px;padding:7px 15px;border-radius:var(--r-pill);border:1px solid var(--line-soft);background:rgba(9,12,24,.4);color:var(--parch-dim);font:15px/1.2 var(--f-title);cursor:pointer;white-space:nowrap;transition:var(--t-ui)}
+.pp-tab:hover{color:var(--gold-bright);border-color:var(--line-gold)}
+.pp-tab[aria-current]{color:var(--gold-bright);border-color:var(--gold);background:rgba(231,182,75,.12)}
+.pp-card{display:grid;grid-template-columns:190px minmax(0,1fr);gap:22px;padding:20px;margin-bottom:20px;border-radius:var(--r-md);background:var(--card-surface);border:var(--card-edge);box-shadow:inset 0 1px 0 rgba(247,217,138,.12),0 14px 30px -20px #000;transition:var(--t-ui)}
+.pp-card:hover{border-color:rgba(231,182,75,.5)}
+.pp-card.wide{grid-template-columns:minmax(0,1fr);gap:16px}
+.pp-pic{display:block;align-self:start;width:100%;padding:0;border:1px solid #c6ac7d;border-radius:5px;overflow:hidden;background:#fff;cursor:pointer;box-shadow:0 0 0 4px rgba(0,0,0,.28),0 14px 28px -16px #000}
+.pp-pic img{display:block;width:100%;aspect-ratio:17/22;object-fit:cover;object-position:top}
+.pp-card.wide .pp-pic img{aspect-ratio:8/5;object-fit:contain}
+.pp-cover{display:flex;flex-direction:column;justify-content:center;gap:12px;box-sizing:border-box;width:100%;aspect-ratio:17/22;padding:18px 16px;text-align:center;color:#3b2508;background:radial-gradient(rgba(87,67,38,.1) 1px,transparent 1.3px) 0 0/14px 14px,linear-gradient(180deg,#ead9b6,#dcc698);overflow:hidden}
+.pp-cover b{font:600 15px/1.35 var(--f-display);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:7;overflow:hidden;overflow-wrap:anywhere}
+.pp-cover i{font:italic 13px/1.35 var(--f-body);color:#5f4a28;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+.pp-meta{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:0 0 6px;font-size:14.5px;color:var(--parch-mute)}
+.pp-body .pp-t{font-size:21px;line-height:1.3}
+.pp-for{margin:10px 0 0;font-size:15px;line-height:1.45;color:var(--parch-dim)}
+.pp-for b{margin-right:6px;font:400 15px var(--f-title);color:var(--peacock-bright)}
+.pp-line{margin:10px 0 0;font-size:16.5px;line-height:1.5;color:var(--parch)}
+.pp-abs{margin:8px 0 0;font-size:15px;line-height:1.55;color:var(--parch-dim);display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;overflow-wrap:break-word}
+.pp-abs.all{display:block}
+.pp-body .pp-acts{margin:14px 0 0}
+.pp-gone{margin:0 0 20px;padding:12px 20px;border:1px dashed var(--line-gold);border-radius:var(--r-md);color:var(--parch-dim);font-size:15px}
+.pp-more{display:flex;margin:4px auto 0}
+.pp-thumb{display:block;flex:none;width:54px;padding:0;border:1px solid #c6ac7d;border-radius:3px;overflow:hidden;background:#fff;cursor:pointer}
+.pp-thumb img{display:block;width:100%;aspect-ratio:17/22;object-fit:cover;object-position:top}
+.pp-thumb .pp-cover{padding:4px;gap:0}.pp-thumb .pp-cover b{font-size:7px;-webkit-line-clamp:5}.pp-thumb .pp-cover i{display:none}
+.pp-row:has(.pp-thumb){grid-template-columns:54px minmax(0,1fr) auto}
+.pp-now{align-self:start;position:sticky;top:20px}
+.pp-now h3,#pplists h3:first-child{margin-top:0}
+.pp-mini{display:flex;gap:12px;width:100%;padding:9px 0;border:0;border-bottom:1px solid var(--line-soft);background:none;color:var(--parch-dim);font:15px/1.4 var(--f-title);text-align:left;cursor:pointer}
+.pp-mini .pp-thumb{align-self:flex-start}
+.pp-mini>span:last-child{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;align-self:flex-start}
+.pp-mini:hover{color:var(--gold-bright)}
+@media (max-width:1180px){.pp-feed{grid-template-columns:minmax(0,760px)}.pp-now{display:none}}
 
 /* reading */
 .pp-read{display:grid;grid-template-columns:minmax(0,1fr) 380px;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%}
@@ -100,5 +139,13 @@
   .pp-close{display:inline-flex;float:right}
   .pp-bar{padding:8px 12px;gap:8px}.pp-bar .pp-orig{display:none}
   .pp-doc{margin:0;border:0;border-radius:0;box-shadow:none;padding:24px 18px 120px}.pp-in{padding:22px 16px 90px}.pp-guide{padding:20px 18px}
-  .pp-row{grid-template-columns:minmax(0,1fr)}.pp-side{flex-direction:row;align-items:center;justify-content:space-between}
+  .pp-row,.pp-row:has(.pp-thumb){grid-template-columns:54px minmax(0,1fr)}.pp-side{grid-column:1/-1;flex-direction:row;align-items:center;justify-content:space-between}
+  .pp-tabs{flex-wrap:nowrap;overflow-x:auto;margin:14px -16px 16px;padding:0 16px 4px;scrollbar-width:none}.pp-tab{min-height:44px}
+}
+@media (max-width:600px){
+  .pp-card{grid-template-columns:minmax(0,1fr);gap:14px;padding:14px}
+  .pp-card:not(.wide) .pp-pic :is(img,.pp-cover){aspect-ratio:16/10}
+  .pp-pic.drawn{display:none}
+  .pp-body .pp-t{font-size:19px}
+  .pp-acts .pp-btn{padding:9px 16px}
 }

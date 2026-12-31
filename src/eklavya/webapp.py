@@ -1137,16 +1137,30 @@ def create_app():
     # --- papers: the lists, reading one, and questions on highlighted text (papers.py) ---
     @app.get("/api/papers")
     def papers_list() -> dict:
-        from . import papers
-        return papers.lists()
+        from . import paper_feed, papers
+        return {**papers.lists(), "subjects": paper_feed.subjects()}
 
     @app.post("/api/papers")
     def papers_add(payload: dict) -> dict:
         """Put a paper on a list: {"url", "shelf": want or now}."""
         from . import papers
         with _plain_errors(400):
-            row = papers.add(str(payload.get("url") or ""), "now" if payload.get("shelf") == "now" else "want")
+            row = papers.add(str(payload.get("url") or ""), "now" if payload.get("shelf") == "now" else "want",
+                             str(payload.get("title") or ""), str(payload.get("by") or ""))
             return {k: row[k] for k in ("id", "title", "url", "shelf")}
+
+    @app.get("/api/papers/feed")
+    def papers_feed(tab: str = "you", page: int = 0, q: str = "") -> dict:
+        """Live papers with a picture, a preview and why each one matters to them (paper_feed.py)."""
+        from . import paper_feed
+        with _plain_errors(400):
+            return paper_feed.feed(tab, page, q)
+
+    @app.post("/api/papers/hide")
+    def papers_hide(payload: dict) -> dict:
+        from . import paper_feed
+        paper_feed.hide(str(payload.get("url") or ""), payload.get("hidden") is not False)
+        return {"ok": True}
 
     @app.get("/api/papers/{item_id}")
     def papers_open(item_id: int) -> dict:
@@ -4773,6 +4787,7 @@ function openAddress(){   // show what the address names (Back, Forward)
   const v=Object.keys(ADDRESS).find(k=>ADDRESS[k]===location.pathname)||'tree', chat=new URLSearchParams(location.search).get('chat');
   if(v==='practice' && chat && chat!==thread) openChat(chat);
   else if(v!==document.body.dataset.rail) showView(v);
+  else if(v==='papers') loadPapers();   // its subjects, searches and papers each have an address
 }
 document.querySelectorAll('#prail .rail-item:not(a)').forEach(x=>{ x.tabIndex=0; x.setAttribute('role','button');
   x.addEventListener('keydown',e=>{ if(e.target===x && (e.key==='Enter'||e.key===' ')){ e.preventDefault(); x.click(); } }); });
@@ -6728,7 +6743,7 @@ function openGuide(){
       row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
       row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a course (its lectures stay in order), a blog, a subreddit, an X account or a paper topic here. Your Now topics come first. Press Practise beside a project to be tested on your own code: explain it, find a planted bug in a copy, rebuild a part, or defend it as in an interview.')+
       row('What you’ve learned from (linked from Feed and Your Path)','Say what you already watched or read, what you took from it and what lost you. Ekalavya reads it too, tells you what you missed or misread, and gives you a short test. What was unclear goes into your reviews and moves helpful things up your Path. Only the test raises your level.')+
-      row('Papers (under More on phones)','Research papers worth your time, and which to skip. Open one to get a one-minute version, tap any underlined word for its meaning, or highlight anything and ask.')+
+      row('Papers (under More on phones)','New research on what you are learning, in any subject, each with a picture and why it is there. Older papers say whether to read or skip them. Open one to get a one-minute version, tap any underlined word for its meaning, or highlight anything and ask.')+
       row('Open source (under More on phones)','Real issues in well-known projects, matched to your topics. You write the fix and Ekalavya guides you: understand it, see it fail, write a test, fix it, prepare the pull request. You send it yourself. Merged work counts on your Forest Map and can go on a public page you turn on.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+

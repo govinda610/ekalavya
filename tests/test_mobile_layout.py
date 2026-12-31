@@ -300,6 +300,20 @@ def test_papers_opened_from_its_own_address_is_never_blank(browser, server):
     try:
         page.route("**/static/papers.js", lambda r: (time.sleep(1), r.continue_()))
         page.goto(server + "/papers")
-        page.wait_for_selector("#papers .pp-row", timeout=10000)
+        page.wait_for_selector("#papers .pp-tab", timeout=10000)
+    finally:
+        ctx.close()
+
+
+def test_back_returns_to_the_papers_seen_before(browser, server):
+    ctx, page = open_app(browser, server, {"width": 390, "height": 844})
+    try:
+        page.goto(server + "/papers?tab=classics")
+        page.wait_for_selector("#papers .pp-card", timeout=10000)
+        assert page.evaluate("(b => b.scrollWidth - b.clientWidth)(document.querySelector('#papers .pp-scroll'))") <= 0
+        page.click("#papers .pp-tab[data-tab=mine]")
+        page.wait_for_selector("#pplists:has-text('Nothing here yet')")
+        page.go_back()
+        page.wait_for_selector("#papers .pp-card", timeout=10000)
     finally:
         ctx.close()
