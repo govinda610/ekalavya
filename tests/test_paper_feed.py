@@ -4,7 +4,7 @@ import json
 
 import pytest
 
-from eklavya import doubts, paper_feed, papers, path_feeds, path_rank
+from eklavya import doubts, paper_feed, papers, path, path_feeds, path_rank
 from eklavya.db import init_db
 from eklavya.paper_html import from_jats, from_text
 
@@ -62,15 +62,53 @@ def test_every_subject_answers_and_journals_come_with_it():
 
 
 def test_each_card_says_why_it_is_there(monkeypatch):
-    doubts.record("LoRA rank", "What rank?")
+    doubts.record("LoRA rank", "What rank?", "paper")
+    doubts.record("Heaps", "What is a heap?")
     assert not paper_feed.feed()["topics"]
     monkeypatch.setattr(path_rank, "_pillar_horizons", lambda conn: {"AI Agents": "now", "Pottery": "now", "SQL": "later"})
     you = paper_feed.feed()
     why = {c["title"]: c["why"] for c in you["cards"]}
-    assert you["topics"] and why["Rank explained"] == ["You asked about LoRA rank"] and why["Faster Agents"] == ["AI Agents is on your Now list"]
-    assert not why["Sleep"]                                        # nothing is claimed when there is no reason
+    assert you["topics"] and why["Rank explained"] == ["You asked about LoRA rank"] and why["Faster Agents"][0] == "AI Agents is on your Now list"
+    assert "You asked about Heaps" not in sum(why.values(), [])        # that needs practice, not papers
+    assert "Sleep" not in why                                      # it serves nothing they are learning
     papers.add("https://arxiv.org/abs/2106.09685")
-    assert "Works with LoRA, which you saved" in next(c for c in paper_feed.feed()["cards"] if c["title"] == "Faster Agents")["why"]
+    cards = {c["title"]: c["why"] for c in paper_feed.feed("ai")["cards"]}
+    assert "Works with LoRA, which you saved" in cards["Faster Agents"] and not cards["Sleep"]      # no reason, none claimed
+
+
+def test_new_research_in_a_whole_field_waits_until_they_know_the_field(monkeypatch):
+    monkeypatch.setattr(path_rank, "_pillar_horizons", lambda conn: {"Probability": "now", "AI Agents": "next"})
+    assert [name for name, _, _ in paper_feed._learning()] == ["AI Agents"]
+    conn = path_rank._conn()
+    pillar = conn.execute("INSERT INTO pillars(name) VALUES('Probability')").lastrowid
+    conn.execute("INSERT INTO ratings(pillar_id, axis, rating) VALUES(?, 'all', 1250)", (pillar,))
+    conn.commit()
+    conn.close()
+    assert [name for name, _, _ in paper_feed._learning()] == ["Probability", "AI Agents"]
+
+
+def test_collected_papers_are_ranked_not_listed(web):
+    source = path.add_source("local_folder", "/papers", "My papers")["id"]
+    path.add_items(source, [
+        {"kind": "paper", "external_id": "local:1", "title": "Pots", "url": "file:///p/1.pdf", "body": "arXiv:2601.00005v1 [cs]"},
+        {"kind": "paper", "external_id": "local:2", "title": "Agents that plan", "url": "file:///p/2.pdf", "body": "arXiv:2601.00006v2 [cs]"},
+        {"kind": "paper", "external_id": "local:3", "title": "Agents that plan (copy)", "url": "file:///p/3.pdf", "body": "arXiv:2601.00006v2 [cs]"},
+        {"kind": "paper", "external_id": "local:4", "title": "A Long Book About Agents", "url": "file:///p/4.pdf", "body": "Chapter 1"},
+        {"kind": "video", "external_id": "v", "title": "A video", "url": "https://www.youtube.com/watch?v=1"}])
+    conn = path_rank._conn()
+    conn.execute("INSERT INTO projects(name, rank, horizon, updated_at) VALUES('planner', 1, 'now', '')")
+    conn.execute("UPDATE path_items SET classified_at = '2026-12-01', pillars = '[\"Pottery\"]'")
+    conn.execute("UPDATE path_items SET projects = '[\"planner\"]' WHERE title LIKE '%Agents%'")
+    conn.commit()
+    conn.close()
+    got = paper_feed._collected(0, set())
+    assert [c["url"] for c in got] == ["https://arxiv.org/abs/2601.00006", "https://arxiv.org/abs/2601.00005"]   # best first, once, no book
+    assert "for planner" in got[0]["why"] and got[0]["title"] == "Rank explained"                                  # named as its own site names it
+    assert [c["url"] for c in paper_feed._collected(0, {got[0]["url"]})] == ["https://arxiv.org/abs/2601.00005"]
+    searches = sum("/search/v2/" in u for u in web)
+    paper_feed._kept.clear()
+    paper_feed._collected(0, set())
+    assert searches == 1 and sum("/search/v2/" in u for u in web) == 1                                           # the book is looked up once
 
 
 def test_saving_and_not_for_me():

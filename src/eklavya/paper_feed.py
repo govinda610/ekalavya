@@ -2,8 +2,9 @@
 
 Papers come from alphaXiv (which carries arXiv, bioRxiv, medRxiv and SocArXiv) and from Europe PMC (journal
 articles anyone can read). Both are open and need no key. What they return is public and the same for
-everyone, so it is kept in memory for a while. No model is called: the reasons come from the learner's own
-Now and Next topics, open questions and reading lists.
+everyone, so it is kept in memory for a while. "For you" puts them in the Path's order (`path_rank`), next to
+the papers the learner's own folders, lists and followed sources already brought into their Path. No model is
+called here: what a new paper teaches comes from its subjects.
 """
 
 from __future__ import annotations
@@ -18,12 +19,13 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from urllib.parse import quote, urlencode
 
-from . import papers, path_feeds
+from . import papers, path_feeds, path_rank
 from .path import _now
 
 _log = logging.getLogger(__name__)
 
 KEEP_SECONDS = 2 * 3600
+COLLECTED, NEW = 12, 6    # papers a page of "For you" takes from their Path, and from what is new this month
 _API = "https://api.alphaxiv.org"
 _IMAGES = "https://thumbnails.assets.alphaxiv.org"
 
@@ -41,7 +43,9 @@ SUBJECTS = {
     "society": ("Society, law and education", ["law", "education", "sociology", "public policy"], ""),
 }
 
-# words in a Forest topic's name -> the alphaXiv subjects that teach it. The first match counts.
+READY = 1100    # the Forest rating from which a whole field's new research is worth offering
+# words in a Forest topic's name -> the alphaXiv subjects that teach it. The first match counts. A name like
+# "math.PR" is a whole field: its new papers are for people who know the field, so they wait for READY.
 _TOPICS = [
     (r"retriev|\brag\b|vector|search", ["cs.IR", "embedding-methods"]),
     (r"agent|orchestrat", ["agents", "agentic-frameworks", "tool-use"]),
@@ -56,9 +60,9 @@ _TOPICS = [
     (r"econometric|causal", ["econ.EM", "causal-inference"]),
     (r"finance|quant\b|trading", ["Quantitative Finance"]),
     (r"probab", ["math.PR"]),
-    (r"optimi[sz]ation|calculus", ["math.OC", "optimization-methods"]),
+    (r"optimi[sz]ation|calculus", ["math.OC"]),
     (r"statistic|experiment", ["stat.ME", "math.ST"]),
-    (r"machine learning|ml theory|\bml\b", ["stat.ML", "optimization-methods"]),
+    (r"machine learning|ml theory|\bml\b", ["stat.ML"]),
     (r"data structures|algorithm", ["cs.DS"]),
     (r"system design|distributed|cloud|backend", ["cs.DC"]),
     (r"database|\bsql\b|data engineering", ["cs.DB"]),
@@ -169,21 +173,27 @@ def _journals(query: str, page: int = 0, size: int = 8, sort: str = "P_PDATE_D d
             for r in found[size * page:] if r.get("pmcid")]
 
 
+def _paper(paper_id: str) -> dict | None:
+    """One paper with its abstract, by alphaXiv's name for it (an arXiv number will do)."""
+    p = _get(f"{_API}/papers/v3/{quote(paper_id, safe='')}")
+    if not p or not p.get("title") or p.get("sourceName") == "alphaXiv":
+        return None
+    by = re.search(r"author=\{(.+?)\}", p.get("citationBibtex") or "", re.S)
+    when = p.get("firstPublicationDate") or p.get("publicationDate")
+    date = datetime.fromtimestamp(int(when) / 1000, timezone.utc).strftime("%Y-%m-%d") if when else ""
+    return _card(_address(f"{p['universalId']}{p.get('versionLabel') or 'v1'}", p.get("sourceName") or ""), p["title"],
+                 re.split(r"\s+and\s+", by[1]) if by else [], date, p.get("sourceName") or "", "", p.get("abstract"))
+
+
+def _hits(words: str) -> list[dict] | None:
+    return _get(f"{_API}/search/v2/paper/fast?" + urlencode({"q": words, "includePrivate": "false"}))
+
+
 def _search(words: str, most: int = 10) -> list[dict]:
     """Papers on alphaXiv that match these words, with their abstracts."""
-    hits = _get(f"{_API}/search/v2/paper/fast?" + urlencode({"q": words, "includePrivate": "false"})) or []
-    ids = [h["paperId"] for h in hits if h.get("paperId")][:most]
-    out = []
+    ids = [h["paperId"] for h in _hits(words) or [] if h.get("paperId")][:most]
     with ThreadPoolExecutor(5) as pool:
-        for p in pool.map(lambda i: _get(f"{_API}/papers/v3/{quote(i, safe='')}"), ids):
-            if not p or not p.get("title") or p.get("sourceName") == "alphaXiv":
-                continue
-            by = re.search(r"author=\{(.+?)\}", p.get("citationBibtex") or "", re.S)
-            when = p.get("firstPublicationDate") or p.get("publicationDate")
-            date = datetime.fromtimestamp(int(when) / 1000, timezone.utc).strftime("%Y-%m-%d") if when else ""
-            out.append(_card(_address(f"{p['universalId']}{p.get('versionLabel') or 'v1'}", p.get("sourceName") or ""), p["title"],
-                             re.split(r"\s+and\s+", by[1]) if by else [], date, p.get("sourceName") or "", "", p.get("abstract")))
-    return out
+        return [card for card in pool.map(_paper, ids) if card]
 
 
 # --- what matters to this learner -------------------------------------------------------------------
@@ -191,17 +201,20 @@ def _search(words: str, most: int = 10) -> list[dict]:
 
 def _learning() -> list[tuple[str, str, list[str]]]:
     """(topic, "Now" or "Next", alphaXiv subjects) for each Forest topic they are on, Now first."""
-    from .path_rank import _conn, _pillar_horizons
-
-    conn = _conn()
+    conn = path_rank._conn()
     try:
-        horizons = _pillar_horizons(conn)
+        horizons = path_rank._pillar_horizons(conn)
+        rating = {x["name"]: x["rating"] or 0 for x in conn.execute(
+            "SELECT p.name, AVG(r.rating) AS rating FROM pillars p JOIN ratings r ON r.pillar_id = p.id GROUP BY p.id")}
     finally:
         conn.close()
     out = []
     for horizon in ("now", "next"):
         for name in (n for n, h in horizons.items() if h == horizon):
-            if topics := next((t for words, t in _TOPICS if re.search(words, name, re.I)), None):
+            topics = next((t for words, t in _TOPICS if re.search(words, name, re.I)), [])
+            if rating.get(name, 0) < READY:
+                topics = [t for t in topics if not re.fullmatch(r"[a-z]+\.[A-Z]{2}", t)]
+            if topics:
                 out.append((name, horizon.title(), topics))
     return out
 
@@ -227,20 +240,86 @@ def _classics(lists: dict) -> list[dict]:
              "group": g["group"], "ilya": bool(p["ilya"]), "lab": p["lab"], "why": []} for g in lists["list"] for p in g["papers"]]
 
 
-def _for_you(page: int, learning, lists: dict) -> list[list[dict]]:
-    """One list per reason to read: each question they asked, each topic they are on, the classics."""
+def _plain_title(title: str) -> str:
+    return re.sub(r"\W+", "", title).lower()
+
+
+def _find(item: dict) -> str | None:
+    """The web address of a paper known only as a file on the learner's computer: "" when it has none, None when
+    the search did not answer. Its arXiv number is printed on its first page or in its name; otherwise its exact
+    title is looked up. Books have neither."""
+    number = r"(\d{4}\.\d{4,5})"
+    if m := re.search(rf"arXiv:\s*{number}v\d", item["body"] or "") or re.match(rf"{number}\b", item["title"]):
+        return f"https://arxiv.org/abs/{m[1]}"
+    if len(item["title"].split()) < 3:
+        return ""
+    hits = _hits(item["title"])
+    if hits is None:
+        return None
+    same = next((h for h in hits if _plain_title(h.get("title") or "") == _plain_title(item["title"])), None)
+    return f"https://arxiv.org/abs/{same['paperId']}" if same and re.fullmatch(number, same.get("paperId") or "") else ""
+
+
+def _addresses(items: list[dict]) -> list[str]:
+    """Where each Path paper can be read. A file's address is looked up once and remembered."""
+    conn = _own_conn()
+    try:
+        known = {r["item_id"]: r["url"] for r in conn.execute("SELECT item_id, url FROM paper_links")}
+        new = [it for it in items if it["url"].startswith("file:") and it["id"] not in known]
+        with ThreadPoolExecutor(5) as pool:
+            for it, url in zip(new, pool.map(_find, new)):
+                known[it["id"]] = url or ""
+                if url is not None:
+                    conn.execute("INSERT OR REPLACE INTO paper_links(item_id, url) VALUES(?, ?)", (it["id"], url))
+        conn.commit()
+    finally:
+        conn.close()
+    return [known[it["id"]] if it["url"].startswith("file:")
+            else papers._abs_url(it["url"].replace("https://huggingface.co/papers/", "https://arxiv.org/abs/")) for it in items]
+
+
+def _collected(page: int, skip: set[str]) -> list[dict]:
+    """Papers already in their Path (their folders, lists and followed sources), in the Path's order."""
+    ranked = path_rank.ranked(limit=300, mode="need", kind="paper")
+    picked, seen, wanted = [], set(skip), (page + 1) * COLLECTED
+    for start in range(0, len(ranked), COLLECTED):
+        some = ranked[start:start + COLLECTED]
+        for item, url in zip(some, _addresses(some)):
+            if url.startswith("http") and url not in seen:
+                seen.add(url)
+                picked.append((item, url))
+        if len(picked) >= wanted:
+            break
+    picked = picked[page * COLLECTED:wanted]
+    with ThreadPoolExecutor(5) as pool:
+        full = list(pool.map(lambda x: _paper(x[1].rsplit("/", 1)[1]) if x[1].startswith("https://arxiv.org/abs/") else None, picked))
+    return [{**(card or _card(url, it["title"], [it["author"]], it["published"], "", "", it["body"])), "url": url, "why": it["why"]}
+            for (it, url), card in zip(picked, full)]
+
+
+def _new(page: int, learning) -> list[dict]:
+    """What people are reading this month on their topics, in the same order the Path would give it."""
+    with ThreadPoolExecutor(8) as pool:
+        lists = list(pool.map(lambda t: _alphaxiv(t, page), [t for _, _, t in learning[:8]] or [["Computer Science"]]))
+    cards = _in_turn(lists, 300)
+    if not learning:
+        return cards
+    # below 0, so no id is that of a Path item; equal scores keep the order people read them in
+    rows = [{"id": i - len(cards), "status": "new", "series": None, "position": None, "minutes": None, "author": c["by"], "published": c["date"],
+             "projects": "[]", "pillars": json.dumps([name for name, _, wanted in learning if set(c["topics"]) & set(wanted)])}
+            for i, c in enumerate(cards)]
+    return [{**cards[r["id"]], "why": r["why"]} for r in path_rank.ranked(limit=NEW, mode="need", rows=rows)]
+
+
+def _for_you(page: int, learning, lists: dict, skip: set[str]) -> list[list[dict]]:
+    """One list per reason to read: each question about a paper, what they collected, what is new, the classics."""
     from . import doubts
 
-    asked = [] if page else [t["topic"] for t in doubts.by_topic(3)]
-    with ThreadPoolExecutor(8) as pool:
-        found = [pool.submit(_search, topic, 3) for topic in asked]
-        live = [pool.submit(_alphaxiv, topics, page) for _, _, topics in learning[:6]] or [pool.submit(_alphaxiv, ["Computer Science"], page)]
-        groups = []
-        for topic, job in zip(asked, found):
-            groups.append([{**c, "why": [f"You asked about {topic}"]} for c in job.result()])
-        groups += [job.result() for job in live]
+    # only what they asked while reading a paper: a question like "what is a heap?" needs practice, not papers
+    asked = [] if page else list(dict.fromkeys(d["topic"] for d in doubts.open_doubts() if d["origin"] == "paper"))[:3]
+    groups = [[{**c, "why": [f"You asked about {topic}"]} for c in _search(topic, 3)] for topic in asked]
     classics = [c for c in _classics(lists) if c["verdict"] == "read"]
-    return groups + [classics[page * 2:page * 2 + 2]]
+    return groups + [_collected(page, skip), _new(page, learning), classics[page * 2:page * 2 + 2]]
 
 
 def _in_turn(groups: list[list[dict]], most: int) -> list[dict]:
@@ -258,6 +337,8 @@ def feed(tab: str = "you", page: int = 0, words: str = "") -> dict:
     """One page of the feed. `tab` is "you", "classics", "search" (with `words`), or one of SUBJECTS."""
     lists, learning = papers.lists(), _learning()
     page = max(0, min(page, 20))
+    shelf_of = {p["url"].rstrip("/"): p for s in papers.SHELVES for p in lists["mine"][s]}
+    gone, reading = _hidden(), _reading(lists["mine"])
     if tab == "classics":
         groups, most = ([_classics(lists)] if page == 0 else []), 200
     elif tab == "search":
@@ -274,11 +355,9 @@ def feed(tab: str = "you", page: int = 0, words: str = "") -> dict:
             ours = pool.submit(_alphaxiv, topics, page)
             groups, most = [_journals(journals, page) if journals else [], ours.result()], 40
     elif tab == "you":
-        groups, most = _for_you(page, learning, lists), 30
+        groups, most = _for_you(page, learning, lists, gone | set(shelf_of)), 40
     else:
         raise ValueError("There is no such list of papers.")
-    shelf_of = {p["url"].rstrip("/"): p for s in papers.SHELVES for p in lists["mine"][s]}
-    gone, reading = _hidden(), _reading(lists["mine"])
     cards = []
     for card in _in_turn(groups, most):
         mine = shelf_of.get(card["url"].rstrip("/"))
@@ -296,17 +375,18 @@ def subjects() -> list[dict]:
     return [{"id": key, "name": name} for key, (name, _, _) in SUBJECTS.items()]
 
 
-# --- "Not for me" ---------------------------------------------------------------------------------
+# --- what this page remembers ---------------------------------------------------------------------
 
 
-def _hidden_conn():
+def _own_conn():
     conn = papers._conn()
     conn.execute("CREATE TABLE IF NOT EXISTS paper_hidden (url TEXT PRIMARY KEY, created_at TEXT NOT NULL)")
+    conn.execute("CREATE TABLE IF NOT EXISTS paper_links (item_id INTEGER PRIMARY KEY, url TEXT NOT NULL)")
     return conn
 
 
 def _hidden() -> set[str]:
-    conn = _hidden_conn()
+    conn = _own_conn()
     try:
         return {r["url"] for r in conn.execute("SELECT url FROM paper_hidden")}
     finally:
@@ -315,7 +395,7 @@ def _hidden() -> set[str]:
 
 def hide(url: str, hidden: bool = True) -> None:
     """Keep a paper out of the feed, or let it back in."""
-    conn = _hidden_conn()
+    conn = _own_conn()
     try:
         if hidden:
             conn.execute("INSERT OR IGNORE INTO paper_hidden(url, created_at) VALUES(?, ?)", (url[:500], _now()))

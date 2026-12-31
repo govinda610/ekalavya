@@ -79,9 +79,11 @@ def _series_next(conn) -> set[int]:
     return nxt
 
 
-def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pillar: str | None = None) -> list[dict]:
+def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pillar: str | None = None,
+           kind: str | None = None, rows: list[dict] | None = None) -> list[dict]:
     """The top `limit` items with their score and the reasons behind it (only those teaching
-    `pillar`, when given: what a Forest grove shows under "Learn it from what you follow")."""
+    `pillar`, when given: what a Forest grove shows under "Learn it from what you follow"; only
+    videos, papers and so on when `kind` is given). `rows` ranks these instead of the stored items."""
     from . import learned
     from .priorities import todays_focus
 
@@ -100,8 +102,10 @@ def ranked(limit: int = 20, mode: str = "mixed", now: datetime | None = None, pi
         helps, held = learned.standing(conn)
         flagged = [s["label"].lower() for s in conn.execute(
             "SELECT label FROM sources WHERE flagged = 1 AND label <> ''")]
-        rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM path_items WHERE status IN ('new', 'queued') AND classified_at IS NOT NULL")]
+        if rows is None:
+            rows = [dict(r) for r in conn.execute(
+                "SELECT * FROM path_items WHERE status IN ('new', 'queued') AND classified_at IS NOT NULL "
+                "AND (? IS NULL OR kind = ?)", (kind, kind))]
     finally:
         conn.close()
     fresh_after = (now - timedelta(days=14)).strftime("%Y-%m-%d")
