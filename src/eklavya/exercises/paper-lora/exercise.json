@@ -1,0 +1,32 @@
+{
+  "slug": "paper-lora",
+  "title": "Build the paper: LoRA",
+  "kind": "implementation",
+  "difficulty": 3,
+  "time_limit_min": 45,
+  "entry": "src/lora/lora.py",
+  "open_files": [
+    "README.md",
+    "src/lora/lora.py",
+    "tests/test_1_forward.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 10,
+  "concepts": [
+    "C8 The SVD, PCA, and best low-rank approximation (Eckart-Young)",
+    "Data science staples: NumPy (arrays, vectorized ops, broadcasting)"
+  ],
+  "hints": [
+    "Multiply x by A first, then by B. The big matrix never has to exist.",
+    "For the gradients, follow the shapes: the only way to get (r, d_in) from what you have is the answer."
+  ],
+  "reported_at": [],
+  "needs": [
+    "numpy"
+  ]
+}

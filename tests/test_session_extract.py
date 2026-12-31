@@ -383,3 +383,15 @@ def test_rewind_pulls_the_reviewed_mark_back(monkeypatch):
                         lambda tid, strict=False: [{"role": "you", "text": "a"}] * 2)
     session_extract.clamp_reviewed("t1")
     assert _reviewed("t1") == 2
+
+
+def test_what_the_learner_asked_is_kept_as_doubts(monkeypatch):
+    from eklavya import doubts
+
+    sid = _closed_session_on_thread("t-ask")
+    payload = json.dumps({"questions": [
+        {"topic": "Softmax", "question": "Why divide by the root of d?", "understood": False},
+        {"topic": "Hashing", "question": "What is a collision?", "understood": True}, "noise"]})
+    _stub_llm(monkeypatch, [{"role": "you", "text": "why divide by the root of d?"}], payload)
+    session_extract._run_extract(sid, "t-ask")
+    assert [d["question"] for d in doubts.open_doubts()] == ["Why divide by the root of d?"]

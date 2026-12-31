@@ -1,0 +1,32 @@
+{
+  "slug": "paper-dpo",
+  "title": "Build the paper: Direct Preference Optimization",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 50,
+  "entry": "src/dpo/dpo.py",
+  "open_files": [
+    "README.md",
+    "src/dpo/dpo.py",
+    "tests/test_1_logprob.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 10,
+  "concepts": [
+    "DPO and preference optimization without RL",
+    "Data science staples: NumPy (arrays, vectorized ops, broadcasting)"
+  ],
+  "hints": [
+    "Position t predicts token t + 1, so drop the last scores and the first token.",
+    "-log(sigmoid(z)) is log(1 + exp(-z)). NumPy has a function that adds in log space without overflow."
+  ],
+  "reported_at": [],
+  "needs": [
+    "numpy"
+  ]
+}

@@ -1768,11 +1768,19 @@ def follow_source(kind: str, ref: str, label: str = "") -> str:
     course (a course's YouTube playlist link: its lectures are kept in order and offered one after another),
     local_folder (a folder path on the learner's computer), link (ref = ONE page,
     article, repo or video URL; label = its title): a single link goes into their Path at once
-    and is not refreshed.
+    and is not refreshed. paper (ref = a paper's link): goes on their "want to read" list.
     Use it when the learner names something they follow or want to learn from, or when you find
     a source that serves their projects: you may add sources yourself."""
     from . import path
 
+    if kind == "paper":
+        from . import papers
+
+        try:
+            row = papers.add(ref)
+        except ValueError as e:
+            return f"not added: {e}"
+        return f"{label or row['title']} is on their reading lists; they open it under Papers"
     try:
         src = path.follow(kind, ref, label, added_by="tutor")
     except ValueError as e:

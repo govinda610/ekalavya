@@ -244,7 +244,7 @@ def create_app():
             response.headers.setdefault("Access-Control-Allow-Origin", "*")
             # The forest map iterates often; force revalidation so a stale cached copy never
             # makes a fixed bug look unfixed (browsers otherwise heuristically cache /static JS).
-            if str(path).endswith("forest_atlas.js"):
+            if str(path).endswith(("forest_atlas.js", "papers.css", "papers.js")):
                 response.headers["Cache-Control"] = "no-cache"
             return response
 
@@ -276,6 +276,7 @@ def create_app():
     @app.get("/feed", response_class=HTMLResponse)
     @app.get("/path", response_class=HTMLResponse)
     @app.get("/learned", response_class=HTMLResponse)
+    @app.get("/papers", response_class=HTMLResponse)
     @app.get("/open-source", response_class=HTMLResponse)
     @app.get("/priorities", response_class=HTMLResponse)
     @app.get("/arena", response_class=HTMLResponse)
@@ -1131,6 +1132,66 @@ def create_app():
         if status not in ("queued", "skipped", "seen", "new"):
             raise HTTPException(status_code=400, detail="status must be queued, skipped, seen or new")
         path.set_item_status(item_id, status)
+        return {"ok": True}
+
+    # --- papers: the lists, reading one, and questions on highlighted text (papers.py) ---
+    @app.get("/api/papers")
+    def papers_list() -> dict:
+        from . import papers
+        return papers.lists()
+
+    @app.post("/api/papers")
+    def papers_add(payload: dict) -> dict:
+        """Put a paper on a list: {"url", "shelf": want or now}."""
+        from . import papers
+        with _plain_errors(400):
+            row = papers.add(str(payload.get("url") or ""), "now" if payload.get("shelf") == "now" else "want")
+            return {k: row[k] for k in ("id", "title", "url", "shelf")}
+
+    @app.get("/api/papers/{item_id}")
+    def papers_open(item_id: int) -> dict:
+        from . import papers
+        with _plain_errors(404):
+            return papers.open_paper(item_id)
+
+    @app.post("/api/papers/{item_id}/shelf")
+    def papers_move(item_id: int, payload: dict) -> dict:
+        from . import papers
+        with _plain_errors(400):
+            papers.move(item_id, str(payload.get("shelf") or ""))
+        return {"ok": True}
+
+    @app.post("/api/papers/{item_id}/guide")
+    def papers_guide(item_id: int) -> dict:
+        from . import papers
+        with _plain_errors(400):
+            return papers.guide(item_id)
+
+    @app.post("/api/papers/{item_id}/ask")
+    def papers_ask(item_id: int, payload: dict) -> dict:
+        """Ask about highlighted text: {"quote", "question"}, or {"mark", "question"} to follow up."""
+        from . import papers
+        with _plain_errors(400):
+            return papers.ask(item_id, str(payload.get("quote") or ""), str(payload.get("question") or ""),
+                              int(payload.get("mark") or 0), int(payload.get("nth") or 0))
+
+    @app.post("/api/papers/{item_id}/marks")
+    def papers_keep(item_id: int, payload: dict) -> dict:
+        from . import papers
+        with _plain_errors(400):
+            return papers.keep(item_id, str(payload.get("quote") or ""), str(payload.get("note") or ""),
+                               int(payload.get("mark") or 0), int(payload.get("nth") or 0))
+
+    @app.delete("/api/papers/{item_id}/marks/{mark_id}")
+    def papers_unmark(item_id: int, mark_id: int) -> dict:
+        from . import papers
+        papers.unmark(item_id, mark_id)
+        return {"ok": True}
+
+    @app.post("/api/doubts/{doubt_id}/clear")
+    def doubts_clear(doubt_id: int) -> dict:
+        from . import doubts
+        doubts.clear(doubt_id)
         return {"ok": True}
 
     # --- what they already watched or read, and what they got out of it (learned.py) ---
@@ -2087,6 +2148,7 @@ def _mount_auth(app) -> None:
 _INDEX = r"""<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content"><title>Ekalavya</title>
 <link rel="stylesheet" href="/static/fonts.css">
+<link rel="stylesheet" href="/static/papers.css">
 <link rel="stylesheet" href="/static/katex/katex.min.css">
 <link rel="stylesheet" href="/static/hljs-github-dark.min.css">
 <link rel="stylesheet" href="/static/driver.css">
@@ -2204,8 +2266,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:auto 1fr}
 @media (min-width:901px) and (max-height:880px){   /* a laptop: the whole menu fits without scrolling */
  #prail{padding-top:12px !important;padding-bottom:8px !important;gap:1px !important}
  #prail .rail-sub{display:none !important}
- #prail .rail-item{padding-top:6px !important;padding-bottom:6px !important}
- #prail .rail-group{margin:8px 12px 4px !important}
+ #prail .rail-item{padding-top:4px !important;padding-bottom:4px !important}
+ #prail .rail-group{margin:6px 12px 3px !important}
  #prail .rail-new{margin-bottom:6px !important}
 }
 /* ashram left rail — the SINGLE desktop nav (top tabs removed). Warm indigo panel with a
@@ -4248,6 +4310,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
     <div class="rail-item on" data-rail="practice" onclick="railGo('practice')" title="Train with Ekalavya: chat, code editor and drills"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 12 C10 7 14 7 20 12 C14 17 10 17 4 12" stroke="currentColor" stroke-width="1.6"/><line x1="4" y1="12" x2="20" y2="12" stroke="currentColor" stroke-width="1.6"/></svg><span class="rl"><span>Arena</span><small class="rail-sub">practice</small></span></div>
     <div class="rail-item" data-rail="feed" onclick="railGo('feed')" title="Short cards from the videos, papers and posts you follow: watch, prove it, grow your Forest"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><rect x="6" y="3" width="12" height="18" rx="2.5" stroke="currentColor" stroke-width="1.6"/><path d="M10.5 9.5v5l4-2.5z" fill="currentColor"/></svg><span class="rl"><span>Feed</span><small class="rail-sub">from your sources</small></span></div>
     <div class="rail-item" data-rail="path" onclick="railGo('path')" title="What you follow, your projects, and the order the Feed serves it in"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Your Path</span><small class="rail-sub">what comes next</small></span></div>
+    <div class="rail-item" data-rail="papers" onclick="railGo('papers')" title="Research papers: what to read, and help while you read"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg><span class="rl"><span>Papers</span><small class="rail-sub">read and ask</small></span></div>
     <div class="rail-item" data-rail="oss" onclick="railGo('oss')" title="Real issues to fix in projects that teach your topics, and your merged work"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M7 4v10M7 14a3 3 0 100 6 3 3 0 000-6zM17 4a3 3 0 100 6 3 3 0 000-6zM17 10c0 4-4 5-7.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Open source</span><small class="rail-sub">fix real issues</small></span></div>
     <a class="rail-item" data-rail="test" href="/test" title="A timed coding test like the ones companies send, with a clock and hidden cases"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 9v4l3 2M9 2h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span class="rl"><span>Online test</span><small class="rail-sub">timed job tests</small></span></a>
     <div class="rail-item rail-chats" role="button" tabindex="0" onclick="openDrawer()" onkeydown="if(event.key==='Enter')openDrawer()" title="Your past chats — open, rename or delete them"><svg width="17" height="17" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><line x1="8" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/><line x1="8" y1="12" x2="13" y2="12" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Chats</span></div>
@@ -4436,6 +4499,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
   <div id="settings"></div>
   <div id="priorities"></div>
   <div id="feed"></div>
+  <div id="papers"></div>
   <div id="leaderboard"></div>
   <div id="admin"></div>
   </div>
@@ -4513,6 +4577,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
 <div id="mmore" class="mmore" role="menu" aria-label="More sections">
   <button class="mm-item" onclick="moreGo('chats')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M4 5h16v11H9l-5 4z" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg><span>Chats</span></button>
   <button class="mm-item" data-rail="path" onclick="moreGo('path')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="6" cy="19" r="2" stroke="currentColor" stroke-width="1.6"/><circle cx="18" cy="5" r="2" stroke="currentColor" stroke-width="1.6"/><path d="M8 19h6a3.5 3.5 0 0 0 0-7h-4a3.5 3.5 0 0 1 0-7h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Your Path</span></button>
+  <button class="mm-item" data-rail="papers" onclick="moreGo('papers')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg><span>Papers</span></button>
   <button class="mm-item" data-rail="oss" onclick="moreGo('oss')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M7 4v10M7 14a3 3 0 100 6 3 3 0 000-6zM17 4a3 3 0 100 6 3 3 0 000-6zM17 10c0 4-4 5-7.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Open source</span></button>
   <a class="mm-item" data-rail="test" href="/test"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="13" r="8" stroke="currentColor" stroke-width="1.6"/><path d="M12 9v4l3 2M9 2h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg><span>Online test</span></a>
   <button class="mm-item" data-rail="library" onclick="moreGo('library')"><svg width="20" height="20" viewBox="0 0 24 24" fill="none"><path d="M6 4h11a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z" stroke="currentColor" stroke-width="1.6"/></svg><span>Library</span></button>
@@ -4592,6 +4657,7 @@ body.calm-motion .log{scroll-behavior:auto!important}
 <script src="/static/katex/contrib/auto-render.min.js"></script>
 <script src="/static/monaco/vs/loader.js"></script>
 <script src="/static/forest_atlas.js"></script>
+<script src="/static/papers.js"></script>
 <script>
 // mermaid is vendored locally; if it somehow failed to load, degrade gracefully rather
 // than throwing at boot (diagrams simply render as their raw code blocks).
@@ -4666,7 +4732,7 @@ function showView(v){
   else if(v==='learned'){ _fd.tab='learned'; v='feed'; }
   else if(v==='oss'){ _fd.tab='oss'; v='feed'; }
   else if(v==='feed') _fd.tab='feed';
-  const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block',feed:'flex'};
+  const DISP={practice:'grid',prog:'block',profile:'block',tree:'flex',library:'flex',settings:'block',leaderboard:'block',admin:'block',priorities:'block',feed:'flex',papers:'flex'};
   for(const id of Object.keys(DISP)){ const el=document.getElementById(id); if(el) el.style.display = (id===v)?DISP[id]:'none'; }
   // Mark the active rail on <body> so CSS can (on mobile) hide the editor-only header controls
   // + the XP HUD on non-Arena views, reclaiming ~200px, and give the Forest a full-height pane.
@@ -4687,12 +4753,13 @@ function showView(v){
   if(v==='settings') loadSettings();
   if(v==='priorities') loadPriorities();
   if(v==='feed') loadFeed();
+  if(v==='papers') loadPapers();
   if(v==='leaderboard') loadLeaderboard();
   if(v==='admin') loadAdmin();
 }
 function railGo(v){ showView(v); }
 // Every section, and every chat, has its own address: Reload stays where you are and Back goes to the last page.
-const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',learned:'/learned',oss:'/open-source',tree:'/forest',library:'/library',priorities:'/priorities',
+const ADDRESS={practice:'/arena',feed:'/feed',path:'/path',learned:'/learned',oss:'/open-source',papers:'/papers',tree:'/forest',library:'/library',priorities:'/priorities',
   prog:'/overview',profile:'/me',settings:'/settings',leaderboard:'/leaderboard',admin:'/admin'};
 let _booted=false;
 function noteAddress(rail){
@@ -6576,7 +6643,7 @@ function addForestReadyCard(){
   document.getElementById('log').appendChild(d); scroll(); arrive(d);
 }
 // Links the tutor writes to app pages (e.g. [your Forest Map](/forest)) switch views in place.
-const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path','/learned':'learned','/open-source':'oss'};
+const _APP_LINKS={'/forest':'tree','/library':'library','/settings':'settings','/overview':'prog','/progress':'prog','/priorities':'priorities','/feed':'feed','/path':'path','/learned':'learned','/open-source':'oss','/papers':'papers'};
 document.addEventListener('click',function(e){
   const a=e.target.closest && e.target.closest('#log a[href]'); if(!a) return;
   const v=_APP_LINKS[a.getAttribute('href')]; if(!v) return;
@@ -6661,6 +6728,7 @@ function openGuide(){
       row('Feed','Short cards from the videos, papers and posts you follow. Press Test me to answer one question; get it right and the topic grows on your map.')+
       row('Your Path (under More on phones)','What you follow, your projects, and what comes next. Follow a YouTube channel or playlist, a course (its lectures stay in order), a blog, a subreddit, an X account or a paper topic here. Your Now topics come first. Press Practise beside a project to be tested on your own code: explain it, find a planted bug in a copy, rebuild a part, or defend it as in an interview.')+
       row('What you’ve learned from (linked from Feed and Your Path)','Say what you already watched or read, what you took from it and what lost you. Ekalavya reads it too, tells you what you missed or misread, and gives you a short test. What was unclear goes into your reviews and moves helpful things up your Path. Only the test raises your level.')+
+      row('Papers (under More on phones)','Research papers worth your time, and which to skip. Open one to get a one-minute version, tap any underlined word for its meaning, or highlight anything and ask.')+
       row('Open source (under More on phones)','Real issues in well-known projects, matched to your topics. You write the fix and Ekalavya guides you: understand it, see it fail, write a test, fix it, prepare the pull request. You send it yourself. Merged work counts on your Forest Map and can go on a public page you turn on.')+
       row('Library','Lessons, code, diagrams and scenes Ekalavya saved for you.')+
       row('Priorities','Which topics to work on now, next and later.')+

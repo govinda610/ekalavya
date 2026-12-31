@@ -52,11 +52,11 @@ def build_server():
         """Call first. The learner's profile (vision, goals, standing instructions, notes from
         past sessions), their priorities, saved teaching preferences, time since the last
         session and what is due for review."""
-        from . import learned, online_test, oss, priorities
+        from . import doubts, learned, online_test, oss, papers, priorities
 
         progress.ensure_session(30, "agent")
         parts = [report.session_context_line(), priorities.summary_line(),
-                 report.preferences_block(), report.projects_block(), report.carryover_note(), learned.block(), oss.block(), online_test.block(for_agent=True), tools.list_goals(),
+                 report.preferences_block(), report.projects_block(), report.carryover_note(), doubts.block(), learned.block(), papers.block(), oss.block(), online_test.block(for_agent=True), tools.list_goals(),
                  "Profile:\n" + tools.read_profile()]
         return "\n\n".join(p for p in parts if p)
 
@@ -113,7 +113,7 @@ def build_server():
     @server.tool()
     def follow_source(kind: str, ref: str, label: str = "") -> str:
         """Follow a source for the learner's Path (youtube_playlist id, youtube_channel @handle,
-        reddit r/name, x @handle, arxiv_query topic, substack/rss URL, course = a YouTube playlist to take in order, local_folder path)."""
+        reddit r/name, x @handle, arxiv_query topic, substack/rss URL, course = a YouTube playlist to take in order, local_folder path, paper = a paper's link for their reading list)."""
         from . import tools
 
         return tools.follow_source(kind, ref, label)

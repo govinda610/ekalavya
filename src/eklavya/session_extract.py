@@ -8,7 +8,7 @@ terminal apps included), and writes back into the learner's own DB:
      the real-time tool middleware can't see, each tagged with the concept it was about.
   2. A short CARRYOVER NOTE on the session row, which report.py folds into the private
      per-turn session-context briefing next time.
-  3. The learner's PREFERENCES and MISCONCEPTIONS the tutor did not save itself, and
+  3. The learner's real QUESTIONS (doubts.py), and the PREFERENCES and MISCONCEPTIONS the tutor did not save itself, and
      misconceptions the learner has since shown they understand (cleared).
 
 Each message is read once: chats.reviewed_turns marks how far a chat has been reviewed, and a
@@ -336,9 +336,13 @@ def _build_prompt(batch: list[dict], attempts: list[tuple], prefs: dict, open_wr
         "above. Each {\"concept\": short label, \"wrong_model\": what they believe, in a few "
         "words}. Leave out simple slips and things they fixed themselves straight away.\n"
         '5. "cleared": labels from the not-yet-cleared list that the learner showed they now '
-        "understand correctly in their own words or work, without being handed the answer.\n\n"
+        "understand correctly in their own words or work, without being handed the answer.\n"
+        '6. "questions": what the LEARNER asked because they did not know or were unsure, about a subject. '
+        'Each {"topic": the idea in 1-4 words, "question": their question in their own words, complete enough '
+        'to make sense alone, "understood": true only if they later showed they understood it}. Leave out '
+        "requests (give me a drill, next), questions about the app, and answers to the tutor.\n\n"
         'Output ONLY this JSON: {"turns": [...], "carryover_note": "...", "preferences": [...], '
-        '"misconceptions": [...], "cleared": [...]}'
+        '"misconceptions": [...], "cleared": [...], "questions": [...]}'
     )
 
 
@@ -404,7 +408,7 @@ def _write_turns(session_id: int, thread_id: str | None, data: dict,
 
 def _save_memory(data: dict, seen_prefs: dict, open_wrong: list[str], cleared: list[str]) -> None:
     """Save the preferences and misconceptions the tutor missed, and clear the fixed ones."""
-    from . import tools
+    from . import doubts, tools
     from .db import connect
 
     for p in data.get("preferences") or []:
@@ -421,6 +425,9 @@ def _save_memory(data: dict, seen_prefs: dict, open_wrong: list[str], cleared: l
         if ((row["value"] or "") if row else "") != seen_prefs.get(k, ""):
             continue  # the tutor saved this key while we were reading: its value wins
         tools.remember_preference(k, v)
+    for q in data.get("questions") or []:
+        if isinstance(q, dict):
+            doubts.record(q.get("topic"), q.get("question"), cleared=q.get("understood") is True)
     known = {c.casefold() for c in open_wrong} | {c.casefold() for c in cleared}
     for m in data.get("misconceptions") or []:
         if not isinstance(m, dict):

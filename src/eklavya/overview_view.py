@@ -346,7 +346,29 @@ def _quest_band(ov: dict, shown: dict, focus: set[str]) -> str:
         <div class="quests">{goals}</div></section>
       {_about_card()}
     </div>
+    {_doubts_card()}
   </section>"""
+
+
+def _doubts_card() -> str:
+    """What they keep asking about, from their chats and papers. Nothing until there is a question."""
+    from . import doubts
+
+    topics = doubts.by_topic()
+    if not topics:
+        return ""
+    rows = "".join(
+        f'<details class="dbt"><summary><b>{html.escape(t["topic"])}</b><span class="muted">{len(t["questions"])} '
+        f'question{"" if len(t["questions"]) == 1 else "s"}</span></summary>'
+        + "".join(f'<p>{html.escape(q["question"])} <button type="button" data-doubt="{q["id"]}">I get this now</button></p>'
+                  for q in t["questions"][:6])
+        + f'<button type="button" class="dbt-go" data-topic="{html.escape(t["topic"])}">Go over this with Ekalavya</button></details>'
+        for t in topics)
+    return f"""<section class="card ov-doubts"><h2>What you have been asking about</h2>
+      <p class="muted">Questions from your chats and papers that are still open. Ekalavya comes back to them.</p>{rows}
+      <script>document.querySelector('.ov-doubts').addEventListener('click',e=>{{ const b=e.target.closest('button'); if(!b) return;
+        if(b.dataset.doubt) fetch('/api/doubts/'+b.dataset.doubt+'/clear',{{method:'POST'}}).then(r=>{{ if(r.ok) b.closest('p').remove(); }});
+        else parent.lnChat('Let’s go over '+b.dataset.topic+'. I have asked about it before and it is still not clear. Start from what I asked.'); }});</script></section>"""
 
 
 def _about_card() -> str:
@@ -918,6 +940,15 @@ _OVCSS = """
 .ov-wrap{gap:32px;max-width:1200px}
 .ov-title .brand{display:flex;flex-direction:column;gap:2px}
 
+/* questions still open, by topic */
+.dbt{border-top:1px solid var(--line-soft);padding:4px 0}
+.dbt summary{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer;font-family:var(--f-title);font-size:16px}
+.dbt summary b{font-weight:400;color:var(--parch)}
+.dbt p{display:flex;justify-content:space-between;align-items:center;gap:14px;margin:0 0 8px;font-size:15px;line-height:1.5;color:var(--parch-dim)}
+.dbt button{flex:none;min-height:38px;padding:6px 14px;border-radius:999px;border:1px solid var(--line-gold);background:rgba(9,12,24,.5);color:var(--parch);font:14px var(--f-body);cursor:pointer}
+.dbt button:hover{border-color:var(--gold-bright);color:var(--gold-bright)}
+.dbt .dbt-go{margin:4px 0 12px;background:linear-gradient(180deg,var(--gold-bright),var(--gold));border-color:var(--gold);color:#2a1c07;font-weight:600}
+.dbt .dbt-go:hover{color:#2a1c07}
 /* headline: rank/XP identity on the left, the credibility trio on the right */
 .ov-hero{background:var(--hero-aura),linear-gradient(120deg,rgba(46,38,30,.85),rgba(12,10,20,.92));
   border:var(--card-edge);border-radius:12px;padding:22px 26px;

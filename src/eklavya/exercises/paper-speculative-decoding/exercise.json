@@ -1,0 +1,31 @@
+{
+  "slug": "paper-speculative-decoding",
+  "title": "Build the paper: speculative decoding",
+  "kind": "implementation",
+  "difficulty": 4,
+  "time_limit_min": 45,
+  "entry": "src/spec/spec.py",
+  "open_files": [
+    "README.md",
+    "src/spec/spec.py",
+    "tests/test_1_sample.py"
+  ],
+  "protected": [
+    "tests/",
+    "fakes/",
+    "conftest.py",
+    "pytest.ini"
+  ],
+  "test_timeout_s": 10,
+  "concepts": [
+    "Speculative decoding and latency optimization"
+  ],
+  "hints": [
+    "Compare one random number with a running total of the probabilities.",
+    "Try it on paper with two tokens: how often is token 0 kept, and how often does it come from the leftover?"
+  ],
+  "reported_at": [],
+  "needs": [
+    "numpy"
+  ]
+}

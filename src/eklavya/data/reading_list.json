@@ -1,0 +1,507 @@
+[
+ {
+  "group": "How language models work",
+  "papers": [
+   {
+    "title": "The Annotated Transformer",
+    "by": "Harvard NLP",
+    "year": 2018,
+    "url": "https://nlp.seas.harvard.edu/annotated-transformer/",
+    "verdict": "read",
+    "why": "The Transformer paper with working code beside every part. If you read one thing here, read this.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Attention Is All You Need",
+    "by": "Vaswani and others",
+    "year": 2017,
+    "url": "https://arxiv.org/abs/1706.03762",
+    "verdict": "read",
+    "why": "The design every large language model still uses. Read sections 3.1 to 3.3 closely; the translation results can be skimmed.",
+    "ilya": true,
+    "lab": "attention-from-scratch"
+   },
+   {
+    "title": "Neural Machine Translation by Jointly Learning to Align and Translate",
+    "by": "Bahdanau and others",
+    "year": 2014,
+    "url": "https://arxiv.org/abs/1409.0473",
+    "verdict": "idea",
+    "why": "Where attention came from. The idea matters; the recurrent network around it is no longer used.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "RoFormer: Rotary Position Embedding",
+    "by": "Su and others",
+    "year": 2021,
+    "url": "https://arxiv.org/abs/2104.09864",
+    "verdict": "idea",
+    "why": "How most current models tell word order. It replaced the sine waves of the 2017 paper.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "GQA: Multi-Query Transformer Models from Multi-Head Checkpoints",
+    "by": "Ainslie and others",
+    "year": 2023,
+    "url": "https://arxiv.org/abs/2305.13245",
+    "verdict": "idea",
+    "why": "Why current models share keys and values between heads: a smaller memory of the text so far.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "Mixtral of Experts",
+    "by": "Jiang and others",
+    "year": 2024,
+    "url": "https://arxiv.org/abs/2401.04088",
+    "verdict": "idea",
+    "why": "A clear, short account of mixture-of-experts models, where only part of the network runs for each word.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "Toy Models of Superposition",
+    "by": "Elhage and others",
+    "year": 2022,
+    "url": "https://transformer-circuits.pub/2022/toy_model/index.html",
+    "verdict": "idea",
+    "why": "How a network packs more ideas than it has neurons. The starting point for looking inside models.",
+    "ilya": false,
+    "lab": null
+   }
+  ]
+ },
+ {
+  "group": "Training and scaling",
+  "papers": [
+   {
+    "title": "Deep Residual Learning for Image Recognition",
+    "by": "He and others",
+    "year": 2015,
+    "url": "https://arxiv.org/abs/1512.03385",
+    "verdict": "read",
+    "why": "Skip connections, the reason very deep networks train at all. Every Transformer layer uses them.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Scaling Laws for Neural Language Models",
+    "by": "Kaplan and others",
+    "year": 2020,
+    "url": "https://arxiv.org/abs/2001.08361",
+    "verdict": "idea",
+    "why": "Loss falls predictably with size, data and compute. Its advice on how to split them was corrected by the next paper.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Training Compute-Optimal Large Language Models (Chinchilla)",
+    "by": "Hoffmann and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2203.15556",
+    "verdict": "read",
+    "why": "The correction: grow the data along with the model. Know this one for interviews.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "Language Models are Few-Shot Learners (GPT-3)",
+    "by": "Brown and others",
+    "year": 2020,
+    "url": "https://arxiv.org/abs/2005.14165",
+    "verdict": "idea",
+    "why": "Where prompting with examples came from. It is 75 pages; the first ten carry the idea.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "GPipe: Pipeline Parallelism",
+    "by": "Huang and others",
+    "year": 2018,
+    "url": "https://arxiv.org/abs/1811.06965",
+    "verdict": "idea",
+    "why": "One of the ways to split a model over many machines. Current training mixes it with other splits.",
+    "ilya": true,
+    "lab": null
+   }
+  ]
+ },
+ {
+  "group": "Fine-tuning and alignment",
+  "papers": [
+   {
+    "title": "LoRA: Low-Rank Adaptation",
+    "by": "Hu and others",
+    "year": 2021,
+    "url": "https://arxiv.org/abs/2106.09685",
+    "verdict": "read",
+    "why": "Fine-tune a large model by training two small matrices. Still the everyday method.",
+    "ilya": false,
+    "lab": "paper-lora"
+   },
+   {
+    "title": "Training language models to follow instructions (InstructGPT)",
+    "by": "Ouyang and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2203.02155",
+    "verdict": "read",
+    "why": "How a text predictor becomes an assistant: examples, a reward model, then reinforcement learning.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "Direct Preference Optimization",
+    "by": "Rafailov and others",
+    "year": 2023,
+    "url": "https://arxiv.org/abs/2305.18290",
+    "verdict": "read",
+    "why": "Gets much of the same result with one simple loss and no reward model. Follow the derivation in section 4.",
+    "ilya": false,
+    "lab": "paper-dpo"
+   },
+   {
+    "title": "Constitutional AI",
+    "by": "Bai and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2212.08073",
+    "verdict": "idea",
+    "why": "Using written principles and a model's own feedback in place of many human labels.",
+    "ilya": false,
+    "lab": null
+   }
+  ]
+ },
+ {
+  "group": "Reasoning and agents",
+  "papers": [
+   {
+    "title": "Chain-of-Thought Prompting",
+    "by": "Wei and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2201.11903",
+    "verdict": "idea",
+    "why": "Asking for steps improves answers. Reasoning models now do this without being asked.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "DeepSeekMath (GRPO)",
+    "by": "Shao and others",
+    "year": 2024,
+    "url": "https://arxiv.org/abs/2402.03300",
+    "verdict": "read",
+    "why": "Introduces GRPO, the reinforcement learning method behind many open reasoning models. Section 3 is the part to read.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "DeepSeek-R1",
+    "by": "DeepSeek-AI",
+    "year": 2025,
+    "url": "https://arxiv.org/abs/2501.12948",
+    "verdict": "read",
+    "why": "Long reasoning learned mostly from rewards. Read the R1-Zero section first.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "ReAct: Reasoning and Acting",
+    "by": "Yao and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2210.03629",
+    "verdict": "idea",
+    "why": "Think, act, look, repeat: the loop inside most agents. You will know it already if you have built one.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "Retrieval-Augmented Generation",
+    "by": "Lewis and others",
+    "year": 2020,
+    "url": "https://arxiv.org/abs/2005.11401",
+    "verdict": "idea",
+    "why": "Where the name RAG comes from. Today's systems retrieve text and put it in the prompt, which is simpler than this paper.",
+    "ilya": false,
+    "lab": null
+   }
+  ]
+ },
+ {
+  "group": "Running models fast",
+  "papers": [
+   {
+    "title": "FlashAttention",
+    "by": "Dao and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2205.14135",
+    "verdict": "idea",
+    "why": "Attention gets faster by moving less memory, with the same exact answer.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "PagedAttention (vLLM)",
+    "by": "Kwon and others",
+    "year": 2023,
+    "url": "https://arxiv.org/abs/2309.06180",
+    "verdict": "read",
+    "why": "How a server fits many conversations in one GPU's memory. Useful for any job that runs models.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "Speculative Decoding",
+    "by": "Leviathan and others",
+    "year": 2022,
+    "url": "https://arxiv.org/abs/2211.17192",
+    "verdict": "idea",
+    "why": "A small model guesses ahead and the large one checks. The output stays exactly as good.",
+    "ilya": false,
+    "lab": "paper-speculative-decoding"
+   }
+  ]
+ },
+ {
+  "group": "Images and generation",
+  "papers": [
+   {
+    "title": "Denoising Diffusion Probabilistic Models",
+    "by": "Ho and others",
+    "year": 2020,
+    "url": "https://arxiv.org/abs/2006.11239",
+    "verdict": "read",
+    "why": "The basis of current image generators. The maths rewards slow reading.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "An Image is Worth 16x16 Words (ViT)",
+    "by": "Dosovitskiy and others",
+    "year": 2020,
+    "url": "https://arxiv.org/abs/2010.11929",
+    "verdict": "idea",
+    "why": "Cut a picture into squares and use a Transformer.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "CLIP: Visual Models From Natural Language Supervision",
+    "by": "Radford and others",
+    "year": 2021,
+    "url": "https://arxiv.org/abs/2103.00020",
+    "verdict": "idea",
+    "why": "Pictures and words in one shared space. Part of many later image and vision models.",
+    "ilya": false,
+    "lab": null
+   },
+   {
+    "title": "ImageNet Classification with Deep CNNs (AlexNet)",
+    "by": "Krizhevsky and others",
+    "year": 2012,
+    "url": "https://proceedings.neurips.cc/paper/2012/file/c399862d3b9d6b76c8436e924a68c45b-Paper.pdf",
+    "verdict": "idea",
+    "why": "The result that started the deep learning rush. Read for the history, not the recipe.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "CS231n: Deep Learning for Computer Vision",
+    "by": "Stanford",
+    "year": 2015,
+    "url": "https://cs231n.github.io/",
+    "verdict": "idea",
+    "why": "The notes on backpropagation and optimisation are still among the clearest. Take those; the rest if you work with images.",
+    "ilya": true,
+    "lab": null
+   }
+  ]
+ },
+ {
+  "group": "Older ideas from Ilya’s list",
+  "papers": [
+   {
+    "title": "The Unreasonable Effectiveness of Recurrent Neural Networks",
+    "by": "Andrej Karpathy",
+    "year": 2015,
+    "url": "https://karpathy.github.io/2015/05/21/rnn-effectiveness/",
+    "verdict": "idea",
+    "why": "A joy to read, and the clearest picture of predicting text one letter at a time.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Understanding LSTM Networks",
+    "by": "Christopher Olah",
+    "year": 2015,
+    "url": "https://colah.github.io/posts/2015-08-Understanding-LSTMs/",
+    "verdict": "idea",
+    "why": "The best explanation of LSTMs. Transformers replaced them for language, though interviewers still ask.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Identity Mappings in Deep Residual Networks",
+    "by": "He and others",
+    "year": 2016,
+    "url": "https://arxiv.org/abs/1603.05027",
+    "verdict": "idea",
+    "why": "Why the skip path should be left untouched. One idea, found in the first three pages.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Neural Message Passing for Quantum Chemistry",
+    "by": "Gilmer and others",
+    "year": 2017,
+    "url": "https://arxiv.org/abs/1704.01212",
+    "verdict": "idea",
+    "why": "The common pattern behind graph neural networks. Read it if you work with molecules or graphs.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Keeping Neural Networks Simple by Minimizing Description Length",
+    "by": "Hinton and van Camp",
+    "year": 1993,
+    "url": "https://www.cs.toronto.edu/~hinton/absps/colt93.pdf",
+    "verdict": "idea",
+    "why": "Learning seen as compression. Ideas from it live on in Bayesian networks and VAEs.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "A Tutorial Introduction to the Minimum Description Length Principle",
+    "by": "Peter Grünwald",
+    "year": 2004,
+    "url": "https://arxiv.org/abs/math/0406077",
+    "verdict": "idea",
+    "why": "The full theory of learning as compression. The first chapter needs no maths and is enough for most people.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "The First Law of Complexodynamics",
+    "by": "Scott Aaronson",
+    "year": 2011,
+    "url": "https://scottaaronson.blog/?p=762",
+    "verdict": "idea",
+    "why": "A short, playful essay on why things look most interesting halfway to disorder.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Quantifying the Rise and Fall of Complexity: The Coffee Automaton",
+    "by": "Aaronson and others",
+    "year": 2014,
+    "url": "https://arxiv.org/abs/1405.6903",
+    "verdict": "skip",
+    "why": "The essay above, tested with simulated coffee. Read the essay.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Recurrent Neural Network Regularization",
+    "by": "Zaremba and others",
+    "year": 2014,
+    "url": "https://arxiv.org/abs/1409.2329",
+    "verdict": "skip",
+    "why": "How to apply dropout to LSTMs. Transformers replaced them for language.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Pointer Networks",
+    "by": "Vinyals and others",
+    "year": 2015,
+    "url": "https://arxiv.org/abs/1506.03134",
+    "verdict": "skip",
+    "why": "Attention that picks an item from the input. Transformers can do this without a special design.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Order Matters: Sequence to Sequence for Sets",
+    "by": "Vinyals and others",
+    "year": 2015,
+    "url": "https://arxiv.org/abs/1511.06391",
+    "verdict": "skip",
+    "why": "What to do when the input has no order. Attention without position information handles it.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Neural Turing Machines",
+    "by": "Graves and others",
+    "year": 2014,
+    "url": "https://arxiv.org/abs/1410.5401",
+    "verdict": "skip",
+    "why": "A network with its own memory to read and write. The idea lives on; the design was hard to train and did not last.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Relational Recurrent Neural Networks",
+    "by": "Santoro and others",
+    "year": 2018,
+    "url": "https://arxiv.org/abs/1806.01822",
+    "verdict": "skip",
+    "why": "Attention inside a recurrent memory. Transformers took this place.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "A Simple Neural Network Module for Relational Reasoning",
+    "by": "Santoro and others",
+    "year": 2017,
+    "url": "https://arxiv.org/abs/1706.01427",
+    "verdict": "skip",
+    "why": "Comparing every pair of objects. Self-attention does the same more simply.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Variational Lossy Autoencoder",
+    "by": "Chen and others",
+    "year": 2016,
+    "url": "https://arxiv.org/abs/1611.02731",
+    "verdict": "skip",
+    "why": "Controlling what a compressed code keeps. Specialist reading now.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Deep Speech 2",
+    "by": "Amodei and others",
+    "year": 2015,
+    "url": "https://arxiv.org/abs/1512.02595",
+    "verdict": "skip",
+    "why": "Showed one trained system could replace a speech pipeline. Current speech models are built differently.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Multi-Scale Context Aggregation by Dilated Convolutions",
+    "by": "Yu and Koltun",
+    "year": 2015,
+    "url": "https://arxiv.org/abs/1511.07122",
+    "verdict": "skip",
+    "why": "Seeing more of a picture without shrinking it. Useful only if you build image segmentation.",
+    "ilya": true,
+    "lab": null
+   },
+   {
+    "title": "Machine Super Intelligence",
+    "by": "Shane Legg",
+    "year": 2008,
+    "url": "https://www.vetta.org/documents/Machine_Super_Intelligence.pdf",
+    "verdict": "skip",
+    "why": "A whole thesis on defining intelligence. Interesting, and not needed for the work.",
+    "ilya": true,
+    "lab": null
+   }
+  ]
+ }
+]

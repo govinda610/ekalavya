@@ -291,3 +291,15 @@ def test_a_note_on_something_watched_fits_the_screen_and_is_not_lost_by_accident
     page.click("#lndlg [data-do=delete]")
     page.wait_for_selector("#lnlist:has-text('Nothing here yet')")
     ctx.close()
+
+
+def test_papers_opened_from_its_own_address_is_never_blank(browser, server):
+    """The page opened before its script had arrived, and stayed empty."""
+    import time
+    ctx, page = open_app(browser, server, {"width": 1440, "height": 900})
+    try:
+        page.route("**/static/papers.js", lambda r: (time.sleep(1), r.continue_()))
+        page.goto(server + "/papers")
+        page.wait_for_selector("#papers .pp-row", timeout=10000)
+    finally:
+        ctx.close()
